@@ -36,21 +36,26 @@ export function groupOccupiedUnitsByTenant(units: UnitWithMeta[]): {
   const unassigned: UnitWithMeta[] = [];
 
   for (const unit of units) {
-    const tenantId = unit.tenant_id;
-    const effectivelyOccupied =
-      unit.unit_status === 'occupied' && Boolean(tenantId) && Boolean(unit.lease_id);
-    if (!effectivelyOccupied || !tenantId) {
+    if (unit.unit_status !== 'occupied') {
       unassigned.push(unit);
       continue;
     }
-    const existing = byTenant.get(tenantId);
+
+    const tenantId = unit.tenant_id;
+    const groupKey = tenantId ?? (unit.unit_name?.trim() ? `unit-label:${unit.id}` : null);
+    if (!groupKey) {
+      unassigned.push(unit);
+      continue;
+    }
+
+    const existing = byTenant.get(groupKey);
     if (existing) {
       existing.units.push(unit);
       existing.totalRent += unit.monthly_rent ?? 0;
     } else {
-      byTenant.set(tenantId, {
-        tenantId,
-        tenantName: unit.tenant_name ?? 'שוכר',
+      byTenant.set(groupKey, {
+        tenantId: groupKey,
+        tenantName: unit.tenant_name ?? unit.unit_name ?? 'שוכר',
         propertyId: unit.property_id,
         propertyTitle: unit.propertyTitle,
         units: [unit],

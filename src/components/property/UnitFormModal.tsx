@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
+import { duplicateNameKeys, tenantPickerLabel } from '../../lib/tenantPicker';
 import { UNIT_STATUS_LABELS, type UnitStatus } from '../../types/domain';
 
 const SELECT_CLASS =
@@ -28,7 +29,14 @@ const EMPTY: UnitFormValues = {
   tenant_id: '',
 };
 
-type UnitTenantOption = { id: string; full_name: string; company_name?: string };
+type UnitTenantOption = {
+  id: string;
+  full_name: string;
+  company_name?: string;
+  phone?: string;
+  unit_number?: string;
+  id_number?: string;
+};
 
 interface UnitFormModalProps {
   open: boolean;
@@ -52,6 +60,7 @@ export function UnitFormModal({
   const [form, setForm] = useState<UnitFormValues>({ ...EMPTY, ...initial });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const duplicateNames = useMemo(() => duplicateNameKeys(tenants), [tenants]);
 
   useEffect(() => {
     if (open) {
@@ -171,8 +180,7 @@ export function UnitFormModal({
                 <option value="">ללא שוכר (פנוי)</option>
                 {tenants.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.full_name}
-                    {t.company_name && t.company_name !== t.full_name ? ` · ${t.company_name}` : ''}
+                    {tenantPickerLabel(t, duplicateNames)}
                   </option>
                 ))}
               </select>

@@ -55,7 +55,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
       .then((propertyIds) =>
         Promise.all([
           fetchLeasesForProperties(propertyIds),
-          fetchTenantsForProperties(propertyIds),
+          fetchTenantsForProperties(propertyIds, user.id),
         ]),
       )
       .then(([l, t]) => {
@@ -317,7 +317,13 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
               <TableRow
                 key={tenant.id}
                 className={`cursor-pointer ${openId === tenant.id ? 'bg-primary/5 ring-1 ring-primary/30' : ''}`}
-                onClick={() => openTenant(tenant)}
+                onClick={() => {
+                  if (tenant.id.startsWith('__unit__') && tenant.property_id && tenant.unit_id) {
+                    void openUnitById(tenant.property_id, tenant.unit_id);
+                    return;
+                  }
+                  openTenant(tenant);
+                }}
               >
                 <TableCell>
                   <div className="flex items-center gap-2">

@@ -62,7 +62,7 @@ export function usePropertyWorkspace(propertyId?: string) {
         setProperty(p);
 
         const [t, l, pay, allLinks] = await Promise.all([
-          loadOptional('tenants', () => fetchTenantsForProperties([propertyId]), [] as Tenant[]),
+          loadOptional('tenants', () => fetchTenantsForProperties([propertyId], user.id), [] as Tenant[]),
           loadOptional('leases', () => fetchLeasesForProperties([propertyId]), [] as Lease[]),
           loadOptional('payments', () => fetchPayments([propertyId]), [] as Payment[]),
           loadOptional('signing links', () => fetchSigningLinks(user.id), [] as SigningLink[]),

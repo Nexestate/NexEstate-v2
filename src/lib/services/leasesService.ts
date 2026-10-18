@@ -2,6 +2,7 @@ import { DEMO_LEASES, DEMO_MANAGED_PROPERTIES, DEMO_PROPERTIES, DEMO_TENANTS } f
 import type { Lease, PaymentMethod, Tenant, TenantStatus, TenantType } from '../../types/domain';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
+import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
 import { releaseUnitOccupancy, updateUnit } from './unitsService';
 
 type TenantLeaseContext = {
@@ -99,7 +100,10 @@ export async function fetchLeasesForProperties(propertyIds: string[]): Promise<L
   return (data ?? []).map((row) => mapLeaseRow(row as Record<string, unknown>));
 }
 
-export async function fetchTenantsForProperties(propertyIds: string[]): Promise<Tenant[]> {
+export async function fetchTenantsForProperties(
+  propertyIds: string[],
+  managerId?: string,
+): Promise<Tenant[]> {
   if (!propertyIds.length) return [];
   if (isDemoMode()) {
     const seen = new Set<string>();
@@ -191,6 +195,123 @@ export async function fetchTenantsForProperties(propertyIds: string[]): Promise<
             unit_id: unitId,
             lease_id: leaseId,
           };
+        }
+      }
+    }
+  }
+
+  const { data: unitRows, error: unitErr } = await client
+    .from('property_units')
+    .select('id, property_id, unit_number, unit_name, tenant_id, unit_status, tenants(*)')
+    .in('property_id', propertyIds)
+    .not('tenant_id', 'is', null);
+  if (unitErr) {
+    console.warn('[fetchTenantsForProperties] unit assignments', unitErr.message);
+  }
+
+  for (const row of unitRows ?? []) {
+    const tenantId = row.tenant_id as string | null;
+    if (!tenantId) continue;
+    const rawTenant = row.tenants as Record<string, unknown> | Record<string, unknown>[] | null;
+    const tenantRow = Array.isArray(rawTenant) ? rawTenant[0] : rawTenant;
+    if (!tenantRow) continue;
+
+    const unitNum = row.unit_number as string;
+    const unitId = row.id as string;
+    const isOccupied = row.unit_status === 'occupied';
+
+    let agg = byTenant.get(tenantId);
+    if (!agg) {
+      agg = {
+        tenant: mapTenantFromRow(tenantRow, {
+          property_id: row.property_id as string,
+          unit_number: isOccupied ? unitNum : undefined,
+          unit_id: isOccupied ? unitId : undefined,
+        }),
+        unitNumbers: isOccupied ? [unitNum] : [],
+        unitIds: isOccupied ? [unitId] : [],
+        leaseIds: [],
+        totalRent: 0,
+      };
+      byTenant.set(tenantId, agg);
+    } else if (isOccupied) {
+      if (!agg.unitNumbers.includes(unitNum)) agg.unitNumbers.push(unitNum);
+      if (!agg.unitIds.includes(unitId)) agg.unitIds.push(unitId);
+      if (!agg.tenant.unit_id) {
+        agg.tenant = {
+          ...agg.tenant,
+          property_id: row.property_id as string,
+          unit_number: unitNum,
+          unit_id: unitId,
+        };
+      }
+    }
+  }
+
+  if (managerId) {
+    const { data: orphans } = await client
+      .from('property_units')
+      .select('id, property_id, unit_number, unit_name')
+      .in('property_id', propertyIds)
+      .eq('unit_status', 'occupied')
+      .is('tenant_id', null)
+      .not('unit_name', 'is', null);
+
+    if (orphans?.length) {
+      const { data: mgrTenants } = await client
+        .from('tenants')
+        .select('*')
+        .or(`manager_id.eq.${managerId},broker_id.eq.${managerId}`);
+
+      for (const orphan of orphans) {
+        const label = stripUnitDisplaySuffix(orphan.unit_name as string);
+        const norm = normalizeTenantName(label);
+        const match = (mgrTenants ?? []).find((t) => {
+          const fn = normalizeTenantName((t.full_name as string) ?? '');
+          return fn === norm || fn.includes(norm) || norm.includes(fn);
+        });
+
+        const unitNum = orphan.unit_number as string;
+        const unitId = orphan.id as string;
+        const propertyId = orphan.property_id as string;
+
+        if (match) {
+          const tenantId = match.id as string;
+          let agg = byTenant.get(tenantId);
+          if (!agg) {
+            agg = {
+              tenant: mapTenantFromRow(match as Record<string, unknown>, {
+                property_id: propertyId,
+                unit_number: unitNum,
+                unit_id: unitId,
+              }),
+              unitNumbers: [unitNum],
+              unitIds: [unitId],
+              leaseIds: [],
+              totalRent: 0,
+            };
+            byTenant.set(tenantId, agg);
+          } else if (!agg.unitNumbers.includes(unitNum)) {
+            agg.unitNumbers.push(unitNum);
+            agg.unitIds.push(unitId);
+          }
+        } else {
+          const syntheticId = `__unit__${unitId}`;
+          if (byTenant.has(syntheticId)) continue;
+          byTenant.set(syntheticId, {
+            tenant: {
+              id: syntheticId,
+              full_name: label,
+              status: 'active',
+              property_id: propertyId,
+              unit_id: unitId,
+              unit_number: unitNum,
+            },
+            unitNumbers: [unitNum],
+            unitIds: [unitId],
+            leaseIds: [],
+            totalRent: 0,
+          });
         }
       }
     }
@@ -517,7 +638,7 @@ export async function fetchTenants(managerId?: string): Promise<Tenant[]> {
 
   const client = requireSupabase();
   let query = client.from('tenants').select('*').order('full_name');
-  if (managerId) query = query.eq('manager_id', managerId);
+  if (managerId) query = query.or(`manager_id.eq.${managerId},broker_id.eq.${managerId}`);
 
   const { data, error } = await query;
   throwIfError(error);

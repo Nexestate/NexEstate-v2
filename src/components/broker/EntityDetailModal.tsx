@@ -5,12 +5,14 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { tenantPaymentsHref, unitDetailHref } from '../../lib/propertyNav';
 import { unitShowsTenant } from '../../lib/unitOccupancy';
+import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import {
   attachTenantToUnit,
   fetchLeases,
   fetchPayments,
   fetchProperty,
   fetchTenants,
+  fetchTenantsForProperties,
   updatePayment,
   updateUnit,
 } from '../../lib/services';
@@ -74,8 +76,15 @@ export function EntityDetailModal() {
       setUnitPickerTenants([]);
       return;
     }
-    void fetchTenants(user.id).then(setUnitPickerTenants);
-  }, [editKind, user?.id]);
+    const propertyId = view?.kind === 'unit' ? view.data.property_id : undefined;
+    if (!propertyId) {
+      void fetchTenants(user.id).then((all) => setUnitPickerTenants(prepareTenantsForUnitPicker(all)));
+      return;
+    }
+    void Promise.all([fetchTenantsForProperties([propertyId], user.id), fetchTenants(user.id)]).then(
+      ([scoped, all]) => setUnitPickerTenants(prepareTenantsForUnitPicker([...scoped, ...all])),
+    );
+  }, [editKind, user?.id, view]);
 
   useEffect(() => {
     if (view?.kind !== 'tenant') {
@@ -500,6 +509,9 @@ export function EntityDetailModal() {
             id: t.id,
             full_name: t.full_name,
             company_name: t.company_name,
+            phone: t.phone,
+            unit_number: t.unit_number,
+            id_number: t.id_number,
           }))}
           initial={{
             unit_number: view.data.unit_number,

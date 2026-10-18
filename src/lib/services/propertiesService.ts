@@ -35,6 +35,11 @@ function mapUnitRow(u: Record<string, unknown>): PropertyUnit {
     amenities,
     description: (u.description as string | null) ?? undefined,
     notes: (u.notes as string | null) ?? undefined,
+    tenant_id: (u.tenant_id as string | null) ?? undefined,
+    tenant_name:
+      (u.tenants as { full_name?: string } | null)?.full_name ??
+      (u.tenant_name as string | null) ??
+      undefined,
   };
 }
 
@@ -157,7 +162,7 @@ export async function fetchProperties(brokerId?: string): Promise<PropertyWithUn
   for (const prop of properties) {
     const { data: units, error: unitsError } = await client
       .from('property_units')
-      .select('*')
+      .select('*, tenants(full_name)')
       .eq('property_id', prop.id)
       .order('unit_number');
     throwIfError(unitsError);
@@ -188,7 +193,7 @@ export async function fetchProperty(id: string): Promise<PropertyWithUnits | und
 
   const { data: units, error: unitsError } = await client
     .from('property_units')
-    .select('*')
+    .select('*, tenants(full_name)')
     .eq('property_id', id)
     .order('unit_number');
   throwIfError(unitsError);

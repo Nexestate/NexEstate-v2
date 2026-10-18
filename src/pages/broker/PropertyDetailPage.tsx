@@ -31,10 +31,12 @@ import type { WorkspaceTab } from '../../lib/propertyWorkspace';
 import {
   attachTenantToUnit,
   fetchTenants,
+  fetchTenantsForProperties,
   saveUnitOnboarding,
   updateProperty,
   updateUnit,
 } from '../../lib/services';
+import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { supabase } from '../../lib/supabase';
 import type { PropertyKind, PropertyStatus, PropertyVisibility } from '../../types';
 import type { PropertyUnit, Tenant } from '../../types/domain';
@@ -77,8 +79,11 @@ export function PropertyDetailPage() {
       setUnitPickerTenants([]);
       return;
     }
-    void fetchTenants(user.id).then(setUnitPickerTenants);
-  }, [editingUnit, user?.id]);
+    if (!id) return;
+    void Promise.all([fetchTenantsForProperties([id], user.id), fetchTenants(user.id)]).then(
+      ([scoped, all]) => setUnitPickerTenants(prepareTenantsForUnitPicker([...scoped, ...all])),
+    );
+  }, [editingUnit, user?.id, id]);
 
   const openEdit = async () => {
     if (!id || !property) return;
@@ -303,6 +308,9 @@ export function PropertyDetailPage() {
           id: t.id,
           full_name: t.full_name,
           company_name: t.company_name,
+          phone: t.phone,
+          unit_number: t.unit_number,
+          id_number: t.id_number,
         }))}
         initial={
           editingUnit

@@ -10,7 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
-import { attachTenantToUnit, fetchAccessibleProperties, fetchTenants, updateUnit } from '../../lib/services';
+import { attachTenantToUnit, fetchAccessibleProperties, fetchTenants, fetchTenantsForProperties, updateUnit } from '../../lib/services';
+import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { groupOccupiedUnitsByTenant, unitShowsTenant } from '../../lib/unitOccupancy';
 import { formatCurrency } from '../../lib/utils';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
@@ -121,8 +122,11 @@ export function UnitsPage() {
       setUnitTenants([]);
       return;
     }
-    if (!user?.id) return;
-    void fetchTenants(user.id).then(setUnitTenants);
+    if (!user?.id || !editingUnit?.property_id) return;
+    void Promise.all([
+      fetchTenantsForProperties([editingUnit.property_id], user.id),
+      fetchTenants(user.id),
+    ]).then(([scoped, all]) => setUnitTenants(prepareTenantsForUnitPicker([...scoped, ...all])));
   }, [editingUnit?.property_id, user?.id]);
 
   const handleUnitUpdate = async (values: UnitFormValues) => {
@@ -272,7 +276,16 @@ export function UnitsPage() {
                 {tenantGroups.map((group) => (
                   <TableRow key={group.tenantId}>
                     <TableCell className="font-medium">
-                      <EntityLinkButton onClick={() => void openTenantById(group.tenantId)}>
+                      <EntityLinkButton
+                        onClick={() => {
+                          if (group.tenantId.startsWith('unit-label:') || group.tenantId.startsWith('__unit__')) {
+                            const u = group.units[0];
+                            if (u) openUnit({ ...u, propertyTitle: u.propertyTitle, property_id: u.property_id });
+                            return;
+                          }
+                          void openTenantById(group.tenantId);
+                        }}
+                      >
                         {group.tenantName}
                       </EntityLinkButton>
                     </TableCell>
@@ -299,7 +312,19 @@ export function UnitsPage() {
                     </TableCell>
                     <TableCell className="font-medium text-primary">{formatCurrency(group.totalRent)}</TableCell>
                     <TableCell>
-                      <Button type="button" size="sm" variant="outline" onClick={() => void openTenantById(group.tenantId)}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (group.tenantId.startsWith('unit-label:') || group.tenantId.startsWith('__unit__')) {
+                            const u = group.units[0];
+                            if (u) openUnit({ ...u, propertyTitle: u.propertyTitle, property_id: u.property_id });
+                            return;
+                          }
+                          void openTenantById(group.tenantId);
+                        }}
+                      >
                         עריכה / החלפת יחידות
                       </Button>
                     </TableCell>
@@ -454,6 +479,9 @@ export function UnitsPage() {
           id: t.id,
           full_name: t.full_name,
           company_name: t.company_name,
+          phone: t.phone,
+          unit_number: t.unit_number,
+          id_number: t.id_number,
         }))}
         initial={
           editingUnit
