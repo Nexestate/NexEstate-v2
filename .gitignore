@@ -9,3 +9,4 @@ push-result.log
 push-check.txt
 *.log
 src/deploy-status.md
+.phase0-audit/
