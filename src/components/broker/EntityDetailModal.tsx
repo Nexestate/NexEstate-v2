@@ -18,7 +18,7 @@ import {
 } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { unitRentTerms } from '../../lib/rentVat';
+import { leaseRentTerms, rentAmountCaption, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, PaymentMethod, Tenant } from '../../types/domain';
 import {
@@ -66,8 +66,9 @@ export function EntityDetailModal() {
     openPayment,
   } = useEntityDetail();
   const { user } = useAuth();
-  const { formatLeaseRent, formatRent, modeLabel } = useRentDisplay();
+  const { formatLeaseRent, formatRent, modeLabel, showIncludingVat } = useRentDisplay();
   const [tenantLeases, setTenantLeases] = useState<Lease[]>([]);
+  const [unitActiveLease, setUnitActiveLease] = useState<Lease | undefined>();
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [propertyAddress, setPropertyAddress] = useState<string | undefined>();
   const [tenantPayments, setTenantPayments] = useState<Payment[]>([]);
@@ -88,6 +89,23 @@ export function EntityDetailModal() {
       ([scoped, all]) => setUnitPickerTenants(prepareTenantsForUnitPicker([...scoped, ...all])),
     );
   }, [editKind, user?.id, view]);
+
+  useEffect(() => {
+    if (view?.kind !== 'unit' || !user?.id) {
+      setUnitActiveLease(undefined);
+      return;
+    }
+    const unitId = view.data.id;
+    let cancelled = false;
+    void (async () => {
+      const allLeases = await fetchLeases(user.id);
+      const active = allLeases.find((l) => l.unit_id === unitId && l.is_active);
+      if (!cancelled) setUnitActiveLease(active);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [view, user?.id]);
 
   useEffect(() => {
     if (view?.kind !== 'tenant') {
@@ -216,11 +234,29 @@ export function EntityDetailModal() {
             <DetailRow label="נכס" value={propertyLink(view.data.property_id, view.data.propertyTitle)} />
             <DetailRow label="שטח" value={view.data.area_sqm ? `${view.data.area_sqm} מ"ר` : '—'} />
             <DetailRow
-              label={`שכ&quot;ד חודשי (${modeLabel})`}
+              label={`שכ&quot;ד חודשי (${
+                unitActiveLease ? modeLabel : 'ללא חוזה פעיל'
+              })`}
               value={
                 view.data.monthly_rent ? (
-                  <span className="text-primary">
-                    {formatRent(view.data.monthly_rent, unitRentTerms(view.data))}
+                  <span className="space-y-1 text-primary">
+                    <span>
+                      {formatRent(
+                        view.data.monthly_rent,
+                        unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                      )}
+                    </span>
+                    {rentAmountCaption(
+                      unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                      showIncludingVat,
+                    ) && (
+                      <span className="block text-xs font-normal text-warning">
+                        {rentAmountCaption(
+                          unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                          showIncludingVat,
+                        )}
+                      </span>
+                    )}
                   </span>
                 ) : (
                   '—'

@@ -55,6 +55,8 @@ export type CreateTenantWithLeaseInput = {
   start_date: string;
   end_date: string;
   monthly_rent: number;
+  include_vat?: boolean;
+  vat_rate?: number;
   payment_method?: PaymentMethod;
   deposit?: number;
   pending_document_names?: string[];
@@ -535,8 +537,8 @@ export async function createTenantWithLease(
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
-      include_vat: true,
-      vat_rate: 17,
+      include_vat: input.include_vat === true,
+      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
       deposit: input.deposit ?? null,
       payment_method: input.payment_method ?? null,
       is_active: true,
@@ -563,6 +565,8 @@ export type AttachTenantToUnitInput = {
   start_date: string;
   end_date: string;
   monthly_rent: number;
+  include_vat?: boolean;
+  vat_rate?: number;
   deposit?: number;
   payment_method?: PaymentMethod;
 };
@@ -605,6 +609,8 @@ export async function attachTenantToUnit(userId: string, input: AttachTenantToUn
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
+      include_vat: input.include_vat === true,
+      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
       deposit: input.deposit ?? null,
       payment_method: input.payment_method ?? null,
       is_active: true,
@@ -631,6 +637,8 @@ export async function createLease(
     monthly_rent: number;
     start_date: string;
     end_date: string;
+    include_vat?: boolean;
+    vat_rate?: number;
   },
 ): Promise<string> {
   const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === payload.property_id)?.title;
@@ -660,6 +668,8 @@ export async function createLease(
       monthly_rent: payload.monthly_rent,
       start_date: payload.start_date,
       end_date: payload.end_date,
+      include_vat: payload.include_vat === true,
+      vat_rate: payload.include_vat === true ? payload.vat_rate ?? null : null,
       is_active: true,
     })
     .select('id')
@@ -823,6 +833,8 @@ export type LeaseUpdatePayload = {
   is_active?: boolean;
   unit_id?: string;
   payment_method?: PaymentMethod;
+  include_vat?: boolean;
+  vat_rate?: number | null;
 };
 
 export async function updateLease(id: string, payload: LeaseUpdatePayload): Promise<void> {

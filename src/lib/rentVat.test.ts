@@ -21,8 +21,14 @@ describe('rentVat', () => {
     expect(displayRentAmount(100, terms, false)).toBe(100);
   });
 
-  it('uses fallback rate when include_vat without rate', () => {
+  it('does not gross-up when include_vat without rate', () => {
     const terms = resolveRentVatTerms({ include_vat: true, vat_rate: null });
+    expect(terms.vatRateUndetermined).toBe(true);
+    expect(displayRentAmount(100, terms, true)).toBe(100);
+  });
+
+  it('preserves historical 17% rate on existing leases', () => {
+    const terms = resolveRentVatTerms({ include_vat: true, vat_rate: 17 });
     expect(displayRentAmount(100, terms, true)).toBe(117);
   });
 

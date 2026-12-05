@@ -16,7 +16,7 @@ import { groupOccupiedUnitsByTenant, unitShowsTenant } from '../../lib/unitOccup
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
 import { activeLeaseForUnit } from '../../lib/rentDisplayAggregates';
-import { sumDisplayRent, leaseRentTerms } from '../../lib/rentVat';
+import { sumDisplayRent, leaseRentTerms, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { PropertyUnit, PropertyWithUnits, Tenant, UnitStatus } from '../../types/domain';
@@ -323,7 +323,7 @@ export function UnitsPage() {
                             amount: u.monthly_rent ?? 0,
                             terms: (() => {
                               const lease = activeLeaseForUnit(activeLeases, u.id);
-                              return lease ? leaseRentTerms(lease) : { includeVat: false, vatRate: 17 };
+                              return lease ? leaseRentTerms(lease) : unitRentTermsWithoutLease();
                             })(),
                           })),
                           showIncludingVat,

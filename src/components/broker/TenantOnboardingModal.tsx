@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
 import { fetchProperty, fetchTenants } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
@@ -47,6 +49,8 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [monthlyRent, setMonthlyRent] = useState('');
+  const [includeVat, setIncludeVat] = useState(false);
+  const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
   const [deposit, setDeposit] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
   const [units, setUnits] = useState<PropertyUnit[]>([]);
@@ -133,6 +137,8 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     setStartDate('');
     setEndDate('');
     setMonthlyRent('');
+    setIncludeVat(false);
+    setVatRate(defaultNewLeaseVatRateString());
     setDeposit('');
     setPaymentMethod('transfer');
     setDocFiles({});
@@ -168,6 +174,10 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     if (!unitId) next.unit_id = 'יש לבחור יחידה';
     const rent = validatePositiveNumber(monthlyRent, true);
     if (!rent.isValid) next.monthly_rent = rent.error!;
+    if (includeVat) {
+      const rate = validatePositiveNumber(vatRate, true);
+      if (!rate.isValid) next.vat_rate = rate.error!;
+    }
     const start = validateRequired(startDate, 'תאריך התחלה');
     if (!start.isValid) next.start_date = start.error!;
     const end = validateRequired(endDate, 'תאריך סיום');
@@ -196,6 +206,8 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         start_date: startDate,
         end_date: endDate,
         monthly_rent: Number(monthlyRent),
+        include_vat: includeVat,
+        vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
         deposit: deposit ? Number(deposit) : undefined,
         payment_method: paymentMethod,
         pending_document_names,
@@ -386,6 +398,14 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
             />
             <Input label="פיקדון (₪)" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
           </div>
+
+          <LeaseVatFields
+            includeVat={includeVat}
+            onIncludeVatChange={setIncludeVat}
+            vatRate={vatRate}
+            onVatRateChange={setVatRate}
+            vatRateError={errors.vat_rate}
+          />
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium">אופן תשלום</label>

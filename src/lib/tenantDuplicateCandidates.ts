@@ -81,7 +81,10 @@ export function findTenantDuplicateCandidates(
     });
   }
 
-  return out.sort((a, b) => (a.confidence === 'high' ? -1 : 1));
+  return out.sort((a, b) => {
+    if (a.confidence === b.confidence) return 0;
+    return a.confidence === 'high' ? -1 : 1;
+  });
 }
 
 export const DUPLICATE_REASON_LABELS: Record<DuplicateMatchReason, string> = {

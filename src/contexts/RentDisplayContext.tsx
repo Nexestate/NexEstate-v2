@@ -31,7 +31,7 @@ type RentDisplayContextValue = {
   modeLabel: string;
   formatRent: (storedAmount: number, terms?: RentVatTerms | RentVatSource | null) => string;
   formatLeaseRent: (lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'>) => string;
-  formatPropertyIncome: (leases: Lease[], propertyId: string) => string;
+  formatPropertyIncome: (leases: Lease[], propertyId: string, unitRentFallback?: number) => string;
   formatPortfolioIncome: (leases: Lease[]) => string;
   formatUnitRent: (unit: Pick<PropertyUnit, 'id' | 'monthly_rent'>, leases: Lease[]) => string;
   propertyIncomeAmount: (leases: Lease[], propertyId: string, unitRentFallback?: number) => number;
