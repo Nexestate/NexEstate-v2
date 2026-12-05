@@ -36,7 +36,9 @@
 - URL צפוי ב-NexEstate:  
   `https://ynpdtbgmbunntckqmcaf.supabase.co/functions/v1/icount-webhook`
 - **BLOCKED:** אימות ב-Dashboard iCount האם URL זה רשום ופעיל — **לא ניתן מ-repo**.
-- **סיכון:** אם iCount (או ספק אחר) שולח אירועים — הפונקציה רצה עם **service role**, ללא JWT; אימות `ICOUNT_WEBHOOK_SECRET` **אופציונלי** (רק אם הסוד מוגדר **וגם** header נשלח).
+- **סיכון:** אם iCount (או ספק אחר) שולח אירועים — הפונקציה רצה עם **service role**, ללא JWT.
+- **Secrets בפועל (Dashboard, אומת ידנית 5.12.2026):** אין `ICOUNT_*` — בקוד, `ICOUNT_WEBHOOK_SECRET` אופציונלי; **בפועל אין אימות webhook כלל**.
+- פירוט: `docs/EDGE_SECRETS_CONFIGURED_VS_CODE.md`.
 - **אין** לשלוח webhook בדיקה; **אין** לשנות הגדרות בחשבון iCount או כתובות Insytix.
 
 ## לוגים
@@ -49,22 +51,21 @@
 1. התחברות לארגון `vibfmfmvkhypcwxfxulx`, פרויקט **Nexestate's Project** — וידוא ref `ynpdtbgmbunntckqmcaf`.
 2. **Edge Functions** → `icount-webhook` → מחק / השבת (לפי אפשרויות UI).
 3. **Edge Functions** → `admin-api` → מחק / השבת.
-4. **Project Settings → Edge Functions → Secrets:** הסר secrets זרים (רשימה למטה) רק אחרי וידוא שאין שימוש ב-Edge שנותרו.
-5. אימות: `list_edge_functions` / מסך Functions מציג רק `notify-share`, `admin-import-deals` (+ עתידיות NexEstate).
+4. **Project Settings → Edge Functions → Secrets:** **אין** Custom Secrets של Insytix/iCount להסרה (רק `RESEND_*` + `APP_URL` — **לשמור**). ראה `EDGE_SECRETS_CONFIGURED_VS_CODE.md`.
+5. אימות: מסך Functions מציג רק `notify-share`, `admin-import-deals` (+ עתידיות NexEstate).
 6. **אין** stub פגיע בפרוד.
 
-## Secrets מועמדים להסרה (שמות בלבד)
+## Secrets — תיקון דוח (Dashboard מול קוד)
 
-לאחר אימות שאינם בשימוש ב-NexEstate:
+| קטגוריה | מצב |
+|---------|-----|
+| **Custom Secrets בפועל** | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_URL` (עודכנו 23.8.2026) |
+| **מוזכר בקוד Insytix בלבד** | `ICOUNT_*`, `DEVELOPER_EMAILS`, `SITE_URL`, `NEXT_PUBLIC_SITE_URL` — **לא** ברשימת Dashboard |
+| **אוטומטי Supabase** | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 
-- `ICOUNT_WEBHOOK_SECRET`
-- `ICOUNT_API_TOKEN`
-- `ICOUNT_COMPANY_ID`
-- `ICOUNT_USER_ID`
-- `DEVELOPER_EMAILS` (אם הוגדר ל-admin-api Insytix)
-- `NEXT_PUBLIC_SITE_URL` / `SITE_URL` (אם רק ל-Insytix admin-api)
+**אין** שלב "ניקוי ICOUNT secrets" לפני/אחרי מחיקת Functions — הם לא הוגדרו. **אל תמחק** `RESEND_*` / `APP_URL`.
 
-**אל תמחק:** `SUPABASE_*`, `RESEND_*`, `APP_URL` / `VITE_APP_URL`.
+חקירת פריסה: `docs/EDGE_FOREIGN_DEPLOYMENT_INVESTIGATION.md`.
 
 ## Rollback
 
@@ -77,5 +78,5 @@
 
 1. אישור + בדיקת iCount ידנית (או אישור שאין חיבור).
 2. מחיקה `icount-webhook` אז `admin-api`.
-3. ניקוי secrets זרים.
+3. אימות secrets (ללא שינוי — אין זרים מוגדרים).
 4. תיעוד ב-commit/CHANGELOG.
