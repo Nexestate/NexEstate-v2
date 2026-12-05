@@ -1,20 +1,16 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
-import { createAdminClient } from '../_shared/supabase-admin.ts';
+import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 import { getShareAccessEmail } from '../_shared/email-templates.ts';
-
-interface NotifyShareBody {
-  recipientEmail: string;
-  recipientName?: string;
-  sharedByUserId: string;
-  entityType: string;
-  entityId: string;
-  entityName: string;
-  permissionLevel: string;
-  intendedRole?: string;
-  isInvitation?: boolean;
-  expiresAt?: string;
-}
+import { actorCanManageProperty, verifyShareOrInviteExists } from './notifyShareAuthorize.ts';
+import {
+  buildIdempotencyKey,
+  detectImpersonationAttempt,
+  SlidingWindowRateLimiter,
+  TtlIdempotencyCache,
+  validateNotifyShareBody,
+  type NotifyShareBody,
+} from './notifyShareLogic.ts';
 
 const PERMISSION_LABELS: Record<string, string> = {
   view: 'צפייה',
@@ -22,31 +18,75 @@ const PERMISSION_LABELS: Record<string, string> = {
   admin: 'ניהול מלא',
 };
 
+const rateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+const idempotency = new TtlIdempotencyCache(120_000);
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
 
   try {
-    const body: NotifyShareBody = await req.json();
-    if (!body.recipientEmail || !body.sharedByUserId || !body.entityName) {
-      return jsonResponse({ error: 'Missing required fields' }, 400);
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
-    const supabase = createAdminClient();
-    const { data: sharer } = await supabase
+    const body = (await req.json()) as NotifyShareBody;
+    const validationError = validateNotifyShareBody(body);
+    if (validationError) {
+      return jsonResponse({ error: 'Invalid request' }, 400);
+    }
+
+    const userClient = createUserClient(authHeader);
+    const token = authHeader.replace('Bearer ', '');
+    const { data: userData, error: userError } = await userClient.auth.getUser(token);
+    if (userError || !userData.user) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
+    }
+
+    const actorId = userData.user.id;
+
+    if (detectImpersonationAttempt(body, actorId)) {
+      return jsonResponse({ error: 'Forbidden' }, 403);
+    }
+
+    const rate = rateLimiter.check(`notify-share:${actorId}`);
+    if (!rate.allowed) {
+      return jsonResponse({ error: 'Too many requests' }, 429, {
+        'Retry-After': String(rate.retryAfterSec),
+      });
+    }
+
+    const idemKey = buildIdempotencyKey(actorId, body);
+    if (!idempotency.register(idemKey)) {
+      return jsonResponse({ success: true, duplicate: true });
+    }
+
+    const admin = createAdminClient();
+
+    if (!(await actorCanManageProperty(admin, actorId, body.entityId))) {
+      return jsonResponse({ error: 'Forbidden' }, 403);
+    }
+
+    if (!(await verifyShareOrInviteExists(admin, actorId, body))) {
+      return jsonResponse({ error: 'Forbidden' }, 403);
+    }
+
+    const { data: sharer } = await admin
       .from('profiles')
       .select('full_name, email')
-      .eq('id', body.sharedByUserId)
+      .eq('id', actorId)
       .maybeSingle();
 
     const sharedByName = sharer?.full_name || sharer?.email || 'משתמש NexEstate';
     const base = appBaseUrl();
+    const recipientEmail = body.recipientEmail.trim().toLowerCase();
     const accessLink = body.isInvitation
-      ? `${base}/register?email=${encodeURIComponent(body.recipientEmail)}`
+      ? `${base}/register?email=${encodeURIComponent(recipientEmail)}`
       : `${base}/login`;
     const permissionLabel =
-      PERMISSION_LABELS[body.permissionLevel] || body.permissionLevel;
+      PERMISSION_LABELS[body.permissionLevel.toLowerCase()] || body.permissionLevel;
 
-    const { data: propertyRow } = await supabase
+    const { data: propertyRow } = await admin
       .from('properties')
       .select('address, city')
       .eq('id', body.entityId)
@@ -56,7 +96,7 @@ Deno.serve(async (req: Request) => {
 
     const html = getShareAccessEmail({
       recipientName: body.recipientName || '',
-      recipientEmail: body.recipientEmail,
+      recipientEmail,
       sharedByName,
       entityType: body.entityType || 'נכס',
       entityName: body.entityName,
@@ -73,12 +113,11 @@ Deno.serve(async (req: Request) => {
       : `שותף איתך נכס: ${body.entityName}`;
 
     const result = await sendResendEmail({
-      to: body.recipientEmail,
+      to: recipientEmail,
       subject,
       html,
     });
 
-    // Soft-fail: share/invite already created on client
     if (!result.ok) {
       return jsonResponse({
         success: false,
@@ -88,7 +127,7 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({ success: true, emailId: result.id });
   } catch (err) {
-    console.error(err);
+    console.error('notify-share', err instanceof Error ? err.message : err);
     return jsonResponse({ error: 'Internal error' }, 500);
   }
 });
