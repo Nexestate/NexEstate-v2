@@ -17,6 +17,7 @@ export function BrokerDashboard() {
       sharedProperties={sharedProperties}
       mobileNav={mobileNav}
       notificationsPath="/broker/notifications"
+      showRentVatToggle
     />
   );
 }

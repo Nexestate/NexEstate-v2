@@ -74,6 +74,8 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
     monthly_rent: row.monthly_rent as number,
     deposit: (row.deposit as number | null) ?? undefined,
     is_active: row.is_active as boolean,
+    include_vat: (row.include_vat as boolean | null) ?? undefined,
+    vat_rate: (row.vat_rate as number | null) ?? undefined,
     payment_method: (row.payment_method as PaymentMethod | null) ?? undefined,
   };
 }
@@ -146,9 +148,23 @@ export async function fetchTenantsForProperties(
     unitNumbers: string[];
     unitIds: string[];
     leaseIds: string[];
+    propertyIds: Set<string>;
+    propertyTitles: Map<string, string>;
     totalRent: number;
   };
   const byTenant = new Map<string, Agg>();
+
+  const findAggByUnitId = (unitId: string): Agg | undefined => {
+    for (const agg of byTenant.values()) {
+      if (agg.unitIds.includes(unitId)) return agg;
+    }
+    return undefined;
+  };
+
+  const trackProperty = (agg: Agg, propertyId: string, title?: string) => {
+    agg.propertyIds.add(propertyId);
+    if (title) agg.propertyTitles.set(propertyId, title);
+  };
 
   for (const row of data ?? []) {
     const tenantId = row.tenant_id as string | null;
@@ -163,24 +179,31 @@ export async function fetchTenantsForProperties(
     const unitId = (row.unit_id as string | null) ?? undefined;
     const leaseId = row.id as string;
     const monthlyRent = (row.monthly_rent as number | null) ?? 0;
+    const propertyId = row.property_id as string;
+    const propertyTitle = (row.properties as { title?: string } | null)?.title;
 
     let agg = byTenant.get(tenantId);
     if (!agg) {
       agg = {
         tenant: mapTenantFromRow(tenantRow, {
-          property_id: row.property_id as string,
-          property_title: (row.properties as { title?: string } | null)?.title,
+          property_id: propertyId,
+          property_title: propertyTitle,
           unit_number: isActive ? unitNum : undefined,
           unit_id: isActive ? unitId : undefined,
           lease_id: isActive ? leaseId : undefined,
+          monthly_rent: isActive ? monthlyRent : undefined,
         }),
         unitNumbers: isActive && unitNum ? [unitNum] : [],
         unitIds: isActive && unitId ? [unitId] : [],
         leaseIds: isActive ? [leaseId] : [],
+        propertyIds: new Set<string>(),
+        propertyTitles: new Map<string, string>(),
         totalRent: isActive ? monthlyRent : 0,
       };
+      trackProperty(agg, propertyId, propertyTitle);
       byTenant.set(tenantId, agg);
     } else {
+      trackProperty(agg, propertyId, propertyTitle);
       if (isActive) {
         if (unitNum && !agg.unitNumbers.includes(unitNum)) agg.unitNumbers.push(unitNum);
         if (unitId && !agg.unitIds.includes(unitId)) agg.unitIds.push(unitId);
@@ -189,11 +212,12 @@ export async function fetchTenantsForProperties(
         if (!agg.tenant.lease_id) {
           agg.tenant = {
             ...agg.tenant,
-            property_id: row.property_id as string,
-            property_title: (row.properties as { title?: string } | null)?.title,
+            property_id: propertyId,
+            property_title: propertyTitle,
             unit_number: unitNum,
             unit_id: unitId,
             lease_id: leaseId,
+            monthly_rent: monthlyRent,
           };
         }
       }
@@ -220,21 +244,26 @@ export async function fetchTenantsForProperties(
     const unitId = row.id as string;
     const isOccupied = row.unit_status === 'occupied';
 
+    const propertyId = row.property_id as string;
     let agg = byTenant.get(tenantId);
     if (!agg) {
       agg = {
         tenant: mapTenantFromRow(tenantRow, {
-          property_id: row.property_id as string,
+          property_id: propertyId,
           unit_number: isOccupied ? unitNum : undefined,
           unit_id: isOccupied ? unitId : undefined,
         }),
         unitNumbers: isOccupied ? [unitNum] : [],
         unitIds: isOccupied ? [unitId] : [],
         leaseIds: [],
+        propertyIds: new Set<string>(),
+        propertyTitles: new Map<string, string>(),
         totalRent: 0,
       };
+      trackProperty(agg, propertyId);
       byTenant.set(tenantId, agg);
     } else if (isOccupied) {
+      trackProperty(agg, propertyId);
       if (!agg.unitNumbers.includes(unitNum)) agg.unitNumbers.push(unitNum);
       if (!agg.unitIds.includes(unitId)) agg.unitIds.push(unitId);
       if (!agg.tenant.unit_id) {
@@ -288,6 +317,8 @@ export async function fetchTenantsForProperties(
               unitNumbers: [unitNum],
               unitIds: [unitId],
               leaseIds: [],
+              propertyIds: new Set([propertyId]),
+              propertyTitles: new Map<string, string>(),
               totalRent: 0,
             };
             byTenant.set(tenantId, agg);
@@ -295,6 +326,8 @@ export async function fetchTenantsForProperties(
             agg.unitNumbers.push(unitNum);
             agg.unitIds.push(unitId);
           }
+        } else if (findAggByUnitId(unitId)) {
+          continue;
         } else {
           const syntheticId = `__unit__${unitId}`;
           if (byTenant.has(syntheticId)) continue;
@@ -310,6 +343,8 @@ export async function fetchTenantsForProperties(
             unitNumbers: [unitNum],
             unitIds: [unitId],
             leaseIds: [],
+            propertyIds: new Set([propertyId]),
+            propertyTitles: new Map<string, string>(),
             totalRent: 0,
           });
         }
@@ -319,8 +354,17 @@ export async function fetchTenantsForProperties(
 
   const tenants: Tenant[] = [...byTenant.values()].map((agg) => {
     const sortedUnits = [...agg.unitNumbers].sort((a, b) => a.localeCompare(b, 'he', { numeric: true }));
+    const property_ids = [...agg.propertyIds];
+    const property_titles = property_ids
+      .map((id) => agg.propertyTitles.get(id))
+      .filter((t): t is string => Boolean(t));
+    const primaryPropertyId = property_ids[0] ?? agg.tenant.property_id;
     return {
       ...agg.tenant,
+      property_id: primaryPropertyId,
+      property_title: property_titles[0] ?? agg.tenant.property_title,
+      property_ids,
+      property_titles,
       unit_numbers: sortedUnits,
       unit_number: sortedUnits.length > 0 ? sortedUnits.join(' · ') : agg.tenant.unit_number,
       unit_id: agg.unitIds[0] ?? agg.tenant.unit_id,

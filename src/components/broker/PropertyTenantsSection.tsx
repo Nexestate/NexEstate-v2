@@ -13,6 +13,12 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
+import {
+  countTenantsForProperty,
+  formatTenantPropertyLabel,
+  tenantMatchesProperty,
+} from '../../lib/tenantListAggregation';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Tenant } from '../../types/domain';
 import { TENANT_STATUS_LABELS } from '../../types/domain';
@@ -36,6 +42,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
+  const { formatLeaseRent, modeLabel } = useRentDisplay();
   const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('open');
   const attentionFilter = searchParams.get('attention');
@@ -95,9 +102,10 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
         t.full_name.includes(search) ||
         (t.company_name?.includes(search) ?? false) ||
         (t.property_title?.includes(search) ?? false) ||
+        (t.property_titles?.some((p) => p.includes(search)) ?? false) ||
         (t.unit_number?.includes(search) ?? false) ||
         (t.unit_numbers?.some((u) => u.includes(search)) ?? false);
-      const matchesProperty = !propertyId || t.property_id === propertyId;
+      const matchesProperty = tenantMatchesProperty(t, propertyId);
       return matchesSearch && matchesProperty;
     });
     if (docsAttention) {
@@ -129,9 +137,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
     setSearchParams(next, { replace: true });
   };
 
-  const tenantCount = propertyId
-    ? tenants.filter((t) => t.property_id === propertyId).length
-    : tenants.length;
+  const tenantCount = countTenantsForProperty(tenants, propertyId);
   const leaseCount = propertyId
     ? leases.filter((l) => l.property_id === propertyId).length
     : leases.length;
@@ -225,7 +231,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                   <p className="text-sm text-muted-foreground">יחידה {lease.unit_number}</p>
                 )}
                 <p className="mt-1 text-lg font-bold text-primary">
-                  {formatCurrency(lease.monthly_rent)}/חודש
+                  {formatLeaseRent(lease)}/חודש
                 </p>
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Calendar className="h-3 w-3" />
@@ -242,7 +248,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                   <TableHead>שוכר</TableHead>
                   {!propertyId && <TableHead>נכס</TableHead>}
                   <TableHead>יחידה</TableHead>
-                  <TableHead>שכ&quot;ד</TableHead>
+                  <TableHead>שכ&quot;ד ({modeLabel})</TableHead>
                   <TableHead>פיקדון</TableHead>
                   <TableHead>תקופה</TableHead>
                   <TableHead>סטטוס</TableHead>
@@ -280,7 +286,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                       )}
                     </TableCell>
                     <TableCell className="font-medium text-primary">
-                      {formatCurrency(lease.monthly_rent)}
+                      {formatLeaseRent(lease)}
                     </TableCell>
                     <TableCell>{lease.deposit ? formatCurrency(lease.deposit) : '—'}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
@@ -343,10 +349,10 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                         to={`/broker/properties/${tenant.property_id}?tab=tenants`}
                         className="text-primary hover:underline"
                       >
-                        {tenant.property_title ?? '—'}
+                        {formatTenantPropertyLabel(tenant) ?? '—'}
                       </Link>
                     ) : (
-                      tenant.property_title ?? '—'
+                      formatTenantPropertyLabel(tenant) ?? '—'
                     )}
                   </TableCell>
                 )}

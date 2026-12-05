@@ -17,6 +17,8 @@ import {
   updateUnit,
 } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { unitRentTerms } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, PaymentMethod, Tenant } from '../../types/domain';
 import {
@@ -64,6 +66,7 @@ export function EntityDetailModal() {
     openPayment,
   } = useEntityDetail();
   const { user } = useAuth();
+  const { formatLeaseRent, formatRent, modeLabel } = useRentDisplay();
   const [tenantLeases, setTenantLeases] = useState<Lease[]>([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [propertyAddress, setPropertyAddress] = useState<string | undefined>();
@@ -213,10 +216,12 @@ export function EntityDetailModal() {
             <DetailRow label="נכס" value={propertyLink(view.data.property_id, view.data.propertyTitle)} />
             <DetailRow label="שטח" value={view.data.area_sqm ? `${view.data.area_sqm} מ"ר` : '—'} />
             <DetailRow
-              label="שכ&quot;ד חודשי"
+              label={`שכ&quot;ד חודשי (${modeLabel})`}
               value={
                 view.data.monthly_rent ? (
-                  <span className="text-primary">{formatCurrency(view.data.monthly_rent)}</span>
+                  <span className="text-primary">
+                    {formatRent(view.data.monthly_rent, unitRentTerms(view.data))}
+                  </span>
                 ) : (
                   '—'
                 )
@@ -344,8 +349,8 @@ export function EntityDetailModal() {
                       value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
                     />
                     <DetailRow
-                      label="שכ&quot;ד"
-                      value={<span className="text-primary">{formatCurrency(lease.monthly_rent)}</span>}
+                      label={`שכ&quot;ד (${modeLabel})`}
+                      value={<span className="text-primary">{formatLeaseRent(lease)}</span>}
                     />
                   </div>
                 ))}

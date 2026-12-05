@@ -19,7 +19,16 @@ import { PageSection } from '../../components/ui/PageSection';
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
-import { fetchBrokerDashboardStats, fetchManagedPropertySidebar, fetchProperty, fetchSigningLinks, fetchTasks } from '../../lib/services';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { leaseRentTerms, sumDisplayRent } from '../../lib/rentVat';
+import {
+  fetchBrokerDashboardStats,
+  fetchLeases,
+  fetchManagedPropertySidebar,
+  fetchProperty,
+  fetchSigningLinks,
+  fetchTasks,
+} from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import type { PropertyWithUnits } from '../../types/domain';
@@ -36,6 +45,7 @@ type AttentionItem = {
 export function BrokerHome() {
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
+  const { showIncludingVat, modeLabel } = useRentDisplay();
   const [stats, setStats] = useState({
     properties: 0,
     units: 0,
@@ -50,6 +60,7 @@ export function BrokerHome() {
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [links, setLinks] = useState<SigningLink[]>([]);
+  const [leases, setLeases] = useState<import('../../types/domain').Lease[]>([]);
   const [loading, setLoading] = useState(true);
 
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
@@ -76,14 +87,24 @@ export function BrokerHome() {
       fetchManagedPropertySidebar(user.id),
       fetchTasks(user.id),
       fetchSigningLinks(user.id),
-    ]).then(([s, { properties: props }, t, l]) => {
+      fetchLeases(user.id),
+    ]).then(([s, { properties: props }, t, l, leaseRows]) => {
       setStats(s);
       setProperties(props);
       setTasks(t);
       setLinks(l);
+      setLeases(leaseRows);
       setLoading(false);
     });
   }, [isSharedOnlyRole, user?.id]);
+
+  const displayedMonthlyIncome = useMemo(() => {
+    const active = leases.filter((l) => l.is_active);
+    return sumDisplayRent(
+      active.map((l) => ({ amount: l.monthly_rent, terms: leaseRentTerms(l) })),
+      showIncludingVat,
+    );
+  }, [leases, showIncludingVat]);
 
   const upcomingTasks = tasks.filter((t) => t.status !== 'done').slice(0, 3);
   const pendingAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
@@ -207,8 +228,8 @@ export function BrokerHome() {
               <Banknote className="h-6 w-6" />
             </span>
             <div>
-              <p className="text-meta">הכנסות חודשיות</p>
-              <p className="text-value">{formatCurrency(stats.monthlyIncome)}</p>
+              <p className="text-meta">הכנסות חודשיות ({modeLabel})</p>
+              <p className="text-value">{formatCurrency(displayedMonthlyIncome)}</p>
             </div>
           </div>
           <div className="text-start sm:text-end">
