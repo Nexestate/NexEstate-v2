@@ -9,7 +9,7 @@ import {
 } from 'react';
 import {
   displayRentAmount,
-  leaseRentTerms,
+  leaseDisplayTerms,
   persistRentIncludesVatPreference,
   readRentIncludesVatPreference,
   rentDisplayModeLabel,
@@ -31,10 +31,20 @@ type RentDisplayContextValue = {
   modeLabel: string;
   formatRent: (storedAmount: number, terms?: RentVatTerms | RentVatSource | null) => string;
   formatLeaseRent: (lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'>) => string;
-  formatPropertyIncome: (leases: Lease[], propertyId: string, unitRentFallback?: number) => string;
+  formatPropertyIncome: (
+    leases: Lease[],
+    propertyId: string,
+    unitRentFallback?: number,
+    propertyUnits?: Array<Pick<PropertyUnit, 'id' | 'monthly_rent'>>,
+  ) => string;
   formatPortfolioIncome: (leases: Lease[]) => string;
   formatUnitRent: (unit: Pick<PropertyUnit, 'id' | 'monthly_rent'>, leases: Lease[]) => string;
-  propertyIncomeAmount: (leases: Lease[], propertyId: string, unitRentFallback?: number) => number;
+  propertyIncomeAmount: (
+    leases: Lease[],
+    propertyId: string,
+    unitRentFallback?: number,
+    propertyUnits?: Array<Pick<PropertyUnit, 'id' | 'monthly_rent'>>,
+  ) => number;
   displayAmount: (storedAmount: number, terms?: RentVatTerms | RentVatSource | null) => number;
 };
 
@@ -80,19 +90,28 @@ export function RentDisplayProvider({
 
   const formatLeaseRent = useCallback(
     (lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'>) =>
-      formatRent(lease.monthly_rent, leaseRentTerms(lease)),
+      formatRent(lease.monthly_rent, leaseDisplayTerms(lease)),
     [formatRent],
   );
 
   const propertyIncomeAmount = useCallback(
-    (leases: Lease[], propertyId: string, unitRentFallback?: number) =>
-      propertyIncomeDisplay(leases, propertyId, showIncludingVat, unitRentFallback),
+    (
+      leases: Lease[],
+      propertyId: string,
+      unitRentFallback?: number,
+      propertyUnits?: Array<Pick<PropertyUnit, 'id' | 'monthly_rent'>>,
+    ) =>
+      propertyIncomeDisplay(leases, propertyId, showIncludingVat, unitRentFallback, propertyUnits),
     [showIncludingVat],
   );
 
   const formatPropertyIncome = useCallback(
-    (leases: Lease[], propertyId: string, unitRentFallback?: number) =>
-      formatCurrency(propertyIncomeAmount(leases, propertyId, unitRentFallback)),
+    (
+      leases: Lease[],
+      propertyId: string,
+      unitRentFallback?: number,
+      propertyUnits?: Array<Pick<PropertyUnit, 'id' | 'monthly_rent'>>,
+    ) => formatCurrency(propertyIncomeAmount(leases, propertyId, unitRentFallback, propertyUnits)),
     [propertyIncomeAmount],
   );
 

@@ -315,7 +315,13 @@ export function BrokerHome() {
                         <p className="font-medium">{property.title}</p>
                         <p className="text-meta">
                           {property.occupiedUnits}/{property.totalUnits} מושכרות •{' '}
-                          {formatPropertyIncome(leases, property.id, property.monthlyIncome)}/חודש
+                          {formatPropertyIncome(
+                            leases,
+                            property.id,
+                            property.monthlyIncome,
+                            property.units,
+                          )}
+                          /חודש
                         </p>
                       </div>
                       <Badge variant="success">{occupancy}%</Badge>

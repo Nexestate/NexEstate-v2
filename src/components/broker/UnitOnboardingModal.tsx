@@ -22,7 +22,7 @@ import {
   validatePositiveNumber,
   validateRequired,
 } from '../../lib/validation';
-import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
 import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -70,6 +70,7 @@ export function UnitOnboardingModal({
   const [deposit, setDeposit] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
   const [includeVat, setIncludeVat] = useState(false);
+  const [amountIncludesVat, setAmountIncludesVat] = useState(defaultAmountIncludesVat);
   const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
 
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
@@ -108,6 +109,7 @@ export function UnitOnboardingModal({
     setDeposit('');
     setPaymentMethod('transfer');
     setIncludeVat(false);
+    setAmountIncludesVat(defaultAmountIncludesVat());
     setVatRate(defaultNewLeaseVatRateString());
     setFullName('');
     setIdNumber('');
@@ -483,8 +485,11 @@ export function UnitOnboardingModal({
                 onPaymentMethod={setPaymentMethod}
               />
               <LeaseVatFields
+                monthlyRent={monthlyRent}
                 includeVat={includeVat}
                 onIncludeVatChange={setIncludeVat}
+                amountIncludesVat={amountIncludesVat}
+                onAmountIncludesVatChange={setAmountIncludesVat}
                 vatRate={vatRate}
                 onVatRateChange={setVatRate}
                 vatRateError={errors.vat_rate}
@@ -562,8 +567,11 @@ export function UnitOnboardingModal({
                 onPaymentMethod={setPaymentMethod}
               />
               <LeaseVatFields
+                monthlyRent={monthlyRent}
                 includeVat={includeVat}
                 onIncludeVatChange={setIncludeVat}
+                amountIncludesVat={amountIncludesVat}
+                onAmountIncludesVatChange={setAmountIncludesVat}
                 vatRate={vatRate}
                 onVatRateChange={setVatRate}
                 vatRateError={errors.vat_rate}

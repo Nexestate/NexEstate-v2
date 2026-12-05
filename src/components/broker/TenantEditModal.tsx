@@ -26,8 +26,8 @@ import {
   validatePhone,
   validatePositiveNumber,
 } from '../../lib/validation';
-import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
-import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { inferRentAmountBasis, STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { SlidePanel } from '../ui/SlidePanel';
@@ -44,6 +44,7 @@ export type LeaseEditRow = {
   deposit: string;
   paymentMethod: PaymentMethod;
   includeVat: boolean;
+  amountIncludesVat: boolean;
   vatRate: string;
 };
 
@@ -121,20 +122,25 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
     setNewLeaseRows([]);
     const active = leaseSource.filter((l) => l.is_active && l.tenant_id === t.id);
     setLeaseRows(
-      active.map((l) => ({
-        leaseId: l.id,
-        unitId: l.unit_id ?? '',
-        startDate: l.start_date.slice(0, 10),
-        endDate: l.end_date.slice(0, 10),
-        monthlyRent: String(l.monthly_rent),
-        deposit: l.deposit != null ? String(l.deposit) : '',
-        paymentMethod: (l.payment_method as PaymentMethod) ?? 'transfer',
-        includeVat: l.include_vat === true,
-        vatRate:
-          l.include_vat === true && l.vat_rate != null ?
-            String(l.vat_rate)
-          : defaultNewLeaseVatRateString(),
-      })),
+      active.map((l) => {
+        const unitRent = units.find((u) => u.id === l.unit_id)?.monthly_rent;
+        const basis = inferRentAmountBasis(l.monthly_rent, l, unitRent);
+        return {
+          leaseId: l.id,
+          unitId: l.unit_id ?? '',
+          startDate: l.start_date.slice(0, 10),
+          endDate: l.end_date.slice(0, 10),
+          monthlyRent: String(l.monthly_rent),
+          deposit: l.deposit != null ? String(l.deposit) : '',
+          paymentMethod: (l.payment_method as PaymentMethod) ?? 'transfer',
+          includeVat: l.include_vat === true,
+          amountIncludesVat: l.include_vat === true ? basis === 'gross' : defaultAmountIncludesVat(),
+          vatRate:
+            l.include_vat === true && l.vat_rate != null ?
+              String(l.vat_rate)
+            : defaultNewLeaseVatRateString(),
+        };
+      }),
     );
   };
 
@@ -182,6 +188,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
         deposit: '',
         paymentMethod: 'transfer',
         includeVat: false,
+        amountIncludesVat: defaultAmountIncludesVat(),
         vatRate: defaultNewLeaseVatRateString(),
       },
     ]);
@@ -488,8 +495,13 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   <Input label="פיקדון" value={row.deposit} onChange={(e) => updateLeaseRow(row.leaseId, { deposit: e.target.value })} />
                 </div>
                 <LeaseVatFields
+                  monthlyRent={row.monthlyRent}
                   includeVat={row.includeVat}
                   onIncludeVatChange={(value) => updateLeaseRow(row.leaseId, { includeVat: value })}
+                  amountIncludesVat={row.amountIncludesVat}
+                  onAmountIncludesVatChange={(value) =>
+                    updateLeaseRow(row.leaseId, { amountIncludesVat: value })
+                  }
                   vatRate={row.vatRate}
                   onVatRateChange={(value) => updateLeaseRow(row.leaseId, { vatRate: value })}
                   vatRateError={errors[`vat_${row.leaseId}`]}
@@ -568,8 +580,13 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                 error={errors[`rent_${row.leaseId}`]}
               />
               <LeaseVatFields
+                monthlyRent={row.monthlyRent}
                 includeVat={row.includeVat}
                 onIncludeVatChange={(value) => updateNewLeaseRow(row.leaseId, { includeVat: value })}
+                amountIncludesVat={row.amountIncludesVat}
+                onAmountIncludesVatChange={(value) =>
+                  updateNewLeaseRow(row.leaseId, { amountIncludesVat: value })
+                }
                 vatRate={row.vatRate}
                 onVatRateChange={(value) => updateNewLeaseRow(row.leaseId, { vatRate: value })}
                 vatRateError={errors[`vat_${row.leaseId}`]}

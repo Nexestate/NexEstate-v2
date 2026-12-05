@@ -2,9 +2,11 @@
 
 ## אחסון ב-DB
 
-- `leases.monthly_rent` — סכום חוזה כפי שהוזן.
-- לפי נתוני ייבוא (`data/import`): כאשר `include_vat = true`, הסכום נשמר **נטו** (ללא מע״מ); `vat_rate` לכל חוזה (למשל 18).
-- כאשר `include_vat` שונה מ-`true` — אין המרת מע״מ בתצוגה.
+- `leases.monthly_rent` — סכום חוזה כפי שהוזן (ללא המרה אוטומטית בשמירה).
+- `property_units.monthly_rent` — לרוב סכום תצוגה/שיווקי; עלול להיות **ברוטו** גם כשבחוזה נשמר **נטו** (ייבוא).
+- ייבוא (`data/import/leases.csv`): נטו + `include_vat=true` (למשל 1355.93 ↔ 1600 ברוטו).
+- UI ישן / עריכת יחידה: לעיתים חוזה ויחידה שניהם ברוטו (1600, 1110).
+- תצוגה: `inferRentAmountBasis` + `leaseDisplayTerms` (ראו `docs/VAT_RENT_AMOUNT_BASIS.md`).
 
 ## מנגנון UI
 

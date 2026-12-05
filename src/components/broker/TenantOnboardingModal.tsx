@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
 import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
 import { fetchProperty, fetchTenants } from '../../lib/services';
@@ -50,6 +50,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [endDate, setEndDate] = useState('');
   const [monthlyRent, setMonthlyRent] = useState('');
   const [includeVat, setIncludeVat] = useState(false);
+  const [amountIncludesVat, setAmountIncludesVat] = useState(defaultAmountIncludesVat);
   const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
   const [deposit, setDeposit] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
@@ -138,6 +139,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     setEndDate('');
     setMonthlyRent('');
     setIncludeVat(false);
+    setAmountIncludesVat(defaultAmountIncludesVat());
     setVatRate(defaultNewLeaseVatRateString());
     setDeposit('');
     setPaymentMethod('transfer');
@@ -400,8 +402,11 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
           </div>
 
           <LeaseVatFields
+            monthlyRent={monthlyRent}
             includeVat={includeVat}
             onIncludeVatChange={setIncludeVat}
+            amountIncludesVat={amountIncludesVat}
+            onAmountIncludesVatChange={setAmountIncludesVat}
             vatRate={vatRate}
             onVatRateChange={setVatRate}
             vatRateError={errors.vat_rate}

@@ -151,7 +151,12 @@ export function PropertiesPage() {
                         )
                       </p>
                       <p className="font-bold">
-                        {formatPropertyIncome(leases, property.id, property.monthlyIncome)}
+                        {formatPropertyIncome(
+                          leases,
+                          property.id,
+                          property.monthlyIncome,
+                          property.units,
+                        )}
                       </p>
                       {(() => {
                         const subtitle = propertyIncomeSubtitle(
