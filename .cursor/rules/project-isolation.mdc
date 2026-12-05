@@ -1,0 +1,39 @@
+---
+description: NexEstate-only work — no cross-project access, secrets, or infrastructure bleed.
+alwaysApply: true
+---
+
+# NexEstate — Project Isolation (Always Apply)
+
+NexEstate is a **standalone product**. It has **no** business, infrastructure, or runtime coupling to Insytix or any other project. Design inspiration from other systems does **not** permit accessing or changing those projects.
+
+## Approved targets (verify before every infra action)
+
+| Item | Value |
+|------|--------|
+| Repository | `Nexestate/NexEstate-v2` |
+| Supabase project ref | `ynpdtbgmbunntckqmcaf` |
+| Supabase organization | `vibfmfmvkhypcwxfxulx` |
+| Production URL | `https://nexestate.co` |
+| Vercel project | `nexestate_v2` |
+| MCP (this repo) | `supabase-nexestate` → `project-0-NexEstate-v2-supabase-nexestate` |
+
+## Mandatory rules
+
+1. Work **only** inside this repository and NexEstate infrastructure.
+2. **Do not** access, deploy, migrate, or modify other Supabase/Vercel/Git projects.
+3. **Do not** use API keys, secrets, webhooks, or databases from other products.
+4. **Do not** change global CLI defaults or global MCP config for other projects.
+5. Before **every** migration, deploy, Edge deploy, or merge: **state the target** (ref, project name, URL) and **stop** if it does not match the table above.
+6. **Do not** rely on a default linked CLI project; confirm `ynpdtbgmbunntckqmcaf` explicitly.
+7. **No iCount** (or other Insytix billing) integration in NexEstate unless explicitly approved in a later phase.
+
+## On mismatch
+
+Stop immediately. Report the mismatch. Do not proceed with the operation.
+
+## Application code
+
+- All app code lives under `src/`.
+- No sync/bundle scripts that copy from other repos.
+- Edge Functions in `supabase/functions/` must be NexEstate-owned; foreign deployed functions are removal candidates, not templates to extend.
