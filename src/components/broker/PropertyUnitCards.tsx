@@ -1,6 +1,9 @@
 import { Badge } from '../ui/Badge';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
-import { formatCurrency } from '../../lib/utils';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
+import { unitRentCaption, unitRentModeLabel } from '../../lib/rentDisplayAggregates';
+import { useAuth } from '../../contexts/AuthContext';
 import type { PropertyUnit } from '../../types/domain';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
 
@@ -20,6 +23,9 @@ interface PropertyUnitCardsProps {
 }
 
 export function PropertyUnitCards({ units, propertyId, propertyTitle }: PropertyUnitCardsProps) {
+  const { user } = useAuth();
+  const { leases } = useBrokerActiveLeases(user?.id);
+  const { formatUnitRent, modeLabel, showIncludingVat } = useRentDisplay();
   const { openUnit } = useEntityDetail();
 
   if (units.length === 0) {
@@ -60,7 +66,17 @@ export function PropertyUnitCards({ units, propertyId, propertyTitle }: Property
             {unit.area_sqm != null && <span>{unit.area_sqm} מ&quot;ר</span>}
           </div>
           {unit.monthly_rent != null && (
-            <p className="mt-3 text-lg font-bold text-primary">{formatCurrency(unit.monthly_rent)}</p>
+            <div className="mt-3">
+              <p className="text-lg font-bold text-primary">
+                {formatUnitRent(unit, leases)}
+                <span className="ms-1 text-[10px] font-normal text-muted-foreground">
+                  ({unitRentModeLabel(unit.id, leases, showIncludingVat, modeLabel)})
+                </span>
+              </p>
+              {unitRentCaption(unit.id, leases, showIncludingVat) && (
+                <p className="text-[10px] text-warning">{unitRentCaption(unit.id, leases, showIncludingVat)}</p>
+              )}
+            </div>
           )}
         </button>
       ))}

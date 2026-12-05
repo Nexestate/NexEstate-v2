@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "supabase-nexestate": {
+      "url": "https://mcp.supabase.com/mcp?project_ref=ynpdtbgmbunntckqmcaf&read_only=true"
+    }
+  }
+}

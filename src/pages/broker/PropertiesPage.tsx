@@ -7,10 +7,16 @@ import { Card, CardContent } from '../../components/ui/Card';
 import { FilterBar } from '../../components/ui/FilterBar';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchProperties, fetchProperty } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
-import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
+import {
+  propertyIncomeModeLabel,
+  propertyIncomeSubtitle,
+} from '../../lib/rentDisplayAggregates';
+import { getOccupancyPercent } from '../../lib/utils';
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
@@ -20,6 +26,8 @@ export function PropertiesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
+  const { leases } = useBrokerActiveLeases(isSharedOnlyRole ? undefined : user?.id);
+  const { formatPropertyIncome, modeLabel, showIncludingVat } = useRentDisplay();
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -131,8 +139,31 @@ export function PropertiesPage() {
                       <p className="font-bold text-success">{occupancy}%</p>
                     </div>
                     <div className="rounded-lg bg-muted/50 px-2 py-2">
-                      <p className="text-xs text-muted-foreground">הכנסה</p>
-                      <p className="font-bold">{formatCurrency(property.monthlyIncome)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        הכנסה (
+                        {propertyIncomeModeLabel(
+                          showIncludingVat,
+                          modeLabel,
+                          leases,
+                          property.id,
+                          property.monthlyIncome,
+                        )}
+                        )
+                      </p>
+                      <p className="font-bold">
+                        {formatPropertyIncome(leases, property.id, property.monthlyIncome)}
+                      </p>
+                      {(() => {
+                        const subtitle = propertyIncomeSubtitle(
+                          showIncludingVat,
+                          leases,
+                          property.id,
+                          property.monthlyIncome,
+                        );
+                        return subtitle ?
+                            <p className="mt-0.5 text-[10px] leading-tight text-warning">{subtitle}</p>
+                          : null;
+                      })()}
                     </div>
                     <div className="rounded-lg bg-muted/50 px-2 py-2">
                       <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">

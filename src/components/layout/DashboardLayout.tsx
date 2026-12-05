@@ -5,6 +5,7 @@ import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import type { NavSection, PermissionLevel } from '../../types';
+import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 import { EntityDetailModal } from '../broker/EntityDetailModal';
 import { QuickAddModals } from '../broker/QuickAddModals';
 import { Header } from './Header';
@@ -19,6 +20,8 @@ interface DashboardLayoutProps {
   mobileNav?: 'broker' | 'buyer' | 'admin' | 'partner';
   headerSubtitle?: string;
   notificationsPath?: string;
+  /** Show global «כולל מע״מ» toggle (broker managed rent). */
+  showRentVatToggle?: boolean;
 }
 
 export function DashboardLayout({
@@ -28,6 +31,7 @@ export function DashboardLayout({
   mobileNav = 'broker',
   headerSubtitle,
   notificationsPath,
+  showRentVatToggle = false,
 }: DashboardLayoutProps) {
   const bottomNav = mobileNav === 'partner' ? 'broker' : mobileNav;
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,11 +54,12 @@ export function DashboardLayout({
       subtitle={headerSubtitle}
       onMenuClick={() => setSidebarOpen(true)}
       notificationsPath={notificationsPath}
+      showRentVatToggle={showRentVatToggle}
       className="pb-0"
     />
   );
 
-  return (
+  const shell = (
     <QuickAddProvider>
       <EntityDetailProvider userId={user?.id}>
         <div className="flex h-[100dvh] min-h-0 min-w-0 overflow-hidden bg-shell">
@@ -100,4 +105,9 @@ export function DashboardLayout({
       </EntityDetailProvider>
     </QuickAddProvider>
   );
+
+  if (showRentVatToggle) {
+    return <RentDisplayProvider userId={user?.id}>{shell}</RentDisplayProvider>;
+  }
+  return shell;
 }

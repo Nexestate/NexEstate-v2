@@ -20,6 +20,8 @@ import {
 } from '../../lib/services';
 import { CLIENT_TYPE_LABELS, LEAD_STATUS_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../types/domain';
 import type { ClientType, LeadStatus, TaskPriority, TaskStatus } from '../../types/domain';
+import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import {
   validateEmail,
   validateName,
@@ -592,6 +594,8 @@ interface LeaseFormModalProps {
     monthly_rent: number;
     start_date: string;
     end_date: string;
+    include_vat?: boolean;
+    vat_rate?: number;
   }) => Promise<void>;
   title?: string;
 }
@@ -601,6 +605,8 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
   const [monthlyRent, setMonthlyRent] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [includeVat, setIncludeVat] = useState(false);
+  const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -610,6 +616,8 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
       setMonthlyRent(initial?.monthly_rent ?? '');
       setStartDate(initial?.start_date ?? '');
       setEndDate(initial?.end_date ?? '');
+      setIncludeVat(false);
+      setVatRate(defaultNewLeaseVatRateString());
       setErrors({});
     }
   }, [open, initial]);
@@ -625,6 +633,10 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
     if (!start.isValid) next.start_date = start.error!;
     const end = validateRequired(endDate, 'תאריך סיום');
     if (!end.isValid) next.end_date = end.error!;
+    if (includeVat) {
+      const rate = validatePositiveNumber(vatRate, true);
+      if (!rate.isValid) next.vat_rate = rate.error!;
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -635,6 +647,8 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
         monthly_rent: Number(monthlyRent),
         start_date: startDate,
         end_date: endDate,
+        include_vat: includeVat,
+        vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
       });
       setTenantName('');
       setMonthlyRent('');
@@ -650,6 +664,13 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="שם שוכר" value={tenantName} onChange={(e) => setTenantName(e.target.value)} error={errors.tenant_name} required />
         <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} error={errors.monthly_rent} required />
+        <LeaseVatFields
+          includeVat={includeVat}
+          onIncludeVatChange={setIncludeVat}
+          vatRate={vatRate}
+          onVatRateChange={setVatRate}
+          vatRateError={errors.vat_rate}
+        />
         <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} error={errors.start_date} required />
         <Input label="תאריך סיום" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} error={errors.end_date} required />
         <div className="flex justify-end gap-2">

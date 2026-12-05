@@ -26,6 +26,8 @@ import {
   validatePhone,
   validatePositiveNumber,
 } from '../../lib/validation';
+import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { SlidePanel } from '../ui/SlidePanel';
@@ -41,6 +43,8 @@ export type LeaseEditRow = {
   monthlyRent: string;
   deposit: string;
   paymentMethod: PaymentMethod;
+  includeVat: boolean;
+  vatRate: string;
 };
 
 export type TenantEditValues = {
@@ -125,6 +129,11 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
         monthlyRent: String(l.monthly_rent),
         deposit: l.deposit != null ? String(l.deposit) : '',
         paymentMethod: (l.payment_method as PaymentMethod) ?? 'transfer',
+        includeVat: l.include_vat === true,
+        vatRate:
+          l.include_vat === true && l.vat_rate != null ?
+            String(l.vat_rate)
+          : defaultNewLeaseVatRateString(),
       })),
     );
   };
@@ -172,6 +181,8 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
         monthlyRent: '',
         deposit: '',
         paymentMethod: 'transfer',
+        includeVat: false,
+        vatRate: defaultNewLeaseVatRateString(),
       },
     ]);
   };
@@ -193,12 +204,20 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
       if (leasesMarkedEnd.has(row.leaseId)) continue;
       const rent = validatePositiveNumber(row.monthlyRent, true);
       if (!rent.isValid) next[`rent_${row.leaseId}`] = rent.error!;
+      if (row.includeVat) {
+        const rate = validatePositiveNumber(row.vatRate, true);
+        if (!rate.isValid) next[`vat_${row.leaseId}`] = rate.error!;
+      }
       if (!row.unitId) next[`unit_${row.leaseId}`] = 'יש לבחור יחידה';
     }
     for (const row of newLeaseRows) {
       if (!row.unitId) next[`unit_${row.leaseId}`] = 'יש לבחור יחידה';
       const rent = validatePositiveNumber(row.monthlyRent, true);
       if (!rent.isValid) next[`rent_${row.leaseId}`] = rent.error!;
+      if (row.includeVat) {
+        const rate = validatePositiveNumber(row.vatRate, true);
+        if (!rate.isValid) next[`vat_${row.leaseId}`] = rate.error!;
+      }
       if (!row.startDate) next[`start_${row.leaseId}`] = 'תאריך התחלה חובה';
       if (!row.endDate) next[`end_${row.leaseId}`] = 'תאריך סיום חובה';
     }
@@ -257,6 +276,8 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
           start_date: row.startDate,
           end_date: row.endDate,
           monthly_rent: Number(row.monthlyRent),
+          include_vat: row.includeVat,
+          vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : null,
           deposit: row.deposit ? Number(row.deposit) : undefined,
           payment_method: row.paymentMethod,
         });
@@ -272,6 +293,8 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             start_date: row.startDate,
             end_date: row.endDate,
             monthly_rent: Number(row.monthlyRent),
+            include_vat: row.includeVat,
+            vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : undefined,
             deposit: row.deposit ? Number(row.deposit) : undefined,
             payment_method: row.paymentMethod,
           });
@@ -464,6 +487,13 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   />
                   <Input label="פיקדון" value={row.deposit} onChange={(e) => updateLeaseRow(row.leaseId, { deposit: e.target.value })} />
                 </div>
+                <LeaseVatFields
+                  includeVat={row.includeVat}
+                  onIncludeVatChange={(value) => updateLeaseRow(row.leaseId, { includeVat: value })}
+                  vatRate={row.vatRate}
+                  onVatRateChange={(value) => updateLeaseRow(row.leaseId, { vatRate: value })}
+                  vatRateError={errors[`vat_${row.leaseId}`]}
+                />
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">אמצעי תשלום</label>
                   <select
@@ -536,6 +566,13 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                 value={row.monthlyRent}
                 onChange={(e) => updateNewLeaseRow(row.leaseId, { monthlyRent: e.target.value })}
                 error={errors[`rent_${row.leaseId}`]}
+              />
+              <LeaseVatFields
+                includeVat={row.includeVat}
+                onIncludeVatChange={(value) => updateNewLeaseRow(row.leaseId, { includeVat: value })}
+                vatRate={row.vatRate}
+                onVatRateChange={(value) => updateNewLeaseRow(row.leaseId, { vatRate: value })}
+                vatRateError={errors[`vat_${row.leaseId}`]}
               />
             </div>
           ))}

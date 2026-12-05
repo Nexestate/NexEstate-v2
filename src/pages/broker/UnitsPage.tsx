@@ -13,6 +13,10 @@ import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { attachTenantToUnit, fetchAccessibleProperties, fetchTenants, fetchTenantsForProperties, updateUnit } from '../../lib/services';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { groupOccupiedUnitsByTenant, unitShowsTenant } from '../../lib/unitOccupancy';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
+import { activeLeaseForUnit } from '../../lib/rentDisplayAggregates';
+import { sumDisplayRent, leaseRentTerms, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { PropertyUnit, PropertyWithUnits, Tenant, UnitStatus } from '../../types/domain';
@@ -31,6 +35,8 @@ const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outlin
 
 export function UnitsPage() {
   const { user } = useAuth();
+  const { leases: activeLeases } = useBrokerActiveLeases(user?.id);
+  const { formatUnitRent, showIncludingVat, modeLabel } = useRentDisplay();
   const { openQuickAdd } = useQuickAdd();
   const { openUnit, openUnitById, openTenantById, openLeaseById } = useEntityDetail();
   const [searchParams] = useSearchParams();
@@ -268,7 +274,7 @@ export function UnitsPage() {
                   <TableHead>שוכר</TableHead>
                   <TableHead>יחידות</TableHead>
                   <TableHead>שטח</TableHead>
-                  <TableHead>שכ&quot;ד כולל</TableHead>
+                  <TableHead>שכ&quot;ד כולל ({modeLabel})</TableHead>
                   <TableHead className="w-40" />
                 </TableRow>
               </TableHeader>
@@ -310,7 +316,20 @@ export function UnitsPage() {
                       {group.units.reduce((s, u) => s + (u.area_sqm ?? 0), 0) || '—'}
                       {group.units.some((u) => u.area_sqm) ? ' מ"ר' : ''}
                     </TableCell>
-                    <TableCell className="font-medium text-primary">{formatCurrency(group.totalRent)}</TableCell>
+                    <TableCell className="font-medium text-primary">
+                      {formatCurrency(
+                        sumDisplayRent(
+                          group.units.map((u) => ({
+                            amount: u.monthly_rent ?? 0,
+                            terms: (() => {
+                              const lease = activeLeaseForUnit(activeLeases, u.id);
+                              return lease ? leaseRentTerms(lease) : unitRentTermsWithoutLease();
+                            })(),
+                          })),
+                          showIncludingVat,
+                        ),
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Button
                         type="button"
@@ -397,7 +416,7 @@ export function UnitsPage() {
                     </TableCell>
                     <TableCell>{unit.area_sqm ? `${unit.area_sqm} מ"ר` : '—'}</TableCell>
                     <TableCell className="font-medium text-primary">
-                      {unit.monthly_rent ? formatCurrency(unit.monthly_rent) : '—'}
+                      {unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
                     </TableCell>
                     <TableCell>
                       <Button
@@ -450,7 +469,7 @@ export function UnitsPage() {
               </p>
             )}
             {unit.monthly_rent && (
-              <p className="mt-2 text-lg font-bold text-primary">{formatCurrency(unit.monthly_rent)}</p>
+              <p className="mt-2 text-lg font-bold text-primary">{formatUnitRent(unit, activeLeases)}</p>
             )}
             <Button
               type="button"

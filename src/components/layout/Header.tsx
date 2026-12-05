@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';
 import { cn } from '../../lib/utils';
+import { RentDisplayToggle } from '../ui/RentDisplayToggle';
 import { Button } from '../ui/Button';
 
 interface HeaderProps {
   subtitle?: string;
   onMenuClick?: () => void;
   notificationsPath?: string;
+  showRentVatToggle?: boolean;
   className?: string;
 }
 
@@ -16,6 +18,7 @@ export function Header({
   subtitle = 'מה דורש את תשומת הלב שלך עכשיו',
   onMenuClick,
   notificationsPath = '/broker/notifications',
+  showRentVatToggle = false,
   className,
 }: HeaderProps) {
   const { user } = useAuth();
@@ -35,7 +38,9 @@ export function Header({
           <p className="text-meta mt-1 max-w-xl">{subtitle}</p>
         </div>
       </div>
-      <Link to={notificationsPath} aria-label={unread > 0 ? `${unread} התראות שלא נקראו` : 'התראות'}>
+      <div className="flex shrink-0 items-center gap-2">
+        {showRentVatToggle && <RentDisplayToggle />}
+        <Link to={notificationsPath} aria-label={unread > 0 ? `${unread} התראות שלא נקראו` : 'התראות'}>
         <Button
           variant="outline"
           size="icon"
@@ -49,6 +54,7 @@ export function Header({
           )}
         </Button>
       </Link>
+      </div>
     </header>
   );
 }

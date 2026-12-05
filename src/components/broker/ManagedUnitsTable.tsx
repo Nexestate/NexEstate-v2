@@ -2,7 +2,9 @@ import { Pencil } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
-import { formatCurrency } from '../../lib/utils';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
 import type { PropertyUnit } from '../../types/domain';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
 import { EntityLinkButton } from './EntityLinkButton';
@@ -28,6 +30,9 @@ export function ManagedUnitsTable({
   onEdit,
   highlightUnitId,
 }: ManagedUnitsTableProps) {
+  const { user } = useAuth();
+  const { leases } = useBrokerActiveLeases(user?.id);
+  const { formatUnitRent, modeLabel } = useRentDisplay();
   const { openUnit, openTenantById, openLeaseById } = useEntityDetail();
   return (
     <Table>
@@ -36,7 +41,7 @@ export function ManagedUnitsTable({
           <TableHead>יחידה</TableHead>
           <TableHead>שם</TableHead>
           <TableHead>שטח</TableHead>
-          <TableHead>שכ&quot;ד</TableHead>
+          <TableHead>שכ&quot;ד ({modeLabel})</TableHead>
           <TableHead>סטטוס</TableHead>
           <TableHead>שוכר</TableHead>
           <TableHead>חוזה</TableHead>
@@ -55,7 +60,7 @@ export function ManagedUnitsTable({
             </TableCell>
             <TableCell>{unit.unit_name ?? '—'}</TableCell>
             <TableCell>{unit.area_sqm ? `${unit.area_sqm} מ"ר` : '—'}</TableCell>
-            <TableCell>{unit.monthly_rent ? formatCurrency(unit.monthly_rent) : '—'}</TableCell>
+            <TableCell>{unit.monthly_rent ? formatUnitRent(unit, leases) : '—'}</TableCell>
             <TableCell>
               <Badge variant={STATUS_VARIANT[unit.unit_status] ?? 'outline'}>
                 {UNIT_STATUS_LABELS[unit.unit_status]}
