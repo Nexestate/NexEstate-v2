@@ -1,6 +1,6 @@
 # חקירה היסטורית: `admin-api` ו-`icount-webhook` בפרויקט NexEstate
 
-**סטטוס:** READ-ONLY · **אין מחיקה/שינוי** עד סיום אישור  
+**סטטוס:** חקירה הושלמה · **הסרה בוצעה ידנית** 5.12.2026 (Dashboard NexEstate בלבד)  
 **Project ref:** `ynpdtbgmbunntckqmcaf`
 
 ## סיכום מנהלים
@@ -48,6 +48,13 @@
 - מי ביצע deploy (לוג Dashboard / audit trail Supabase) — לא נשלף בסשן זה.
 - האם iCount חיצוני שולח ל-URL NexEstate — עדיין דורש בדיקה ידנית ב-iCount **מחוץ** ל-NexEstate (לא לשנות שם כלום).
 
-## פעולות — רק אחרי אישור
+## ניקוי — אומת 5.12.2026
 
-ראה `FOREIGN_EDGE_REMOVAL_RUNBOOK.md` (עודכן: ללא שלב ניקוי `ICOUNT_*` secrets).
+| פעולה | מצב |
+|--------|-----|
+| מחיקת `admin-api` | **בוצע** — probe: **404** |
+| מחיקת `icount-webhook` | **בוצע** — probe: **404** |
+| Custom Secrets | **ללא שינוי** (`RESEND_*`, `APP_URL`) |
+| גיבוי מקומי | `.phase0-audit/edge-functions-backup/` (מחוץ ל-Git) |
+
+אימות READ-ONLY: `docs/PHASE_0_5B_4_POST_REMOVAL_VERIFICATION.md`.
