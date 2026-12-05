@@ -3,11 +3,10 @@ import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 import { getShareAccessEmail } from '../_shared/email-templates.ts';
 import { actorCanManageProperty, verifyShareOrInviteExists } from './notifyShareAuthorize.ts';
+import { assertDeliveryAllowed } from './notifyShareDeliveryGuard.ts';
 import {
   buildIdempotencyKey,
   detectImpersonationAttempt,
-  SlidingWindowRateLimiter,
-  TtlIdempotencyCache,
   validateNotifyShareBody,
   type NotifyShareBody,
 } from './notifyShareLogic.ts';
@@ -17,9 +16,6 @@ const PERMISSION_LABELS: Record<string, string> = {
   edit: 'עריכה',
   admin: 'ניהול מלא',
 };
-
-const rateLimiter = new SlidingWindowRateLimiter(30, 60_000);
-const idempotency = new TtlIdempotencyCache(120_000);
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
@@ -49,18 +45,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Forbidden' }, 403);
     }
 
-    const rate = rateLimiter.check(`notify-share:${actorId}`);
-    if (!rate.allowed) {
-      return jsonResponse({ error: 'Too many requests' }, 429, {
-        'Retry-After': String(rate.retryAfterSec),
-      });
-    }
-
-    const idemKey = buildIdempotencyKey(actorId, body);
-    if (!idempotency.register(idemKey)) {
-      return jsonResponse({ success: true, duplicate: true });
-    }
-
     const admin = createAdminClient();
 
     if (!(await actorCanManageProperty(admin, actorId, body.entityId))) {
@@ -71,6 +55,31 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Forbidden' }, 403);
     }
 
+    const recipientEmail = body.recipientEmail.trim().toLowerCase();
+    const idemKey = buildIdempotencyKey(actorId, body);
+
+    let delivery;
+    try {
+      delivery = await assertDeliveryAllowed(admin, {
+        actorId,
+        idempotencyKey: idemKey,
+        recipientEmail,
+        entityId: body.entityId,
+        isInvitation: body.isInvitation,
+      });
+    } catch {
+      return jsonResponse({ error: 'Service unavailable' }, 503);
+    }
+
+    if ('duplicate' in delivery) {
+      return jsonResponse({ success: true, duplicate: true });
+    }
+    if ('rateLimited' in delivery) {
+      return jsonResponse({ error: 'Too many requests' }, 429, {
+        'Retry-After': String(delivery.retryAfterSec),
+      });
+    }
+
     const { data: sharer } = await admin
       .from('profiles')
       .select('full_name, email')
@@ -79,7 +88,6 @@ Deno.serve(async (req: Request) => {
 
     const sharedByName = sharer?.full_name || sharer?.email || 'משתמש NexEstate';
     const base = appBaseUrl();
-    const recipientEmail = body.recipientEmail.trim().toLowerCase();
     const accessLink = body.isInvitation
       ? `${base}/register?email=${encodeURIComponent(recipientEmail)}`
       : `${base}/login`;
