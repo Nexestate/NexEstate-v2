@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   displayRentAmount,
   grossFromNet,
+  rentVatStorageKey,
   resolveRentVatTerms,
   roundMoney,
   sumDisplayRent,
@@ -38,6 +39,13 @@ describe('rentVat', () => {
 
   it('matches import sample net to gross at 18%', () => {
     expect(grossFromNet(889.83, 18)).toBe(1050.0);
+  });
+
+  it('uses distinct storage keys per user id', () => {
+    expect(rentVatStorageKey('user-a')).toContain('user-a');
+    expect(rentVatStorageKey('user-b')).toContain('user-b');
+    expect(rentVatStorageKey('user-a')).not.toBe(rentVatStorageKey('user-b'));
+    expect(rentVatStorageKey(null)).toBe(rentVatStorageKey(undefined));
   });
 
   it('does not mutate stored amount when toggling display', () => {

@@ -535,6 +535,8 @@ export async function createTenantWithLease(
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
+      include_vat: true,
+      vat_rate: 17,
       deposit: input.deposit ?? null,
       payment_method: input.payment_method ?? null,
       is_active: true,

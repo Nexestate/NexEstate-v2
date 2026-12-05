@@ -37,6 +37,12 @@ HAVING count(*) > 1;
 5. סימון רשומה כפולה כ-`merged_into` (אם נוסיף עמודה בעתיד) או ארכוב — **לא** מחיקה עיוורת.
 6. אימות RLS: מנהל רואה רק נכסים שלו.
 
+## בדיקת נתונים אמיתיים — סטטוס
+
+**BLOCKED** — אין גישת READ-ONLY ל-Supabase `ynpdtbgmbunntckqmcaf` (MCP: permission denied).
+
+**להפעלה:** שחזור `.cursor/mcp.json` + Reload Cursor + OAuth; או `scripts/tenant-duplicate-readonly-audit.sql` ב-SQL Editor read-only.
+
 ## מצב פרוד
 
 **לא בוצע** איחוד או מחיקה בפרודקשן.

@@ -74,9 +74,14 @@ export function tenantRentTerms(tenant: Pick<Tenant, 'monthly_rent'> & RentVatSo
   return resolveRentVatTerms(tenant);
 }
 
-export function readRentIncludesVatPreference(): boolean {
+export function rentVatStorageKey(userId?: string | null): string {
+  if (userId) return `${RENT_VAT_STORAGE_KEY}.${userId}`;
+  return RENT_VAT_STORAGE_KEY;
+}
+
+export function readRentIncludesVatPreference(userId?: string | null): boolean {
   try {
-    const raw = localStorage.getItem(RENT_VAT_STORAGE_KEY);
+    const raw = localStorage.getItem(rentVatStorageKey(userId));
     if (raw === 'false') return false;
     if (raw === 'true') return true;
   } catch {
@@ -85,9 +90,9 @@ export function readRentIncludesVatPreference(): boolean {
   return true;
 }
 
-export function persistRentIncludesVatPreference(value: boolean): void {
+export function persistRentIncludesVatPreference(value: boolean, userId?: string | null): void {
   try {
-    localStorage.setItem(RENT_VAT_STORAGE_KEY, value ? 'true' : 'false');
+    localStorage.setItem(rentVatStorageKey(userId), value ? 'true' : 'false');
   } catch {
     /* ignore */
   }

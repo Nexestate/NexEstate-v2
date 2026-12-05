@@ -45,7 +45,7 @@ type AttentionItem = {
 export function BrokerHome() {
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
-  const { showIncludingVat, modeLabel } = useRentDisplay();
+  const { showIncludingVat, modeLabel, formatPropertyIncome } = useRentDisplay();
   const [stats, setStats] = useState({
     properties: 0,
     units: 0,
@@ -314,7 +314,8 @@ export function BrokerHome() {
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{property.title}</p>
                         <p className="text-meta">
-                          {property.occupiedUnits}/{property.totalUnits} מושכרות • {formatCurrency(property.monthlyIncome)}/חודש
+                          {property.occupiedUnits}/{property.totalUnits} מושכרות •{' '}
+                          {formatPropertyIncome(leases, property.id, property.monthlyIncome)}/חודש
                         </p>
                       </div>
                       <Badge variant="success">{occupancy}%</Badge>

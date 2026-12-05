@@ -17,7 +17,7 @@ import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
   const { user } = useAuth();
-  const { showIncludingVat, modeLabel } = useRentDisplay();
+  const { showIncludingVat, modeLabel, propertyIncomeAmount } = useRentDisplay();
   const [stats, setStats] = useState({
     monthlyIncome: 0,
     units: 0,
@@ -128,8 +128,11 @@ export function ReportsPage() {
   }
 
   const monthlyData = properties.length
-    ? properties.map((p) => ({ month: p.title.slice(0, 8), income: p.monthlyIncome }))
-    : [{ month: '—', income: stats.monthlyIncome }];
+    ? properties.map((p) => ({
+        month: p.title.slice(0, 8),
+        income: propertyIncomeAmount(leases, p.id, p.monthlyIncome),
+      }))
+    : [{ month: '—', income: displayedMonthlyIncome }];
   const maxIncome = Math.max(...monthlyData.map((d) => d.income), 1);
 
   return (

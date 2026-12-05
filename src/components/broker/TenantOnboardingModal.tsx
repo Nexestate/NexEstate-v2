@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
-import { fetchProperty } from '../../lib/services';
+import { fetchProperty, fetchTenants } from '../../lib/services';
+import { useAuth } from '../../contexts/AuthContext';
+import {
+  DUPLICATE_REASON_LABELS,
+  findTenantDuplicateCandidates,
+  type TenantDuplicateCandidate,
+} from '../../lib/tenantDuplicateCandidates';
 import type { CreateTenantWithLeaseInput } from '../../lib/services/leasesService';
 import {
   PAYMENT_METHOD_LABELS,
@@ -28,6 +34,7 @@ interface TenantOnboardingModalProps {
 }
 
 export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: TenantOnboardingModalProps) {
+  const { user } = useAuth();
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
   const [fullName, setFullName] = useState('');
   const [idNumber, setIdNumber] = useState('');
@@ -48,6 +55,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [duplicateCandidates, setDuplicateCandidates] = useState<TenantDuplicateCandidate[]>([]);
 
   const requiredDocs = useMemo(() => requirementsForTenantType(tenantType), [tenantType]);
 
@@ -84,6 +92,34 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
       setMonthlyRent(String(selectedUnit.monthly_rent));
     }
   }, [selectedUnit, monthlyRent]);
+
+  useEffect(() => {
+    if (!open || !user?.id) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    const hasSignal =
+      phone.replace(/\D/g, '').length >= 9 ||
+      Boolean(email.trim()) ||
+      Boolean(idNumber.trim()) ||
+      Boolean(companyNumber.trim());
+    if (!hasSignal) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    void fetchTenants(user.id).then((all) => {
+      setDuplicateCandidates(
+        findTenantDuplicateCandidates(all, {
+          phone,
+          email,
+          id_number: idNumber,
+          company_number: companyNumber,
+          unit_id: unitId,
+          property_id: propertyId,
+        }),
+      );
+    });
+  }, [open, user?.id, phone, email, idNumber, companyNumber, unitId, propertyId]);
 
   const resetForm = () => {
     setTenantType('sole_proprietor');
@@ -193,6 +229,23 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
           <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
             הוספת שוכר מלאה זמינה מתוך נכס מנוהל (סרגל צד → שוכרים → +) או מדף שוכרים עם סינון נכס.
           </p>
+        )}
+
+        {duplicateCandidates.length > 0 && (
+          <div className="rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-sm">
+            <p className="font-medium text-warning">נמצאו שוכרים קיימים עם פרטים דומים</p>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
+              {duplicateCandidates.slice(0, 3).map((c) => (
+                <li key={c.tenantId}>
+                  {c.displayHint} — {c.reasons.map((r) => DUPLICATE_REASON_LABELS[r]).join(', ')}
+                  {c.confidence === 'high' ? ' (התאמה גבוהה)' : ''}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs">
+              אם מדובר באותו שוכר, השתמשו ב«שיוך ליחידה» משוכר קיים במקום ליצור רשומה חדשה.
+            </p>
+          </div>
         )}
 
         {propertyId && (

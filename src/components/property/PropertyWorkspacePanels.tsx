@@ -8,6 +8,8 @@ import {
   type WorkspaceAction,
   type WorkspaceSnapshot,
 } from '../../lib/propertyWorkspace';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { sumDisplayRent, leaseRentTerms } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TENANT_STATUS_LABELS } from '../../types/domain';
@@ -80,9 +82,14 @@ export function OverviewFacts({
   leases: Lease[];
   snapshot: WorkspaceSnapshot;
 }) {
+  const { showIncludingVat, modeLabel } = useRentDisplay();
   const { openTenant } = useEntityDetail();
   const navigate = useNavigate();
   const current = tenants.filter((t) => t.status === 'active' || t.status === 'ending');
+  const displayedRent = sumDisplayRent(
+    snapshot.activeLeases.map((l) => ({ amount: l.monthly_rent, terms: leaseRentTerms(l) })),
+    showIncludingVat,
+  );
   const preview = current.slice(0, 6);
 
   return (
@@ -115,8 +122,8 @@ export function OverviewFacts({
               <dd className="text-lg font-semibold">{snapshot.activeLeases.length}</dd>
             </div>
             <div>
-              <dt className="text-meta">שכ&quot;ד חודשי (סה&quot;כ)</dt>
-              <dd className="text-lg font-semibold">{formatCurrency(snapshot.monthlyRent)}</dd>
+              <dt className="text-meta">שכ&quot;ד חודשי ({modeLabel})</dt>
+              <dd className="text-lg font-semibold">{formatCurrency(displayedRent)}</dd>
             </div>
             <div>
               <dt className="text-meta">חוזים לטיפול (90 יום)</dt>

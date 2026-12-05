@@ -107,7 +107,7 @@ export function DashboardLayout({
   );
 
   if (showRentVatToggle) {
-    return <RentDisplayProvider>{shell}</RentDisplayProvider>;
+    return <RentDisplayProvider userId={user?.id}>{shell}</RentDisplayProvider>;
   }
   return shell;
 }
