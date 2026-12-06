@@ -1,8 +1,11 @@
 import type { Lease, PropertyUnit } from '../types/domain';
 import {
+  buildUnitRentByUnitId,
+  leaseRentDisplayRow,
+  leaseRentTermsForDisplay,
+} from './leaseRentDisplay';
+import {
   displayRentAmount,
-  leaseDisplayTerms,
-  leaseRentTerms,
   rentAmountCaption,
   sumDisplayRent,
   unitRentTermsWithoutLease,
@@ -28,7 +31,10 @@ export function propertyIncomeIsUncertain(
 ): boolean {
   const active = activeLeasesForProperty(leases, propertyId);
   if (active.length === 0) return Boolean(unitRentFallback && unitRentFallback > 0);
-  return active.some((l) => Boolean(leaseRentTerms(l).vatRateUndetermined));
+  return active.some((l) => {
+    const terms = leaseRentTermsForDisplay(l);
+    return Boolean(terms.vatRateUndetermined) || terms.rentBasis === 'uncertain';
+  });
 }
 
 export function propertyIncomeDisplay(
@@ -38,13 +44,10 @@ export function propertyIncomeDisplay(
   unitRentFallback?: number,
   propertyUnits?: Array<Pick<PropertyUnit, 'id' | 'monthly_rent'>>,
 ): number {
-  const unitRent = (unitId?: string) =>
-    unitId ? propertyUnits?.find((u) => u.id === unitId)?.monthly_rent : undefined;
-
-  const rows = activeLeasesForProperty(leases, propertyId).map((l) => ({
-    amount: l.monthly_rent,
-    terms: leaseDisplayTerms(l, unitRent(l.unit_id)),
-  }));
+  const unitRentMap = propertyUnits?.length ? buildUnitRentByUnitId(propertyUnits) : undefined;
+  const rows = activeLeasesForProperty(leases, propertyId).map((l) =>
+    leaseRentDisplayRow(l, unitRentMap),
+  );
   if (rows.length > 0) return sumDisplayRent(rows, showIncludingVat);
   if (unitRentFallback && unitRentFallback > 0) {
     return displayRentAmount(unitRentFallback, unitRentTermsWithoutLease(), showIncludingVat);
@@ -59,8 +62,11 @@ export function unitRentDisplayAmount(
 ): number {
   const lease = activeLeaseForUnit(leases, unit.id);
   if (lease) {
-    const terms = leaseDisplayTerms(lease, unit.monthly_rent);
-    return displayRentAmount(lease.monthly_rent, terms, showIncludingVat);
+    return displayRentAmount(
+      lease.monthly_rent,
+      leaseRentTermsForDisplay(lease, unit.monthly_rent),
+      showIncludingVat,
+    );
   }
   const amount = unit.monthly_rent ?? 0;
   if (!amount) return 0;
@@ -75,13 +81,7 @@ export function portfolioIncomeDisplay(
   return sumDisplayRent(
     leases
       .filter((l) => l.is_active)
-      .map((l) => ({
-        amount: l.monthly_rent,
-        terms: leaseDisplayTerms(
-          l,
-          l.unit_id ? unitRentByUnitId?.[l.unit_id] : undefined,
-        ),
-      })),
+      .map((l) => leaseRentDisplayRow(l, unitRentByUnitId)),
     showIncludingVat,
   );
 }
@@ -119,7 +119,7 @@ export function propertyIncomeModeLabel(
 
 export function unitRentTermsForDisplay(unitId: string, leases: Lease[], unitMonthlyRent?: number | null): RentVatTerms {
   const lease = activeLeaseForUnit(leases, unitId);
-  if (lease) return leaseDisplayTerms(lease, unitMonthlyRent);
+  if (lease) return leaseRentTermsForDisplay(lease, unitMonthlyRent);
   return unitRentTermsWithoutLease();
 }
 

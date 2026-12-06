@@ -23,7 +23,13 @@ const lease = (partial: Partial<Lease> & Pick<Lease, 'id' | 'property_id' | 'mon
 describe('rentDisplayAggregates', () => {
   it('sums per-lease VAT for portfolio', () => {
     const leases = [
-      lease({ id: 'l1', property_id: 'p1', monthly_rent: 100 }),
+      lease({
+        id: 'l1',
+        property_id: 'p1',
+        monthly_rent: 100,
+        monthly_rent_includes_vat: false,
+        unit_monthly_rent: 118,
+      }),
       lease({ id: 'l2', property_id: 'p2', monthly_rent: 200, include_vat: false }),
     ];
     expect(portfolioIncomeDisplay(leases, true)).toBe(318);

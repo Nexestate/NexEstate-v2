@@ -52,7 +52,7 @@ export function inferRentAmountBasis(
   const fractional = roundMoney(Math.abs(monthlyRent % 1));
   if (fractional !== 0) return 'net';
 
-  return 'net';
+  return 'uncertain';
 }
 
 export function resolveRentVatTerms(source?: RentVatSource | null): RentVatTerms {

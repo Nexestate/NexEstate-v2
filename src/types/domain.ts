@@ -198,6 +198,8 @@ export interface Lease {
   property_title?: string;
   unit_id?: string;
   unit_number?: string;
+  /** Joined from property_units.monthly_rent for consistent VAT display (not a DB column on leases). */
+  unit_monthly_rent?: number | null;
   tenant_id: string;
   tenant_name: string;
   start_date: string;

@@ -5,7 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { leaseRentTerms, sumDisplayRent } from '../../lib/rentVat';
+import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
+import { sumDisplayRent } from '../../lib/rentVat';
 import { downloadCsv } from '../../lib/csvExport';
 import {
   fetchBrokerDashboardStats,
@@ -36,7 +37,7 @@ export function ReportsPage() {
   const displayedMonthlyIncome = useMemo(() => {
     const active = leases.filter((l) => l.is_active);
     return sumDisplayRent(
-      active.map((l) => ({ amount: l.monthly_rent, terms: leaseRentTerms(l) })),
+      active.map((l) => leaseRentDisplayRow(l)),
       showIncludingVat,
     );
   }, [leases, showIncludingVat]);

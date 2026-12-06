@@ -20,7 +20,8 @@ import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { leaseRentTerms, sumDisplayRent } from '../../lib/rentVat';
+import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
+import { sumDisplayRent } from '../../lib/rentVat';
 import {
   fetchBrokerDashboardStats,
   fetchLeases,
@@ -101,7 +102,7 @@ export function BrokerHome() {
   const displayedMonthlyIncome = useMemo(() => {
     const active = leases.filter((l) => l.is_active);
     return sumDisplayRent(
-      active.map((l) => ({ amount: l.monthly_rent, terms: leaseRentTerms(l) })),
+      active.map((l) => leaseRentDisplayRow(l)),
       showIncludingVat,
     );
   }, [leases, showIncludingVat]);
