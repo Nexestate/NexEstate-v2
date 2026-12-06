@@ -32,6 +32,12 @@ NexEstate is a **standalone product**. It has **no** business, infrastructure, o
 
 Stop immediately. Report the mismatch. Do not proceed with the operation.
 
+## Local workspace safety (mandatory)
+
+- **Never** run `git clean`, `git reset --hard`, or delete `.env.local`, `.cursor/mcp.json`, `.phase0-audit/`, or other local config/backup paths **without explicit user approval**.
+- Prefer `git stash` over destructive cleanup when syncing branches.
+- Before `supabase db reset` or any migration apply: confirm target is **local** (`127.0.0.1` / Docker) — **never** `ynpdtbgmbunntckqmcaf` production unless explicitly authorized.
+
 ## Application code
 
 - All app code lives under `src/`.

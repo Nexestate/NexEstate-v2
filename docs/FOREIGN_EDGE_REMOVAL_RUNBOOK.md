@@ -1,6 +1,6 @@
 # הסרת Edge Functions זרות — NexEstate בלבד
 
-**סטטוס:** מוכן לביצוע · **מחיקה בפועל:** דורשת אישור מפורש אחרי 0.5B.2  
+**סטטוס:** **הושלם** (מחיקה ידנית 5.12.2026) · אימות: `PHASE_0_5B_4_POST_REMOVAL_VERIFICATION.md`  
 **Project ref (חובה לאמת):** `ynpdtbgmbunntckqmcaf`  
 **Production:** https://nexestate.co
 
