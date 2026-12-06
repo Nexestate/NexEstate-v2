@@ -14,10 +14,25 @@ import {
 } from './rentVat';
 
 describe('rentVat', () => {
-  it('treats stored rent as net when include_vat is true (explicit net)', () => {
-    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 100 });
-    expect(displayRentAmount(100, terms, true)).toBe(118);
-    expect(displayRentAmount(100, terms, false)).toBe(100);
+  it('treats stored rent as net when basis is explicit or amount is fractional', () => {
+    const explicit = leaseDisplayTerms({
+      include_vat: true,
+      vat_rate: 18,
+      monthly_rent: 100,
+      monthly_rent_includes_vat: false,
+    });
+    expect(displayRentAmount(100, explicit, true)).toBe(118);
+    expect(displayRentAmount(100, explicit, false)).toBe(100);
+
+    const fractional = leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 100.5 });
+    expect(inferRentAmountBasis(100.5, { include_vat: true, vat_rate: 18 })).toBe('net');
+    expect(displayRentAmount(100.5, fractional, true)).toBe(118.59);
+  });
+
+  it('does not infer net from whole numbers without unit context', () => {
+    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 4590 });
+    expect(terms.rentBasis).toBe('uncertain');
+    expect(displayRentAmount(4590, terms, true)).toBe(4590);
   });
 
   it('treats stored rent as gross when it matches unit marketing rent', () => {
@@ -61,7 +76,12 @@ describe('rentVat', () => {
   });
 
   it('preserves historical 17% rate on existing leases', () => {
-    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 17, monthly_rent: 100 });
+    const terms = leaseDisplayTerms({
+      include_vat: true,
+      vat_rate: 17,
+      monthly_rent: 100,
+      monthly_rent_includes_vat: false,
+    });
     expect(displayRentAmount(100, terms, true)).toBe(117);
   });
 
@@ -86,7 +106,15 @@ describe('rentVat', () => {
   it('sums multiple leases with different vat rates', () => {
     const total = sumDisplayRent(
       [
-        { amount: 100, terms: leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 100 }) },
+        {
+          amount: 100,
+          terms: leaseDisplayTerms({
+            include_vat: true,
+            vat_rate: 18,
+            monthly_rent: 100,
+            monthly_rent_includes_vat: false,
+          }),
+        },
         { amount: 200, terms: resolveRentVatTerms({ include_vat: false }) },
       ],
       true,

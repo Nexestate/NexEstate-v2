@@ -9,7 +9,8 @@ import {
   type WorkspaceSnapshot,
 } from '../../lib/propertyWorkspace';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { sumDisplayRent, leaseRentTerms } from '../../lib/rentVat';
+import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
+import { sumDisplayRent } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TENANT_STATUS_LABELS } from '../../types/domain';
@@ -87,7 +88,7 @@ export function OverviewFacts({
   const navigate = useNavigate();
   const current = tenants.filter((t) => t.status === 'active' || t.status === 'ending');
   const displayedRent = sumDisplayRent(
-    snapshot.activeLeases.map((l) => ({ amount: l.monthly_rent, terms: leaseRentTerms(l) })),
+    snapshot.activeLeases.map((l) => leaseRentDisplayRow(l)),
     showIncludingVat,
   );
   const preview = current.slice(0, 6);

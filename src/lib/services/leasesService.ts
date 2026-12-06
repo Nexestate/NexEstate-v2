@@ -68,7 +68,10 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
     property_id: row.property_id as string,
     property_title: (row.properties as { title?: string } | null)?.title,
     unit_id: (row.unit_id as string | null) ?? undefined,
-    unit_number: (row.property_units as { unit_number?: string } | null)?.unit_number,
+    unit_number: (row.property_units as { unit_number?: string; monthly_rent?: number | null } | null)
+      ?.unit_number,
+    unit_monthly_rent:
+      (row.property_units as { monthly_rent?: number | null } | null)?.monthly_rent ?? undefined,
     tenant_id: row.tenant_id as string,
     tenant_name: (row.tenants as { full_name?: string } | null)?.full_name ?? '',
     start_date: row.start_date as string,
@@ -91,7 +94,7 @@ export async function fetchLeasesForProperties(propertyIds: string[]): Promise<L
   const client = requireSupabase();
   const { data, error } = await client
     .from('leases')
-    .select('*, properties(title), property_units(unit_number), tenants(full_name)')
+    .select('*, properties(title), property_units(unit_number, monthly_rent), tenants(full_name)')
     .in('property_id', propertyIds)
     .neq('is_active', false)
     .order('start_date', { ascending: false });
@@ -134,7 +137,7 @@ export async function fetchTenantsForProperties(
   const { data, error } = await client
     .from('leases')
     .select(
-      'id, property_id, unit_id, tenant_id, is_active, monthly_rent, tenants(*), properties(title), property_units(unit_number)',
+      'id, property_id, unit_id, tenant_id, is_active, monthly_rent, tenants(*), properties(title), property_units(unit_number, monthly_rent)',
     )
     .in('property_id', propertyIds)
     .order('is_active', { ascending: false })
@@ -383,7 +386,7 @@ export async function fetchLeases(managerId?: string): Promise<Lease[]> {
   const client = requireSupabase();
   let query = client
     .from('leases')
-    .select('*, properties(title), property_units(unit_number), tenants(full_name)')
+    .select('*, properties(title), property_units(unit_number, monthly_rent), tenants(full_name)')
     .order('start_date', { ascending: false });
 
   if (managerId) query = query.eq('manager_id', managerId);

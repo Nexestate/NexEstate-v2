@@ -7,11 +7,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { leaseRentDisplayAmount, leaseRentTermsForDisplay } from '../lib/leaseRentDisplay';
 import {
   displayRentAmount,
-  leaseDisplayTerms,
   persistRentIncludesVatPreference,
   readRentIncludesVatPreference,
+  rentAmountCaption,
   rentDisplayModeLabel,
   resolveRentVatTerms,
   type RentVatSource,
@@ -30,7 +31,20 @@ type RentDisplayContextValue = {
   setShowIncludingVat: (value: boolean) => void;
   modeLabel: string;
   formatRent: (storedAmount: number, terms?: RentVatTerms | RentVatSource | null) => string;
-  formatLeaseRent: (lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'>) => string;
+  formatLeaseRent: (
+    lease: Pick<
+      Lease,
+      'monthly_rent' | 'include_vat' | 'vat_rate' | 'unit_id' | 'unit_monthly_rent' | 'monthly_rent_includes_vat'
+    >,
+    unitMonthlyRent?: number | null,
+  ) => string;
+  leaseRentCaption: (
+    lease: Pick<
+      Lease,
+      'monthly_rent' | 'include_vat' | 'vat_rate' | 'unit_id' | 'unit_monthly_rent' | 'monthly_rent_includes_vat'
+    >,
+    unitMonthlyRent?: number | null,
+  ) => string | null;
   formatPropertyIncome: (
     leases: Lease[],
     propertyId: string,
@@ -89,9 +103,35 @@ export function RentDisplayProvider({
   );
 
   const formatLeaseRent = useCallback(
-    (lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'>) =>
-      formatRent(lease.monthly_rent, leaseDisplayTerms(lease)),
-    [formatRent],
+    (
+      lease: Pick<
+        Lease,
+        | 'monthly_rent'
+        | 'include_vat'
+        | 'vat_rate'
+        | 'unit_id'
+        | 'unit_monthly_rent'
+        | 'monthly_rent_includes_vat'
+      >,
+      unitMonthlyRent?: number | null,
+    ) => formatCurrency(leaseRentDisplayAmount(lease, showIncludingVat, unitMonthlyRent)),
+    [showIncludingVat],
+  );
+
+  const leaseRentCaption = useCallback(
+    (
+      lease: Pick<
+        Lease,
+        | 'monthly_rent'
+        | 'include_vat'
+        | 'vat_rate'
+        | 'unit_id'
+        | 'unit_monthly_rent'
+        | 'monthly_rent_includes_vat'
+      >,
+      unitMonthlyRent?: number | null,
+    ) => rentAmountCaption(leaseRentTermsForDisplay(lease, unitMonthlyRent), showIncludingVat),
+    [showIncludingVat],
   );
 
   const propertyIncomeAmount = useCallback(
@@ -133,6 +173,7 @@ export function RentDisplayProvider({
       modeLabel: rentDisplayModeLabel(showIncludingVat),
       formatRent,
       formatLeaseRent,
+      leaseRentCaption,
       formatPropertyIncome,
       formatPortfolioIncome,
       formatUnitRent,
@@ -144,6 +185,7 @@ export function RentDisplayProvider({
       setShowIncludingVat,
       formatRent,
       formatLeaseRent,
+      leaseRentCaption,
       formatPropertyIncome,
       formatPortfolioIncome,
       formatUnitRent,
