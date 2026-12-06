@@ -26,6 +26,45 @@ function mapSigningRow(row: Record<string, unknown>): SigningLink {
   };
 }
 
+type SupabaseRpcClient = Pick<ReturnType<typeof requireSupabase>, 'rpc' | 'from'>;
+
+function firstRpcRow(data: unknown): Record<string, unknown> | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
+}
+
+/** Public RPC first (post PR-E migration); legacy RPC until migration is live. */
+export async function fetchSigningLinkByRpc(
+  client: SupabaseRpcClient,
+  token: string,
+): Promise<SigningLink | null> {
+  const { data: publicData, error: publicError } = await client.rpc(
+    'get_signing_link_public_by_token',
+    { p_token: token },
+  );
+  if (!publicError) {
+    const publicRow = firstRpcRow(publicData);
+    if (publicRow) return mapSigningRow(publicRow);
+  }
+
+  const { data, error } = await client.rpc('get_signing_link_by_token', { p_token: token });
+  throwIfError(error);
+
+  const row = firstRpcRow(data);
+  if (!row) return null;
+
+  if (row.property_id) {
+    const { data: prop } = await client
+      .from('properties')
+      .select('title, address')
+      .eq('id', row.property_id as string)
+      .maybeSingle();
+    return mapSigningRow({ ...row, properties: prop });
+  }
+
+  return mapSigningRow(row);
+}
+
 export async function fetchSigningLink(token: string): Promise<SigningLink | null> {
   if (isDemoMode()) return getDemoSigningLink(token) ?? null;
 
@@ -39,23 +78,7 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
     // fallback to RPC
   }
 
-  const client = requireSupabase();
-  const { data, error } = await client.rpc('get_signing_link_by_token', { p_token: token });
-  throwIfError(error);
-
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) return null;
-
-  if (row.property_id) {
-    const { data: prop } = await client
-      .from('properties')
-      .select('title, address')
-      .eq('id', row.property_id)
-      .maybeSingle();
-    return mapSigningRow({ ...row, properties: prop });
-  }
-
-  return mapSigningRow(row);
+  return fetchSigningLinkByRpc(requireSupabase(), token);
 }
 
 export async function completeSigning(
