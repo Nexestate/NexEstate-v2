@@ -50,21 +50,21 @@
 
 /* Dark: deep navy rail + clearly lifted blue-slate workspace (not near-black) */
 html.dark {
-  --theme-shell: #142a45;
-  --theme-background: #1a3554;
-  --theme-workspace: #243d5c;
-  --theme-foreground: #f0f5fc;
-  --theme-card: #2f4a6e;
-  --theme-card-foreground: #f0f5fc;
-  --theme-muted: #385575;
-  --theme-muted-foreground: #b8c9de;
-  --theme-border: #4a6589;
-  --theme-input: #334d70;
-  --theme-sidebar: #071222;
+  --theme-shell: #0c1828;
+  --theme-background: #12233a;
+  --theme-workspace: #1a2f4a;
+  --theme-foreground: #f4f7fc;
+  --theme-card: #264060;
+  --theme-card-foreground: #f4f7fc;
+  --theme-muted: #2f4d6e;
+  --theme-muted-foreground: #c5d4e8;
+  --theme-border: #4d6d94;
+  --theme-input: #2a4563;
+  --theme-sidebar: #050d18;
   --theme-sidebar-border: #1a3352;
-  --theme-secondary: #385575;
-  --theme-secondary-foreground: #f0f5fc;
-  --theme-detail-panel: #3a567a;
+  --theme-secondary: #334d6e;
+  --theme-secondary-foreground: #f4f7fc;
+  --theme-detail-panel: #2e4a6c;
 }
 
 @layer base {

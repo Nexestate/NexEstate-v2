@@ -1,4 +1,4 @@
-import { Building2, Calendar, Plus, User } from 'lucide-react';
+import { Building2, Calendar, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from './EntityLinkButton';
@@ -13,21 +13,22 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
-import {
-  countTenantsForProperty,
-  formatTenantPropertyLabel,
-  tenantMatchesProperty,
-} from '../../lib/tenantListAggregation';
+import { countTenantsForProperty, tenantMatchesProperty } from '../../lib/tenantListAggregation';
+import { TenantCrmTable } from './TenantCrmTable';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import {
+  buildTenantListRows,
+  matchesTenantListFilter,
+  sortTenantListRows,
+  TENANT_LIST_FILTER_LABELS,
+  tenantListSearchMatch,
+  type TenantListFilterId,
+  type TenantSortKey,
+} from '../../lib/tenantListViewModel';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Tenant } from '../../types/domain';
-import { TENANT_STATUS_LABELS } from '../../types/domain';
 
-const TENANT_STATUS_VARIANT: Record<string, 'success' | 'warning' | 'outline'> = {
-  active: 'success',
-  ending: 'warning',
-  ended: 'outline',
-};
+const TENANT_PAGE_SIZE = 25;
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -42,8 +43,11 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
-  const { formatLeaseRent, modeLabel } = useRentDisplay();
+  const { formatLeaseRent, modeLabel, showIncludingVat } = useRentDisplay();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>('all');
+  const [tenantSort, setTenantSort] = useState<TenantSortKey>('name');
+  const [tenantPage, setTenantPage] = useState(1);
   const openId = searchParams.get('open');
   const attentionFilter = searchParams.get('attention');
   const listParam = searchParams.get('list');
@@ -96,24 +100,27 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
     return list;
   }, [leases, search, propertyId, attentionFilter]);
 
-  const filteredTenants = useMemo(() => {
-    let list = tenants.filter((t) => {
-      const matchesSearch =
-        t.full_name.includes(search) ||
-        (t.company_name?.includes(search) ?? false) ||
-        (t.property_title?.includes(search) ?? false) ||
-        (t.property_titles?.some((p) => p.includes(search)) ?? false) ||
-        (t.unit_number?.includes(search) ?? false) ||
-        (t.unit_numbers?.some((u) => u.includes(search)) ?? false);
-      const matchesProperty = tenantMatchesProperty(t, propertyId);
-      return matchesSearch && matchesProperty;
+  const tenantCrmRows = useMemo(() => {
+    const scoped = tenants.filter((t) => tenantMatchesProperty(t, propertyId));
+    const rows = buildTenantListRows(scoped, leases, showIncludingVat);
+    return rows
+    .filter((row) => tenantListSearchMatch(row, search))
+    .filter((row) => matchesTenantListFilter(row, tenantFilter))
+    .filter((row) => {
+      if (!docsAttention) return true;
+      const needing = new Set(tenantsNeedingDocuments(scoped).map((t) => t.id));
+      return needing.has(row.tenant.id);
     });
-    if (docsAttention) {
-      const needing = new Set(tenantsNeedingDocuments(list).map((t) => t.id));
-      list = list.filter((t) => needing.has(t.id));
-    }
-    return list;
-  }, [tenants, search, propertyId, docsAttention]);
+  }, [tenants, leases, propertyId, search, tenantFilter, docsAttention, showIncludingVat]);
+
+  const sortedTenantRows = useMemo(
+    () => sortTenantListRows(tenantCrmRows, tenantSort, tenantSort === 'rent'),
+    [tenantCrmRows, tenantSort],
+  );
+
+  useEffect(() => {
+    setTenantPage(1);
+  }, [search, tenantFilter, tenantSort, propertyId]);
 
   useEffect(() => {
     if (!openId || loading) return;
@@ -201,8 +208,24 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
       <FilterBar
         search={search}
         onSearchChange={setSearch}
-        placeholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר...'}
-      />
+        placeholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
+      >
+        {section === 'tenants' && (
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(TENANT_LIST_FILTER_LABELS) as TenantListFilterId[]).map((id) => (
+              <Button
+                key={id}
+                type="button"
+                size="sm"
+                variant={tenantFilter === id ? 'default' : 'outline'}
+                onClick={() => setTenantFilter(id)}
+              >
+                {TENANT_LIST_FILTER_LABELS[id]}
+              </Button>
+            ))}
+          </div>
+        )}
+      </FilterBar>
 
       {section === 'leases' && (
         <>
@@ -306,85 +329,25 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
       )}
 
       {section === 'tenants' && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>שם / חברה</TableHead>
-              {!propertyId && <TableHead>נכס</TableHead>}
-              <TableHead>יחידה</TableHead>
-              <TableHead>טלפון</TableHead>
-              <TableHead>אימייל</TableHead>
-              <TableHead>סטטוס</TableHead>
-              <TableHead>חוזה</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredTenants.map((tenant) => (
-              <TableRow
-                key={tenant.id}
-                className={`cursor-pointer ${openId === tenant.id ? 'bg-primary/5 ring-1 ring-primary/30' : ''}`}
-                onClick={() => {
-                  if (tenant.id.startsWith('__unit__') && tenant.property_id && tenant.unit_id) {
-                    void openUnitById(tenant.property_id, tenant.unit_id);
-                    return;
-                  }
-                  openTenant(tenant);
-                }}
-              >
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="font-medium">{tenant.full_name}</p>
-                      {tenant.company_name && tenant.company_name !== tenant.full_name && (
-                        <p className="text-xs text-muted-foreground">{tenant.company_name}</p>
-                      )}
-                    </div>
-                  </div>
-                </TableCell>
-                {!propertyId && (
-                  <TableCell>
-                    {tenant.property_id ? (
-                      <Link
-                        to={`/broker/properties/${tenant.property_id}?tab=tenants`}
-                        className="text-primary hover:underline"
-                      >
-                        {formatTenantPropertyLabel(tenant) ?? '—'}
-                      </Link>
-                    ) : (
-                      formatTenantPropertyLabel(tenant) ?? '—'
-                    )}
-                  </TableCell>
-                )}
-                <TableCell>
-                  {tenant.unit_id && tenant.property_id ? (
-                    <EntityLinkButton onClick={() => void openUnitById(tenant.property_id!, tenant.unit_id!)}>
-                      {tenant.unit_number ?? '—'}
-                    </EntityLinkButton>
-                  ) : tenant.unit_number ? (
-                    tenant.unit_number
-                  ) : (
-                    <span className="text-muted-foreground">ללא יחידה פעילה</span>
-                  )}
-                </TableCell>
-                <TableCell>{tenant.phone ?? '—'}</TableCell>
-                <TableCell className="text-muted-foreground">{tenant.email ?? '—'}</TableCell>
-                <TableCell>
-                  <Badge variant={TENANT_STATUS_VARIANT[tenant.status] ?? 'outline'}>
-                    {TENANT_STATUS_LABELS[tenant.status]}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {tenant.lease_id ? (
-                    <EntityLinkButton onClick={() => void openTenantById(tenant.id)}>פתיחה</EntityLinkButton>
-                  ) : (
-                    '—'
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <TenantCrmTable
+          rows={sortedTenantRows}
+          modeLabel={modeLabel}
+          propertyId={propertyId}
+          openId={openId}
+          sortKey={tenantSort}
+          onSortKeyChange={setTenantSort}
+          page={tenantPage}
+          pageSize={TENANT_PAGE_SIZE}
+          onPageChange={setTenantPage}
+          onOpenTenant={(tenant) => {
+            if (tenant.id.startsWith('__unit__') && tenant.property_id && tenant.unit_id) {
+              void openUnitById(tenant.property_id, tenant.unit_id);
+              return;
+            }
+            openTenant(tenant);
+          }}
+          onOpenUnit={(pid, uid) => void openUnitById(pid, uid)}
+        />
       )}
     </div>
   );
