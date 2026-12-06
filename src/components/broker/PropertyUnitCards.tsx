@@ -70,11 +70,13 @@ export function PropertyUnitCards({ units, propertyId, propertyTitle }: Property
               <p className="text-lg font-bold text-primary">
                 {formatUnitRent(unit, leases)}
                 <span className="ms-1 text-[10px] font-normal text-muted-foreground">
-                  ({unitRentModeLabel(unit.id, leases, showIncludingVat, modeLabel)})
+                  ({unitRentModeLabel(unit.id, leases, showIncludingVat, modeLabel, unit.monthly_rent)})
                 </span>
               </p>
-              {unitRentCaption(unit.id, leases, showIncludingVat) && (
-                <p className="text-[10px] text-warning">{unitRentCaption(unit.id, leases, showIncludingVat)}</p>
+              {unitRentCaption(unit.id, leases, showIncludingVat, unit.monthly_rent) && (
+                <p className="text-[10px] text-warning">
+                  {unitRentCaption(unit.id, leases, showIncludingVat, unit.monthly_rent)}
+                </p>
               )}
             </div>
           )}

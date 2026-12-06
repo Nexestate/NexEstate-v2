@@ -5,10 +5,14 @@ export const RENT_VAT_STORAGE_KEY = 'nexestate.rentIncludesVat';
 /** Standard Israeli VAT rate from 2025-01-01 (new leases default when VAT applies). */
 export const STANDARD_VAT_RATE_IL = 18;
 
+/** How `monthly_rent` is stored for VAT-enabled contracts. */
+export type RentAmountBasis = 'net' | 'gross' | 'uncertain';
+
 export type RentVatTerms = {
   includeVat: boolean;
   vatRate: number;
-  /** include_vat true but vat_rate missing — do not gross-up. */
+  rentBasis?: RentAmountBasis;
+  /** include_vat true but vat_rate missing — do not convert. */
   vatRateUndetermined?: boolean;
   /** Unit amount without active lease VAT context. */
   withoutLeaseContext?: boolean;
@@ -17,14 +21,43 @@ export type RentVatTerms = {
 export type RentVatSource = {
   include_vat?: boolean | null;
   vat_rate?: number | null;
+  /** When set on lease row (future column); overrides inference. */
+  monthly_rent_includes_vat?: boolean | null;
 };
 
 /**
- * DB convention: `monthly_rent` is **net** when `include_vat` is true.
+ * Infer whether `monthly_rent` on a VAT-liable contract is stored gross or net.
+ * Import path: lease net ≠ unit gross (e.g. 1355.93 vs 1600).
+ * UI path: lease monthly_rent copied from unit marketing rent (both gross).
  */
+export function inferRentAmountBasis(
+  monthlyRent: number,
+  source: RentVatSource,
+  unitMonthlyRent?: number | null,
+): RentAmountBasis {
+  if (source.include_vat !== true) return 'gross';
+  if (source.monthly_rent_includes_vat === true) return 'gross';
+  if (source.monthly_rent_includes_vat === false) return 'net';
+
+  if (unitMonthlyRent != null && unitMonthlyRent > 0) {
+    if (Math.abs(monthlyRent - unitMonthlyRent) < 0.02) return 'gross';
+    const rate = source.vat_rate ?? STANDARD_VAT_RATE_IL;
+    if (typeof rate === 'number' && rate > 0) {
+      const impliedGross = grossFromNet(monthlyRent, rate);
+      if (Math.abs(impliedGross - unitMonthlyRent) < 0.05) return 'net';
+    }
+    if (Math.abs(monthlyRent - unitMonthlyRent) >= 0.02) return 'net';
+  }
+
+  const fractional = roundMoney(Math.abs(monthlyRent % 1));
+  if (fractional !== 0) return 'net';
+
+  return 'net';
+}
+
 export function resolveRentVatTerms(source?: RentVatSource | null): RentVatTerms {
   if (!source || source.include_vat !== true) {
-    return { includeVat: false, vatRate: STANDARD_VAT_RATE_IL };
+    return { includeVat: false, vatRate: STANDARD_VAT_RATE_IL, rentBasis: 'gross' };
   }
   if (typeof source.vat_rate === 'number' && source.vat_rate > 0) {
     return { includeVat: true, vatRate: source.vat_rate };
@@ -36,9 +69,31 @@ export function resolveRentVatTerms(source?: RentVatSource | null): RentVatTerms
   };
 }
 
-export function newLeaseVatPayload(includeVat: boolean, vatRatePercent: number): RentVatSource {
-  if (!includeVat) return { include_vat: false, vat_rate: null };
-  return { include_vat: true, vat_rate: vatRatePercent };
+export function leaseDisplayTerms(
+  lease: Pick<Lease, 'monthly_rent' | 'include_vat' | 'vat_rate'> & RentVatSource,
+  unitMonthlyRent?: number | null,
+): RentVatTerms {
+  const base = resolveRentVatTerms(lease);
+  if (!base.includeVat || base.vatRateUndetermined) return base;
+  return {
+    ...base,
+    rentBasis: inferRentAmountBasis(lease.monthly_rent, lease, unitMonthlyRent),
+  };
+}
+
+export function newLeaseVatPayload(
+  includeVat: boolean,
+  vatRatePercent: number,
+  amountIncludesVat: boolean,
+): RentVatSource & { monthly_rent_includes_vat?: boolean | null } {
+  if (!includeVat) {
+    return { include_vat: false, vat_rate: null, monthly_rent_includes_vat: null };
+  }
+  return {
+    include_vat: true,
+    vat_rate: vatRatePercent,
+    monthly_rent_includes_vat: amountIncludesVat,
+  };
 }
 
 export function roundMoney(value: number): number {
@@ -63,6 +118,15 @@ export function displayRentAmount(
     return roundMoney(storedAmount);
   }
   if (!terms.includeVat) return roundMoney(storedAmount);
+
+  const basis = terms.rentBasis ?? 'net';
+  if (basis === 'uncertain') return roundMoney(storedAmount);
+
+  if (basis === 'gross') {
+    if (showIncludingVat) return roundMoney(storedAmount);
+    return netFromGross(storedAmount, terms.vatRate);
+  }
+
   if (showIncludingVat) return grossFromNet(storedAmount, terms.vatRate);
   return roundMoney(storedAmount);
 }
@@ -85,6 +149,7 @@ export function unitRentTermsWithoutLease(): RentVatTerms {
     includeVat: false,
     vatRate: STANDARD_VAT_RATE_IL,
     withoutLeaseContext: true,
+    rentBasis: 'gross',
   };
 }
 
@@ -104,7 +169,27 @@ export function rentAmountCaption(terms: RentVatTerms, showIncludingVat: boolean
   if (terms.vatRateUndetermined && showIncludingVat) {
     return 'חייב במע״מ — שיעור לא מוגדר בחוזה';
   }
+  if (terms.rentBasis === 'uncertain' && terms.includeVat) {
+    return 'בסיס המע״מ של הסכום לא ברור — יש לאמת בחוזה';
+  }
   return null;
+}
+
+export function rentStoredBasisLabel(basis: RentAmountBasis | undefined): string {
+  if (basis === 'gross') return 'הסכום בחוזה כולל מע״מ';
+  if (basis === 'net') return 'הסכום בחוזה ללא מע״מ';
+  if (basis === 'uncertain') return 'בסיס המע״מ דורש אימות';
+  return 'ללא חישוב מע״מ';
+}
+
+export function rentPreviewPair(
+  storedAmount: number,
+  terms: RentVatTerms,
+): { includingVat: number; excludingVat: number } {
+  return {
+    includingVat: displayRentAmount(storedAmount, terms, true),
+    excludingVat: displayRentAmount(storedAmount, terms, false),
+  };
 }
 
 export function rentColumnHeader(showIncludingVat: boolean, uncertain?: boolean): string {

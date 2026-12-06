@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { unitRentDisplayAmount } from './rentDisplayAggregates';
+import type { Lease } from '../types/domain';
 import {
   displayRentAmount,
   grossFromNet,
+  inferRentAmountBasis,
+  leaseDisplayTerms,
+  netFromGross,
   rentVatStorageKey,
   resolveRentVatTerms,
   roundMoney,
@@ -9,10 +14,38 @@ import {
 } from './rentVat';
 
 describe('rentVat', () => {
-  it('treats stored rent as net when include_vat is true', () => {
-    const terms = resolveRentVatTerms({ include_vat: true, vat_rate: 18 });
+  it('treats stored rent as net when include_vat is true (explicit net)', () => {
+    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 100 });
     expect(displayRentAmount(100, terms, true)).toBe(118);
     expect(displayRentAmount(100, terms, false)).toBe(100);
+  });
+
+  it('treats stored rent as gross when it matches unit marketing rent', () => {
+    const terms = leaseDisplayTerms(
+      { include_vat: true, vat_rate: 18, monthly_rent: 1600 },
+      1600,
+    );
+    expect(inferRentAmountBasis(1600, { include_vat: true, vat_rate: 18 }, 1600)).toBe('gross');
+    expect(displayRentAmount(1600, terms, true)).toBe(1600);
+    expect(displayRentAmount(1600, terms, false)).toBe(1355.93);
+  });
+
+  it('production unit 10: gross 1110 stored on unit/lease sync', () => {
+    const terms = leaseDisplayTerms(
+      { include_vat: true, vat_rate: 18, monthly_rent: 1110 },
+      1110,
+    );
+    expect(displayRentAmount(1110, terms, true)).toBe(1110);
+    expect(displayRentAmount(1110, terms, false)).toBe(940.68);
+  });
+
+  it('import-style net lease with gross unit amount', () => {
+    const terms = leaseDisplayTerms(
+      { include_vat: true, vat_rate: 18, monthly_rent: 1355.93 },
+      1600,
+    );
+    expect(displayRentAmount(1355.93, terms, true)).toBe(1600);
+    expect(displayRentAmount(1355.93, terms, false)).toBe(1355.93);
   });
 
   it('leaves rent unchanged when not vat liable', () => {
@@ -28,14 +61,32 @@ describe('rentVat', () => {
   });
 
   it('preserves historical 17% rate on existing leases', () => {
-    const terms = resolveRentVatTerms({ include_vat: true, vat_rate: 17 });
+    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 17, monthly_rent: 100 });
     expect(displayRentAmount(100, terms, true)).toBe(117);
+  });
+
+  it('uses lease amount for unit card not unit marketing rent', () => {
+    const lease: Lease = {
+      id: 'l1',
+      property_id: 'p1',
+      unit_id: 'u1',
+      tenant_id: 't1',
+      tenant_name: 'Test',
+      start_date: '2025-01-01',
+      end_date: '2026-01-01',
+      monthly_rent: 1355.93,
+      is_active: true,
+      include_vat: true,
+      vat_rate: 18,
+    };
+    const displayed = unitRentDisplayAmount({ id: 'u1', monthly_rent: 1600 }, [lease], true);
+    expect(displayed).toBe(1600);
   });
 
   it('sums multiple leases with different vat rates', () => {
     const total = sumDisplayRent(
       [
-        { amount: 100, terms: resolveRentVatTerms({ include_vat: true, vat_rate: 18 }) },
+        { amount: 100, terms: leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: 100 }) },
         { amount: 200, terms: resolveRentVatTerms({ include_vat: false }) },
       ],
       true,
@@ -45,6 +96,8 @@ describe('rentVat', () => {
 
   it('matches import sample net to gross at 18%', () => {
     expect(grossFromNet(889.83, 18)).toBe(1050.0);
+    expect(netFromGross(1110, 18)).toBe(940.68);
+    expect(netFromGross(1600, 18)).toBe(1355.93);
   });
 
   it('uses distinct storage keys per user id', () => {
@@ -56,10 +109,10 @@ describe('rentVat', () => {
 
   it('does not mutate stored amount when toggling display', () => {
     const stored = 889.83;
-    const terms = resolveRentVatTerms({ include_vat: true, vat_rate: 18 });
+    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 18, monthly_rent: stored });
     const withVat = displayRentAmount(stored, terms, true);
     const withoutVat = displayRentAmount(stored, terms, false);
-    expect(withVat).not.toBe(stored);
+    expect(withVat).toBe(1050);
     expect(withoutVat).toBe(stored);
   });
 });

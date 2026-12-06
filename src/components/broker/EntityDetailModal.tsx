@@ -18,7 +18,7 @@ import {
 } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { leaseRentTerms, rentAmountCaption, unitRentTermsWithoutLease } from '../../lib/rentVat';
+import { leaseDisplayTerms, rentAmountCaption, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, PaymentMethod, Tenant } from '../../types/domain';
 import {
@@ -234,25 +234,29 @@ export function EntityDetailModal() {
             <DetailRow label="נכס" value={propertyLink(view.data.property_id, view.data.propertyTitle)} />
             <DetailRow label="שטח" value={view.data.area_sqm ? `${view.data.area_sqm} מ"ר` : '—'} />
             <DetailRow
-              label={`שכ&quot;ד חודשי (${
-                unitActiveLease ? modeLabel : 'ללא חוזה פעיל'
-              })`}
+              label={`שכ״ד חודשי (${unitActiveLease ? modeLabel : 'ללא חוזה פעיל'})`}
               value={
                 view.data.monthly_rent ? (
                   <span className="space-y-1 text-primary">
                     <span>
                       {formatRent(
-                        view.data.monthly_rent,
-                        unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                        unitActiveLease?.monthly_rent ?? view.data.monthly_rent,
+                        unitActiveLease
+                          ? leaseDisplayTerms(unitActiveLease, view.data.monthly_rent)
+                          : unitRentTermsWithoutLease(),
                       )}
                     </span>
                     {rentAmountCaption(
-                      unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                      unitActiveLease
+                        ? leaseDisplayTerms(unitActiveLease, view.data.monthly_rent)
+                        : unitRentTermsWithoutLease(),
                       showIncludingVat,
                     ) && (
                       <span className="block text-xs font-normal text-warning">
                         {rentAmountCaption(
-                          unitActiveLease ? leaseRentTerms(unitActiveLease) : unitRentTermsWithoutLease(),
+                          unitActiveLease
+                            ? leaseDisplayTerms(unitActiveLease, view.data.monthly_rent)
+                            : unitRentTermsWithoutLease(),
                           showIncludingVat,
                         )}
                       </span>
@@ -385,7 +389,7 @@ export function EntityDetailModal() {
                       value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
                     />
                     <DetailRow
-                      label={`שכ&quot;ד (${modeLabel})`}
+                      label={`שכ״ד (${modeLabel})`}
                       value={<span className="text-primary">{formatLeaseRent(lease)}</span>}
                     />
                   </div>

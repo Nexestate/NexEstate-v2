@@ -207,6 +207,8 @@ export interface Lease {
   is_active: boolean;
   include_vat?: boolean | null;
   vat_rate?: number | null;
+  /** Optional DB column (future): whether monthly_rent includes VAT. */
+  monthly_rent_includes_vat?: boolean | null;
   payment_method?: PaymentMethod;
 }
 

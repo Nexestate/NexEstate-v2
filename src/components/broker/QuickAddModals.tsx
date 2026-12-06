@@ -20,7 +20,7 @@ import {
 } from '../../lib/services';
 import { CLIENT_TYPE_LABELS, LEAD_STATUS_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../types/domain';
 import type { ClientType, LeadStatus, TaskPriority, TaskStatus } from '../../types/domain';
-import { defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
 import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import {
   validateEmail,
@@ -606,6 +606,7 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [includeVat, setIncludeVat] = useState(false);
+  const [amountIncludesVat, setAmountIncludesVat] = useState(defaultAmountIncludesVat);
   const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -617,6 +618,7 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
       setStartDate(initial?.start_date ?? '');
       setEndDate(initial?.end_date ?? '');
       setIncludeVat(false);
+      setAmountIncludesVat(defaultAmountIncludesVat());
       setVatRate(defaultNewLeaseVatRateString());
       setErrors({});
     }
@@ -665,8 +667,11 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
         <Input label="שם שוכר" value={tenantName} onChange={(e) => setTenantName(e.target.value)} error={errors.tenant_name} required />
         <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} error={errors.monthly_rent} required />
         <LeaseVatFields
+          monthlyRent={monthlyRent}
           includeVat={includeVat}
           onIncludeVatChange={setIncludeVat}
+          amountIncludesVat={amountIncludesVat}
+          onAmountIncludesVatChange={setAmountIncludesVat}
           vatRate={vatRate}
           onVatRateChange={setVatRate}
           vatRateError={errors.vat_rate}

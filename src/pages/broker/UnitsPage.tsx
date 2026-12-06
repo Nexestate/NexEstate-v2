@@ -16,7 +16,7 @@ import { groupOccupiedUnitsByTenant, unitShowsTenant } from '../../lib/unitOccup
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
 import { activeLeaseForUnit } from '../../lib/rentDisplayAggregates';
-import { sumDisplayRent, leaseRentTerms, unitRentTermsWithoutLease } from '../../lib/rentVat';
+import { leaseDisplayTerms, sumDisplayRent, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { PropertyUnit, PropertyWithUnits, Tenant, UnitStatus } from '../../types/domain';
@@ -319,13 +319,15 @@ export function UnitsPage() {
                     <TableCell className="font-medium text-primary">
                       {formatCurrency(
                         sumDisplayRent(
-                          group.units.map((u) => ({
-                            amount: u.monthly_rent ?? 0,
-                            terms: (() => {
-                              const lease = activeLeaseForUnit(activeLeases, u.id);
-                              return lease ? leaseRentTerms(lease) : unitRentTermsWithoutLease();
-                            })(),
-                          })),
+                          group.units.map((u) => {
+                            const lease = activeLeaseForUnit(activeLeases, u.id);
+                            return {
+                              amount: lease?.monthly_rent ?? u.monthly_rent ?? 0,
+                              terms: lease
+                                ? leaseDisplayTerms(lease, u.monthly_rent)
+                                : unitRentTermsWithoutLease(),
+                            };
+                          }),
                           showIncludingVat,
                         ),
                       )}
