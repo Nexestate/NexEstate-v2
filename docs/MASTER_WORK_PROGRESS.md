@@ -27,8 +27,9 @@
 - `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
 - PR #16: מטריקות מרכזיות, חידוש בטוח, UI
 
-## בעבודה (הבא)
+## בעבודה (מקומי — לא ממוזג)
 
+- **PR ~#17 (בפיתוח):** הסרת משפט קבוע בהדר · `StickyWorkspaceNav` + `PropertySubNav` דביק · `Tabs` אחיד · הגדרות/CRM/חוזים/התראות
 - דשבורד ראשי — שפה ויזואלית מלאה (KPI, גרפים, sections)
 - Admin/Buyer נתונים אמיתיים
 - ביצועים (code-split)

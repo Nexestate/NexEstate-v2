@@ -6,7 +6,6 @@ export function AdminDashboard() {
     <DashboardLayout
       sections={ADMIN_NAV}
       mobileNav="admin"
-      headerSubtitle="סקירה כללית של הפלטפורמה"
       notificationsPath="/admin/notifications"
     />
   );

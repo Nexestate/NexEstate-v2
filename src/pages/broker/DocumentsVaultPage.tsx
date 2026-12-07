@@ -6,7 +6,6 @@ import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FilterBar } from '../../components/ui/FilterBar';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -18,7 +17,7 @@ import { documentsForTenant } from '../../lib/services/tenantDocumentsService';
 import type { Tenant } from '../../types/domain';
 
 export function DocumentsVaultPage() {
-  useSetPageHeader('כספת מסמכים', 'מעקב השלמת מסמכי שוכרים');
+  useSetPageHeader('כספת מסמכים');
   const { user } = useAuth();
   const { openTenant } = useEntityDetail();
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -68,11 +67,6 @@ export function DocumentsVaultPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="כספת מסמכים"
-        description="מעקב מסמכי שוכרים נדרשים — העלאה ועריכה מכרטיס השוכר"
-      />
-
       <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="שוכרים במעקב" value={tenants.length} icon={FolderOpen} color="#3b82f6" />
         <StatCard label="תיק מלא" value={completeCount} icon={FileCheck} color="#10b981" />

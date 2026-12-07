@@ -29,7 +29,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardTitle } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { SupportRequestForm } from '../../components/support/SupportRequestForm';
 import { cn } from '../../lib/utils';
@@ -49,6 +50,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
+  useSetPageHeader('הגדרות');
   const { user, updateProfile, updatePassword } = useAuth();
   const { theme, setTheme } = useTheme();
   const [active, setActive] = useState('profile');
@@ -108,6 +110,21 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   }, [user, variant, active]);
 
   const tabs = variant === 'buyer' ? TABS : [...TABS.slice(0, 3), BILLING_TAB, ...TABS.slice(3)];
+
+  const selectTab = (id: string) => {
+    setActive(id);
+    setError('');
+    setErrorDetail('');
+  };
+
+  const navItems: WorkspaceNavItem[] = tabs.map(({ id, label, icon }) => ({
+    type: 'button',
+    key: id,
+    label,
+    icon,
+    active: active === id,
+    onClick: () => selectTab(id),
+  }));
 
   useEffect(() => {
     if (!user) return;
@@ -268,19 +285,15 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="הגדרות" description="נהל את החשבון וההעדפות שלך" />
+      <StickyWorkspaceNav className="lg:hidden" items={navItems} ariaLabel="הגדרות" />
 
       <div className="flex flex-col gap-6 lg:flex-row">
-        <nav className="flex shrink-0 flex-row gap-1 overflow-x-auto lg:w-48 lg:flex-col">
+        <nav className="hidden shrink-0 flex-col gap-1 lg:flex lg:w-48">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => {
-                setActive(id);
-                setError('');
-                setErrorDetail('');
-              }}
+              onClick={() => selectTab(id)}
               className={cn(
                 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
                 active === id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted',

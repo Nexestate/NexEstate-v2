@@ -137,7 +137,7 @@ export function TenantDetailWorkspace({
         </div>
       </div>
 
-      <Tabs tabs={tabs} active={tab} onChange={setTab} className="flex-wrap" />
+      <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 
       {tab === 'overview' && (
         <>

@@ -8,6 +8,7 @@ import { KanbanBoard } from '../../components/ui/KanbanBoard';
 import { Tabs, ViewToggle } from '../../components/ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
@@ -25,6 +26,7 @@ function formatDate(iso: string) {
 }
 
 export function LeadsPage() {
+  useSetPageHeader('לידים ולקוחות');
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [section, setSection] = useState<'leads' | 'clients'>(
@@ -91,11 +93,6 @@ export function LeadsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold">לידים ולקוחות</h2>
-        <p className="text-sm text-muted-foreground">ניהול CRM — מעקב לידים ולקוחות</p>
-      </div>
-
       <Tabs
         tabs={[
           { id: 'leads', label: 'לידים', count: leads.length },

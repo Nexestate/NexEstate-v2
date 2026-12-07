@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Tabs } from '../../components/ui/Tabs';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
   fetchNotifications,
@@ -51,6 +51,7 @@ function timeAgo(iso: string) {
 }
 
 export function NotificationsPage() {
+  useSetPageHeader('מרכז התראות');
   const { user } = useAuth();
   const [filter, setFilter] = useState('all');
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
@@ -97,19 +98,13 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="מרכז התראות"
-        description="התראות על חוזים, תשלומים וצ'קים"
-        action={
-          <div className="flex gap-2">
-            {unread > 0 && <Badge variant="destructive">{unread} חדשות</Badge>}
-            <Button variant="outline" size="sm" onClick={handleMarkAll}>
-              <Check className="h-4 w-4" />
-              סמן הכל כנקרא
-            </Button>
-          </div>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {unread > 0 && <Badge variant="destructive">{unread} חדשות</Badge>}
+        <Button variant="outline" size="sm" onClick={handleMarkAll}>
+          <Check className="h-4 w-4" />
+          סמן הכל כנקרא
+        </Button>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

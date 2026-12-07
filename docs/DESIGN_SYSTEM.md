@@ -47,10 +47,20 @@
 | PageHeader | `src/components/ui/PageHeader.tsx` |
 | ErrorBoundary | `src/components/ui/ErrorBoundary.tsx` |
 | Tabs / FilterBar | `src/components/ui/` |
+| StickyWorkspaceNav | `src/components/ui/StickyWorkspaceNav.tsx` — לשוניות וניווט פנימי דביק |
+| PropertySubNav | `src/components/broker/PropertySubNav.tsx` — נכס (סקירה / יחידות / …) |
+
+## ניווט דביק (Sticky)
+
+- **`StickyWorkspaceNav`**: בתחילת העמוד במקום טבעי; בגלילת `<main>` נשאר `sticky top-0` מתחת להדר הראשי (`z-30` מול `z-40` בהדר).
+- **וריאנטים:** `page` (ברירת מחדל, bleed לרוחב התוכן) · `embedded` (מודלים / `data-modal-scroll`).
+- **מובייל:** גלילה אופקית של הלשוניות בלבד (`overflow-x-auto`, הסתרת scrollbar).
+- **`Tabs`**: עוטף את `StickyWorkspaceNav` — כל מסך עם לשוניות מקבל התנהגות אחידה.
+- **כותרת גלובלית:** `useSetPageHeader(title)` — ללא משפט קבוע מתחת; תת-כותרת רק אם מועברת במפורש.
 
 ## דפוסי עמוד
 
-1. `PageHeader` + פעולה ראשית
+1. כותרת ב־Header הגלובלי (`useSetPageHeader`) + פעולות בשורת העמוד
 2. `StatCardGrid` ל־KPI
 3. `FilterBar` + סינונים
 4. תוכן: כרטיסים **או** `Table`

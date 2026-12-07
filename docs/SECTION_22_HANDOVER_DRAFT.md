@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (מקומי) | ממתין PR #15 |
+| `main` (מקומי) | `0ece2db` + PR #17 (sticky nav / header) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -20,7 +20,10 @@
 | #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` |
 | #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` |
 | #14 | יחידות KPI + כרטיסים | `ac1e78d` |
+| #15 | חוזים, כספת, hero | `d60ecba` |
+| #16 | מטריקות + UI QA | `0ece2db` |
 | — | vitest/config CI | `afafcbe` |
+| #17 (בהכנה) | StickyWorkspaceNav + הדר קומפקטי | — |
 
 ### פירוט PR #12
 

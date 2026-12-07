@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -30,7 +29,7 @@ import type { PropertyWithUnits } from '../../types/domain';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
-  useSetPageHeader('דוחות וניתוח', 'סקירה פיננסית ותפעולית');
+  useSetPageHeader('דוחות וניתוח');
   const { user } = useAuth();
   const { showIncludingVat, modeLabel } = useRentDisplay();
   const [stats, setStats] = useState({
@@ -155,8 +154,6 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="דוחות וניתוח" description="סקירה פיננסית, תשלומים וחוזים — נתונים חיים מהמערכת" />
-
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => void exportUnits()}>
           <Download className="h-4 w-4" />
