@@ -1,6 +1,17 @@
 # A string used to distinguish different Supabase projects on the same host
 project_id = "nexestate-v2"
 
+# Local-only ports (avoid conflict with other Supabase stacks on this machine, e.g. 54322)
+[db]
+port = 54422
+shadow_port = 54420
+[api]
+port = 54421
+[studio]
+port = 54423
+[analytics]
+port = 54427
+
 # Auth redirect URLs — mirror these in Supabase Dashboard → Authentication → URL Configuration
 # when using hosted Supabase (not only local CLI).
 [auth]
