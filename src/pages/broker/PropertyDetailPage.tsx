@@ -283,7 +283,7 @@ export function PropertyDetailPage() {
             <AttentionList actions={actions} propertyId={property.id} />
             <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
           </div>
-          <Card>
+          <Card className="dashboard-section border-border/80 elevation-card">
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>יחידות בנכס</CardTitle>
               <Button size="sm" onClick={() => { setEditingUnit(null); setUnitModalOpen(true); }}>

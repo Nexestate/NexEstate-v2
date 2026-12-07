@@ -188,6 +188,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
         </div>
       )}
 
+      <div className="dashboard-section space-y-4">
       <FilterBar
         search={search}
         onSearchChange={setSearch}
@@ -218,7 +219,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                 key={lease.id}
                 role="button"
                 tabIndex={0}
-                className="cursor-pointer rounded-xl border border-border bg-card p-4"
+                className="elevation-card cursor-pointer rounded-2xl border border-border/90 bg-card/95 p-4"
                 onClick={() => openLease(lease)}
               >
                 <div className="mb-2 flex items-start justify-between">
@@ -332,6 +333,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
           onOpenUnit={(pid, uid) => void openUnitById(pid, uid)}
         />
       )}
+      </div>
     </div>
   );
 }
