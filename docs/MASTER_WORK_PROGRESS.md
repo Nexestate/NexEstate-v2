@@ -45,7 +45,7 @@
 
 - `createRenewalLease` + `leaseRenewalPolicy` — ללא סגירה מוקדמת בעתיד, `is_active:false` לטיוטה, בדיקת כפילות יחידה, rollback אם סגירה נכשלת.
 - **כתיבת חידוש בפרוד:** מושבתת כברירת מחדל (`leaseRenewalWrite` / `VITE_ENABLE_LEASE_RENEWAL`) עד RPC; UI אזהרה ב־`LeaseRenewalModal`.
-- **RPC prep:** `supabase/migrations/20261207120000_lease_renewal_rpc_prep.sql` — **לא הוחל בפרוד** ללא אישור.
+- **RPC prep:** Draft PR #21 (`prep/lease-renewal-rpc-migration`) — **לא בפריסת UI / לא הוחל בפרוד** ללא אישור.
 - **הפעלה אוטומטית ביום התחלה:** עדיין חסר (stub `activate_due_scheduled_leases`).
 
 ## ניווט (PR #19 → #20)

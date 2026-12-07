@@ -1,9 +1,10 @@
 import { isDemoMode } from './services/serviceHelpers';
 
-/** Production renewal writes require deployed RPC — see supabase/migrations prep. */
+/** Production renewal writes require deployed RPC (separate draft PR / migration). */
 export function isLeaseRenewalWriteEnabled(): boolean {
-  if (isDemoMode()) return true;
-  return import.meta.env.VITE_ENABLE_LEASE_RENEWAL === 'true';
+  if (import.meta.env.VITE_ENABLE_LEASE_RENEWAL === 'true') return true;
+  if (import.meta.env.DEV && isDemoMode()) return true;
+  return false;
 }
 
 export const LEASE_RENEWAL_DISABLED_MESSAGE =
