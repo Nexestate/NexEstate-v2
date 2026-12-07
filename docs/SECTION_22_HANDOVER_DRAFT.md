@@ -23,7 +23,9 @@
 | #15 | חוזים, כספת, hero | `d60ecba` |
 | #16 | מטריקות + UI QA | `0ece2db` |
 | — | vitest/config CI | `afafcbe` |
-| #17 (בהכנה) | StickyWorkspaceNav + הדר קומפקטי | — |
+| #17 | StickyWorkspaceNav + הדר קומפקטי | `366fa04` |
+| #18 | BrokerHome + renewal + lazy routes | `f70a161` |
+| #19 | Nested sticky + renewal policy | `a3eaa26` |
 
 ### פירוט PR #12
 
