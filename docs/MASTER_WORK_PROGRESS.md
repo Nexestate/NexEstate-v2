@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** ממתין PR #16 (metrics + UI QA)
+- **main @** `0ece2db` (PR #16 metrics + UI QA)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
