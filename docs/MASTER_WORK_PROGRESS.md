@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `d60ecba` (PR #15 ממוזג)
+- **main @** ממתין PR #16 (metrics + UI QA)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -21,6 +21,11 @@
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
+
+## QA פרודקשן (בעל מערכת)
+
+- `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
+- PR #16: מטריקות מרכזיות, חידוש בטוח, UI
 
 ## בעבודה (הבא)
 
