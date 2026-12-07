@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `4a8d3e1` (PR #12 ממוזג)
+- **main @** `afafcbe` (PR #13 + תיקון Vitest ב-vite.config)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -14,18 +14,24 @@
 |----|--------|-----------|------------|
 | #10 | מע״מ גלובלי | `0a0c3c7` | פורסם |
 | #11 | CRM שוכרים + ניגודיות UI | `834ad10` | פורסם |
-| #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` | לוודא Vercel prod |
+| #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` | פורסם |
+| #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` | פורסם |
+| — | תיקון `vitest/config` ל-CI | `afafcbe` | פורסם |
 
 ## בעבודה (ענף נוכחי)
 
-### `feat/navigation-error-handling`
+### `feat/units-kpi-cards`
 
-- [x] סיידבר: קיבוץ נדל״ן / פיננסי / עסקי / מסמכים וחתימות + קישורי יחידות, שוכרים, חוזים, תשלומים
-- [x] ErrorBoundary גלובלי (`providers`) + שכבת עמוד (`DashboardLayout`)
-- [x] מובייל: תפריט «עוד» מורחב (חוזים, דוחות, לידים, הסכמים)
-- [x] דוחות: KPI + הכנסה לפי נכס + תזרים תשלומים (נתונים חיים)
-- [x] תשלומים: כרטיסי StatCard
-- [ ] PR + מיזוג לאחר Vercel
+- [x] יחידות: KPI StatCard + `ManagedUnitCard` + מעבר כרטיסים/טבלה
+- [ ] PR + מיזוג
+
+## הושלם לאחרונה
+
+### PR #13 + אבטחה #3
+
+- סיידבר מקובץ: נדל״ן / פיננסי / עסקי / מסמכים
+- ErrorBoundary בעברית
+- PR #3: Vercel **PASS** לאחר merge main + `vitest/config` (מיזוג Edge עדיין דורש אישור)
 
 ## שלבי Master Task
 
@@ -35,7 +41,7 @@
 | B Schema/Storage | BLOCKED / PREP | #6 draft; MCP read-only |
 | C שוכרים | PARTIAL | #11 CRM + #12 workspace tabs |
 | D מע״מ מפורש | PREP | docs בלבד, ללא migration |
-| E נכסים/יחידות | PARTIAL | #12 כרטיסים/טבלה |
+| E נכסים/יחידות | IN_PROGRESS | #12 נכסים; יחידות ב-PR הנוכחי |
 | F חוזים | PARTIAL | ניווט + redirect leases→tenants |
 | G פיננסי/דוחות | IN_PROGRESS | דוחות/תשלומים ב-PR הנוכחי |
 | H דשבורד BI | PARTIAL | #12 Home; דוחות משודרגים |
@@ -53,7 +59,7 @@
 
 | PR | נושא | CI | פריסה |
 |----|------|-----|--------|
-| #3 notify-share | Edge + migration | בדיקה | אין Edge prod ללא אישור |
+| #3 notify-share | Edge + migration | **PASS** (Vercel) | אין Edge prod ללא אישור |
 | #4 role guard | migration כפול | OK | לא למזג — #7 עדיף |
 | #5 signing RPC | | OK | אישור DB |
 | #6 schema baseline | | OK | draft |
