@@ -5,6 +5,7 @@ import { usePageHeaderMeta } from '../../contexts/PageHeaderContext';
 import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';
 import { cn } from '../../lib/utils';
 import { RentDisplayToggle } from '../ui/RentDisplayToggle';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { Button } from '../ui/Button';
 
 interface HeaderProps {
@@ -49,6 +50,7 @@ export function Header({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        <ThemeToggle />
         {showRentVatToggle && <RentDisplayToggle />}
         <Link to={notificationsPath} aria-label={unread > 0 ? `${unread} התראות שלא נקראו` : 'התראות'}>
         <Button

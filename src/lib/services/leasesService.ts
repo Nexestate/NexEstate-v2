@@ -682,6 +682,75 @@ export async function createLease(
   return data.id as string;
 }
 
+export type RenewalLeaseInput = {
+  previous_lease_id: string;
+  property_id: string;
+  tenant_id: string;
+  tenant_name: string;
+  unit_id?: string;
+  start_date: string;
+  end_date: string;
+  monthly_rent: number;
+  include_vat?: boolean;
+  vat_rate?: number;
+  /** When true, marks the previous lease inactive (history preserved). */
+  close_previous?: boolean;
+};
+
+/** Creates a new lease for renewal and optionally closes the previous one — no in-place overwrite. */
+export async function createRenewalLease(managerId: string, input: RenewalLeaseInput): Promise<string> {
+  const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === input.property_id)?.title;
+
+  if (isDemoMode()) {
+    const id = `lease-${Date.now()}`;
+    DEMO_LEASES.unshift({
+      id,
+      property_id: input.property_id,
+      property_title: propertyTitle,
+      unit_id: input.unit_id,
+      tenant_id: input.tenant_id,
+      tenant_name: input.tenant_name,
+      start_date: input.start_date,
+      end_date: input.end_date,
+      monthly_rent: input.monthly_rent,
+      is_active: true,
+      include_vat: input.include_vat,
+      vat_rate: input.vat_rate,
+    });
+    if (input.close_previous !== false) {
+      const prev = DEMO_LEASES.find((l) => l.id === input.previous_lease_id);
+      if (prev) prev.is_active = false;
+    }
+    return id;
+  }
+
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('leases')
+    .insert({
+      manager_id: managerId,
+      property_id: input.property_id,
+      unit_id: input.unit_id ?? null,
+      tenant_id: input.tenant_id,
+      start_date: input.start_date,
+      end_date: input.end_date,
+      monthly_rent: input.monthly_rent,
+      include_vat: input.include_vat === true,
+      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      is_active: true,
+    })
+    .select('id')
+    .single();
+  throwIfError(error);
+  if (!data) throw new ServiceError('Renewal lease insert returned no data');
+
+  if (input.close_previous !== false) {
+    await updateLease(input.previous_lease_id, { is_active: false });
+  }
+
+  return data.id as string;
+}
+
 export async function fetchTenants(managerId?: string): Promise<Tenant[]> {
   if (isDemoMode()) {
     return DEMO_TENANTS.map((tenant) => {

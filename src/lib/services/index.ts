@@ -37,6 +37,7 @@ export {
   createTenantWithLease,
   attachTenantToUnit,
   createLease,
+  createRenewalLease,
   updateTenant,
   updateLease,
   reassignLeaseUnit,

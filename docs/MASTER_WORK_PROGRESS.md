@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `366fa04` (PR #17 sticky nav + compact header)
+- **main @** `39de788` (docs after PR #17) · PR #18 בהכנה
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -29,9 +29,10 @@
 - `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
 - PR #16: מטריקות מרכזיות, חידוש בטוח, UI
 
-## בעבודה (הבא)
+## בעבודה (סבב נוכחי)
 
-- דשבורד ראשי — שפה ויזואלית מלאה (KPI, גרפים, sections)
+- **PR #18:** BrokerHome hero, AttentionStrip, ManagedPropertyCard grid, `createRenewalLease`, ThemeToggle בהדר, code-split routes
+- דשבורד ראשי — המשך שפה ויזואלית בשאר המסכים
 - Admin/Buyer נתונים אמיתיים
 - ביצועים (code-split)
 - QA מחובר בפרוד (דורש חשבון בעלים)
