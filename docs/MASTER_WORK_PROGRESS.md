@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `1476329` (PR #23 IA) · **בעבודה:** PR #24 BrokerWorkspaceShell + QA
+- **main @** `1476329` (PR #23 IA, אומת ב-GitHub) · **בעבודה:** PR #24 shell + QA + הרחבת DS
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -26,7 +26,7 @@
 | #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
 | #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
 | #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
-| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | (בתור) | — |
+| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | (בתור) | Vercel PASS; e2e 4×2 (desktop+mobile) |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -40,10 +40,13 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| PR #18 Production deploy | **PASS** (`f70a161` / `c0ec948` GitHub Production) |
+| PR #23 merged → `main` @ `1476329` | **PASS** (GitHub main) |
+| PR #23 Production deploy (Vercel) | **PASS** (deployment completed) |
 | אתר ציבורי + login טעינה | PASS (ללא auth) |
+| Bundle ראשי אחרי שינויי #24 מקומי | ~808KB (gzip ~222KB) — ללא רגרסיה |
 | Lazy chunks ב-build | PASS (נפרדים ב-dist) |
-| דשבורד / sticky / theme / VAT ידני | **NOT TESTED** (אין גישה מחוברת בסבב) |
+| דשבורד / sticky / VAT ידני בפרוד | **NOT TESTED** (אין גישה מחוברת בסבב) |
+| QA מקומי Playwright | PASS — ניווט, theme, subnav, screenshot בסיס |
 
 ## חידוש חוזים
 

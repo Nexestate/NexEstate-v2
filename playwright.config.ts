@@ -16,7 +16,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     locale: 'he-IL',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile-chrome', use: { ...devices['Pixel 5'] } },
+  ],
   webServer: {
     command: 'npm run build:qa && npm run preview -- --host localhost --port 4173',
     url: 'http://localhost:4173',

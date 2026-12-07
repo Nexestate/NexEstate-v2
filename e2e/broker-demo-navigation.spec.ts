@@ -41,6 +41,27 @@ test.describe('Broker demo navigation (local QA)', () => {
     await expect(page.getByRole('heading', { name: 'תשלומים' })).toBeVisible();
   });
 
+  test('theme toggle switches document class', async ({ page }) => {
+    await page.goto('/broker');
+    const toggle = page.getByRole('button', { name: /עבור למצב/ });
+    await expect(toggle).toBeVisible();
+    const html = page.locator('html');
+    const before = await html.evaluate((el) => el.classList.contains('dark'));
+    await toggle.click();
+    await expect
+      .poll(async () => html.evaluate((el) => el.classList.contains('dark')))
+      .not.toBe(before);
+  });
+
+  test('broker home visual baseline', async ({ page }, testInfo) => {
+    await page.goto('/broker');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('broker-home.png'),
+      fullPage: true,
+    });
+  });
+
   test('property workspace uses single subnav', async ({ page }) => {
     await page.goto('/broker/properties');
     const propertyLink = page.locator('aside a[href*="/broker/properties/"]').first();
