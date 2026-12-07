@@ -1,24 +1,36 @@
-import { BarChart3, Building2, Download, TrendingUp, Users } from 'lucide-react';
+import { AlertCircle, BarChart3, Building2, Download, ScrollText, Timer, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
-import { sumDisplayRent } from '../../lib/rentVat';
+import {
+  contractMonthlyIncome,
+  incomeByProperty,
+  leasesEndingWithin,
+  overduePayments,
+  pendingPayments,
+  sumPaymentAmounts,
+} from '../../lib/brokerDashboardInsights';
 import { downloadCsv } from '../../lib/csvExport';
 import {
   fetchBrokerDashboardStats,
   fetchLeases,
   fetchManagedPropertySidebar,
+  fetchPayments,
   fetchTenants,
 } from '../../lib/services';
+import type { Payment } from '../../types/domain';
+import type { PropertyWithUnits } from '../../types/domain';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
   const { user } = useAuth();
-  const { showIncludingVat, modeLabel, propertyIncomeAmount } = useRentDisplay();
+  const { showIncludingVat, modeLabel } = useRentDisplay();
   const [stats, setStats] = useState({
     monthlyIncome: 0,
     units: 0,
@@ -32,15 +44,23 @@ export function ReportsPage() {
     Array<{ id: string; title: string; occupiedUnits: number; totalUnits: number; monthlyIncome: number }>
   >([]);
   const [leases, setLeases] = useState<Awaited<ReturnType<typeof fetchLeases>>>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [managedProps, setManagedProps] = useState<PropertyWithUnits[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const displayedMonthlyIncome = useMemo(() => {
-    const active = leases.filter((l) => l.is_active);
-    return sumDisplayRent(
-      active.map((l) => leaseRentDisplayRow(l)),
-      showIncludingVat,
-    );
-  }, [leases, showIncludingVat]);
+  const displayedMonthlyIncome = useMemo(
+    () => contractMonthlyIncome(leases, showIncludingVat),
+    [leases, showIncludingVat],
+  );
+
+  const incomeBuckets = useMemo(
+    () => incomeByProperty(leases, managedProps, showIncludingVat),
+    [leases, managedProps, showIncludingVat],
+  );
+
+  const expiringSoon = useMemo(() => leasesEndingWithin(leases, 90), [leases]);
+  const overdue = useMemo(() => overduePayments(payments), [payments]);
+  const pending = useMemo(() => pendingPayments(payments), [payments]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -49,8 +69,11 @@ export function ReportsPage() {
       fetchBrokerDashboardStats(user.id),
       fetchManagedPropertySidebar(user.id),
       fetchLeases(user.id),
-    ]).then(([s, { properties: props }, leaseRows]) => {
+      fetchPayments(),
+    ]).then(([s, { properties: props }, leaseRows, paymentRows]) => {
       setLeases(leaseRows);
+      setPayments(paymentRows);
+      setManagedProps(props);
       setStats(s);
       setProperties(
         props.map((p) => ({
@@ -128,17 +151,9 @@ export function ReportsPage() {
     );
   }
 
-  const monthlyData = properties.length
-    ? properties.map((p) => ({
-        month: p.title.slice(0, 8),
-        income: propertyIncomeAmount(leases, p.id, p.monthlyIncome),
-      }))
-    : [{ month: '—', income: displayedMonthlyIncome }];
-  const maxIncome = Math.max(...monthlyData.map((d) => d.income), 1);
-
   return (
     <div className="space-y-6">
-      <PageHeader title="דוחות" description="סקירה פיננסית ותפעולית" />
+      <PageHeader title="דוחות וניתוח" description="סקירה פיננסית, תשלומים וחוזים — נתונים חיים מהמערכת" />
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => void exportUnits()}>
@@ -159,51 +174,73 @@ export function ReportsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          {
-            label: `הכנסות חודשיות (${modeLabel})`,
-            value: formatCurrency(displayedMonthlyIncome),
-            icon: TrendingUp,
-            color: '#10b981',
-          },
-          { label: 'תפוסה', value: `${stats.occupancyPercent}%`, icon: Building2, color: '#3b82f6' },
-          { label: 'יחידות', value: stats.units, icon: BarChart3, color: '#8b5cf6' },
-          { label: 'שוכרים', value: stats.tenants, icon: Users, color: '#f59e0b' },
-        ].map(({ label, value, icon: Icon, color }) => (
-          <Card key={label}>
-            <CardContent className="flex items-center gap-3 py-4">
-              <span className="grid h-10 w-10 place-items-center rounded-xl" style={{ backgroundColor: `${color}1f`, color }}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <div>
-                <div className="text-xl font-bold">{value}</div>
-                <div className="text-xs text-muted-foreground">{label}</div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <StatCardGrid className="lg:grid-cols-3 xl:grid-cols-6">
+        <StatCard
+          label={`הכנסה חוזית (${modeLabel})`}
+          value={formatCurrency(displayedMonthlyIncome)}
+          icon={TrendingUp}
+          color="#10b981"
+          to="/broker"
+        />
+        <StatCard label="תפוסה" value={`${stats.occupancyPercent}%`} icon={Building2} color="#3b82f6" to="/broker/properties" />
+        <StatCard label="יחידות" value={stats.units} icon={BarChart3} color="#8b5cf6" to="/broker/units" />
+        <StatCard label="שוכרים פעילים" value={stats.tenants} icon={Users} color="#f59e0b" to="/broker/tenants" />
+        <StatCard
+          label="תשלומים באיחור"
+          value={formatCurrency(sumPaymentAmounts(overdue))}
+          subtitle={`${overdue.length} פריטים`}
+          icon={AlertCircle}
+          color="#ef4444"
+          to="/broker/payments"
+        />
+        <StatCard
+          label="חוזים לסיום (90 יום)"
+          value={expiringSoon.length}
+          subtitle="מעקב מהיר"
+          icon={ScrollText}
+          color="#3b82f6"
+          to="/broker/tenants?tab=leases"
+        />
+      </StatCardGrid>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">הכנסות לפי נכס</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex h-40 items-end justify-between gap-2">
-            {monthlyData.map((d) => (
-              <div key={d.month} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[10px] text-muted-foreground">{formatCurrency(d.income)}</span>
-                <div
-                  className="w-full rounded-t bg-primary/80"
-                  style={{ height: `${(d.income / maxIncome) * 100}%`, minHeight: 4 }}
-                />
-                <span className="max-w-full truncate text-xs text-muted-foreground">{d.month}</span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">הכנסות לפי נכס</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <IncomeByPropertyChart buckets={incomeBuckets} modeLabel={modeLabel} maxBars={8} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">תזרים תשלומים פתוח</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl border border-border/80 bg-muted/30 px-4 py-3">
+              <span className="flex items-center gap-2 text-sm">
+                <Timer className="h-4 w-4 text-warning" />
+                ממתינים / לאישור
+              </span>
+              <span className="font-bold">{formatCurrency(sumPaymentAmounts(pending))}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3">
+              <span className="flex items-center gap-2 text-sm">
+                <AlertCircle className="h-4 w-4 text-destructive" />
+                באיחור
+              </span>
+              <span className="font-bold text-destructive">{formatCurrency(sumPaymentAmounts(overdue))}</span>
+            </div>
+            <Link
+              to="/broker/payments"
+              className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"
+            >
+              מעבר לניהול תשלומים
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
