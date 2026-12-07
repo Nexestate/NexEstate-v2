@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { isPropertySubNavActive, propertySubNavUrl } from './propertyNav';
 
 describe('property workspace URLs', () => {
-  it('keeps operational lists on existing routes', () => {
+  it('keeps operational lists on property workspace routes', () => {
     expect(propertySubNavUrl('tenants', 'p1')).toBe('/broker/properties/p1?tab=tenants');
     expect(propertySubNavUrl('leases', 'p1')).toBe('/broker/properties/p1?tab=leases');
     expect(propertySubNavUrl('units', 'p1')).toBe('/broker/properties/p1?tab=units');
+    expect(propertySubNavUrl('payments', 'p1')).toBe('/broker/properties/p1?tab=payments');
+    expect(propertySubNavUrl('documents', 'p1')).toBe('/broker/properties/p1?tab=documents');
     expect(propertySubNavUrl('maintenance', 'p1')).toBe('/broker/properties/p1?tab=maintenance');
   });
 

@@ -44,27 +44,31 @@ const BROKER_MAIN: NavItem[] = [
 ];
 
 const BROKER_MORE: NavItem[] = [
-  { label: 'שוכרים', to: '/broker/tenants', icon: Users },
-  { label: 'חוזים', to: '/broker/leases', icon: FileSignature },
-  { label: 'תשלומים', to: '/broker/payments', icon: CreditCard },
+  { label: 'לשיווק', to: '/broker/marketing-listings', icon: Home },
   { label: 'דוחות', to: '/broker/reports', icon: FileText },
+  { label: 'לקוחות', to: '/broker/clients', icon: Users },
   { label: 'לידים', to: '/broker/leads', icon: Target },
-  { label: 'מסמכים', to: '/broker/documents', icon: FolderOpen },
-  { label: 'הסכמים', to: '/broker/agreements', icon: FileSignature },
   { label: 'משימות', to: '/broker/tasks', icon: ClipboardList },
+  { label: 'יחידות (מרוכז)', to: '/broker/units', icon: Home },
+  { label: 'שוכרים (מרוכז)', to: '/broker/tenants', icon: Users },
+  { label: 'חוזים (מרוכז)', to: '/broker/leases', icon: FileSignature },
+  { label: 'תשלומים (מרוכז)', to: '/broker/payments', icon: CreditCard },
   { label: 'הגדרות', to: '/broker/settings', icon: Settings },
 ];
 
 function buildPropertyNav(propertyId: string): { main: NavItem[]; more: NavItem[] } {
   return {
     main: [
-      { label: 'דף נכס', to: propertyNavHref(propertyId, 'overview'), icon: Building2, end: true },
+      { label: 'סקירה', to: propertyNavHref(propertyId, 'overview'), icon: Building2, end: true },
       { label: 'יחידות', to: propertyNavHref(propertyId, 'units'), icon: Home },
       { label: 'שוכרים', to: propertyNavHref(propertyId, 'tenants'), icon: Users },
       { label: 'חוזים', to: propertyNavHref(propertyId, 'leases'), icon: FileSignature },
     ],
     more: [
-      { label: 'הסכמי חתימה (CRM)', to: `/broker/agreements?property=${propertyId}`, icon: FileSignature },
+      { label: 'תשלומים', to: propertyNavHref(propertyId, 'payments'), icon: CreditCard },
+      { label: 'מסמכים', to: propertyNavHref(propertyId, 'documents'), icon: FolderOpen },
+      { label: 'משימות', to: propertyNavHref(propertyId, 'tasks'), icon: ClipboardList },
+      { label: 'הסכמי חתימה', to: `/broker/agreements?property=${propertyId}`, icon: FileSignature },
       { label: 'תחזוקה', to: propertyNavHref(propertyId, 'maintenance'), icon: Wrench },
       { label: 'פעילות', to: propertyNavHref(propertyId, 'activity'), icon: Activity },
       { label: 'לוח בקרה', to: '/broker', icon: LayoutDashboard, end: true },

@@ -39,6 +39,9 @@ test.describe('Broker demo navigation (local QA)', () => {
 
     await page.goto('/broker/payments');
     await expect(page.getByRole('heading', { name: 'תשלומים' })).toBeVisible();
+
+    await page.goto('/broker/marketing-listings');
+    await expect(page.getByRole('heading', { name: 'נכסים לשיווק' })).toBeVisible();
   });
 
   test('theme toggle switches document class', async ({ page }) => {
@@ -74,5 +77,18 @@ test.describe('Broker demo navigation (local QA)', () => {
     await expect(page).toHaveURL(/tab=units/);
     await propertyNav.getByRole('link', { name: 'חוזים', exact: true }).click();
     await expect(page).toHaveURL(/tab=leases/);
+    await propertyNav.getByRole('link', { name: 'תשלומים', exact: true }).click();
+    await expect(page).toHaveURL(/tab=payments/);
+    await propertyNav.getByRole('link', { name: 'מסמכים', exact: true }).click();
+    await expect(page).toHaveURL(/tab=documents/);
+  });
+
+  test('sidebar does not show removed global CRM property modules', async ({ page }) => {
+    await page.goto('/broker');
+    const aside = page.locator('aside');
+    await expect(aside.getByRole('link', { name: 'נכסים מנוהלים' })).toBeVisible();
+    await expect(aside.getByRole('link', { name: 'נכסים לשיווק' })).toBeVisible();
+    await expect(aside.getByRole('link', { name: 'שוכרים' })).toHaveCount(0);
+    await expect(aside.getByRole('link', { name: 'יחידות' })).toHaveCount(0);
   });
 });

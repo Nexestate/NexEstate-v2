@@ -1,0 +1,183 @@
+import { Calendar, CheckCircle2, Circle, ListTodo } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
+import { CrmDetailModal, type CrmDetailView } from './CrmDetailModal';
+import { StatCard, StatCardGrid } from '../dashboard/StatCard';
+import { KanbanBoard } from '../ui/KanbanBoard';
+import { Badge } from '../ui/Badge';
+import { ViewToggle } from '../ui/Tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
+import { useAuth } from '../../contexts/AuthContext';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useEntityCreated } from '../../hooks/useEntityCreated';
+import { fetchTasks } from '../../lib/services';
+import type { Task, TaskStatus } from '../../types/domain';
+import {
+  TASK_PRIORITY_COLORS,
+  TASK_PRIORITY_LABELS,
+  TASK_STATUS_LABELS,
+} from '../../types/domain';
+
+const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
+
+export function PropertyTasksSection({
+  propertyId,
+  propertyTitle,
+}: {
+  propertyId: string;
+  propertyTitle: string;
+}) {
+  const { user } = useAuth();
+  const [view, setView] = useState<'table' | 'kanban'>('kanban');
+  const [search, setSearch] = useState('');
+  const [detailView, setDetailView] = useState<CrmDetailView | null>(null);
+  const { data: allTasks, loading, reload } = useAsyncData(() => fetchTasks(user?.id), [user?.id]);
+
+  useEntityCreated('task', reload);
+
+  const tasks = useMemo(
+    () =>
+      (allTasks ?? []).filter(
+        (t) => t.property_title === propertyTitle || t.property_title?.includes(propertyTitle),
+      ),
+    [allTasks, propertyTitle],
+  );
+
+  const filtered = useMemo(
+    () => tasks.filter((t) => t.title.includes(search) || t.client_name?.includes(search)),
+    [tasks, search],
+  );
+
+  const kanbanColumns = STATUSES.map((status) => ({
+    id: status,
+    title: TASK_STATUS_LABELS[status],
+    color: status === 'done' ? '#10b981' : status === 'in_progress' ? '#f59e0b' : '#3b82f6',
+    items: filtered.filter((t) => t.status === status),
+  }));
+
+  const counts = useMemo(
+    () => ({
+      open: tasks.filter((t) => t.status === 'open').length,
+      inProgress: tasks.filter((t) => t.status === 'in_progress').length,
+      done: tasks.filter((t) => t.status === 'done').length,
+    }),
+    [tasks],
+  );
+
+  const listBody =
+    tasks.length > 0 ? (
+      view === 'kanban' ? (
+        <KanbanBoard
+          columns={kanbanColumns}
+          onCardClick={(task) => setDetailView({ kind: 'task', data: task })}
+          renderCard={(task: Task) => <TaskCard task={task} />}
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>משימה</TableHead>
+              <TableHead>לקוח</TableHead>
+              <TableHead>עדיפות</TableHead>
+              <TableHead>סטטוס</TableHead>
+              <TableHead>תאריך יעד</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((task) => (
+              <TableRow
+                key={task.id}
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => setDetailView({ kind: 'task', data: task })}
+              >
+                <TableCell className="font-medium">{task.title}</TableCell>
+                <TableCell>{task.client_name ?? '—'}</TableCell>
+                <TableCell>
+                  <Badge
+                    style={{
+                      backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`,
+                      color: TASK_PRIORITY_COLORS[task.priority],
+                    }}
+                  >
+                    {TASK_PRIORITY_LABELS[task.priority]}
+                  </Badge>
+                </TableCell>
+                <TableCell>{TASK_STATUS_LABELS[task.status]}</TableCell>
+                <TableCell>{task.due_date ? new Date(task.due_date).toLocaleDateString('he-IL') : '—'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )
+    ) : null;
+
+  return (
+    <>
+      <BrokerWorkspaceShell
+        scope="property"
+        scopeDescription="משימות המשויכות לנכס זה"
+        scopeLinks={{
+          propertyId,
+          allItemsHref: '/broker/tasks',
+          allItemsLabel: 'כל המשימות',
+        }}
+        loading={loading}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="חיפוש משימה..."
+        filters={<ViewToggle view={view} onChange={setView} />}
+        kpis={
+          tasks.length > 0 ? (
+            <StatCardGrid className="sm:grid-cols-3">
+              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" />
+              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" />
+              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" />
+            </StatCardGrid>
+          ) : null
+        }
+        empty={{
+          icon: ListTodo,
+          title: 'אין משימות לנכס',
+          description: 'צרו משימה מהירה והקצו אותה לנכס זה מה-CRM.',
+        }}
+        footer={
+          <p className="text-center text-xs text-muted-foreground">
+            <Link to="/broker/tasks" className="text-primary hover:underline">
+              מעבר לכל המשימות
+            </Link>
+          </p>
+        }
+      >
+        {listBody}
+      </BrokerWorkspaceShell>
+      <CrmDetailModal view={detailView} onClose={() => setDetailView(null)} onUpdated={reload} />
+    </>
+  );
+}
+
+function TaskCard({ task }: { task: Task }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{task.title}</p>
+      {task.client_name && <p className="text-xs text-muted-foreground">{task.client_name}</p>}
+      <div className="flex items-center justify-between">
+        <Badge
+          style={{
+            backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`,
+            color: TASK_PRIORITY_COLORS[task.priority],
+          }}
+          className="text-[10px]"
+        >
+          {TASK_PRIORITY_LABELS[task.priority]}
+        </Badge>
+        {task.due_date && (
+          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <Calendar className="h-3 w-3" />
+            {new Date(task.due_date).toLocaleDateString('he-IL')}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

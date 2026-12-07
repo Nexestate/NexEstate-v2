@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { ManagedUnitsSection } from '../../components/broker/ManagedUnitsSection';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -23,5 +24,10 @@ export function UnitsPage() {
     return <PageLoader />;
   }
 
-  return <ManagedUnitsSection />;
+  return (
+    <div className="space-y-4">
+      <GlobalPortfolioBanner moduleLabel="יחידות" globalPath="/broker/units" />
+      <ManagedUnitsSection />
+    </div>
+  );
 }

@@ -1,8 +1,11 @@
 import { Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
 import { ManagedUnitsSection } from '../../components/broker/ManagedUnitsSection';
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
+import { PropertyDocumentsSection } from '../../components/broker/PropertyDocumentsSection';
+import { PropertyTasksSection } from '../../components/broker/PropertyTasksSection';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
 import { WorkspaceBreadcrumb, WorkspaceStickyNavStack } from '../../components/ui/StickyWorkspaceNav';
@@ -52,7 +55,17 @@ export function PropertyDetailPage() {
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const listLegacy = searchParams.get('list');
-  const tab =
+  type PropertyTab =
+    | WorkspaceTab
+    | 'overview'
+    | 'units'
+    | 'tenants'
+    | 'leases'
+    | 'payments'
+    | 'documents'
+    | 'tasks';
+
+  const tab: PropertyTab =
     tabParam === 'tenants' && listLegacy === 'leases'
       ? 'leases'
       : tabParam === 'units'
@@ -61,22 +74,20 @@ export function PropertyDetailPage() {
           ? 'tenants'
           : tabParam === 'leases'
             ? 'leases'
-            : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
-              ? (tabParam as WorkspaceTab)
-              : 'overview';
+            : tabParam === 'payments'
+              ? 'payments'
+              : tabParam === 'documents'
+                ? 'documents'
+                : tabParam === 'tasks'
+                  ? 'tasks'
+                  : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
+                    ? (tabParam as WorkspaceTab)
+                    : 'overview';
 
   useEffect(() => {
     if (!id) return;
-    if (tabParam === 'documents') {
-      navigate(`/broker/properties/${id}?tab=tenants&attention=docs`, { replace: true });
-      return;
-    }
     if (tabParam === 'agreements') {
       navigate(`/broker/agreements?property=${id}`, { replace: true });
-      return;
-    }
-    if (tabParam === 'payments') {
-      navigate(`/broker/payments?property=${id}`, { replace: true });
       return;
     }
     if (tabParam === 'tenants' && listLegacy === 'leases') {
@@ -99,11 +110,17 @@ export function PropertyDetailPage() {
           ? 'שוכרים בנכס'
           : tab === 'leases'
             ? 'חוזים בנכס'
-            : tab === 'maintenance'
-              ? 'תחזוקה'
-              : tab === 'activity'
-                ? 'פעילות'
-                : undefined;
+            : tab === 'payments'
+              ? 'תשלומים בנכס'
+              : tab === 'documents'
+                ? 'מסמכים בנכס'
+                : tab === 'tasks'
+                  ? 'משימות בנכס'
+                  : tab === 'maintenance'
+                    ? 'תחזוקה'
+                    : tab === 'activity'
+                      ? 'פעילות'
+                      : undefined;
   useSetPageHeader(property?.title, propertyHeaderSubtitle);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -326,6 +343,11 @@ export function PropertyDetailPage() {
       {tab === 'units' && id && <ManagedUnitsSection propertyId={id} />}
       {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
       {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
+      {tab === 'payments' && id && <ManagedPaymentsSection propertyId={id} />}
+      {tab === 'documents' && id && <PropertyDocumentsSection propertyId={id} />}
+      {tab === 'tasks' && id && (
+        <PropertyTasksSection propertyId={id} propertyTitle={property.title} />
+      )}
 
       {tab === 'activity' && <ActivityPanel items={activity} />}
       {tab === 'maintenance' && (

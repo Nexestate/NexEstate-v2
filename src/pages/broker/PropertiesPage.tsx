@@ -1,4 +1,4 @@
-import { Building2, DoorOpen, Layers, Plus } from 'lucide-react';
+import { Building2, DoorOpen, Layers, Link2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
-  useSetPageHeader('נכסים מנוהלים');
+  useSetPageHeader('נכסים מנוהלים', 'מרכז הניהול התפעולי — יחידות, שוכרים, חוזים ותשלומים בתוך כל נכס');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
@@ -191,6 +191,35 @@ export function PropertiesPage() {
       showViewToggle={properties.length > 0}
       viewMode={view}
       onViewModeChange={setView}
+      footer={
+        properties.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              תצוגה מרוכזת:
+            </span>
+            <Link to="/broker/units" className="text-primary hover:underline">
+              יחידות
+            </Link>
+            <span>·</span>
+            <Link to="/broker/tenants" className="text-primary hover:underline">
+              שוכרים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/leases" className="text-primary hover:underline">
+              חוזים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/payments" className="text-primary hover:underline">
+              תשלומים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/documents" className="text-primary hover:underline">
+              מסמכים
+            </Link>
+          </div>
+        ) : null
+      }
       empty={
         properties.length === 0
           ? {

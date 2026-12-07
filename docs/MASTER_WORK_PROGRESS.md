@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `3b06ede` (PR #24 shell + QA) · לפני: `1476329` (#23 IA)
+- **main @** `7fda9c2` (PR #25 CRM shell) · לפני: `3b06ede` (#24) · **בעבודה:** PR #26 property-centric IA
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
