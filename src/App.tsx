@@ -23,6 +23,7 @@ import { AuctionsPage } from './pages/broker/AuctionsPage';
 import { BrokerDashboard } from './pages/broker/Dashboard';
 import { BrokerHome } from './pages/broker/Home';
 import { LeadsPage } from './pages/broker/LeadsPage';
+import { DocumentsVaultPage } from './pages/broker/DocumentsVaultPage';
 import { LeasesPage } from './pages/broker/LeasesPage';
 import { TenantsPage } from './pages/broker/TenantsPage';
 import { MyPropertiesPage } from './pages/broker/MyPropertiesPage';
@@ -88,6 +89,7 @@ export function App() {
           <Route path="leads" element={<LeadsPage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="agreements" element={<AgreementsPage />} />
+          <Route path="documents" element={<DocumentsVaultPage />} />
           <Route path="properties" element={<PropertiesPage />} />
           <Route path="properties/:id" element={<PropertyDetailPage />} />
           <Route path="units" element={<UnitsPage />} />
