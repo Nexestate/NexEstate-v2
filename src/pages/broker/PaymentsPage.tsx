@@ -1,4 +1,4 @@
-import { CreditCard, Plus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, CreditCard, Plus, Timer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
@@ -18,6 +18,7 @@ import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchAccessiblePropertyIds, fetchPayments } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type PaymentMethod } from '../../types/domain';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Button } from '../../components/ui/Button';
 
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'outline'> = {
@@ -133,19 +134,29 @@ export function PaymentsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: 'ממתינים', value: totals.pending, variant: 'outline' as const },
-          { label: 'באיחור', value: totals.overdue, variant: 'destructive' as const },
-          { label: 'שולמו', value: totals.paid, variant: 'success' as const },
-        ].map(({ label, value, variant }) => (
-          <div key={label} className="rounded-xl border border-border p-4 text-center">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-lg font-bold">{formatCurrency(value)}</p>
-            <Badge variant={variant} className="mt-1">{label}</Badge>
-          </div>
-        ))}
-      </div>
+      <StatCardGrid className="grid-cols-1 sm:grid-cols-3">
+        <StatCard
+          label="ממתינים לאישור"
+          value={formatCurrency(totals.pending)}
+          subtitle={`${scoped.filter((p) => p.status === 'pending' || p.status === 'pending_verification').length} רשומות`}
+          icon={Timer}
+          color="#f59e0b"
+        />
+        <StatCard
+          label="באיחור"
+          value={formatCurrency(totals.overdue)}
+          subtitle={`${scoped.filter((p) => p.status === 'overdue').length} רשומות`}
+          icon={AlertCircle}
+          color="#ef4444"
+        />
+        <StatCard
+          label="שולמו (בטווח)"
+          value={formatCurrency(totals.paid)}
+          subtitle={`${scoped.filter((p) => p.status === 'paid').length} רשומות`}
+          icon={CheckCircle2}
+          color="#10b981"
+        />
+      </StatCardGrid>
 
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
 

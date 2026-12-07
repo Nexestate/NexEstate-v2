@@ -6,12 +6,13 @@ import { Card, CardContent } from '../ui/Card';
 interface StatCardProps {
   label: string;
   value: number | string;
+  subtitle?: string;
   icon: LucideIcon;
   color: string;
   to?: string;
 }
 
-export function StatCard({ label, value, icon: Icon, color, to }: StatCardProps) {
+export function StatCard({ label, value, subtitle, icon: Icon, color, to }: StatCardProps) {
   const content = (
     <Card className="border-border/90 transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15">
       <CardContent className="flex items-center gap-4 py-5 lg:py-6">
@@ -21,9 +22,10 @@ export function StatCard({ label, value, icon: Icon, color, to }: StatCardProps)
         >
           <Icon className="h-6 w-6" />
         </span>
-        <div>
-          <div className="text-value">{value}</div>
+        <div className="min-w-0">
+          <div className="text-value truncate">{value}</div>
           <div className="text-meta mt-0.5">{label}</div>
+          {subtitle ? <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p> : null}
         </div>
       </CardContent>
     </Card>
