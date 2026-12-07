@@ -3,6 +3,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { suggestedRenewalDates } from '../../lib/leaseRenewal';
+import {
+  effectiveClosePrevious,
+  renewalStartIsFuture,
+  validateRenewalDateRange,
+} from '../../lib/leaseRenewalPolicy';
 import { createRenewalLease } from '../../lib/services';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
@@ -39,10 +44,17 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
   if (!lease) return null;
 
   const days = daysUntilDate(lease.end_date);
+  const futureStart = renewalStartIsFuture(startDate);
+  const willClosePrevious = effectiveClosePrevious(closePrevious, startDate);
+  const dateError = validateRenewalDateRange(startDate, endDate);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
+    if (dateError) {
+      toast({ variant: 'error', title: 'תאריכים לא תקינים', description: dateError });
+      return;
+    }
     setSaving(true);
     try {
       await createRenewalLease(user.id, {
@@ -62,9 +74,11 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
       toast({
         variant: 'success',
         title: 'חוזה חידוש נוצר',
-        description: closePrevious
-          ? 'נוצר חוזה חדש והחוזה הקודם סומן כלא פעיל — ההיסטוריה נשמרת.'
-          : 'נוצר חוזה חדש. סמנו את החוזה הישן כלא פעיל כשתסיימו.',
+        description: futureStart
+          ? 'החוזה החדש נשמר כלא פעיל עד תחילת התקופה — החוזה הנוכחי נשאר פעיל ואין כפל בהכנסות.'
+          : willClosePrevious
+            ? 'נוצר חוזה חדש והחוזה הקודם סומן כלא פעיל — ההיסטוריה נשמרת.'
+            : 'נוצר חוזה חדש. סמנו את החוזה הישן כלא פעיל כשתסיימו.',
       });
       onRenewed?.();
       onClose();
@@ -106,18 +120,26 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
         <Input label="תאריך סיום" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 p-4">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={closePrevious}
-            onChange={(e) => setClosePrevious(e.target.checked)}
-          />
-          <span className="text-sm">
-            סמן את החוזה הנוכחי כלא פעיל לאחר יצירת החוזה החדש
-            <span className="text-meta mt-1 block">מומלץ — שומר היסטוריה ומונע כפילות «פעיל» על אותה יחידה.</span>
-          </span>
-        </label>
+        {futureStart ? (
+          <div className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
+            תחילת החוזה בעתיד — החוזה הנוכחי יישאר פעיל עד אז, והחוזה החדש יישמר כלא פעיל (ללא כפל בהכנסות בדשבורד).
+          </div>
+        ) : (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 p-4">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={closePrevious}
+              onChange={(e) => setClosePrevious(e.target.checked)}
+            />
+            <span className="text-sm">
+              סמן את החוזה הנוכחי כלא פעיל לאחר יצירת החוזה החדש
+              <span className="text-meta mt-1 block">
+                מומלץ כשהחוזה החדש מתחיל עכשיו — שומר היסטוריה בלי כפילות פעילים.
+              </span>
+            </span>
+          </label>
+        )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="submit" className="flex-1" disabled={saving}>

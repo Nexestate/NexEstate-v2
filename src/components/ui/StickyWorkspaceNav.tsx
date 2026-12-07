@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 
 export type WorkspaceNavLinkItem = {
@@ -9,6 +9,7 @@ export type WorkspaceNavLinkItem = {
   to: string;
   icon?: LucideIcon;
   end?: boolean;
+  resolveActive?: (ctx: { pathname: string; search: string }) => boolean;
 };
 
 export type WorkspaceNavButtonItem = {
@@ -27,9 +28,9 @@ type StickyWorkspaceNavProps = {
   items: WorkspaceNavItem[];
   ariaLabel: string;
   className?: string;
-  /** Pin below dashboard header while scrolling main content */
   sticky?: boolean;
-  /** `page` bleeds into main padding; `embedded` for modals / padded panels */
+  /** 0 = primary row (top of main scroll); 1 = nested row below tier 0 */
+  stickyTier?: 0 | 1;
   variant?: 'page' | 'embedded';
 };
 
@@ -41,11 +42,15 @@ const tabClass = (active: boolean) =>
       : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
   );
 
-const STICKY_SHELL: Record<'page' | 'embedded', string> = {
-  page:
-    'sticky top-0 z-30 -mx-4 border-b border-border/70 bg-workspace/95 px-4 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-workspace/88 sm:-mx-5 lg:-mx-8',
-  embedded:
-    'sticky top-0 z-20 -mx-6 border-b border-border/70 bg-detail-panel/95 px-6 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-detail-panel/90',
+const STICKY_TIER_CLASS: Record<'page' | 'embedded', Record<0 | 1, string>> = {
+  page: {
+    0: 'sticky top-0 z-30 -mx-4 border-b border-border/70 bg-workspace/95 px-4 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-workspace/88 sm:-mx-5 lg:-mx-8',
+    1: 'sticky z-[29] -mx-4 border-b border-border/60 bg-workspace/96 px-4 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-workspace/90 sm:-mx-5 lg:-mx-8 top-[var(--workspace-sticky-nav-tier-1-top,3.25rem)]',
+  },
+  embedded: {
+    0: 'sticky top-0 z-20 -mx-6 border-b border-border/70 bg-detail-panel/95 px-6 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-detail-panel/90',
+    1: 'sticky z-[19] -mx-6 border-b border-border/60 bg-detail-panel/96 px-6 py-2 backdrop-blur-md top-[var(--workspace-sticky-nav-tier-1-top,3.25rem)]',
+  },
 };
 
 export function StickyWorkspaceNav({
@@ -53,12 +58,15 @@ export function StickyWorkspaceNav({
   ariaLabel,
   className,
   sticky = true,
+  stickyTier = 0,
   variant = 'page',
 }: StickyWorkspaceNavProps) {
+  const { pathname, search } = useLocation();
+
   return (
     <div
       className={cn(
-        sticky && STICKY_SHELL[variant],
+        sticky && STICKY_TIER_CLASS[variant][stickyTier],
         !sticky && 'py-1',
         className,
       )}
@@ -76,7 +84,12 @@ export function StickyWorkspaceNav({
                   key={item.key}
                   to={item.to}
                   end={item.end}
-                  className={({ isActive }) => tabClass(isActive)}
+                  className={({ isActive: routerActive }) => {
+                    const active = item.resolveActive
+                      ? item.resolveActive({ pathname, search })
+                      : routerActive;
+                    return tabClass(active);
+                  }}
                 >
                   {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
                   {item.label}
@@ -94,7 +107,12 @@ export function StickyWorkspaceNav({
                 {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
                 {item.label}
                 {item.count !== undefined ? (
-                  <span className="ms-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-xs font-bold text-primary">
+                  <span
+                    className={cn(
+                      'ms-1 rounded-full px-1.5 py-0.5 text-xs font-bold',
+                      item.active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/15 text-primary',
+                    )}
+                  >
                     {item.count}
                   </span>
                 ) : null}
@@ -107,7 +125,17 @@ export function StickyWorkspaceNav({
   );
 }
 
-/** Breadcrumb trail for workspace pages */
+/** Groups tier-0 + tier-1 sticky bars so offsets stay consistent. */
+export function WorkspaceStickyNavStack({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <div className={cn('workspace-sticky-nav-stack', className)}>{children}</div>;
+}
+
 export function WorkspaceBreadcrumb({
   items,
   className,

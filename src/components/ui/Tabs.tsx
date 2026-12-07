@@ -7,6 +7,7 @@ interface TabsProps {
   onChange: (id: string) => void;
   className?: string;
   sticky?: boolean;
+  stickyTier?: 0 | 1;
   variant?: 'page' | 'embedded';
 }
 
@@ -16,6 +17,7 @@ export function Tabs({
   onChange,
   className,
   sticky = true,
+  stickyTier = 0,
   variant = 'page',
 }: TabsProps) {
   const items: WorkspaceNavItem[] = tabs.map((tab) => ({
@@ -32,6 +34,7 @@ export function Tabs({
       items={items}
       ariaLabel="לשוניות עמוד"
       sticky={sticky}
+      stickyTier={stickyTier}
       variant={variant}
       className={className}
     />

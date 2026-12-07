@@ -1,5 +1,11 @@
 import { DEMO_LEASES, DEMO_MANAGED_PROPERTIES, DEMO_PROPERTIES, DEMO_TENANTS } from '../../data/demoData';
 import type { Lease, PaymentMethod, Tenant, TenantStatus, TenantType } from '../../types/domain';
+import {
+  effectiveClosePrevious,
+  hasActiveLeaseConflict,
+  renewalLeaseIsActive,
+  validateRenewalDateRange,
+} from '../leaseRenewalPolicy';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
@@ -699,9 +705,22 @@ export type RenewalLeaseInput = {
 
 /** Creates a new lease for renewal and optionally closes the previous one — no in-place overwrite. */
 export async function createRenewalLease(managerId: string, input: RenewalLeaseInput): Promise<string> {
+  const rangeError = validateRenewalDateRange(input.start_date, input.end_date);
+  if (rangeError) throw new ServiceError(rangeError);
+
+  const closePrevious = effectiveClosePrevious(input.close_previous !== false, input.start_date);
+  const newIsActive = renewalLeaseIsActive(input.start_date);
   const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === input.property_id)?.title;
 
   if (isDemoMode()) {
+    const conflict = hasActiveLeaseConflict(
+      DEMO_LEASES,
+      input.unit_id,
+      closePrevious ? [input.previous_lease_id] : [],
+      newIsActive,
+    );
+    if (conflict) throw new ServiceError(conflict);
+
     const id = `lease-${Date.now()}`;
     DEMO_LEASES.unshift({
       id,
@@ -713,11 +732,11 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
-      is_active: true,
+      is_active: newIsActive,
       include_vat: input.include_vat,
       vat_rate: input.vat_rate,
     });
-    if (input.close_previous !== false) {
+    if (closePrevious) {
       const prev = DEMO_LEASES.find((l) => l.id === input.previous_lease_id);
       if (prev) prev.is_active = false;
     }
@@ -725,6 +744,28 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
   }
 
   const client = requireSupabase();
+  const previous = await fetchLeaseById(input.previous_lease_id);
+  if (!previous) throw new ServiceError('החוזה הקודם לא נמצא');
+
+  let activeOnUnit: Pick<Lease, 'id' | 'unit_id' | 'is_active'>[] = [];
+  if (input.unit_id) {
+    const { data: rows, error: listError } = await client
+      .from('leases')
+      .select('id, unit_id, is_active')
+      .eq('unit_id', input.unit_id)
+      .eq('is_active', true);
+    throwIfError(listError);
+    activeOnUnit = (rows ?? []) as Pick<Lease, 'id' | 'unit_id' | 'is_active'>[];
+  }
+
+  const conflict = hasActiveLeaseConflict(
+    activeOnUnit,
+    input.unit_id,
+    closePrevious ? [input.previous_lease_id] : [],
+    newIsActive,
+  );
+  if (conflict) throw new ServiceError(conflict);
+
   const { data, error } = await client
     .from('leases')
     .insert({
@@ -737,18 +778,25 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
       monthly_rent: input.monthly_rent,
       include_vat: input.include_vat === true,
       vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
-      is_active: true,
+      is_active: newIsActive,
     })
     .select('id')
     .single();
   throwIfError(error);
   if (!data) throw new ServiceError('Renewal lease insert returned no data');
 
-  if (input.close_previous !== false) {
-    await updateLease(input.previous_lease_id, { is_active: false });
+  const newId = data.id as string;
+
+  if (closePrevious) {
+    try {
+      await updateLease(input.previous_lease_id, { is_active: false });
+    } catch (closeErr) {
+      await updateLease(newId, { is_active: false });
+      throw closeErr;
+    }
   }
 
-  return data.id as string;
+  return newId;
 }
 
 export async function fetchTenants(managerId?: string): Promise<Tenant[]> {

@@ -196,6 +196,10 @@ html.dashboard-shell #root {
     border: 1px solid color-mix(in oklab, var(--color-border) 90%, white 8%);
   }
 
+  .workspace-sticky-nav-stack {
+    --workspace-sticky-nav-tier-1-top: 3.25rem;
+  }
+
   .dashboard-hero {
     background: linear-gradient(
       135deg,

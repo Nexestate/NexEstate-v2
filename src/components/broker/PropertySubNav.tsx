@@ -1,5 +1,5 @@
 import { Activity, Building2, Home, Users, Wrench } from 'lucide-react';
-import { propertySubNavUrl, type PropertySubNavSection } from '../../lib/propertyNav';
+import { isPropertySubNavActive, propertySubNavUrl, type PropertySubNavSection } from '../../lib/propertyNav';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../ui/StickyWorkspaceNav';
 
 const TABS: { id: PropertySubNavSection; label: string; icon: typeof Home }[] = [
@@ -16,14 +16,26 @@ interface PropertySubNavProps {
 }
 
 export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
-  const items: WorkspaceNavItem[] = TABS.map(({ id, label, icon }) => ({
-    type: 'link',
-    key: id,
-    label,
-    icon,
-    to: propertySubNavUrl(id, propertyId),
-    end: id === 'overview',
-  }));
+  const items: WorkspaceNavItem[] = TABS.map(({ id, label, icon }) => {
+    const to = propertySubNavUrl(id, propertyId);
+    return {
+      type: 'link' as const,
+      key: id,
+      label,
+      icon,
+      to,
+      end: id === 'overview',
+      resolveActive: ({ pathname, search }) =>
+        isPropertySubNavActive(pathname, search, to, id === 'overview'),
+    };
+  });
 
-  return <StickyWorkspaceNav items={items} ariaLabel="ניווט נכס" className={className} />;
+  return (
+    <StickyWorkspaceNav
+      items={items}
+      ariaLabel="ניווט נכס"
+      className={className}
+      stickyTier={0}
+    />
+  );
 }

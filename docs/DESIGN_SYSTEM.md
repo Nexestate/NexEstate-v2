@@ -58,6 +58,8 @@
 - **וריאנטים:** `page` (ברירת מחדל, bleed לרוחב התוכן) · `embedded` (מודלים / `data-modal-scroll`).
 - **מובייל:** גלילה אופקית של הלשוניות בלבד (`overflow-x-auto`, הסתרת scrollbar).
 - **`Tabs`**: עוטף את `StickyWorkspaceNav` — כל מסך עם לשוניות מקבל התנהגות אחידה.
+- **רמות (`stickyTier`)**: `0` = ניווט ראשי (נכס); `1` = ניווט משני (שוכרים/חוזים) — נדבק מתחת לשורה 0 via `--workspace-sticky-nav-tier-1-top`.
+- **לשונית פעילה בנכס**: `resolveActive` + `isPropertySubNavActive` (לא `NavLink` ברירת מחדל — מונע כמה לשוניות כחולות ב-`?tab=`).
 - **כותרת גלובלית:** `useSetPageHeader(title)` — ללא משפט קבוע מתחת; תת-כותרת רק אם מועברת במפורש.
 
 ## דפוסי עמוד

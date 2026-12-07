@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
-import { WorkspaceBreadcrumb } from '../../components/ui/StickyWorkspaceNav';
+import { WorkspaceBreadcrumb, WorkspaceStickyNavStack } from '../../components/ui/StickyWorkspaceNav';
 import { PropertyUnitCards } from '../../components/broker/PropertyUnitCards';
 import {
   ActivityPanel,
@@ -254,7 +254,8 @@ export function PropertyDetailPage() {
         </div>
       </div>
 
-      <PropertySubNav propertyId={property.id} />
+      <WorkspaceStickyNavStack>
+        <PropertySubNav propertyId={property.id} />
 
       {tab === 'overview' && (
         <div className="space-y-8">
@@ -291,6 +292,7 @@ export function PropertyDetailPage() {
       {tab === 'maintenance' && (
         <MaintenancePanel count={snapshot.maintenanceUnits} propertyId={property.id} />
       )}
+      </WorkspaceStickyNavStack>
 
       <SharePropertyModal
         open={shareOpen}
