@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `1476329` (PR #23 merged) · PR #24 shell+QA (open) |
+| `main` (GitHub) | `3b06ede` (PR #24) · PR #25 CRM shell (open) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -30,7 +30,8 @@
 | #21 | **Draft** RPC migration (לא לפרוד) | `894f5ac` |
 | #22 | Code-split broker routes (~809KB main) | `0638366` |
 | #23 | IA ניווט גלובלי/נכס | `1476329` |
-| #24 | BrokerWorkspaceShell + Playwright QA | (בתור) |
+| #24 | BrokerWorkspaceShell + Playwright QA | `3b06ede` |
+| #25 | CRM shell (לידים/משימות) | (בתור) |
 
 ### פירוט PR #12
 
