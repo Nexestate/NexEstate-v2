@@ -1,11 +1,11 @@
-import { Calendar } from 'lucide-react';
+import { Calendar, CheckCircle2, Circle, ListTodo } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from '../../components/broker/CrmDetailModal';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { KanbanBoard } from '../../components/ui/KanbanBoard';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
-import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
-import { FilterBar } from '../../components/ui/FilterBar';
 import { ViewToggle } from '../../components/ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useAuth } from '../../contexts/AuthContext';
@@ -22,7 +22,7 @@ import {
 const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
 
 export function TasksPage() {
-  useSetPageHeader('משימות');
+  useSetPageHeader('משימות', 'מעקב משימות לפי סטטוס ועדיפות');
   const { user } = useAuth();
   const [view, setView] = useState<'table' | 'kanban'>('kanban');
   const [search, setSearch] = useState('');
@@ -43,15 +43,18 @@ export function TasksPage() {
     items: filtered.filter((t) => t.status === status),
   }));
 
-  if (loading || !tasks) return <PageLoader />;
+  const counts = useMemo(() => {
+    const list = tasks ?? [];
+    return {
+      open: list.filter((t) => t.status === 'open').length,
+      inProgress: list.filter((t) => t.status === 'in_progress').length,
+      done: list.filter((t) => t.status === 'done').length,
+    };
+  }, [tasks]);
 
-  return (
-    <div className="space-y-6">
-      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש משימה...">
-        <ViewToggle view={view} onChange={setView} />
-      </FilterBar>
-
-      {view === 'kanban' ? (
+  const listBody =
+    tasks && tasks.length > 0 ? (
+      view === 'kanban' ? (
         <KanbanBoard
           columns={kanbanColumns}
           onCardClick={(task) => setDetailView({ kind: 'task', data: task })}
@@ -80,7 +83,12 @@ export function TasksPage() {
                 <TableCell>{task.client_name ?? '—'}</TableCell>
                 <TableCell className="text-muted-foreground">{task.property_title ?? '—'}</TableCell>
                 <TableCell>
-                  <Badge style={{ backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`, color: TASK_PRIORITY_COLORS[task.priority] }}>
+                  <Badge
+                    style={{
+                      backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`,
+                      color: TASK_PRIORITY_COLORS[task.priority],
+                    }}
+                  >
                     {TASK_PRIORITY_LABELS[task.priority]}
                   </Badge>
                 </TableCell>
@@ -90,14 +98,42 @@ export function TasksPage() {
             ))}
           </TableBody>
         </Table>
-      )}
+      )
+    ) : null;
 
-      <CrmDetailModal
-        view={detailView}
-        onClose={() => setDetailView(null)}
-        onUpdated={reload}
-      />
-    </div>
+  return (
+    <>
+      <BrokerWorkspaceShell
+        scope="global"
+        loading={loading || tasks === undefined}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="חיפוש משימה..."
+        filters={<ViewToggle view={view} onChange={setView} />}
+        kpis={
+          tasks && tasks.length > 0 ? (
+            <StatCardGrid className="sm:grid-cols-3">
+              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" />
+              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" />
+              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" />
+            </StatCardGrid>
+          ) : null
+        }
+        empty={
+          tasks && tasks.length === 0
+            ? {
+                icon: ListTodo,
+                title: 'אין משימות',
+                description: 'צור משימה מהירה מהסיידבר או מכרטיס לקוח כדי להתחיל מעקב.',
+              }
+            : null
+        }
+      >
+        {listBody}
+      </BrokerWorkspaceShell>
+
+      <CrmDetailModal view={detailView} onClose={() => setDetailView(null)} onUpdated={reload} />
+    </>
   );
 }
 
