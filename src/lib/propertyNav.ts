@@ -1,5 +1,5 @@
 export function unitDetailUrl(propertyId: string, unitId: string): string {
-  return `/broker/units?property=${propertyId}&open=${unitId}`;
+  return `/broker/properties/${propertyId}?tab=units&open=${unitId}`;
 }
 
 export function tenantPaymentsHref(tenantId: string, propertyId?: string): string {
@@ -64,7 +64,7 @@ const WORKSPACE_TABS = new Set(['activity', 'maintenance']);
 
 export function propertySubNavUrl(section: PropertySubNavSection, propertyId: string): string {
   if (section === 'overview') return `/broker/properties/${propertyId}`;
-  if (section === 'units') return `/broker/units?property=${propertyId}`;
+  if (section === 'units') return `/broker/properties/${propertyId}?tab=units`;
   if (section === 'tenants') return `/broker/properties/${propertyId}?tab=tenants`;
   if (section === 'leases') return `/broker/properties/${propertyId}?tab=leases`;
   return `/broker/properties/${propertyId}?tab=${section}`;
@@ -84,6 +84,10 @@ export function isPropertySubNavActive(
   const itemParams = new URLSearchParams(itemSearch ?? '');
   const currentParams = new URLSearchParams(search);
   const itemTab = itemParams.get('tab');
+
+  if (itemTab === 'units') {
+    return pathname === itemPath && currentParams.get('tab') === 'units';
+  }
 
   if (itemTab === 'tenants') {
     return pathname === itemPath && currentParams.get('tab') === 'tenants' && !currentParams.get('list');
@@ -105,10 +109,17 @@ export function isPropertySubNavActive(
     return pathname === itemPath && !currentParams.get('tab');
   }
 
-  if (itemSearch) {
+  if (itemPath === '/broker/units' && itemParams.get('property')) {
     const property = itemParams.get('property');
     const currentProperty = currentParams.get('property');
     return pathname === itemPath && property === currentProperty;
+  }
+
+  if (itemSearch && !itemParams.get('property')) {
+    const expected = new URLSearchParams(itemSearch);
+    if (expected.get('tab')) {
+      return pathname === itemPath && currentParams.get('tab') === expected.get('tab');
+    }
   }
 
   if (end) return pathname === itemPath;

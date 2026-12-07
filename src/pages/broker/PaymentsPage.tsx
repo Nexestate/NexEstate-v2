@@ -2,7 +2,6 @@ import { AlertCircle, CheckCircle2, CreditCard, Plus, Timer } from 'lucide-react
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
-import { PropertySubNav } from '../../components/broker/PropertySubNav';
 import { BackButton } from '../../components/ui/BackButton';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -29,7 +28,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'ou
 };
 
 export function PaymentsPage() {
-  useSetPageHeader('תשלומים');
+  useSetPageHeader('תשלומים', 'כל התשלומים בנכסים המורשים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [searchParams] = useSearchParams();
@@ -94,7 +93,18 @@ export function PaymentsPage() {
           label={tenantFilter ? 'חזרה לתשלומי הנכס' : 'חזרה לכל התשלומים'}
         />
       )}
-      {propertyFilter && !tenantFilter && <PropertySubNav propertyId={propertyFilter} />}
+      {propertyFilter && !tenantFilter && (
+        <p className="text-sm text-muted-foreground">
+          מסונן לפי נכס —{' '}
+          <Link to={`/broker/properties/${propertyFilter}`} className="text-primary hover:underline">
+            חזרה לעמוד הנכס
+          </Link>
+          {' · '}
+          <Link to="/broker/payments" className="text-primary hover:underline">
+            הצג את כל התשלומים
+          </Link>
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {tenantFilter && scoped[0]?.tenant_name ? (

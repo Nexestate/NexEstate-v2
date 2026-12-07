@@ -45,7 +45,7 @@ const BROKER_MAIN: NavItem[] = [
 
 const BROKER_MORE: NavItem[] = [
   { label: 'שוכרים', to: '/broker/tenants', icon: Users },
-  { label: 'חוזים', to: '/broker/tenants?tab=leases', icon: FileSignature },
+  { label: 'חוזים', to: '/broker/leases', icon: FileSignature },
   { label: 'תשלומים', to: '/broker/payments', icon: CreditCard },
   { label: 'דוחות', to: '/broker/reports', icon: FileText },
   { label: 'לידים', to: '/broker/leads', icon: Target },
@@ -61,6 +61,7 @@ function buildPropertyNav(propertyId: string): { main: NavItem[]; more: NavItem[
       { label: 'דף נכס', to: propertyNavHref(propertyId, 'overview'), icon: Building2, end: true },
       { label: 'יחידות', to: propertyNavHref(propertyId, 'units'), icon: Home },
       { label: 'שוכרים', to: propertyNavHref(propertyId, 'tenants'), icon: Users },
+      { label: 'חוזים', to: propertyNavHref(propertyId, 'leases'), icon: FileSignature },
     ],
     more: [
       { label: 'הסכמי חתימה (CRM)', to: `/broker/agreements?property=${propertyId}`, icon: FileSignature },

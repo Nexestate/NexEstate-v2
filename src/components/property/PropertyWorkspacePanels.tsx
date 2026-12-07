@@ -101,7 +101,7 @@ export function OverviewFacts({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>סקירה כללית</CardTitle>
-          <Link to={`/broker/units?property=${property.id}`} className="text-sm text-primary hover:underline">
+          <Link to={`/broker/properties/${property.id}?tab=units`} className="text-sm text-primary hover:underline">
             כל היחידות ←
           </Link>
         </CardHeader>
@@ -317,7 +317,7 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
         title="תחזוקה"
         description="יחידות במצב תחזוקה בנכס."
         action={
-          <Link to={`/broker/units?property=${propertyId}`}>
+          <Link to={`/broker/properties/${propertyId}?tab=units`}>
             <Button size="sm" variant="outline">
               <Wrench className="h-4 w-4" />
               יחידות

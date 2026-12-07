@@ -5,11 +5,21 @@ describe('property workspace URLs', () => {
   it('keeps operational lists on existing routes', () => {
     expect(propertySubNavUrl('tenants', 'p1')).toBe('/broker/properties/p1?tab=tenants');
     expect(propertySubNavUrl('leases', 'p1')).toBe('/broker/properties/p1?tab=leases');
+    expect(propertySubNavUrl('units', 'p1')).toBe('/broker/properties/p1?tab=units');
     expect(propertySubNavUrl('maintenance', 'p1')).toBe('/broker/properties/p1?tab=maintenance');
   });
 
   it('marks property overview tab active without query', () => {
     expect(isPropertySubNavActive('/broker/properties/p1', '', '/broker/properties/p1')).toBe(true);
+  });
+
+  it('units tab active on property workspace', () => {
+    expect(
+      isPropertySubNavActive('/broker/properties/p1', '?tab=units', '/broker/properties/p1?tab=units'),
+    ).toBe(true);
+    expect(
+      isPropertySubNavActive('/broker/units', '?property=p1', '/broker/properties/p1?tab=units'),
+    ).toBe(false);
   });
 
   it('leases tab active state', () => {

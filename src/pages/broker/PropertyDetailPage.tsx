@@ -1,6 +1,7 @@
 import { Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ManagedUnitsSection } from '../../components/broker/ManagedUnitsSection';
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
@@ -54,13 +55,15 @@ export function PropertyDetailPage() {
   const tab =
     tabParam === 'tenants' && listLegacy === 'leases'
       ? 'leases'
-      : tabParam === 'tenants'
-        ? 'tenants'
-        : tabParam === 'leases'
-          ? 'leases'
-          : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
-            ? (tabParam as WorkspaceTab)
-            : 'overview';
+      : tabParam === 'units'
+        ? 'units'
+        : tabParam === 'tenants'
+          ? 'tenants'
+          : tabParam === 'leases'
+            ? 'leases'
+            : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
+              ? (tabParam as WorkspaceTab)
+              : 'overview';
 
   useEffect(() => {
     if (!id) return;
@@ -87,7 +90,21 @@ export function PropertyDetailPage() {
   const { toast } = useToast();
   const { property, tenants, leases, snapshot, actions, activity, loading, loadError, reload } =
     usePropertyWorkspace(id);
-  useSetPageHeader(property?.title);
+  const propertyHeaderSubtitle =
+    tab === 'overview'
+      ? undefined
+      : tab === 'units'
+        ? 'יחידות בנכס'
+        : tab === 'tenants'
+          ? 'שוכרים בנכס'
+          : tab === 'leases'
+            ? 'חוזים בנכס'
+            : tab === 'maintenance'
+              ? 'תחזוקה'
+              : tab === 'activity'
+                ? 'פעילות'
+                : undefined;
+  useSetPageHeader(property?.title, propertyHeaderSubtitle);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editInitial, setEditInitial] = useState<Partial<PropertyFormValues> | undefined>();
@@ -306,6 +323,7 @@ export function PropertyDetailPage() {
         </div>
       )}
 
+      {tab === 'units' && id && <ManagedUnitsSection propertyId={id} />}
       {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
       {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
 

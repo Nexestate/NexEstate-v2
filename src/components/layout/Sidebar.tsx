@@ -1,12 +1,12 @@
-import { ChevronLeft, Eye, Layers, LogOut, Pencil, Plus, Shield, Users } from 'lucide-react';
+import { ChevronLeft, Eye, LogOut, Pencil, Plus, Shield } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
 import type { ManagedPropertySidebarItem } from '../../lib/services/brokerStatsService';
 import { ROLE_LABELS } from '../../lib/roles';
 import { cn, getInitials } from '../../lib/utils';
-import { isPropertyNavActive, propertyNavHref } from '../../lib/propertyNav';
+import { isBrokerGlobalNavActive } from '../../lib/brokerGlobalNav';
 import type { NavSection, PermissionLevel } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -48,7 +48,6 @@ export function Sidebar({
   const location = useLocation();
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
   const [managedOpen, setManagedOpen] = useState(false);
-  const [expandedProperties, setExpandedProperties] = useState<Set<string>>(() => new Set());
   const [sharedOpen, setSharedOpen] = useState(false);
 
   const activePropertyId =
@@ -63,26 +62,7 @@ export function Sidebar({
 
   useEffect(() => {
     if (isManagedSectionActive) setManagedOpen(true);
-    if (activePropertyId) {
-      setExpandedProperties((prev) => {
-        if (prev.has(activePropertyId)) return prev;
-        const next = new Set(prev);
-        next.add(activePropertyId);
-        return next;
-      });
-    }
-  }, [activePropertyId, isManagedSectionActive]);
-
-  const toggleProperty = (propertyId: string) => {
-    setExpandedProperties((prev) => {
-      const next = new Set(prev);
-      if (next.has(propertyId)) next.delete(propertyId);
-      else next.add(propertyId);
-      return next;
-    });
-  };
-
-  const isPropertyExpanded = (propertyId: string) => expandedProperties.has(propertyId);
+  }, [isManagedSectionActive]);
 
   const handleQuickAdd = (e: React.MouseEvent, type: QuickAddType, propertyId?: string) => {
     e.preventDefault();
@@ -135,10 +115,10 @@ export function Sidebar({
                         to={item.to}
                         end={item.end}
                         onClick={onClose}
-                        className={({ isActive }) =>
+                        className={() =>
                           cn(
                             'flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                            isActive
+                            isBrokerGlobalNavActive(item.to, location.pathname, location.search, item.end)
                               ? 'border-s-2 border-primary bg-gradient-to-l from-primary/20 to-transparent font-semibold text-primary shadow-sm'
                               : 'text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground',
                           )
@@ -172,29 +152,14 @@ export function Sidebar({
                           </li>
                         ) : (
                           managedProperties.map((prop) => (
-                          <li key={prop.id}>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                aria-label={isPropertyExpanded(prop.id) ? 'סגור תפריט נכס' : 'פתח תפריט נכס'}
-                                aria-expanded={isPropertyExpanded(prop.id)}
-                                onClick={() => toggleProperty(prop.id)}
-                                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground"
-                              >
-                                <ChevronLeft
-                                  className={cn(
-                                    'h-3.5 w-3.5 transition-transform duration-200',
-                                    isPropertyExpanded(prop.id) && '-rotate-90',
-                                  )}
-                                />
-                              </button>
+                            <li key={prop.id}>
                               <NavLink
                                 to={`/broker/properties/${prop.id}`}
                                 onClick={onClose}
-                                className={({ isActive }) =>
+                                className={() =>
                                   cn(
-                                    'flex min-w-0 flex-1 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs transition-colors',
-                                    isActive || activePropertyId === prop.id
+                                    'flex min-w-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs transition-colors',
+                                    activePropertyId === prop.id
                                       ? 'border-primary/50 bg-primary/10 font-medium text-primary shadow-sm'
                                       : 'border-transparent text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground',
                                   )
@@ -203,77 +168,8 @@ export function Sidebar({
                                 <span className="truncate">{prop.title}</span>
                                 <span className="shrink-0 text-sidebar-foreground/65">({prop.totalUnits})</span>
                               </NavLink>
-                            </div>
-                            {isPropertyExpanded(prop.id) && (
-                              <ul className="me-2 space-y-0.5 border-s border-border ps-3 pb-1 pt-1">
-                                {[
-                                  {
-                                    label: 'יחידות',
-                                    to: propertyNavHref(prop.id, 'units'),
-                                    tab: 'units' as const,
-                                    count: prop.totalUnits,
-                                    icon: Layers,
-                                    addNew: 'unit' as const,
-                                  },
-                                  {
-                                    label: 'שוכרים',
-                                    to: propertyNavHref(prop.id, 'tenants'),
-                                    tab: 'tenants' as const,
-                                    count: prop.tenantCount,
-                                    icon: Users,
-                                    addNew: 'tenant' as const,
-                                  },
-                                ].map((sub) => {
-                                  const SubIcon = sub.icon;
-                                  return (
-                                    <li key={sub.label}>
-                                      <div className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-white/10">
-                                        <Link
-                                          to={sub.to}
-                                          aria-current={
-                                            isPropertyNavActive(location.pathname, location.search, sub.to) &&
-                                            activePropertyId === prop.id
-                                              ? 'page'
-                                              : undefined
-                                          }
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onClose?.();
-                                          }}
-                                          className={cn(
-                                            'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
-                                            isPropertyNavActive(location.pathname, location.search, sub.to) &&
-                                              activePropertyId === prop.id
-                                              ? 'bg-primary/10 font-medium text-primary'
-                                              : 'text-sidebar-foreground/65 hover:text-sidebar-foreground',
-                                          )}
-                                        >
-                                          <SubIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                                          <span className="flex-1">{sub.label}</span>
-                                          {sub.count != null && (
-                                            <span className="shrink-0 tabular-nums text-sidebar-foreground/65">
-                                              ({sub.count})
-                                            </span>
-                                          )}
-                                        </Link>
-                                        {sub.addNew && (
-                                          <button
-                                            type="button"
-                                            aria-label={`הוסף ${sub.label}`}
-                                            className="grid h-5 w-5 shrink-0 place-items-center rounded text-primary hover:bg-primary/10"
-                                            onClick={(e) => handleQuickAdd(e, sub.addNew, prop.id)}
-                                          >
-                                            <Plus className="h-3 w-3" />
-                                          </button>
-                                        )}
-                                      </div>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            )}
-                          </li>
-                        ))
+                            </li>
+                          ))
                         )}
                       </ul>
                     )}
