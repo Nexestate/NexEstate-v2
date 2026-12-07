@@ -301,6 +301,7 @@ export function LeasesPage() {
         lease={renewLease}
         open={Boolean(renewLease)}
         onClose={() => setRenewLease(null)}
+        onRenewed={load}
       />
     </div>
   );
