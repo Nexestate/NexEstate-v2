@@ -152,6 +152,7 @@ export function PaymentsPage() {
         />
       </StatCardGrid>
 
+      <div className="dashboard-section space-y-4">
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
 
       {filtered.length === 0 ? (
@@ -226,6 +227,7 @@ export function PaymentsPage() {
           </TableBody>
         </Table>
       )}
+      </div>
     </div>
   );
 }

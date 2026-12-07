@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `a3eaa26` (PR #19) · **בעבודה:** PR #20 ניווט נכס + מדיניות sticky
+- **main @** `8445e27` (PR #20 ממוזג) · **בעבודה:** PR #22 DS + code-split
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -22,7 +22,9 @@
 | #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
 | #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
 | #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED (UX: כפילות sticky — מתוקן ב־#20) |
-| #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | (בתור) | — |
+| #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | `8445e27` | NOT TESTED |
+| #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
+| #22 | Lazy broker routes + EntityDetailModal; DS sections | (בתור) | — |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -83,14 +85,14 @@
 | M מובייל | PARTIAL | bottom nav |
 | N אתר ציבורי | NOT_STARTED | |
 | O שגיאות | STARTED | ErrorBoundary |
-| P ביצועים | IN_PROGRESS | main chunk ~963KB; תיקון import ישיר ל־`brokerStatsService` |
+| P ביצועים | IN_PROGRESS | לפני: main ~963KB → אחרי split #22: main ~809KB (−154KB) |
 | Q QA | PARTIAL | Vitest 47; פרוד דשבורד NOT TESTED |
 
 ## QA אחרון (מקומי)
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 59 |
+| Vitest | PASS 62 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |

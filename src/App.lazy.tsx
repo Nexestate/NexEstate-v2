@@ -9,6 +9,45 @@ export const LazyBrokerHome = lazy(() =>
 export const LazyPropertyDetailPage = lazy(() =>
   import('./pages/broker/PropertyDetailPage').then((m) => ({ default: m.PropertyDetailPage })),
 );
+export const LazyPropertiesPage = lazy(() =>
+  import('./pages/broker/PropertiesPage').then((m) => ({ default: m.PropertiesPage })),
+);
+export const LazyUnitsPage = lazy(() =>
+  import('./pages/broker/UnitsPage').then((m) => ({ default: m.UnitsPage })),
+);
+export const LazyTenantsPage = lazy(() =>
+  import('./pages/broker/TenantsPage').then((m) => ({ default: m.TenantsPage })),
+);
+export const LazyPaymentsPage = lazy(() =>
+  import('./pages/broker/PaymentsPage').then((m) => ({ default: m.PaymentsPage })),
+);
+export const LazyDocumentsVaultPage = lazy(() =>
+  import('./pages/broker/DocumentsVaultPage').then((m) => ({ default: m.DocumentsVaultPage })),
+);
+export const LazyLeadsPage = lazy(() =>
+  import('./pages/broker/LeadsPage').then((m) => ({ default: m.LeadsPage })),
+);
+export const LazyTasksPage = lazy(() =>
+  import('./pages/broker/TasksPage').then((m) => ({ default: m.TasksPage })),
+);
+export const LazyAgreementsPage = lazy(() =>
+  import('./pages/broker/AgreementsPage').then((m) => ({ default: m.AgreementsPage })),
+);
+export const LazySettingsPage = lazy(() =>
+  import('./pages/broker/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+export const LazyProfilePage = lazy(() =>
+  import('./pages/broker/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+export const LazyMyPropertiesPage = lazy(() =>
+  import('./pages/broker/MyPropertiesPage').then((m) => ({ default: m.MyPropertiesPage })),
+);
+export const LazyBrokerNotificationsPage = lazy(() =>
+  import('./pages/broker/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+);
+export const LazyAuctionsPage = lazy(() =>
+  import('./pages/broker/AuctionsPage').then((m) => ({ default: m.AuctionsPage })),
+);
 export const LazyReportsPage = lazy(() =>
   import('./pages/broker/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );

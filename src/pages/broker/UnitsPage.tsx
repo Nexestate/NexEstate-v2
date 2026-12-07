@@ -228,6 +228,7 @@ export function UnitsPage() {
         <StatCard label="בתחזוקה" value={maintenanceCount} icon={Wrench} color="#f59e0b" />
       </StatCardGrid>
 
+      <div className="dashboard-section space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש יחידה, נכס או שוכר..." />
         <div className="flex flex-wrap gap-2">
@@ -483,6 +484,7 @@ export function UnitsPage() {
             onEdit={() => setEditingUnit(unit)}
           />
         ))}
+      </div>
       </div>
 
       <UnitFormModal

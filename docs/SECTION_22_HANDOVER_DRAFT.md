@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (מקומי) | `0ece2db` + PR #17 (sticky nav / header) |
+| `main` (מקומי) | `8445e27` (PR #20 ניווט נכס) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -26,6 +26,8 @@
 | #17 | StickyWorkspaceNav + הדר קומפקטי | `366fa04` |
 | #18 | BrokerHome + renewal + lazy routes | `f70a161` |
 | #19 | Nested sticky + renewal policy | `a3eaa26` |
+| #20 | ניווט נכס — חוזים בלשונית ראשית; גייט חידוש | `8445e27` |
+| #21 | **Draft** RPC migration (לא לפרוד) | `894f5ac` |
 
 ### פירוט PR #12
 
@@ -43,7 +45,7 @@
 | אזור | תוצאה |
 |------|--------|
 | אתר ציבורי + login | PASS (ללא auth) |
-| דשבורד מלא | **NOT TESTED** |
+| דשבורד מלא / ניווט נכס (תפריט אחד דביק) | **NOT TESTED** |
 | VAT Vitest | PASS (מקומי) |
 | VAT ידני 1/10/24 | **NOT TESTED** |
 

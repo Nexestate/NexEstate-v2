@@ -3,11 +3,14 @@ import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
+import { lazy, Suspense } from 'react';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
 import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
-import { EntityDetailModal } from '../broker/EntityDetailModal';
+const LazyEntityDetailModal = lazy(() =>
+  import('../broker/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
+);
 import { QuickAddModals } from '../broker/QuickAddModals';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Header } from './Header';
@@ -103,7 +106,9 @@ export function DashboardLayout({
           </div>
         </div>
         <QuickAddModals />
-        <EntityDetailModal />
+        <Suspense fallback={null}>
+          <LazyEntityDetailModal />
+        </Suspense>
       </EntityDetailProvider>
       </PageHeaderProvider>
     </QuickAddProvider>
