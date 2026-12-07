@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `ac1e78d` (+ PR #15 בהכנה)
+- **main @** `d60ecba` (PR #15 ממוזג)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -17,20 +17,17 @@
 | #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` | NOT TESTED |
 | #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` | NOT TESTED |
 | #14 | יחידות KPI + כרטיסים | `ac1e78d` | NOT TESTED |
+| #15 | חוזים, כספת מסמכים, DS | `d60ecba` | NOT TESTED |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
 
-## בעבודה
+## בעבודה (הבא)
 
-### `feat/leases-page-design-system` → PR #15
-
-- [x] מסך חוזים ייעודי + `LeaseRenewalModal`
-- [x] כספת מסמכים (`/broker/documents`)
-- [x] `docs/DESIGN_SYSTEM.md`, תוכנית אבטחה
-- [x] Property workspace hero + `dashboard-section`
-- [x] Sidebar active state משודרג
-- [ ] PR + מיזוג + smoke אחרי פרסום
+- דשבורד ראשי — שפה ויזואלית מלאה (KPI, גרפים, sections)
+- Admin/Buyer נתונים אמיתיים
+- ביצועים (code-split)
+- QA מחובר בפרוד (דורש חשבון בעלים)
 
 ## שלבי Master Task
 
