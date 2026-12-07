@@ -1,30 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { filterMarketingListings, isMarketingListingStatus } from './marketingListings';
+import {
+  filterMarketingListings,
+  hasExplicitMarketingIntent,
+  isMarketingListingStatus,
+} from './marketingListings';
 import type { PropertyWithUnits } from '../types/domain';
 
-const base = (status: string): PropertyWithUnits =>
+const base = (overrides: Partial<PropertyWithUnits>): PropertyWithUnits =>
   ({
     id: '1',
     title: 't',
     address: 'a',
     city: 'c',
     kind: 'commercial',
-    status,
+    status: 'for_rent',
+    visibility: 'private',
     units: [],
     totalUnits: 0,
     occupiedUnits: 0,
     monthlyIncome: 0,
+    ...overrides,
   }) as PropertyWithUnits;
 
 describe('marketingListings', () => {
-  it('treats for_sale and for_rent as marketing', () => {
+  it('recognizes sale/rent statuses', () => {
     expect(isMarketingListingStatus('for_sale')).toBe(true);
-    expect(isMarketingListingStatus('for_rent')).toBe(true);
     expect(isMarketingListingStatus('sold')).toBe(false);
   });
 
-  it('filters marketing listings only', () => {
-    const list = [base('for_rent'), base('sold'), base('for_sale')];
-    expect(filterMarketingListings(list).map((p) => p.status)).toEqual(['for_rent', 'for_sale']);
+  it('requires public visibility for marketing intent', () => {
+    expect(hasExplicitMarketingIntent(base({ status: 'for_rent', visibility: 'private' }))).toBe(
+      false,
+    );
+    expect(hasExplicitMarketingIntent(base({ status: 'for_rent', visibility: 'public' }))).toBe(
+      true,
+    );
+    expect(hasExplicitMarketingIntent(base({ status: 'for_sale', visibility: 'off_market' }))).toBe(
+      true,
+    );
+    expect(hasExplicitMarketingIntent(base({ status: 'sold', visibility: 'public' }))).toBe(false);
+  });
+
+  it('filters marketing listings only with explicit intent', () => {
+    const list = [
+      base({ id: 'a', visibility: 'private', status: 'for_rent' }),
+      base({ id: 'b', visibility: 'public', status: 'for_rent' }),
+    ];
+    expect(filterMarketingListings(list).map((p) => p.id)).toEqual(['b']);
   });
 });

@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `7fda9c2` (PR #25 CRM shell) · לפני: `3b06ede` (#24) · **בעבודה:** PR #26 property-centric IA
+- **main @** `4cdf2e5` (PR #26 property-centric IA) · לפני: `7fda9c2` (#25) · **בעבודה:** PR #27 marketing intent + QA
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -26,7 +26,10 @@
 | #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
 | #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
 | #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
-| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS; e2e desktop PASS (+ mobile project) |
+| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS |
+| #25 | CRM shell (לידים/משימות) | `7fda9c2` | Vercel PASS |
+| #26 | Property-centric IA + marketing split | `4cdf2e5` | Vercel PASS; e2e 5→11 (ב-#27) |
+| #27 | Marketing intent (visibility) + QA + DS touches | (בתור) | — |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`

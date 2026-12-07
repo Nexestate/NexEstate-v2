@@ -7,6 +7,7 @@ import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
 import { PropertyDocumentsSection } from '../../components/broker/PropertyDocumentsSection';
 import { PropertyTasksSection } from '../../components/broker/PropertyTasksSection';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
+import { PropertyMarketingCard } from '../../components/broker/PropertyMarketingCard';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
 import { WorkspaceBreadcrumb, WorkspaceStickyNavStack } from '../../components/ui/StickyWorkspaceNav';
 import { PropertyUnitCards } from '../../components/broker/PropertyUnitCards';
@@ -315,6 +316,7 @@ export function PropertyDetailPage() {
         <div className="space-y-8">
           <div className="dashboard-section space-y-6">
             <AttentionList actions={actions} propertyId={property.id} />
+            <PropertyMarketingCard property={property} onUpdated={reload} />
             <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
           </div>
           <Card className="dashboard-section border-border/80 elevation-card">

@@ -271,6 +271,21 @@ export function BrokerHome() {
         }))}
       />
 
+      <Card className="dashboard-section border-border/80 elevation-card">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm">
+          <span className="text-muted-foreground">מרכזי עבודה:</span>
+          <Link to="/broker/properties" className="font-medium text-primary hover:underline">
+            נכסים מנוהלים
+          </Link>
+          <Link to="/broker/marketing-listings" className="font-medium text-primary hover:underline">
+            נכסים לשיווק
+          </Link>
+          <Link to="/broker/reports" className="font-medium text-primary hover:underline">
+            דוחות וניתוחים
+          </Link>
+        </CardContent>
+      </Card>
+
       <StatCardGrid>
         <StatCard
           label="נכסים מנוהלים"
