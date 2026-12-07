@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
-  useSetPageHeader('נכסים מנוהלים', 'תפוסה, הכנסה וסקירה מהירה');
+  useSetPageHeader('נכסים מנוהלים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);

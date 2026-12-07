@@ -1,9 +1,10 @@
-import { ArrowRight, Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
+import { Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
+import { WorkspaceBreadcrumb } from '../../components/ui/StickyWorkspaceNav';
 import { PropertyUnitCards } from '../../components/broker/PropertyUnitCards';
 import {
   ActivityPanel,
@@ -25,6 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { usePropertyWorkspace } from '../../hooks/usePropertyWorkspace';
 import type { WorkspaceTab } from '../../lib/propertyWorkspace';
@@ -65,6 +67,7 @@ export function PropertyDetailPage() {
   const { toast } = useToast();
   const { property, tenants, leases, snapshot, actions, activity, loading, loadError, reload } =
     usePropertyWorkspace(id);
+  useSetPageHeader(property?.title);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editInitial, setEditInitial] = useState<Partial<PropertyFormValues> | undefined>();
@@ -191,14 +194,13 @@ export function PropertyDetailPage() {
   }
 
   return (
-    <div className="space-y-10">
-      <Link
-        to="/broker/properties"
-        className="flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
-      >
-        <ArrowRight className="h-4 w-4" />
-        חזרה לנכסים
-      </Link>
+    <div className="space-y-6">
+      <WorkspaceBreadcrumb
+        items={[
+          { label: 'נכסים מנוהלים', to: '/broker/properties' },
+          { label: property.title },
+        ]}
+      />
 
       {property.images?.[0] ? (
         <div className="relative overflow-hidden rounded-3xl border border-border/80 elevation-card">

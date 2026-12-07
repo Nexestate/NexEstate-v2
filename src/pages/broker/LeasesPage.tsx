@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FilterBar } from '../../components/ui/FilterBar';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -51,7 +51,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
-  useSetPageHeader('חוזי שכירות', 'מעקב, תפוגה וחידושים');
+  useSetPageHeader('חוזי שכירות');
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
@@ -120,20 +120,31 @@ export function LeasesPage() {
     return [...list].sort((a, b) => a.end_date.localeCompare(b.end_date));
   }, [leases, search, filter]);
 
+  const filterNavItems: WorkspaceNavItem[] = (
+    [
+      ['all', 'הכל'],
+      ['active', 'פעילים'],
+      ['renewal', 'לחידוש'],
+      ['ended', 'לא פעילים'],
+    ] as const
+  ).map(([id, label]) => ({
+    type: 'button' as const,
+    key: id,
+    label,
+    active: filter === id,
+    onClick: () => applyFilter(id),
+  }));
+
   if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="חוזי שכירות"
-        description="ניהול חוזים, מעקב תפוגה וחידושים — נתונים חיים מכל הנכסים"
-        action={
-          <Button onClick={() => openQuickAdd('lease')}>
-            <Plus className="h-4 w-4" />
-            חוזה חדש
-          </Button>
-        }
-      />
+      <div className="flex justify-end">
+        <Button onClick={() => openQuickAdd('lease')}>
+          <Plus className="h-4 w-4" />
+          חוזה חדש
+        </Button>
+      </div>
 
       <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" />
@@ -154,28 +165,8 @@ export function LeasesPage() {
       </StatCardGrid>
 
       <div className="dashboard-section space-y-4">
-        <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה...">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['all', 'הכל'],
-                ['active', 'פעילים'],
-                ['renewal', 'לחידוש'],
-                ['ended', 'לא פעילים'],
-              ] as const
-            ).map(([id, label]) => (
-              <Button
-                key={id}
-                type="button"
-                size="sm"
-                variant={filter === id ? 'default' : 'outline'}
-                onClick={() => applyFilter(id)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        </FilterBar>
+        <StickyWorkspaceNav items={filterNavItems} ariaLabel="סינון חוזים" />
+        <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
 
         {filtered.length === 0 ? (
           <EmptyState

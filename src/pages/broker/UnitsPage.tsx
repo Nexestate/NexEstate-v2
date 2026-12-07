@@ -5,7 +5,6 @@ import { UnitFormModal, type UnitFormValues } from '../../components/property/Un
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { FilterBar } from '../../components/ui/FilterBar';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
@@ -37,7 +36,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outlin
 };
 
 export function UnitsPage() {
-  useSetPageHeader('יחידות', 'תפוסה, שכירות ועריכה');
+  useSetPageHeader('יחידות');
   const { user } = useAuth();
   const { leases: activeLeases } = useBrokerActiveLeases(user?.id);
   const { formatUnitRent, showIncludingVat, modeLabel } = useRentDisplay();
@@ -202,17 +201,10 @@ export function UnitsPage() {
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <PageHeader
-            title="יחידות"
-            description={
-              propertyTitle
-                ? `יחידות בנכס: ${propertyTitle}`
-                : 'כל היחידות בנכסים המנוהלים'
-            }
-          />
+        <div className="text-meta min-w-0 text-sm">
+          {propertyTitle ? <p className="font-medium text-foreground">{propertyTitle}</p> : null}
           {propertyFilter && (
-            <Link to="/broker/units" className="text-sm text-primary hover:underline">
+            <Link to="/broker/units" className="text-link text-sm hover:underline">
               הצג את כל היחידות
             </Link>
           )}

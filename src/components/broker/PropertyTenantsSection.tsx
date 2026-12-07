@@ -42,7 +42,7 @@ type PropertyTenantsSectionProps = {
 };
 
 export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionProps) {
-  useSetPageHeader(propertyId ? undefined : 'שוכרים וחוזים', propertyId ? undefined : 'CRM שוכרים בכל הנכסים');
+  useSetPageHeader(propertyId ? undefined : 'שוכרים וחוזים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();

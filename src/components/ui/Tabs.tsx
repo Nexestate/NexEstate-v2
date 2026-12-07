@@ -1,36 +1,40 @@
 import { cn } from '../../lib/utils';
+import { StickyWorkspaceNav, type WorkspaceNavItem } from './StickyWorkspaceNav';
 
 interface TabsProps {
   tabs: { id: string; label: string; count?: number }[];
   active: string;
   onChange: (id: string) => void;
   className?: string;
+  sticky?: boolean;
+  variant?: 'page' | 'embedded';
 }
 
-export function Tabs({ tabs, active, onChange, className }: TabsProps) {
+export function Tabs({
+  tabs,
+  active,
+  onChange,
+  className,
+  sticky = true,
+  variant = 'page',
+}: TabsProps) {
+  const items: WorkspaceNavItem[] = tabs.map((tab) => ({
+    type: 'button',
+    key: tab.id,
+    label: tab.label,
+    count: tab.count,
+    active: active === tab.id,
+    onClick: () => onChange(tab.id),
+  }));
+
   return (
-    <div className={cn('flex gap-1 rounded-xl bg-muted p-1', className)}>
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-            active === tab.id
-              ? 'bg-card text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {tab.label}
-          {tab.count !== undefined && (
-            <span className="ms-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
-              {tab.count}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+    <StickyWorkspaceNav
+      items={items}
+      ariaLabel="לשוניות עמוד"
+      sticky={sticky}
+      variant={variant}
+      className={className}
+    />
   );
 }
 

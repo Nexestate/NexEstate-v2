@@ -8,7 +8,6 @@ import { RentDisplayToggle } from '../ui/RentDisplayToggle';
 import { Button } from '../ui/Button';
 
 interface HeaderProps {
-  subtitle?: string;
   onMenuClick?: () => void;
   notificationsPath?: string;
   showRentVatToggle?: boolean;
@@ -16,7 +15,6 @@ interface HeaderProps {
 }
 
 export function Header({
-  subtitle = 'מה דורש את תשומת הלב שלך עכשיו',
   onMenuClick,
   notificationsPath = '/broker/notifications',
   showRentVatToggle = false,
@@ -27,7 +25,7 @@ export function Header({
   const firstName = user?.full_name?.split(' ')[0] ?? 'משתמש';
   const unread = useUnreadNotifications(user?.id);
   const pageTitle = meta.title;
-  const pageSubtitle = meta.subtitle ?? subtitle;
+  const pageSubtitle = meta.subtitle;
 
   return (
     <header className={cn('flex min-w-0 items-center justify-between gap-3 sm:gap-4', className)}>
@@ -41,13 +39,12 @@ export function Header({
           {pageTitle ? (
             <>
               <h1 className="text-page-title truncate text-foreground">{pageTitle}</h1>
-              <p className="text-meta mt-0.5 max-w-xl truncate">{pageSubtitle}</p>
+              {pageSubtitle ? (
+                <p className="text-meta mt-0.5 max-w-xl truncate">{pageSubtitle}</p>
+              ) : null}
             </>
           ) : (
-            <>
-              <h1 className="text-section-title text-foreground">שלום, {firstName}</h1>
-              <p className="text-meta mt-0.5 max-w-xl">{pageSubtitle}</p>
-            </>
+            <h1 className="text-section-title text-foreground">שלום, {firstName}</h1>
           )}
         </div>
       </div>

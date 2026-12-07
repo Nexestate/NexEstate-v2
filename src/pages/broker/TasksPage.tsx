@@ -2,7 +2,7 @@ import { Calendar } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CrmDetailModal, type CrmDetailView } from '../../components/broker/CrmDetailModal';
 import { KanbanBoard } from '../../components/ui/KanbanBoard';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
 import { FilterBar } from '../../components/ui/FilterBar';
@@ -22,6 +22,7 @@ import {
 const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
 
 export function TasksPage() {
+  useSetPageHeader('משימות');
   const { user } = useAuth();
   const [view, setView] = useState<'table' | 'kanban'>('kanban');
   const [search, setSearch] = useState('');
@@ -46,8 +47,6 @@ export function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="משימות" description="ניהול משימות ומעקב ביצוע" />
-
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש משימה...">
         <ViewToggle view={view} onChange={setView} />
       </FilterBar>

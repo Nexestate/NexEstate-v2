@@ -7,7 +7,6 @@ import { BackButton } from '../../components/ui/BackButton';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FilterBar } from '../../components/ui/FilterBar';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -30,7 +29,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'ou
 };
 
 export function PaymentsPage() {
-  useSetPageHeader('תשלומים', 'מעקב שכירות, חובות ואישורים');
+  useSetPageHeader('תשלומים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [searchParams] = useSearchParams();
@@ -97,24 +96,17 @@ export function PaymentsPage() {
       )}
       {propertyFilter && !tenantFilter && <PropertySubNav propertyId={propertyFilter} />}
 
-      <PageHeader
-        title="תשלומים"
-        description={
-          tenantFilter
-            ? scoped[0]?.tenant_name
-              ? `תשלומים — ${scoped[0].tenant_name}`
-              : 'תשלומים לשוכר שנבחר'
-            : propertyFilter
-              ? 'תשלומים עבור הנכס שנבחר'
-              : "מעקב תשלומי שכירות וצ'קים"
-        }
-        action={
-          <Button onClick={() => openQuickAdd('payment', propertyFilter ? { propertyId: propertyFilter } : undefined)}>
-            <Plus className="h-4 w-4" />
-            תשלום חדש
-          </Button>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {tenantFilter && scoped[0]?.tenant_name ? (
+          <p className="text-meta text-sm font-medium text-foreground">{scoped[0].tenant_name}</p>
+        ) : (
+          <span />
+        )}
+        <Button onClick={() => openQuickAdd('payment', propertyFilter ? { propertyId: propertyFilter } : undefined)}>
+          <Plus className="h-4 w-4" />
+          תשלום חדש
+        </Button>
+      </div>
 
       {tenantFilter && (
         <Link

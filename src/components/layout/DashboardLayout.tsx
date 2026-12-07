@@ -20,7 +20,6 @@ interface DashboardLayoutProps {
   managedPropertiesLoading?: boolean;
   sharedProperties?: Array<{ id: string; title: string; permissionLevel: PermissionLevel }>;
   mobileNav?: 'broker' | 'buyer' | 'admin' | 'partner';
-  headerSubtitle?: string;
   notificationsPath?: string;
   /** Show global «כולל מע״מ» toggle (broker managed rent). */
   showRentVatToggle?: boolean;
@@ -31,7 +30,6 @@ export function DashboardLayout({
   managedProperties,
   sharedProperties,
   mobileNav = 'broker',
-  headerSubtitle,
   notificationsPath,
   showRentVatToggle = false,
 }: DashboardLayoutProps) {
@@ -53,7 +51,6 @@ export function DashboardLayout({
 
   const header = (
     <Header
-      subtitle={headerSubtitle}
       onMenuClick={() => setSidebarOpen(true)}
       notificationsPath={notificationsPath}
       showRentVatToggle={showRentVatToggle}
