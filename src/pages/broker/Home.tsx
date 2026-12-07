@@ -3,10 +3,12 @@ import {
   Banknote,
   ClipboardList,
   FileSignature,
-  Layers,
+  FileWarning,
+  LayoutList,
   TrendingUp,
   Users,
   AlertTriangle,
+  DoorOpen,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -20,19 +22,30 @@ import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
-import { sumDisplayRent } from '../../lib/rentVat';
+import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
+import {
+  activeLeases,
+  contractMonthlyIncome,
+  daysUntilDate,
+  incomeByProperty,
+  leasesEndingWithin,
+  overduePayments,
+  pendingPayments,
+  sumPaymentAmounts,
+  vacantUnitsFromProperties,
+} from '../../lib/brokerDashboardInsights';
 import {
   fetchBrokerDashboardStats,
   fetchLeases,
   fetchManagedPropertySidebar,
+  fetchPayments,
   fetchProperty,
   fetchSigningLinks,
   fetchTasks,
 } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
-import type { PropertyWithUnits } from '../../types/domain';
+import type { Payment, PropertyWithUnits } from '../../types/domain';
 import type { SigningLink, Task } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS } from '../../types/domain';
 
@@ -50,6 +63,7 @@ export function BrokerHome() {
   const [stats, setStats] = useState({
     properties: 0,
     units: 0,
+    occupiedUnits: 0,
     tenants: 0,
     clients: 0,
     leads: 0,
@@ -62,6 +76,7 @@ export function BrokerHome() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [links, setLinks] = useState<SigningLink[]>([]);
   const [leases, setLeases] = useState<import('../../types/domain').Lease[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
 
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
@@ -89,23 +104,33 @@ export function BrokerHome() {
       fetchTasks(user.id),
       fetchSigningLinks(user.id),
       fetchLeases(user.id),
-    ]).then(([s, { properties: props }, t, l, leaseRows]) => {
+      fetchPayments(),
+    ]).then(([s, { properties: props }, t, l, leaseRows, paymentRows]) => {
       setStats(s);
       setProperties(props);
       setTasks(t);
       setLinks(l);
       setLeases(leaseRows);
+      setPayments(paymentRows);
       setLoading(false);
     });
   }, [isSharedOnlyRole, user?.id]);
 
-  const displayedMonthlyIncome = useMemo(() => {
-    const active = leases.filter((l) => l.is_active);
-    return sumDisplayRent(
-      active.map((l) => leaseRentDisplayRow(l)),
-      showIncludingVat,
-    );
-  }, [leases, showIncludingVat]);
+  const displayedMonthlyIncome = useMemo(
+    () => contractMonthlyIncome(leases, showIncludingVat),
+    [leases, showIncludingVat],
+  );
+
+  const incomeBuckets = useMemo(
+    () => incomeByProperty(leases, properties, showIncludingVat),
+    [leases, properties, showIncludingVat],
+  );
+
+  const expiringLeases = useMemo(() => leasesEndingWithin(leases, 90).slice(0, 8), [leases]);
+  const overdue = useMemo(() => overduePayments(payments), [payments]);
+  const pendingPay = useMemo(() => pendingPayments(payments), [payments]);
+  const vacantUnits = useMemo(() => vacantUnitsFromProperties(properties), [properties]);
+  const activeLeaseCount = useMemo(() => activeLeases(leases).length, [leases]);
 
   const upcomingTasks = tasks.filter((t) => t.status !== 'done').slice(0, 3);
   const pendingAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
@@ -184,6 +209,8 @@ export function BrokerHome() {
 
   return (
     <div className="space-y-10">
+      <p className="text-meta text-sm">סקירת תיק נכסים · נתונים בזמן אמת מהמערכת</p>
+
       {attention.length > 0 && (
         <PageSection className="border-warning/40 bg-warning/5">
           <div className="flex items-center gap-3">
@@ -214,12 +241,39 @@ export function BrokerHome() {
       )}
 
       <StatCardGrid>
-        <StatCard label="נכסים מנוהלים" value={stats.properties} icon={Building2} color="#3b82f6" to="/broker/properties" />
-        <StatCard label="יחידות" value={stats.units} icon={Layers} color="#14b8a6" to="/broker/units" />
-        <StatCard label="שוכרים" value={stats.tenants} icon={Users} color="#f59e0b" to="/broker/tenants" />
-        <StatCard label="לקוחות" value={stats.clients} icon={Users} color="#3b82f6" to="/broker/clients" />
+        <StatCard
+          label="נכסים מנוהלים"
+          value={stats.properties}
+          subtitle={`${stats.occupiedUnits}/${stats.units} יחידות תפוסות`}
+          icon={Building2}
+          color="#3b82f6"
+          to="/broker/properties"
+        />
+        <StatCard
+          label="תפוסה"
+          value={`${stats.occupancyPercent}%`}
+          subtitle={`${vacantUnits} פנויות`}
+          icon={DoorOpen}
+          color="#14b8a6"
+          to="/broker/units"
+        />
+        <StatCard label="שוכרים פעילים" value={stats.tenants} icon={Users} color="#f59e0b" to="/broker/tenants" />
+        <StatCard
+          label="חוזים פעילים"
+          value={activeLeaseCount}
+          subtitle={`${expiringLeases.length} לקראת סיום (90 יום)`}
+          icon={LayoutList}
+          color="#8b5cf6"
+          to="/broker/tenants?list=leases"
+        />
         <StatCard label="לידים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to="/broker/leads" />
-        <StatCard label="משימות" value={stats.tasks} icon={ClipboardList} color="#f59e0b" to="/broker/tasks" />
+        <StatCard
+          label="משימות פתוחות"
+          value={tasks.filter((t) => t.status !== 'done').length}
+          icon={ClipboardList}
+          color="#f59e0b"
+          to="/broker/tasks"
+        />
       </StatCardGrid>
 
       <Card className="overflow-hidden border-success/30">
@@ -242,6 +296,88 @@ export function BrokerHome() {
           <div className="h-full rounded-full bg-success transition-all" style={{ width: `${stats.occupancyPercent}%` }} />
         </div>
       </Card>
+
+      <div className="grid gap-8 xl:grid-cols-3">
+        <Card className="xl:col-span-1">
+          <CardHeader>
+            <CardTitle>הכנסה לפי נכס</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <IncomeByPropertyChart buckets={incomeBuckets} modeLabel={modeLabel} />
+          </CardContent>
+        </Card>
+
+        <Card className="xl:col-span-1">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>חוזים לקראת סיום</CardTitle>
+            <Link to="/broker/tenants?list=leases" className="text-sm text-primary hover:underline">
+              כל החוזים
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {expiringLeases.length === 0 ? (
+              <EmptyState
+                icon={FileWarning}
+                title="אין חוזים שמסתיימים ב-90 הימים הקרובים"
+                className="py-6"
+              />
+            ) : (
+              <ul className="space-y-2">
+                {expiringLeases.map((lease) => (
+                  <li
+                    key={lease.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/80 px-3 py-2 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{lease.tenant_name}</p>
+                      <p className="text-meta truncate text-xs">
+                        {lease.property_title} · יח׳ {lease.unit_number ?? '—'}
+                      </p>
+                    </div>
+                    <Badge variant="warning">{daysUntilDate(lease.end_date)} ימים</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="xl:col-span-1">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>תשלומים שדורשים טיפול</CardTitle>
+            <Link to="/broker/payments" className="text-sm text-primary hover:underline">
+              כל התשלומים
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {overdue.length === 0 && pendingPay.length === 0 ? (
+              <EmptyState icon={Banknote} title="אין תשלומים באיחור או ממתינים" className="py-6" />
+            ) : (
+              <div className="space-y-3">
+                {overdue.length > 0 && (
+                  <p className="text-sm font-semibold text-destructive">
+                    באיחור: {formatCurrency(sumPaymentAmounts(overdue))} · {overdue.length} שורות
+                  </p>
+                )}
+                {pendingPay.length > 0 && (
+                  <p className="text-meta text-sm">ממתינים לאימות: {pendingPay.length}</p>
+                )}
+                <ul className="max-h-48 space-y-2 overflow-y-auto">
+                  {[...overdue, ...pendingPay].slice(0, 6).map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex justify-between gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm"
+                    >
+                      <span className="truncate">{p.tenant_name}</span>
+                      <span className="shrink-0 font-medium">{formatCurrency(p.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
         <Card>
