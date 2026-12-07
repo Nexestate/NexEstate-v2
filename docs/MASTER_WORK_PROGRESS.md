@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `0ece2db` (PR #16 metrics + UI QA)
+- **main @** `366fa04` (PR #17 sticky nav + compact header)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -18,6 +18,8 @@
 | #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` | NOT TESTED |
 | #14 | יחידות KPI + כרטיסים | `ac1e78d` | NOT TESTED |
 | #15 | חוזים, כספת מסמכים, DS | `d60ecba` | NOT TESTED |
+| #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
+| #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -27,9 +29,8 @@
 - `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
 - PR #16: מטריקות מרכזיות, חידוש בטוח, UI
 
-## בעבודה (מקומי — לא ממוזג)
+## בעבודה (הבא)
 
-- **PR ~#17 (בפיתוח):** הסרת משפט קבוע בהדר · `StickyWorkspaceNav` + `PropertySubNav` דביק · `Tabs` אחיד · הגדרות/CRM/חוזים/התראות
 - דשבורד ראשי — שפה ויזואלית מלאה (KPI, גרפים, sections)
 - Admin/Buyer נתונים אמיתיים
 - ביצועים (code-split)
@@ -61,7 +62,7 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 47 |
+| Vitest | PASS 51 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |
