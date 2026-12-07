@@ -1,3 +1,5 @@
+import { daysUntilDate } from './brokerDashboardInsights';
+import { LEASE_ATTENTION_WINDOW_DAYS } from './brokerMetrics';
 import type {
   Lease,
   Payment,
@@ -137,8 +139,8 @@ export function buildWorkspaceActions(
       (a, b) => new Date(a.end_date).getTime() - new Date(b.end_date).getTime(),
     );
     const nearest = sorted[0]!;
-    const days = daysUntil(nearest.end_date);
-    const expiredCount = sorted.filter((l) => daysUntil(l.end_date) < 0).length;
+    const days = daysUntilDate(nearest.end_date);
+    const expiredCount = sorted.filter((l) => daysUntilDate(l.end_date) < 0).length;
     const upcomingCount = sorted.length - expiredCount;
 
     let title: string;
@@ -265,14 +267,10 @@ export function buildPropertyActivity(input: {
   return items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 12);
 }
 
-function daysUntil(iso: string): number {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
-}
-
-/** End date within 90 days ahead or up to 90 days in the past. */
+/** חוזה פעיל: פג עד 90 יום אחורה או מסתיים בתוך 90 יום (בהתאם ל-brokerMetrics). */
 export function leaseNeedsAttention(endDate: string): boolean {
-  const d = daysUntil(endDate);
-  return d <= 90 && d >= -90;
+  const d = daysUntilDate(endDate);
+  return d <= LEASE_ATTENTION_WINDOW_DAYS && d >= -LEASE_ATTENTION_WINDOW_DAYS;
 }
 
 export function formatShortDate(iso: string): string {

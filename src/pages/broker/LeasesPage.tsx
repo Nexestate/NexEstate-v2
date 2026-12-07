@@ -11,11 +11,13 @@ import { FilterBar } from '../../components/ui/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
-import { daysUntilDate, leasesEndingWithin } from '../../lib/brokerDashboardInsights';
+import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
@@ -49,6 +51,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
+  useSetPageHeader('חוזי שכירות', 'מעקב, תפוגה וחידושים');
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
@@ -100,7 +103,7 @@ export function LeasesPage() {
   }, [openId, loading, leases, openLease, openLeaseById]);
 
   const active = useMemo(() => leases.filter((l) => l.is_active), [leases]);
-  const expiring = useMemo(() => leasesEndingWithin(leases, 90), [leases]);
+  const expiring = useMemo(() => leasesRequiringAttention(leases), [leases]);
   const ended = useMemo(() => leases.filter((l) => !l.is_active), [leases]);
 
   const filtered = useMemo(() => {
@@ -307,7 +310,6 @@ export function LeasesPage() {
         lease={renewLease}
         open={Boolean(renewLease)}
         onClose={() => setRenewLease(null)}
-        onRenewed={load}
       />
     </div>
   );

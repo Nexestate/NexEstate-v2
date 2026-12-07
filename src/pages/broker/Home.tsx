@@ -28,12 +28,12 @@ import {
   contractMonthlyIncome,
   daysUntilDate,
   incomeByProperty,
-  leasesEndingWithin,
   overduePayments,
   pendingPayments,
   sumPaymentAmounts,
   vacantUnitsFromProperties,
 } from '../../lib/brokerDashboardInsights';
+import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import {
   fetchBrokerDashboardStats,
   fetchLeases,
@@ -126,7 +126,8 @@ export function BrokerHome() {
     [leases, properties, showIncludingVat],
   );
 
-  const expiringLeases = useMemo(() => leasesEndingWithin(leases, 90).slice(0, 8), [leases]);
+  const expiringLeases = useMemo(() => leasesRequiringAttention(leases).slice(0, 8), [leases]);
+  const paymentsTracked = payments.length > 0;
   const overdue = useMemo(() => overduePayments(payments), [payments]);
   const pendingPay = useMemo(() => pendingPayments(payments), [payments]);
   const vacantUnits = useMemo(() => vacantUnitsFromProperties(properties), [properties]);
@@ -257,11 +258,17 @@ export function BrokerHome() {
           color="#14b8a6"
           to="/broker/units"
         />
-        <StatCard label="שוכרים פעילים" value={stats.tenants} icon={Users} color="#f59e0b" to="/broker/tenants" />
+        <StatCard
+          label="שוכרים עם חוזה פעיל"
+          value={stats.tenants}
+          icon={Users}
+          color="#f59e0b"
+          to="/broker/tenants"
+        />
         <StatCard
           label="חוזים פעילים"
           value={activeLeaseCount}
-          subtitle={`${expiringLeases.length} לקראת סיום (90 יום)`}
+          subtitle={`${expiringLeases.length} לטיפול (±90 יום)`}
           icon={LayoutList}
           color="#8b5cf6"
           to="/broker/tenants?list=leases"
@@ -284,7 +291,7 @@ export function BrokerHome() {
             </span>
             <div>
               <p className="text-meta">הכנסות חודשיות ({modeLabel})</p>
-              <p className="text-value">{formatCurrency(displayedMonthlyIncome)}</p>
+              <p className="text-2xl font-bold tabular-nums sm:text-3xl">{formatCurrency(displayedMonthlyIncome)}</p>
             </div>
           </div>
           <div className="text-start sm:text-end">
@@ -309,8 +316,8 @@ export function BrokerHome() {
 
         <Card className="xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>חוזים לקראת סיום</CardTitle>
-            <Link to="/broker/tenants?list=leases" className="text-sm text-primary hover:underline">
+            <CardTitle>חוזים לטיפול (±90 יום)</CardTitle>
+            <Link to="/broker/leases?filter=renewal" className="text-link text-sm hover:underline">
               כל החוזים
             </Link>
           </CardHeader>
@@ -318,7 +325,7 @@ export function BrokerHome() {
             {expiringLeases.length === 0 ? (
               <EmptyState
                 icon={FileWarning}
-                title="אין חוזים שמסתיימים ב-90 הימים הקרובים"
+                title="אין חוזים בטווח הטיפול (±90 יום)"
                 className="py-6"
               />
             ) : (
@@ -334,7 +341,11 @@ export function BrokerHome() {
                         {lease.property_title} · יח׳ {lease.unit_number ?? '—'}
                       </p>
                     </div>
-                    <Badge variant="warning">{daysUntilDate(lease.end_date)} ימים</Badge>
+                    <Badge variant={daysUntilDate(lease.end_date) < 0 ? 'destructive' : 'warning'}>
+                      {daysUntilDate(lease.end_date) < 0
+                        ? `פג לפני ${Math.abs(daysUntilDate(lease.end_date))} ימים`
+                        : `${daysUntilDate(lease.end_date)} ימים`}
+                    </Badge>
                   </li>
                 ))}
               </ul>
@@ -345,13 +356,25 @@ export function BrokerHome() {
         <Card className="xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>תשלומים שדורשים טיפול</CardTitle>
-            <Link to="/broker/payments" className="text-sm text-primary hover:underline">
+            <Link to="/broker/payments" className="text-link text-sm hover:underline">
               כל התשלומים
             </Link>
           </CardHeader>
           <CardContent>
-            {overdue.length === 0 && pendingPay.length === 0 ? (
-              <EmptyState icon={Banknote} title="אין תשלומים באיחור או ממתינים" className="py-6" />
+            {!paymentsTracked ? (
+              <EmptyState
+                icon={Banknote}
+                title="אין נתוני תשלום במערכת"
+                description="לא ניתן להציג חובות או יתרות עד שיווצרו רשומות תשלום."
+                className="py-6"
+              />
+            ) : overdue.length === 0 && pendingPay.length === 0 ? (
+              <EmptyState
+                icon={Banknote}
+                title="אין תשלומים באיחור או ממתינים"
+                description="לפי הרשומות הקיימות — אין פריטים הדורשים טיפול כעת."
+                className="py-6"
+              />
             ) : (
               <div className="space-y-3">
                 {overdue.length > 0 && (

@@ -5,6 +5,7 @@ import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import type { NavSection, PermissionLevel } from '../../types';
+import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
 import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 import { EntityDetailModal } from '../broker/EntityDetailModal';
 import { QuickAddModals } from '../broker/QuickAddModals';
@@ -62,6 +63,7 @@ export function DashboardLayout({
 
   const shell = (
     <QuickAddProvider>
+      <PageHeaderProvider>
       <EntityDetailProvider userId={user?.id}>
         <div className="flex h-[100dvh] min-h-0 min-w-0 overflow-hidden bg-shell">
           <div className="hidden h-full shrink-0 shadow-2xl shadow-black/40 ring-1 ring-white/5 lg:block">
@@ -85,14 +87,14 @@ export function DashboardLayout({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2 sm:p-3 lg:pe-4 lg:ps-2 lg:pt-3 lg:pb-3">
             <div className="workspace-frame elevation-shell flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl lg:rounded-3xl">
               <div
-                className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-workspace/95 px-4 py-3 backdrop-blur-md supports-[backdrop-filter]:bg-workspace/85 sm:px-6 lg:px-10 lg:py-4"
-                style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}
+                className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-workspace/95 px-4 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-workspace/85 sm:px-6 lg:px-8 lg:py-3"
+                style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
               >
                 {header}
               </div>
 
               <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <div className="p-4 pb-28 sm:p-6 lg:px-10 lg:pb-10 lg:pt-6">
+                <div className="p-4 pb-28 sm:p-5 lg:px-8 lg:pb-10 lg:pt-5 xl:max-w-[1600px] xl:mx-auto">
                   <ErrorBoundary fallbackTitle="שגיאה בטעינת העמוד">
                     <Outlet />
                   </ErrorBoundary>
@@ -106,6 +108,7 @@ export function DashboardLayout({
         <QuickAddModals />
         <EntityDetailModal />
       </EntityDetailProvider>
+      </PageHeaderProvider>
     </QuickAddProvider>
   );
 

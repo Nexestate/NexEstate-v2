@@ -6,16 +6,17 @@ import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import {
   contractMonthlyIncome,
   incomeByProperty,
-  leasesEndingWithin,
   overduePayments,
   pendingPayments,
   sumPaymentAmounts,
 } from '../../lib/brokerDashboardInsights';
+import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { downloadCsv } from '../../lib/csvExport';
 import {
   fetchBrokerDashboardStats,
@@ -29,6 +30,7 @@ import type { PropertyWithUnits } from '../../types/domain';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
+  useSetPageHeader('דוחות וניתוח', 'סקירה פיננסית ותפעולית');
   const { user } = useAuth();
   const { showIncludingVat, modeLabel } = useRentDisplay();
   const [stats, setStats] = useState({
@@ -58,7 +60,7 @@ export function ReportsPage() {
     [leases, managedProps, showIncludingVat],
   );
 
-  const expiringSoon = useMemo(() => leasesEndingWithin(leases, 90), [leases]);
+  const expiringSoon = useMemo(() => leasesRequiringAttention(leases), [leases]);
   const overdue = useMemo(() => overduePayments(payments), [payments]);
   const pending = useMemo(() => pendingPayments(payments), [payments]);
 
@@ -184,7 +186,13 @@ export function ReportsPage() {
         />
         <StatCard label="תפוסה" value={`${stats.occupancyPercent}%`} icon={Building2} color="#3b82f6" to="/broker/properties" />
         <StatCard label="יחידות" value={stats.units} icon={BarChart3} color="#8b5cf6" to="/broker/units" />
-        <StatCard label="שוכרים פעילים" value={stats.tenants} icon={Users} color="#f59e0b" to="/broker/tenants" />
+        <StatCard
+          label="שוכרים עם חוזה פעיל"
+          value={stats.tenants}
+          icon={Users}
+          color="#f59e0b"
+          to="/broker/tenants"
+        />
         <StatCard
           label="תשלומים באיחור"
           value={formatCurrency(sumPaymentAmounts(overdue))}
@@ -194,7 +202,7 @@ export function ReportsPage() {
           to="/broker/payments"
         />
         <StatCard
-          label="חוזים לסיום (90 יום)"
+          label="חוזים לטיפול (±90 יום)"
           value={expiringSoon.length}
           subtitle="מעקב מהיר"
           icon={ScrollText}
@@ -218,6 +226,12 @@ export function ReportsPage() {
             <CardTitle className="text-base">תזרים תשלומים פתוח</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {payments.length === 0 ? (
+              <p className="text-meta rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm">
+                אין רשומות תשלום — סכומי חוב/ממתין אינם זמינים.
+              </p>
+            ) : (
+              <>
             <div className="flex items-center justify-between rounded-xl border border-border/80 bg-muted/30 px-4 py-3">
               <span className="flex items-center gap-2 text-sm">
                 <Timer className="h-4 w-4 text-warning" />
@@ -234,10 +248,12 @@ export function ReportsPage() {
             </div>
             <Link
               to="/broker/payments"
-              className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"
+              className="text-link inline-flex h-9 w-full items-center justify-center rounded-lg border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"
             >
               מעבר לניהול תשלומים
             </Link>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
