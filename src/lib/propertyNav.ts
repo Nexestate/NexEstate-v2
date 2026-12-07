@@ -12,10 +12,18 @@ export const unitDetailHref = unitDetailUrl;
 
 export function propertyTenantsHref(
   propertyId: string,
-  options?: { list?: 'leases'; attention?: 'renewal' | 'docs' },
+  options?: { attention?: 'docs' },
 ): string {
   const params = new URLSearchParams({ tab: 'tenants' });
-  if (options?.list === 'leases') params.set('list', 'leases');
+  if (options?.attention) params.set('attention', options.attention);
+  return `/broker/properties/${propertyId}?${params.toString()}`;
+}
+
+export function propertyLeasesHref(
+  propertyId: string,
+  options?: { attention?: 'renewal' },
+): string {
+  const params = new URLSearchParams({ tab: 'leases' });
   if (options?.attention) params.set('attention', options.attention);
   return `/broker/properties/${propertyId}?${params.toString()}`;
 }
@@ -26,16 +34,18 @@ export function tenantsPageUrl(options?: {
   attention?: 'renewal' | 'docs';
 }): string {
   if (options?.property) {
+    if (options.tab === 'leases' || options.attention === 'renewal') {
+      return propertyLeasesHref(options.property, { attention: options.attention === 'renewal' ? 'renewal' : undefined });
+    }
     return propertyTenantsHref(options.property, {
-      list: options.tab === 'leases' ? 'leases' : undefined,
-      attention: options.attention,
+      attention: options.attention === 'docs' ? 'docs' : undefined,
     });
   }
   return '/broker/tenants';
 }
 
 export function propertyLeasesAttentionHref(propertyId: string): string {
-  return propertyTenantsHref(propertyId, { list: 'leases', attention: 'renewal' });
+  return propertyLeasesHref(propertyId, { attention: 'renewal' });
 }
 
 export function crmSigningAgreementsHref(propertyId?: string): string {
@@ -46,6 +56,7 @@ export type PropertySubNavSection =
   | 'overview'
   | 'units'
   | 'tenants'
+  | 'leases'
   | 'activity'
   | 'maintenance';
 
@@ -55,6 +66,7 @@ export function propertySubNavUrl(section: PropertySubNavSection, propertyId: st
   if (section === 'overview') return `/broker/properties/${propertyId}`;
   if (section === 'units') return `/broker/units?property=${propertyId}`;
   if (section === 'tenants') return `/broker/properties/${propertyId}?tab=tenants`;
+  if (section === 'leases') return `/broker/properties/${propertyId}?tab=leases`;
   return `/broker/properties/${propertyId}?tab=${section}`;
 }
 
@@ -74,7 +86,15 @@ export function isPropertySubNavActive(
   const itemTab = itemParams.get('tab');
 
   if (itemTab === 'tenants') {
-    return pathname === itemPath && currentParams.get('tab') === 'tenants';
+    return pathname === itemPath && currentParams.get('tab') === 'tenants' && !currentParams.get('list');
+  }
+
+  if (itemTab === 'leases') {
+    return (
+      pathname === itemPath &&
+      (currentParams.get('tab') === 'leases' ||
+        (currentParams.get('tab') === 'tenants' && currentParams.get('list') === 'leases'))
+    );
   }
 
   if (WORKSPACE_TABS.has(itemTab ?? '')) {

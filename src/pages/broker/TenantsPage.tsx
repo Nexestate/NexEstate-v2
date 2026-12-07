@@ -9,13 +9,26 @@ export function TenantsPage() {
   const propertyFilter = searchParams.get('property');
 
   useEffect(() => {
-    if (!propertyFilter) return;
+    if (!propertyFilter) {
+      const list = searchParams.get('list');
+      const attention = searchParams.get('attention');
+      if (list === 'leases' || attention === 'renewal') {
+        const q = attention === 'renewal' ? '?filter=renewal' : '';
+        navigate(`/broker/leases${q}`, { replace: true });
+      }
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('property');
     const legacyTab = next.get('tab');
+    const legacyList = next.get('list');
     next.delete('tab');
-    next.set('tab', 'tenants');
-    if (legacyTab === 'leases') next.set('list', 'leases');
+    next.delete('list');
+    if (legacyTab === 'leases' || legacyList === 'leases' || next.get('attention') === 'renewal') {
+      next.set('tab', 'leases');
+    } else {
+      next.set('tab', 'tenants');
+    }
     navigate(`/broker/properties/${propertyFilter}?${next.toString()}`, { replace: true });
   }, [propertyFilter, searchParams, navigate]);
 

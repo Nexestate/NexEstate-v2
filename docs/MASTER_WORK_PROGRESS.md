@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `a3eaa26` (PR #19 nested sticky nav + lease renewal guards)
+- **main @** `a3eaa26` (PR #19) · **בעבודה:** PR #20 ניווט נכס + מדיניות sticky
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -21,7 +21,8 @@
 | #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
 | #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
 | #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
-| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED |
+| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED (UX: כפילות sticky — מתוקן ב־#20) |
+| #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | (בתור) | — |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -43,11 +44,19 @@
 ## חידוש חוזים
 
 - `createRenewalLease` + `leaseRenewalPolicy` — ללא סגירה מוקדמת בעתיד, `is_active:false` לטיוטה, בדיקת כפילות יחידה, rollback אם סגירה נכשלת.
-- **RPC אטומי בפרודקשן:** מומלץ לשלב הבא (לא הוחל ללא אישור migration/Edge).
+- **כתיבת חידוש בפרוד:** מושבתת כברירת מחדל (`leaseRenewalWrite` / `VITE_ENABLE_LEASE_RENEWAL`) עד RPC; UI אזהרה ב־`LeaseRenewalModal`.
+- **RPC prep:** `supabase/migrations/20261207120000_lease_renewal_rpc_prep.sql` — **לא הוחל בפרוד** ללא אישור.
+- **הפעלה אוטומטית ביום התחלה:** עדיין חסר (stub `activate_due_scheduled_leases`).
+
+## ניווט (PR #19 → #20)
+
+- נכס: `סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות` — תפריט ראשי דביק בלבד.
+- גלובלי: `/broker/tenants` רק שוכרים; `/broker/leases` לכל החוזים; redirects מ־`list=leases`.
+- `Tabs` ברירת מחדל `sticky=false`; סינונים לא דביקים.
 
 ## בעבודה (הבא)
 
-- שדרוג ויזואלי: נכסים / יחידות / דוחות / תשלומים (אחידות DS)
+- שדרוג ויזואלי: workspace נכס, יחידות, דוחות, תשלומים, CRM, הגדרות (DS מלא)
 - Admin / Buyer dashboards
 - כספת מסמכים + CRM משימות — עומק פונקציונלי
 - אתר ציבורי
@@ -74,14 +83,14 @@
 | M מובייל | PARTIAL | bottom nav |
 | N אתר ציבורי | NOT_STARTED | |
 | O שגיאות | STARTED | ErrorBoundary |
-| P ביצועים | NOT_STARTED | |
+| P ביצועים | IN_PROGRESS | main chunk ~963KB; תיקון import ישיר ל־`brokerStatsService` |
 | Q QA | PARTIAL | Vitest 47; פרוד דשבורד NOT TESTED |
 
 ## QA אחרון (מקומי)
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 58 |
+| Vitest | PASS 59 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |

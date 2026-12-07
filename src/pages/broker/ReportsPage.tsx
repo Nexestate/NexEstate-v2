@@ -19,11 +19,9 @@ import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { downloadCsv } from '../../lib/csvExport';
 import {
   fetchBrokerDashboardStats,
-  fetchLeases,
   fetchManagedPropertySidebar,
-  fetchPayments,
-  fetchTenants,
-} from '../../lib/services';
+} from '../../lib/services/brokerStatsService';
+import { fetchLeases, fetchPayments, fetchTenants } from '../../lib/services';
 import type { Payment } from '../../types/domain';
 import type { PropertyWithUnits } from '../../types/domain';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';

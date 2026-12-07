@@ -4,11 +4,21 @@ import { isPropertySubNavActive, propertySubNavUrl } from './propertyNav';
 describe('property workspace URLs', () => {
   it('keeps operational lists on existing routes', () => {
     expect(propertySubNavUrl('tenants', 'p1')).toBe('/broker/properties/p1?tab=tenants');
+    expect(propertySubNavUrl('leases', 'p1')).toBe('/broker/properties/p1?tab=leases');
     expect(propertySubNavUrl('maintenance', 'p1')).toBe('/broker/properties/p1?tab=maintenance');
   });
 
   it('marks property overview tab active without query', () => {
     expect(isPropertySubNavActive('/broker/properties/p1', '', '/broker/properties/p1')).toBe(true);
+  });
+
+  it('leases tab active state', () => {
+    expect(
+      isPropertySubNavActive('/broker/properties/p1', '?tab=leases', '/broker/properties/p1?tab=leases'),
+    ).toBe(true);
+    expect(
+      isPropertySubNavActive('/broker/properties/p1', '?tab=tenants', '/broker/properties/p1?tab=leases'),
+    ).toBe(false);
   });
 
   it('overview is not active when tenants tab is selected', () => {
