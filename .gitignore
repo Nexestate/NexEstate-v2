@@ -10,3 +10,5 @@ push-check.txt
 *.log
 src/deploy-status.md
 .phase0-audit/
+test-results/
+playwright-report/
