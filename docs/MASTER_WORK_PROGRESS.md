@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `f70a161` (PR #18 broker home + renewal + perf)
+- **main @** `a3eaa26` (PR #19 nested sticky nav + lease renewal guards)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -21,6 +21,7 @@
 | #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
 | #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
 | #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
+| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -29,6 +30,20 @@
 
 - `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
 - PR #16: מטריקות מרכזיות, חידוש בטוח, UI
+
+## אימות פרודקשן (סבב זה)
+
+| בדיקה | תוצאה |
+|--------|--------|
+| PR #18 Production deploy | **PASS** (`f70a161` / `c0ec948` GitHub Production) |
+| אתר ציבורי + login טעינה | PASS (ללא auth) |
+| Lazy chunks ב-build | PASS (נפרדים ב-dist) |
+| דשבורד / sticky / theme / VAT ידני | **NOT TESTED** (אין גישה מחוברת בסבב) |
+
+## חידוש חוזים
+
+- `createRenewalLease` + `leaseRenewalPolicy` — ללא סגירה מוקדמת בעתיד, `is_active:false` לטיוטה, בדיקת כפילות יחידה, rollback אם סגירה נכשלת.
+- **RPC אטומי בפרודקשן:** מומלץ לשלב הבא (לא הוחל ללא אישור migration/Edge).
 
 ## בעבודה (הבא)
 
@@ -66,7 +81,7 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 52 |
+| Vitest | PASS 58 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |
