@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `8445e27` (PR #20 ממוזג) · **בעבודה:** PR #22 DS + code-split
+- **main @** `0638366` (PR #22 code-split ממוזג) · **בעבודה:** PR #23 IA ניווט
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -24,7 +24,8 @@
 | #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED (UX: כפילות sticky — מתוקן ב־#20) |
 | #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | `8445e27` | NOT TESTED |
 | #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
-| #22 | Lazy broker routes + EntityDetailModal; DS sections | (בתור) | — |
+| #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
+| #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | (בתור) | — |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -50,11 +51,12 @@
 - **RPC prep:** Draft PR #21 (`prep/lease-renewal-rpc-migration`) — **לא בפריסת UI / לא הוחל בפרוד** ללא אישור.
 - **הפעלה אוטומטית ביום התחלה:** עדיין חסר (stub `activate_due_scheduled_leases`).
 
-## ניווט (PR #19 → #20)
+## ניווט / IA (`docs/NAVIGATION_IA_AUDIT.md`)
 
-- נכס: `סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות` — תפריט ראשי דביק בלבד.
-- גלובלי: `/broker/tenants` רק שוכרים; `/broker/leases` לכל החוזים; redirects מ־`list=leases`.
-- `Tabs` ברירת מחדל `sticky=false`; סינונים לא דביקים.
+- נכס: `סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות` — subnav דביק יחיד.
+- צד: רשימת נכסים **בלי** תת-שוכרים/יחידות; `brokerGlobalNav` ל-active גלובלי.
+- יחידות בנכס: `?tab=units` + `ManagedUnitsSection` (לא `/units?property=`).
+- כותרת הדר: שם נכס + subtitle בהקשר נכס.
 
 ## בעבודה (הבא)
 

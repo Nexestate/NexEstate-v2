@@ -51,7 +51,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
-  useSetPageHeader('חוזי שכירות');
+  useSetPageHeader('ניהול חוזים', 'כל החוזים בנכסים המורשים');
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();

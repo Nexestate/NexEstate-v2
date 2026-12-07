@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (מקומי) | `8445e27` (PR #20 ניווט נכס) |
+| `main` (מקומי) | `0638366` (+ PR #23 IA בפתיחה) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -28,6 +28,8 @@
 | #19 | Nested sticky + renewal policy | `a3eaa26` |
 | #20 | ניווט נכס — חוזים בלשונית ראשית; גייט חידוש | `8445e27` |
 | #21 | **Draft** RPC migration (לא לפרוד) | `894f5ac` |
+| #22 | Code-split broker routes (~809KB main) | `0638366` |
+| #23 | IA ניווט גלובלי/נכס | (בתור) |
 
 ### פירוט PR #12
 

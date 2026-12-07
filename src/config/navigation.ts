@@ -37,8 +37,8 @@ export const BROKER_NAV: NavSection[] = [
     title: 'נדל"ן',
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
-      { to: '/broker/units', label: 'יחידות', icon: Layers },
       { to: '/broker/tenants', label: 'שוכרים', icon: Users, addNew: 'tenant' },
+      { to: '/broker/units', label: 'יחידות', icon: Layers },
       { to: '/broker/leases', label: 'חוזים', icon: ScrollText, addNew: 'lease' },
       { to: '/broker/my-properties', label: 'נכסים שלי', icon: Home },
       { to: '/broker/auctions', label: 'מכירות פומביות', icon: Gavel },
