@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (מקומי) | `0638366` (+ PR #23 IA בפתיחה) |
+| `main` (מקומי) | `1476329` (PR #23) · PR #24 shell+QA |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 

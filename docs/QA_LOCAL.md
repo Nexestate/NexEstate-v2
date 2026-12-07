@@ -1,0 +1,35 @@
+# QA מקומית (Demo) — NexEstate
+
+## מטרה
+
+בדיקות אוטומטיות **ללא** Supabase בפרודקשן ו**ללא** פרטי התחברות של בעל המערכת.
+
+## מצב Demo
+
+`npm run build:qa` מגדיר `VITE_QA_DEMO=true` — מכריח demo mode **רק בארטיפקט QA המקומי** (לא בפריסת Vercel הרגילה).
+
+## Playwright
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+`playwright.config.ts` מריץ `npm run build:qa` (בנייה ללא Supabase) ואז `vite preview` על פורט 4173.
+
+## מה נבדק
+
+- התחברות דמו
+- טעינת מסכים גלובליים (נכסים, יחידות, שוכרים, חוזים, תשלומים)
+- ניווט נכס — subnav יחיד ולשוניות יחידות/חוזים
+
+## מה לא נכלל
+
+- נתוני פרודקשן אמיתיים
+- כתיבה ל־DB
+- מע"מ מול נתונים אמיתיים (ניתן להרחיב בדיקות Vitest קיימות)
+
+## צילומי מסך
+
+Playwright שומר `screenshot: only-on-failure` בתיקיית `test-results/`.

@@ -59,6 +59,7 @@
 - **מובייל:** גלילה אופקית של הלשוניות בלבד (`overflow-x-auto`, הסתרת scrollbar).
 - **`Tabs`**: עוטף את `StickyWorkspaceNav` — כל מסך עם לשוניות מקבל התנהגות אחידה.
 - **מדיניות דביקות:** רק ניווט ראשי של workspace (למשל `PropertySubNav`) — `sticky` ברירת מחדל. `Tabs` / סינונים — **לא** דביקים (`sticky=false`).
+- **`BrokerWorkspaceShell`:** שלד אחיד למסכי ניהול — KPI, חיפוש, סינון, כרטיס/טבלה, empty/loading/error. שימוש ב־`ManagedUnitsSection`, `PropertyTenantsSection`, `ManagedPaymentsSection`, `LeasesPage`.
 - **נכס מנוהל:** סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות — ללא תפריט משני שוכרים/חוזים.
 - **לשונית פעילה בנכס**: `resolveActive` + `isPropertySubNavActive` (לא `NavLink` ברירת מחדל — מונע כמה לשוניות כחולות ב-`?tab=`).
 - **כותרת גלובלית:** `useSetPageHeader(title)` — ללא משפט קבוע מתחת; תת-כותרת רק אם מועברת במפורש.

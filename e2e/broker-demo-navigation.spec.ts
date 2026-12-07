@@ -1,0 +1,57 @@
+import { test, expect } from '@playwright/test';
+
+const DEMO_PROFILE = {
+  id: 'demo-user-qa',
+  email: 'qa@nexestate.local',
+  full_name: 'QA Broker',
+  role: 'broker' as const,
+};
+
+async function seedDemoSession(page: import('@playwright/test').Page) {
+  await page.goto('/login');
+  const dismiss = page.getByRole('button', { name: 'הבנתי' });
+  if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+  await expect(page.getByText('מצב Demo')).toBeVisible({ timeout: 15_000 });
+  await page.evaluate((profile) => {
+    localStorage.setItem('nexestate-demo-user', JSON.stringify(profile));
+  }, DEMO_PROFILE);
+  await page.goto('/broker');
+  await expect(page).toHaveURL(/\/broker/);
+}
+
+test.describe('Broker demo navigation (local QA)', () => {
+  test.beforeEach(async ({ page }) => {
+    await seedDemoSession(page);
+  });
+
+  test('global nav pages load with workspace titles', async ({ page }) => {
+    await page.goto('/broker/properties');
+    await expect(page.getByRole('heading', { name: 'נכסים מנוהלים' })).toBeVisible();
+
+    await page.goto('/broker/units');
+    await expect(page.getByRole('heading', { name: 'ניהול יחידות' })).toBeVisible();
+
+    await page.goto('/broker/tenants');
+    await expect(page.getByRole('heading', { name: 'ניהול שוכרים' })).toBeVisible();
+
+    await page.goto('/broker/leases');
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible();
+
+    await page.goto('/broker/payments');
+    await expect(page.getByRole('heading', { name: 'תשלומים' })).toBeVisible();
+  });
+
+  test('property workspace uses single subnav', async ({ page }) => {
+    await page.goto('/broker/properties');
+    const propertyLink = page.locator('aside a[href*="/broker/properties/"]').first();
+    const href = await propertyLink.getAttribute('href');
+    test.skip(!href, 'No demo properties in sidebar');
+    await propertyLink.click();
+    await expect(page.getByRole('navigation', { name: 'ניווט נכס' })).toBeVisible();
+    const propertyNav = page.getByRole('navigation', { name: 'ניווט נכס' });
+    await propertyNav.getByRole('link', { name: 'יחידות', exact: true }).click();
+    await expect(page).toHaveURL(/tab=units/);
+    await propertyNav.getByRole('link', { name: 'חוזים', exact: true }).click();
+    await expect(page).toHaveURL(/tab=leases/);
+  });
+});

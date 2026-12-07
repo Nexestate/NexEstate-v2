@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `0638366` (PR #22 code-split ממוזג) · **בעבודה:** PR #23 IA ניווט
+- **main @** `1476329` (PR #23 IA) · **בעבודה:** PR #24 BrokerWorkspaceShell + QA
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -25,7 +25,8 @@
 | #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | `8445e27` | NOT TESTED |
 | #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
 | #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
-| #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | (בתור) | — |
+| #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
+| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | (בתור) | — |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
