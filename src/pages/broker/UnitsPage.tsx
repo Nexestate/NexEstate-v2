@@ -1,4 +1,4 @@
-import { Building2, Pencil, Plus } from 'lucide-react';
+import { Building2, Layers, LayoutGrid, List, Pencil, Plus, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { UnitFormModal, type UnitFormValues } from '../../components/property/UnitFormModal';
@@ -22,6 +22,8 @@ import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { PropertyUnit, PropertyWithUnits, Tenant, UnitStatus } from '../../types/domain';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
+import { ManagedUnitCard } from '../../components/broker/ManagedUnitCard';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
 import { BackButton } from '../../components/ui/BackButton';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
@@ -45,6 +47,7 @@ export function UnitsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
   const [sortBy, setSortBy] = useState<'unit_number' | 'rent' | 'status'>('unit_number');
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const [loading, setLoading] = useState(true);
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
   const [editingUnit, setEditingUnit] = useState<(PropertyUnit & { propertyTitle: string }) | null>(null);
@@ -85,6 +88,7 @@ export function UnitsPage() {
   const vacantCount = propertyScoped.filter(
     (u) => u.unit_status === 'available' || u.unit_status === 'reserved',
   ).length;
+  const maintenanceCount = propertyScoped.filter((u) => u.unit_status === 'maintenance').length;
 
   const filtered = useMemo(() => {
     let list = propertyScoped.filter((u) => {
@@ -108,6 +112,8 @@ export function UnitsPage() {
     () => (propertyFilter ? groupOccupiedUnitsByTenant(filtered) : { groups: [], unassigned: filtered }),
     [filtered, propertyFilter],
   );
+
+  const listForMainView = propertyFilter ? otherUnits : filtered;
 
   useEffect(() => {
     if (!openId || loading) return;
@@ -221,23 +227,36 @@ export function UnitsPage() {
         </Button>
       </div>
 
-      {propertyFilter && (
-        <div className="flex flex-wrap gap-3 text-sm">
-          <span className="rounded-xl border border-success/40 bg-success/10 px-3 py-2">
-            תפוסות: <strong>{occupiedCount}</strong>
-          </span>
-          <span className="rounded-xl border border-primary/40 bg-primary/10 px-3 py-2">
-            פנויות: <strong>{vacantCount}</strong>
-          </span>
-          <span className="rounded-xl border border-border/80 bg-muted/30 px-3 py-2">
-            סה״כ: <strong>{propertyScoped.length}</strong>
-          </span>
-        </div>
-      )}
+      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="סה״כ יחידות" value={propertyScoped.length} icon={Layers} color="#8b5cf6" />
+        <StatCard label="תפוסות" value={occupiedCount} icon={Building2} color="#10b981" />
+        <StatCard label="פנויות / שמורות" value={vacantCount} icon={LayoutGrid} color="#3b82f6" />
+        <StatCard label="בתחזוקה" value={maintenanceCount} icon={Wrench} color="#f59e0b" />
+      </StatCardGrid>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש יחידה, נכס או שוכר..." />
         <div className="flex flex-wrap gap-2">
+          {!propertyFilter && (
+            <div className="flex rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => setView('cards')}
+                className={`flex items-center gap-1.5 px-3 py-2 text-sm ${view === 'cards' ? 'bg-primary text-white rounded-s-lg' : 'text-muted-foreground'}`}
+              >
+                <LayoutGrid className="h-4 w-4" />
+                כרטיסים
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('table')}
+                className={`flex items-center gap-1.5 px-3 py-2 text-sm ${view === 'table' ? 'bg-primary text-white rounded-e-lg' : 'text-muted-foreground'}`}
+              >
+                <List className="h-4 w-4" />
+                טבלה
+              </button>
+            </div>
+          )}
           <select
             className="h-11 rounded-xl border border-border bg-muted/50 px-3 text-sm"
             value={statusFilter}
@@ -356,7 +375,23 @@ export function UnitsPage() {
           </div>
         )}
 
-        {(propertyFilter ? otherUnits : filtered).length > 0 && (
+        {listForMainView.length > 0 && view === 'cards' && !propertyFilter && (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {listForMainView.map((unit) => (
+              <ManagedUnitCard
+                key={unit.id}
+                unit={unit}
+                rentLabel={unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
+                onOpen={() =>
+                  openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
+                }
+                onEdit={() => setEditingUnit(unit)}
+              />
+            ))}
+          </div>
+        )}
+
+        {listForMainView.length > 0 && (propertyFilter || view === 'table') && (
           <div className="space-y-3">
             {propertyFilter && (
               <h3 className="text-sm font-semibold text-foreground">
@@ -378,7 +413,7 @@ export function UnitsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(propertyFilter ? otherUnits : filtered).map((unit) => (
+                {listForMainView.map((unit) => (
                   <TableRow
                     key={unit.id}
                     className={`cursor-pointer ${openId === unit.id ? 'bg-primary/5 ring-1 ring-primary/30' : ''}`}
@@ -442,51 +477,17 @@ export function UnitsPage() {
         )}
       </div>
 
-      <div className="space-y-3 md:hidden">
+      <div className="grid gap-4 md:hidden">
         {filtered.map((unit) => (
-          <div
+          <ManagedUnitCard
             key={unit.id}
-            className={`rounded-xl border border-border p-4 ${openId === unit.id ? 'ring-1 ring-primary/30' : ''}`}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <p className="font-medium">יחידה {unit.unit_number}</p>
-              <Badge variant={unit.unit_status === 'occupied' ? 'success' : 'outline'}>
-                {UNIT_STATUS_LABELS[unit.unit_status]}
-              </Badge>
-            </div>
-            <p className="flex items-center gap-1 text-sm text-muted-foreground">
-              <Building2 className="h-3.5 w-3.5" />
-              <Link to={`/broker/properties/${unit.property_id}`} className="text-primary hover:underline">
-                {unit.propertyTitle}
-              </Link>
-            </p>
-            {unitShowsTenant(unit) && unit.tenant_name && (
-              <p className="mt-1 text-sm">
-                שוכר:{' '}
-                {unit.tenant_id ? (
-                  <EntityLinkButton onClick={() => void openTenantById(unit.tenant_id!)}>{unit.tenant_name}</EntityLinkButton>
-                ) : (
-                  unit.tenant_name
-                )}
-              </p>
-            )}
-            {unit.monthly_rent && (
-              <p className="mt-2 text-lg font-bold text-primary">{formatUnitRent(unit, activeLeases)}</p>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={(e) => {
-                      e.stopPropagation();
-                      setEditingUnit(unit);
-                    }}
-            >
-              <Pencil className="h-4 w-4" />
-              עריכה
-            </Button>
-          </div>
+            unit={unit}
+            rentLabel={unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
+            onOpen={() =>
+              openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
+            }
+            onEdit={() => setEditingUnit(unit)}
+          />
         ))}
       </div>
 
