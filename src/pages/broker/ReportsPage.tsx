@@ -1,9 +1,12 @@
 import { BarChart3, Building2, Download, TrendingUp, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
+import { sumDisplayRent } from '../../lib/rentVat';
 import { downloadCsv } from '../../lib/csvExport';
 import {
   fetchBrokerDashboardStats,
@@ -15,6 +18,7 @@ import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
   const { user } = useAuth();
+  const { showIncludingVat, modeLabel, propertyIncomeAmount } = useRentDisplay();
   const [stats, setStats] = useState({
     monthlyIncome: 0,
     units: 0,
@@ -27,7 +31,16 @@ export function ReportsPage() {
   const [properties, setProperties] = useState<
     Array<{ id: string; title: string; occupiedUnits: number; totalUnits: number; monthlyIncome: number }>
   >([]);
+  const [leases, setLeases] = useState<Awaited<ReturnType<typeof fetchLeases>>>([]);
   const [loading, setLoading] = useState(true);
+
+  const displayedMonthlyIncome = useMemo(() => {
+    const active = leases.filter((l) => l.is_active);
+    return sumDisplayRent(
+      active.map((l) => leaseRentDisplayRow(l)),
+      showIncludingVat,
+    );
+  }, [leases, showIncludingVat]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -35,7 +48,9 @@ export function ReportsPage() {
     Promise.all([
       fetchBrokerDashboardStats(user.id),
       fetchManagedPropertySidebar(user.id),
-    ]).then(([s, { properties: props }]) => {
+      fetchLeases(user.id),
+    ]).then(([s, { properties: props }, leaseRows]) => {
+      setLeases(leaseRows);
       setStats(s);
       setProperties(
         props.map((p) => ({
@@ -114,8 +129,11 @@ export function ReportsPage() {
   }
 
   const monthlyData = properties.length
-    ? properties.map((p) => ({ month: p.title.slice(0, 8), income: p.monthlyIncome }))
-    : [{ month: '—', income: stats.monthlyIncome }];
+    ? properties.map((p) => ({
+        month: p.title.slice(0, 8),
+        income: propertyIncomeAmount(leases, p.id, p.monthlyIncome),
+      }))
+    : [{ month: '—', income: displayedMonthlyIncome }];
   const maxIncome = Math.max(...monthlyData.map((d) => d.income), 1);
 
   return (
@@ -143,7 +161,12 @@ export function ReportsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'הכנסות חודשיות', value: formatCurrency(stats.monthlyIncome), icon: TrendingUp, color: '#10b981' },
+          {
+            label: `הכנסות חודשיות (${modeLabel})`,
+            value: formatCurrency(displayedMonthlyIncome),
+            icon: TrendingUp,
+            color: '#10b981',
+          },
           { label: 'תפוסה', value: `${stats.occupancyPercent}%`, icon: Building2, color: '#3b82f6' },
           { label: 'יחידות', value: stats.units, icon: BarChart3, color: '#8b5cf6' },
           { label: 'שוכרים', value: stats.tenants, icon: Users, color: '#f59e0b' },

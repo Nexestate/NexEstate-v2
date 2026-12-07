@@ -17,6 +17,9 @@ import {
   updateUnit,
 } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { enrichLeasesWithUnitMonthlyRent, leaseRentTermsForDisplay } from '../../lib/leaseRentDisplay';
+import { rentAmountCaption, unitRentTermsWithoutLease } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, PaymentMethod, Tenant } from '../../types/domain';
 import {
@@ -64,7 +67,10 @@ export function EntityDetailModal() {
     openPayment,
   } = useEntityDetail();
   const { user } = useAuth();
+  const { formatLeaseRent, leaseRentCaption, formatRent, modeLabel, showIncludingVat } =
+    useRentDisplay();
   const [tenantLeases, setTenantLeases] = useState<Lease[]>([]);
+  const [unitActiveLease, setUnitActiveLease] = useState<Lease | undefined>();
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [propertyAddress, setPropertyAddress] = useState<string | undefined>();
   const [tenantPayments, setTenantPayments] = useState<Payment[]>([]);
@@ -87,6 +93,23 @@ export function EntityDetailModal() {
   }, [editKind, user?.id, view]);
 
   useEffect(() => {
+    if (view?.kind !== 'unit' || !user?.id) {
+      setUnitActiveLease(undefined);
+      return;
+    }
+    const unitId = view.data.id;
+    let cancelled = false;
+    void (async () => {
+      const allLeases = await fetchLeases(user.id);
+      const active = allLeases.find((l) => l.unit_id === unitId && l.is_active);
+      if (!cancelled) setUnitActiveLease(active);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [view, user?.id]);
+
+  useEffect(() => {
     if (view?.kind !== 'tenant') {
       setTenantLeases([]);
       setUnitNames({});
@@ -98,17 +121,17 @@ export function EntityDetailModal() {
     let cancelled = false;
     void (async () => {
       const allLeases = await fetchLeases(user?.id);
-      const mine = allLeases.filter((l) => l.tenant_id === tenant.id && l.is_active);
-      if (!cancelled) setTenantLeases(mine);
+      let mine = allLeases.filter((l) => l.tenant_id === tenant.id && l.is_active);
 
       const allPayments = await fetchPayments();
       const leaseIds = new Set(mine.map((l) => l.id));
-      if (!cancelled) setTenantPayments(allPayments.filter((p) => p.lease_id && leaseIds.has(p.lease_id)));
+      const paymentsForTenant = allPayments.filter((p) => p.lease_id && leaseIds.has(p.lease_id));
 
       const propertyId = tenant.property_id ?? mine[0]?.property_id;
       if (propertyId) {
         const property = await fetchProperty(propertyId);
         if (!cancelled && property) {
+          mine = enrichLeasesWithUnitMonthlyRent(mine, property.units);
           setPropertyAddress(`${property.address}, ${property.city}`);
           const names: Record<string, string> = {};
           for (const u of property.units) {
@@ -116,6 +139,11 @@ export function EntityDetailModal() {
           }
           setUnitNames(names);
         }
+      }
+
+      if (!cancelled) {
+        setTenantLeases(mine);
+        setTenantPayments(paymentsForTenant);
       }
     })();
     return () => {
@@ -213,10 +241,34 @@ export function EntityDetailModal() {
             <DetailRow label="נכס" value={propertyLink(view.data.property_id, view.data.propertyTitle)} />
             <DetailRow label="שטח" value={view.data.area_sqm ? `${view.data.area_sqm} מ"ר` : '—'} />
             <DetailRow
-              label="שכ&quot;ד חודשי"
+              label={`שכ״ד חודשי (${unitActiveLease ? modeLabel : 'ללא חוזה פעיל'})`}
               value={
                 view.data.monthly_rent ? (
-                  <span className="text-primary">{formatCurrency(view.data.monthly_rent)}</span>
+                  <span className="space-y-1 text-primary">
+                    <span>
+                      {formatRent(
+                        unitActiveLease?.monthly_rent ?? view.data.monthly_rent,
+                        unitActiveLease
+                          ? leaseRentTermsForDisplay(unitActiveLease, view.data.monthly_rent)
+                          : unitRentTermsWithoutLease(),
+                      )}
+                    </span>
+                    {rentAmountCaption(
+                      unitActiveLease
+                        ? leaseRentTermsForDisplay(unitActiveLease, view.data.monthly_rent)
+                        : unitRentTermsWithoutLease(),
+                      showIncludingVat,
+                    ) && (
+                      <span className="block text-xs font-normal text-warning">
+                        {rentAmountCaption(
+                          unitActiveLease
+                            ? leaseRentTermsForDisplay(unitActiveLease, view.data.monthly_rent)
+                            : unitRentTermsWithoutLease(),
+                          showIncludingVat,
+                        )}
+                      </span>
+                    )}
+                  </span>
                 ) : (
                   '—'
                 )
@@ -344,8 +396,15 @@ export function EntityDetailModal() {
                       value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
                     />
                     <DetailRow
-                      label="שכ&quot;ד"
-                      value={<span className="text-primary">{formatCurrency(lease.monthly_rent)}</span>}
+                      label={`שכ״ד (${modeLabel})`}
+                      value={
+                        <div>
+                          <span className="text-primary">{formatLeaseRent(lease)}</span>
+                          {leaseRentCaption(lease) ? (
+                            <p className="text-meta mt-0.5 text-xs">{leaseRentCaption(lease)}</p>
+                          ) : null}
+                        </div>
+                      }
                     />
                   </div>
                 ))}

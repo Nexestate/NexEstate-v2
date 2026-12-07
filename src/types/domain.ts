@@ -182,9 +182,14 @@ export interface Tenant {
   unit_numbers?: string[];
   property_title?: string;
   property_id?: string;
+  /** All properties where this tenant has an active lease or unit link. */
+  property_ids?: string[];
+  property_titles?: string[];
   unit_id?: string;
   lease_id?: string;
   monthly_rent?: number;
+  include_vat?: boolean | null;
+  vat_rate?: number | null;
 }
 
 export interface Lease {
@@ -193,6 +198,8 @@ export interface Lease {
   property_title?: string;
   unit_id?: string;
   unit_number?: string;
+  /** Joined from property_units.monthly_rent for consistent VAT display (not a DB column on leases). */
+  unit_monthly_rent?: number | null;
   tenant_id: string;
   tenant_name: string;
   start_date: string;
@@ -200,6 +207,10 @@ export interface Lease {
   monthly_rent: number;
   deposit?: number;
   is_active: boolean;
+  include_vat?: boolean | null;
+  vat_rate?: number | null;
+  /** Optional DB column (future): whether monthly_rent includes VAT. */
+  monthly_rent_includes_vat?: boolean | null;
   payment_method?: PaymentMethod;
 }
 

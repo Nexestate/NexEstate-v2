@@ -22,6 +22,8 @@ import {
   validatePositiveNumber,
   validateRequired,
 } from '../../lib/validation';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { SlidePanel } from '../ui/SlidePanel';
@@ -67,6 +69,9 @@ export function UnitOnboardingModal({
   const [endDate, setEndDate] = useState('');
   const [deposit, setDeposit] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
+  const [includeVat, setIncludeVat] = useState(false);
+  const [amountIncludesVat, setAmountIncludesVat] = useState(defaultAmountIncludesVat);
+  const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
 
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
   const [fullName, setFullName] = useState('');
@@ -103,6 +108,9 @@ export function UnitOnboardingModal({
     setEndDate('');
     setDeposit('');
     setPaymentMethod('transfer');
+    setIncludeVat(false);
+    setAmountIncludesVat(defaultAmountIncludesVat());
+    setVatRate(defaultNewLeaseVatRateString());
     setFullName('');
     setIdNumber('');
     setCompanyName('');
@@ -157,6 +165,10 @@ export function UnitOnboardingModal({
     if (!start.isValid) next.start_date = start.error!;
     const end = validateRequired(endDate, 'תאריך סיום');
     if (!end.isValid) next.end_date = end.error!;
+    if (includeVat) {
+      const rate = validatePositiveNumber(vatRate, true);
+      if (!rate.isValid) next.vat_rate = rate.error!;
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -245,6 +257,8 @@ export function UnitOnboardingModal({
           start_date: startDate,
           end_date: endDate,
           monthly_rent: Number(monthlyRent),
+          include_vat: includeVat,
+          vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
           deposit: deposit ? Number(deposit) : undefined,
           payment_method: paymentMethod,
         };
@@ -263,6 +277,8 @@ export function UnitOnboardingModal({
           start_date: startDate,
           end_date: endDate,
           monthly_rent: Number(monthlyRent),
+          include_vat: includeVat,
+          vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
           deposit: deposit ? Number(deposit) : undefined,
           payment_method: paymentMethod,
         };
@@ -468,6 +484,16 @@ export function UnitOnboardingModal({
                 onDeposit={setDeposit}
                 onPaymentMethod={setPaymentMethod}
               />
+              <LeaseVatFields
+                monthlyRent={monthlyRent}
+                includeVat={includeVat}
+                onIncludeVatChange={setIncludeVat}
+                amountIncludesVat={amountIncludesVat}
+                onAmountIncludesVatChange={setAmountIncludesVat}
+                vatRate={vatRate}
+                onVatRateChange={setVatRate}
+                vatRateError={errors.vat_rate}
+              />
             </div>
           )}
 
@@ -539,6 +565,16 @@ export function UnitOnboardingModal({
                 onEnd={setEndDate}
                 onDeposit={setDeposit}
                 onPaymentMethod={setPaymentMethod}
+              />
+              <LeaseVatFields
+                monthlyRent={monthlyRent}
+                includeVat={includeVat}
+                onIncludeVatChange={setIncludeVat}
+                amountIncludesVat={amountIncludesVat}
+                onAmountIncludesVatChange={setAmountIncludesVat}
+                vatRate={vatRate}
+                onVatRateChange={setVatRate}
+                vatRateError={errors.vat_rate}
               />
             </div>
           )}

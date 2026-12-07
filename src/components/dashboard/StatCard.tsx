@@ -13,7 +13,7 @@ interface StatCardProps {
 
 export function StatCard({ label, value, icon: Icon, color, to }: StatCardProps) {
   const content = (
-    <Card className="transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+    <Card className="border-border/90 transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15">
       <CardContent className="flex items-center gap-4 py-5 lg:py-6">
         <span
           className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-white/10"

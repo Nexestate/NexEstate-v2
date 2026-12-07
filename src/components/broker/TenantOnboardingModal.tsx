@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
+import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
-import { fetchProperty } from '../../lib/services';
+import { fetchProperty, fetchTenants } from '../../lib/services';
+import { useAuth } from '../../contexts/AuthContext';
+import {
+  DUPLICATE_REASON_LABELS,
+  findTenantDuplicateCandidates,
+  type TenantDuplicateCandidate,
+} from '../../lib/tenantDuplicateCandidates';
 import type { CreateTenantWithLeaseInput } from '../../lib/services/leasesService';
 import {
   PAYMENT_METHOD_LABELS,
@@ -28,6 +36,7 @@ interface TenantOnboardingModalProps {
 }
 
 export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: TenantOnboardingModalProps) {
+  const { user } = useAuth();
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
   const [fullName, setFullName] = useState('');
   const [idNumber, setIdNumber] = useState('');
@@ -40,6 +49,9 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [monthlyRent, setMonthlyRent] = useState('');
+  const [includeVat, setIncludeVat] = useState(false);
+  const [amountIncludesVat, setAmountIncludesVat] = useState(defaultAmountIncludesVat);
+  const [vatRate, setVatRate] = useState(defaultNewLeaseVatRateString());
   const [deposit, setDeposit] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
   const [units, setUnits] = useState<PropertyUnit[]>([]);
@@ -48,6 +60,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [duplicateCandidates, setDuplicateCandidates] = useState<TenantDuplicateCandidate[]>([]);
 
   const requiredDocs = useMemo(() => requirementsForTenantType(tenantType), [tenantType]);
 
@@ -85,6 +98,34 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     }
   }, [selectedUnit, monthlyRent]);
 
+  useEffect(() => {
+    if (!open || !user?.id) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    const hasSignal =
+      phone.replace(/\D/g, '').length >= 9 ||
+      Boolean(email.trim()) ||
+      Boolean(idNumber.trim()) ||
+      Boolean(companyNumber.trim());
+    if (!hasSignal) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    void fetchTenants(user.id).then((all) => {
+      setDuplicateCandidates(
+        findTenantDuplicateCandidates(all, {
+          phone,
+          email,
+          id_number: idNumber,
+          company_number: companyNumber,
+          unit_id: unitId,
+          property_id: propertyId,
+        }),
+      );
+    });
+  }, [open, user?.id, phone, email, idNumber, companyNumber, unitId, propertyId]);
+
   const resetForm = () => {
     setTenantType('sole_proprietor');
     setFullName('');
@@ -97,6 +138,9 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     setStartDate('');
     setEndDate('');
     setMonthlyRent('');
+    setIncludeVat(false);
+    setAmountIncludesVat(defaultAmountIncludesVat());
+    setVatRate(defaultNewLeaseVatRateString());
     setDeposit('');
     setPaymentMethod('transfer');
     setDocFiles({});
@@ -132,6 +176,10 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     if (!unitId) next.unit_id = 'יש לבחור יחידה';
     const rent = validatePositiveNumber(monthlyRent, true);
     if (!rent.isValid) next.monthly_rent = rent.error!;
+    if (includeVat) {
+      const rate = validatePositiveNumber(vatRate, true);
+      if (!rate.isValid) next.vat_rate = rate.error!;
+    }
     const start = validateRequired(startDate, 'תאריך התחלה');
     if (!start.isValid) next.start_date = start.error!;
     const end = validateRequired(endDate, 'תאריך סיום');
@@ -160,6 +208,8 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         start_date: startDate,
         end_date: endDate,
         monthly_rent: Number(monthlyRent),
+        include_vat: includeVat,
+        vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
         deposit: deposit ? Number(deposit) : undefined,
         payment_method: paymentMethod,
         pending_document_names,
@@ -193,6 +243,23 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
           <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
             הוספת שוכר מלאה זמינה מתוך נכס מנוהל (סרגל צד → שוכרים → +) או מדף שוכרים עם סינון נכס.
           </p>
+        )}
+
+        {duplicateCandidates.length > 0 && (
+          <div className="rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-sm">
+            <p className="font-medium text-warning">נמצאו שוכרים קיימים עם פרטים דומים</p>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
+              {duplicateCandidates.slice(0, 3).map((c) => (
+                <li key={c.tenantId}>
+                  {c.displayHint} — {c.reasons.map((r) => DUPLICATE_REASON_LABELS[r]).join(', ')}
+                  {c.confidence === 'high' ? ' (התאמה גבוהה)' : ''}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs">
+              אם מדובר באותו שוכר, השתמשו ב«שיוך ליחידה» משוכר קיים במקום ליצור רשומה חדשה.
+            </p>
+          </div>
         )}
 
         {propertyId && (
@@ -333,6 +400,17 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
             />
             <Input label="פיקדון (₪)" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
           </div>
+
+          <LeaseVatFields
+            monthlyRent={monthlyRent}
+            includeVat={includeVat}
+            onIncludeVatChange={setIncludeVat}
+            amountIncludesVat={amountIncludesVat}
+            onAmountIncludesVatChange={setAmountIncludesVat}
+            vatRate={vatRate}
+            onVatRateChange={setVatRate}
+            vatRateError={errors.vat_rate}
+          />
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium">אופן תשלום</label>
