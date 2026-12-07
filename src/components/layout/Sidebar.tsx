@@ -139,7 +139,7 @@ export function Sidebar({
                           cn(
                             'flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                             isActive
-                              ? 'bg-primary/10 text-primary'
+                              ? 'border-s-2 border-primary bg-gradient-to-l from-primary/20 to-transparent font-semibold text-primary shadow-sm'
                               : 'text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground',
                           )
                         }

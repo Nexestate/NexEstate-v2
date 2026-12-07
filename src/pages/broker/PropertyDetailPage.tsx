@@ -200,18 +200,43 @@ export function PropertyDetailPage() {
         חזרה לנכסים
       </Link>
 
+      {property.images?.[0] ? (
+        <div className="relative overflow-hidden rounded-3xl border border-border/80 elevation-card">
+          <img
+            src={property.images[0]}
+            alt=""
+            className="h-44 w-full object-cover sm:h-52"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-workspace via-workspace/40 to-transparent" />
+          <div className="absolute bottom-0 start-0 end-0 p-6">
+            <h2 className="text-display text-foreground drop-shadow-sm">{property.title}</h2>
+            <p className="text-meta mt-1 flex items-center gap-1 text-foreground/90">
+              <MapPin className="h-4 w-4" />
+              {property.address}, {property.city}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
             <Building2 className="h-7 w-7" />
           </span>
-          <div>
-            <h2 className="text-display">{property.title}</h2>
-            <p className="text-meta mt-1 flex items-center gap-1">
-              <MapPin className="h-4 w-4" />
-              {property.address}, {property.city}
+          {!property.images?.[0] ? (
+            <div>
+              <h2 className="text-display">{property.title}</h2>
+              <p className="text-meta mt-1 flex items-center gap-1">
+                <MapPin className="h-4 w-4" />
+                {property.address}, {property.city}
+              </p>
+            </div>
+          ) : (
+            <p className="text-meta sr-only">
+              {property.title}, {property.address}, {property.city}
             </p>
-          </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => void openEdit()}>
@@ -231,8 +256,10 @@ export function PropertyDetailPage() {
 
       {tab === 'overview' && (
         <div className="space-y-8">
-          <AttentionList actions={actions} propertyId={property.id} />
-          <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
+          <div className="dashboard-section space-y-6">
+            <AttentionList actions={actions} propertyId={property.id} />
+            <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
+          </div>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>יחידות בנכס</CardTitle>

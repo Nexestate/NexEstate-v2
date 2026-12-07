@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   FileSignature,
+  FolderOpen,
   Gavel,
   Headphones,
   Home,
@@ -61,6 +62,7 @@ export const BROKER_NAV: NavSection[] = [
   {
     title: 'מסמכים וחתימות',
     items: [
+      { to: '/broker/documents', label: 'כספת מסמכים', icon: FolderOpen },
       { to: '/broker/agreements', label: 'הסכמים וחתימה', icon: FileSignature, addNew: 'agreement' },
     ],
   },

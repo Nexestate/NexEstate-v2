@@ -1,0 +1,83 @@
+# דוח מסירה — סעיף 22 (טיוטה, לא סיום)
+
+**עודכן:** 2026-12-07 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
+
+## 1. Baseline פרודקשן
+
+| שדה | ערך |
+|-----|-----|
+| Repo | Nexestate/NexEstate-v2 |
+| `main` (מקומי) | ממתין PR #15 |
+| Production | https://www.nexestate.co |
+| Supabase ref | `ynpdtbgmbunntckqmcaf` |
+
+## 2. פרסומים לפרודקשן (ממוזגים)
+
+| PR | תיאור | Merge SHA |
+|----|--------|-----------|
+| #10 | מע״מ גלובלי | `0a0c3c7` |
+| #11 | CRM שוכרים + UI contrast | `834ad10` |
+| #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` |
+| #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` |
+| #14 | יחידות KPI + כרטיסים | `ac1e78d` |
+| — | vitest/config CI | `afafcbe` |
+
+### פירוט PR #12
+
+- `brokerDashboardInsights.ts` — הכנסה לפי נכס, חוזים לסיום, תשלומים פתוחים.
+- `BrokerHome` — KPI מורחב, גרפים ורשימות תשלומים/חוזים.
+- `TenantDetailWorkspace` — לשוניות שוכר (סקירה, חוזים, תשלומים, מסמכים, הערות).
+- `ManagedPropertyCard` + `PropertiesPage` — כרטיסים/טבלה.
+- `IncomeByPropertyChart`, `StatCard` subtitle.
+- `EntityDetailModal` — שימוש ב-workspace שוכר.
+
+## 3. Smoke ובדיקות
+
+ראה `docs/PRODUCTION_SMOKE_PR11-14.md`.
+
+| אזור | תוצאה |
+|------|--------|
+| אתר ציבורי + login | PASS (ללא auth) |
+| דשבורד מלא | **NOT TESTED** |
+| VAT Vitest | PASS (מקומי) |
+| VAT ידני 1/10/24 | **NOT TESTED** |
+
+## 4. PRs פתוחים / בתור
+
+| PR | סטטוס |
+|----|--------|
+| #15 (בהכנה) | חוזים, כספת מסמכים, DS, property hero |
+| #3–#7 אבטחה | ראה `docs/SECURITY_DEPLOY_PLAN_PR3-7.md` |
+
+## 5. משימות Master — סטטוס כנה
+
+| תחום | סטטוס |
+|------|--------|
+| דשבורד ראשי BI | **חלקי** (#12, #13) |
+| נכסים + workspace | **חלקי** (#12, #15 hero) |
+| שוכר + לשוניות | **חלקי** (#12) |
+| חוזים ייעודי + חידוש | **בפריסה #15** |
+| פיננסי/דוחות | **חלקי** |
+| כספת מסמכים | **בפריסה #15** (UI) |
+| חתימות | **חלקי** (Agreements) |
+| CRM | **חלקי** |
+| Admin/Buyer | **לא התחיל** |
+| Design System מלא | **התחלה** (`DESIGN_SYSTEM.md`, sidebar) |
+| מובייל / Light-Dark | **חלקי** |
+| ביצועים | **לא** (chunk גדול) |
+| אתר ציבורי | **לא** |
+| QA מלא | **לא** |
+
+## 6. חסימות / אישור בעלים
+
+- Migrations / RLS / Edge / Storage prod
+- MCP audit שוכרים כפולים
+- Smoke דשבורד בפרוד עם משתמש אמיתי
+
+## 7. צילומי מסך
+
+| קובץ | תיאור |
+|------|--------|
+| `prod-smoke-landing.png` | login פרוד (אין דשבורד) |
+
+**לפני/אחרי דשבורד:** נדרשות בדיקות מחוברות — חסר.
