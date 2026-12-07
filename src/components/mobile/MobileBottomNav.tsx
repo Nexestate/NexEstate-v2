@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   Search,
   Settings,
+  Target,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -43,8 +44,11 @@ const BROKER_MAIN: NavItem[] = [
 
 const BROKER_MORE: NavItem[] = [
   { label: 'שוכרים', to: '/broker/tenants', icon: Users },
+  { label: 'חוזים', to: '/broker/tenants?tab=leases', icon: FileSignature },
   { label: 'תשלומים', to: '/broker/payments', icon: CreditCard },
-  { label: 'לקוחות', to: '/broker/clients', icon: Users },
+  { label: 'דוחות', to: '/broker/reports', icon: FileText },
+  { label: 'לידים', to: '/broker/leads', icon: Target },
+  { label: 'הסכמים', to: '/broker/agreements', icon: FileSignature },
   { label: 'משימות', to: '/broker/tasks', icon: ClipboardList },
   { label: 'הגדרות', to: '/broker/settings', icon: Settings },
 ];

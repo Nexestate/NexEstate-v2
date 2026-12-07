@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `834ad10` (+ PR #11 merged) → עדכון בעת מיזוג הבא
+- **main @** `4a8d3e1` (PR #12 ממוזג)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -14,44 +14,46 @@
 |----|--------|-----------|------------|
 | #10 | מע״מ גלובלי | `0a0c3c7` | פורסם |
 | #11 | CRM שוכרים + ניגודיות UI | `834ad10` | פורסם |
+| #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` | לוודא Vercel prod |
 
 ## בעבודה (ענף נוכחי)
 
-### `feat/dashboard-tenant-workspace-properties`
+### `feat/navigation-error-handling`
 
-- [x] דשבורד ברוקר: KPI מורחב, הכנסה לפי נכס, חוזים לסיום, תשלומים באיחור/ממתין (`brokerDashboardInsights`)
-- [x] פרטי שוכר: לשוניות (סקירה, חוזים, תשלומים, מסמכים, הערות) + WhatsApp/טלפון
-- [x] נכסים: כרטיסים עם תמונה, תצוגת טבלה, `ManagedPropertyCard`
-- [x] בדיקות: 47/47, build OK
+- [x] סיידבר: קיבוץ נדל״ן / פיננסי / עסקי / מסמכים וחתימות + קישורי יחידות, שוכרים, חוזים, תשלומים
+- [x] ErrorBoundary גלובלי (`providers`) + שכבת עמוד (`DashboardLayout`)
+- [x] מובייל: תפריט «עוד» מורחב (חוזים, דוחות, לידים, הסכמים)
+- [x] דוחות: KPI + הכנסה לפי נכס + תזרים תשלומים (נתונים חיים)
+- [x] תשלומים: כרטיסי StatCard
 - [ ] PR + מיזוג לאחר Vercel
 
 ## שלבי Master Task
 
 | שלב | סטטוס | הערות |
 |-----|--------|--------|
-| A אבטחה PR #3–#7 | IN_PROGRESS | #3 Vercel fail — rebase נדרש; אין deploy Edge/DB |
+| A אבטחה PR #3–#7 | IN_PROGRESS | #3 CI — נבדק מחדש; אין deploy Edge/DB בפרוד |
 | B Schema/Storage | BLOCKED / PREP | #6 draft; MCP read-only |
-| C שוכרים | PARTIAL | #11 CRM; workspace tabs ב-PR הנוכחי |
+| C שוכרים | PARTIAL | #11 CRM + #12 workspace tabs |
 | D מע״מ מפורש | PREP | docs בלבד, ללא migration |
-| E נכסים/יחידות | IN_PROGRESS | כרטיסי נכס ב-PR הנוכחי |
-| F חוזים | NOT_STARTED | |
-| G פיננסי/דוחות | PARTIAL | דשבורד תשלומים; Reports בהמשך |
-| H דשבורד BI | IN_PROGRESS | PR הנוכחי |
-| I מסמכים/חתימות | NOT_STARTED | |
-| J CRM | NOT_STARTED | |
+| E נכסים/יחידות | PARTIAL | #12 כרטיסים/טבלה |
+| F חוזים | PARTIAL | ניווט + redirect leases→tenants |
+| G פיננסי/דוחות | IN_PROGRESS | דוחות/תשלומים ב-PR הנוכחי |
+| H דשבורד BI | PARTIAL | #12 Home; דוחות משודרגים |
+| I מסמכים/חתימות | NOT_STARTED | הסכמים בניווט; כספת מלאה בהמשך |
+| J CRM | PARTIAL | LeadsPage לקוחות+לידים |
 | K Admin/Buyer | NOT_STARTED | |
-| L UI/UX גלובלי | IN_PROGRESS | theme + tables + KPI |
-| M מובייל | PARTIAL | כרטיסי שוכר/נכס |
+| L UI/UX גלובלי | IN_PROGRESS | ניווט + ErrorBoundary + StatCards |
+| M מובייל | IN_PROGRESS | bottom nav מורחב |
 | N אתר ציבורי | NOT_STARTED | |
-| O שגיאות/ניטור | NOT_STARTED | |
-| P ביצועים | NOT_STARTED | |
-| Q QA מלא | PARTIAL | unit tests; E2E NOT TESTED |
+| O שגיאות/ניטור | STARTED | ErrorBoundary; ניטור חיצוני לא |
+| P ביצועים | NOT_STARTED | chunk warning ב-build |
+| Q QA מלא | PARTIAL | 47 unit; E2E NOT TESTED |
 
 ## PRs אבטחה פתוחים
 
 | PR | נושא | CI | פריסה |
 |----|------|-----|--------|
-| #3 notify-share | Edge + migration | FAILURE (ישן) | ממתין rebase + אישור |
+| #3 notify-share | Edge + migration | בדיקה | אין Edge prod ללא אישור |
 | #4 role guard | migration כפול | OK | לא למזג — #7 עדיף |
 | #5 signing RPC | | OK | אישור DB |
 | #6 schema baseline | | OK | draft |

@@ -8,6 +8,7 @@ import type { NavSection, PermissionLevel } from '../../types';
 import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 import { EntityDetailModal } from '../broker/EntityDetailModal';
 import { QuickAddModals } from '../broker/QuickAddModals';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Header } from './Header';
 import { MobileBottomNav } from '../mobile/MobileBottomNav';
 import { Sidebar, SidebarOverlay, MobileSidebarDrawer } from './Sidebar';
@@ -92,7 +93,9 @@ export function DashboardLayout({
 
               <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <div className="p-4 pb-28 sm:p-6 lg:px-10 lg:pb-10 lg:pt-6">
-                  <Outlet />
+                  <ErrorBoundary fallbackTitle="שגיאה בטעינת העמוד">
+                    <Outlet />
+                  </ErrorBoundary>
                 </div>
               </main>
 

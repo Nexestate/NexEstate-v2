@@ -5,11 +5,14 @@ import {
   CheckCircle,
   ClipboardList,
   Clock,
+  CreditCard,
   FileSignature,
   Gavel,
   Headphones,
   Home,
+  Layers,
   LayoutDashboard,
+  ScrollText,
   Settings,
   Share2,
   Shield,
@@ -26,25 +29,39 @@ export const BROKER_NAV: NavSection[] = [
     title: 'ראשי',
     items: [
       { to: '/broker', label: 'לוח בקרה', icon: LayoutDashboard, end: true },
-      { to: '/broker/my-properties', label: 'נכסים שלי', icon: Home },
-      { to: '/broker/auctions', label: 'מכירות פומביות', icon: Gavel },
       { to: '/broker/notifications', label: 'התראות', icon: Bell },
     ],
   },
   {
-    title: 'ניהול CRM',
+    title: 'נדל"ן',
+    items: [
+      { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
+      { to: '/broker/units', label: 'יחידות', icon: Layers },
+      { to: '/broker/tenants', label: 'שוכרים', icon: Users, addNew: 'tenant' },
+      { to: '/broker/leases', label: 'חוזים', icon: ScrollText, addNew: 'lease' },
+      { to: '/broker/my-properties', label: 'נכסים שלי', icon: Home },
+      { to: '/broker/auctions', label: 'מכירות פומביות', icon: Gavel },
+    ],
+  },
+  {
+    title: 'פיננסי',
+    items: [
+      { to: '/broker/payments', label: 'תשלומים', icon: CreditCard, addNew: 'payment' },
+      { to: '/broker/reports', label: 'דוחות וניתוח', icon: BarChart3 },
+    ],
+  },
+  {
+    title: 'עסקי',
     items: [
       { to: '/broker/clients', label: 'לקוחות', icon: Users, addNew: 'client' },
       { to: '/broker/leads', label: 'לידים', icon: Target, addNew: 'lead' },
       { to: '/broker/tasks', label: 'משימות', icon: ClipboardList, addNew: 'task' },
-      { to: '/broker/agreements', label: 'הסכמים', icon: FileSignature, addNew: 'agreement' },
     ],
   },
   {
-    title: 'ניהול נכסים',
+    title: 'מסמכים וחתימות',
     items: [
-      { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
-      { to: '/broker/reports', label: 'דוחות', icon: BarChart3 },
+      { to: '/broker/agreements', label: 'הסכמים וחתימה', icon: FileSignature, addNew: 'agreement' },
     ],
   },
   {
