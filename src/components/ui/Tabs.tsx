@@ -16,7 +16,7 @@ export function Tabs({
   active,
   onChange,
   className,
-  sticky = true,
+  sticky = false,
   stickyTier = 0,
   variant = 'page',
 }: TabsProps) {

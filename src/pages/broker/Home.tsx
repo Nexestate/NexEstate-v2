@@ -41,8 +41,10 @@ import {
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import {
   fetchBrokerDashboardStats,
-  fetchLeases,
   fetchManagedPropertySidebar,
+} from '../../lib/services/brokerStatsService';
+import {
+  fetchLeases,
   fetchPayments,
   fetchProperty,
   fetchSigningLinks,
@@ -299,7 +301,7 @@ export function BrokerHome() {
           subtitle={`${expiringLeases.length} לטיפול (±90 יום)`}
           icon={LayoutList}
           color="#8b5cf6"
-          to="/broker/tenants?list=leases"
+          to="/broker/leases?filter=renewal"
         />
         <StatCard label="לידים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to="/broker/leads" />
         <StatCard

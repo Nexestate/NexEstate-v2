@@ -1,4 +1,4 @@
-import { LayoutGrid, List, Plus } from 'lucide-react';
+import { Building2, DoorOpen, Layers, LayoutGrid, List, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
@@ -13,6 +13,7 @@ import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchProperties, fetchProperty } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
 import { ManagedPropertyCard } from '../../components/broker/ManagedPropertyCard';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { getOccupancyPercent } from '../../lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import type { PropertyWithUnits } from '../../types/domain';
@@ -78,6 +79,16 @@ export function PropertiesPage() {
     );
   }, [properties, search]);
 
+  const portfolio = useMemo(() => {
+    const totalUnits = properties.reduce((s, p) => s + p.totalUnits, 0);
+    const occupied = properties.reduce((s, p) => s + p.occupiedUnits, 0);
+    return {
+      totalUnits,
+      occupied,
+      occupancy: getOccupancyPercent(occupied, totalUnits),
+    };
+  }, [properties]);
+
   if (loading) {
     return (
       <div className="flex justify-center py-20">
@@ -88,25 +99,29 @@ export function PropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold">{isSharedOnlyRole ? 'נכסים ששותפו' : 'נכסים מנוהלים'}</h2>
-          <p className="text-sm text-muted-foreground">
-            {isSharedOnlyRole
-              ? 'נכסים ששותפו איתך לצפייה וניהול'
-              : 'בחר נכס לצפייה ביחידות, שוכרים וחוזים'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="primary">{properties.length} נכסים</Badge>
-          {!isSharedOnlyRole && (
-            <Button onClick={() => openQuickAdd('property')}>
-              <Plus className="h-4 w-4" />
-              נכס חדש
-            </Button>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Badge variant="primary">{properties.length} נכסים</Badge>
+        {!isSharedOnlyRole && (
+          <Button onClick={() => openQuickAdd('property')}>
+            <Plus className="h-4 w-4" />
+            נכס חדש
+          </Button>
+        )}
       </div>
+
+      {!isSharedOnlyRole && properties.length > 0 && (
+        <StatCardGrid className="sm:grid-cols-3">
+          <StatCard label="נכסים" value={properties.length} icon={Building2} color="#3b82f6" />
+          <StatCard
+            label="תפוסה ממוצעת"
+            value={`${portfolio.occupancy}%`}
+            subtitle={`${portfolio.occupied}/${portfolio.totalUnits} יחידות`}
+            icon={DoorOpen}
+            color="#14b8a6"
+          />
+          <StatCard label="יחידות בתיק" value={portfolio.totalUnits} icon={Layers} color="#8b5cf6" />
+        </StatCardGrid>
+      )}
 
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש לפי שם נכס, עיר או כתובת...">
         <div className="flex gap-1 rounded-xl bg-muted p-1">
@@ -132,7 +147,7 @@ export function PropertiesPage() {
       </FilterBar>
 
       {view === 'cards' && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="dashboard-section grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((property) => (
             <ManagedPropertyCard
               key={property.id}

@@ -8,6 +8,7 @@ import {
   renewalStartIsFuture,
   validateRenewalDateRange,
 } from '../../lib/leaseRenewalPolicy';
+import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../../lib/leaseRenewalWrite';
 import { createRenewalLease } from '../../lib/services';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
@@ -44,6 +45,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
   if (!lease) return null;
 
   const days = daysUntilDate(lease.end_date);
+  const renewalEnabled = isLeaseRenewalWriteEnabled();
   const futureStart = renewalStartIsFuture(startDate);
   const willClosePrevious = effectiveClosePrevious(closePrevious, startDate);
   const dateError = validateRenewalDateRange(startDate, endDate);
@@ -108,13 +110,19 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           </p>
         </div>
 
-        <div className="flex gap-3 rounded-2xl border border-primary/30 bg-primary/8 p-4 text-sm">
-          <Info className="h-5 w-5 shrink-0 text-primary" />
-          <p>
-            נוצר <strong>חוזה חדש</strong> לתקופת החידוש. החוזה הקודם נשמר במערכת וניתן לסמן אותו כלא פעיל — ללא
-            דריסת תאריכים על אותו רשומה.
-          </p>
-        </div>
+        {!renewalEnabled ? (
+          <div className="rounded-2xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
+            {LEASE_RENEWAL_DISABLED_MESSAGE}
+          </div>
+        ) : (
+          <div className="flex gap-3 rounded-2xl border border-primary/30 bg-primary/8 p-4 text-sm">
+            <Info className="h-5 w-5 shrink-0 text-primary" />
+            <p>
+              נוצר <strong>חוזה חדש</strong> לתקופת החידוש. החוזה הקודם נשמר במערכת וניתן לסמן אותו כלא פעיל — ללא
+              דריסת תאריכים על אותו רשומה.
+            </p>
+          </div>
+        )}
 
         <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} required />
         <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
@@ -142,7 +150,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" className="flex-1" disabled={saving}>
+          <Button type="submit" className="flex-1" disabled={saving || !renewalEnabled}>
             {saving ? 'שומר...' : 'צור חוזה חידוש'}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>

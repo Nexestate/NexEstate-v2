@@ -50,19 +50,39 @@ export function PropertyDetailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
+  const listLegacy = searchParams.get('list');
   const tab =
-    tabParam === 'tenants'
-      ? 'tenants'
-      : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
-        ? (tabParam as WorkspaceTab)
-        : 'overview';
+    tabParam === 'tenants' && listLegacy === 'leases'
+      ? 'leases'
+      : tabParam === 'tenants'
+        ? 'tenants'
+        : tabParam === 'leases'
+          ? 'leases'
+          : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
+            ? (tabParam as WorkspaceTab)
+            : 'overview';
 
   useEffect(() => {
-    if (!id || !tabParam) return;
-    if (tabParam === 'documents') navigate(`/broker/properties/${id}?tab=tenants&attention=docs`, { replace: true });
-    if (tabParam === 'agreements') navigate(`/broker/agreements?property=${id}`, { replace: true });
-    if (tabParam === 'payments') navigate(`/broker/payments?property=${id}`, { replace: true });
-  }, [tabParam, id, navigate]);
+    if (!id) return;
+    if (tabParam === 'documents') {
+      navigate(`/broker/properties/${id}?tab=tenants&attention=docs`, { replace: true });
+      return;
+    }
+    if (tabParam === 'agreements') {
+      navigate(`/broker/agreements?property=${id}`, { replace: true });
+      return;
+    }
+    if (tabParam === 'payments') {
+      navigate(`/broker/payments?property=${id}`, { replace: true });
+      return;
+    }
+    if (tabParam === 'tenants' && listLegacy === 'leases') {
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', 'leases');
+      next.delete('list');
+      navigate(`/broker/properties/${id}?${next.toString()}`, { replace: true });
+    }
+  }, [tabParam, listLegacy, id, navigate, searchParams]);
   const { user } = useAuth();
   const { toast } = useToast();
   const { property, tenants, leases, snapshot, actions, activity, loading, loadError, reload } =
@@ -286,7 +306,8 @@ export function PropertyDetailPage() {
         </div>
       )}
 
-      {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} />}
+      {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
+      {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
 
       {tab === 'activity' && <ActivityPanel items={activity} />}
       {tab === 'maintenance' && (

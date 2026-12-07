@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
 import { FilterBar } from '../ui/FilterBar';
-import { Tabs } from '../ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { Button } from '../ui/Button';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -14,7 +13,6 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
-import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { tenantMatchesProperty } from '../../lib/tenantListAggregation';
 import { TenantCrmTable } from './TenantCrmTable';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
@@ -39,23 +37,30 @@ function formatDate(date: string) {
 type PropertyTenantsSectionProps = {
   /** When set, list is scoped to this property (used on property detail). */
   propertyId?: string;
+  /** Property workspace: dedicated tab — no secondary שוכרים/חוזים nav. */
+  view?: 'tenants' | 'leases';
 };
 
-export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionProps) {
-  useSetPageHeader(propertyId ? undefined : 'שוכרים וחוזים');
+export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSectionProps) {
+  useSetPageHeader(propertyId ? undefined : 'ניהול שוכרים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
   const { formatLeaseRent, modeLabel, showIncludingVat } = useRentDisplay();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>('all');
   const [tenantSort, setTenantSort] = useState<TenantSortKey>('name');
   const [tenantPage, setTenantPage] = useState(1);
   const openId = searchParams.get('open');
   const attentionFilter = searchParams.get('attention');
   const listParam = searchParams.get('list');
-  const section =
-    listParam === 'leases' || attentionFilter === 'renewal' ? 'leases' : 'tenants';
+  const section: 'tenants' | 'leases' = view
+    ? view
+    : propertyId
+      ? listParam === 'leases' || attentionFilter === 'renewal'
+        ? 'leases'
+        : 'tenants'
+      : 'tenants';
   const docsAttention = attentionFilter === 'docs';
   const [search, setSearch] = useState('');
   const [leases, setLeases] = useState<Lease[]>([]);
@@ -140,19 +145,6 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
     void openTenantById(openId).then(() => openLeaseById(openId));
   }, [openId, loading, leases, tenants, openLease, openTenant, openTenantById, openLeaseById]);
 
-  const setSection = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (id === 'leases') next.set('list', 'leases');
-    else next.delete('list');
-    setSearchParams(next, { replace: true });
-  };
-
-  const tenantMetric = activeTenantMetric(tenants, leases, propertyId);
-  const tenantCount = tenantMetric.withActiveLease;
-  const leaseCount = propertyId
-    ? leases.filter((l) => l.property_id === propertyId).length
-    : leases.length;
-
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -163,20 +155,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          {!propertyId && (
-            <>
-              <h2 className="text-xl font-bold">שוכרים וחוזים</h2>
-              <p className="text-sm text-muted-foreground">ניהול שוכרים וחוזי שכירות — כל הנכסים</p>
-            </>
-          )}
-          {propertyId && (
-            <p className="text-sm text-muted-foreground">
-              שוכרים וחוזים בנכס זה. לרשימה על כל הנכסים — «שוכרים» בתפריט הראשי.
-            </p>
-          )}
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         {section === 'tenants' && (
           <Button
             size="sm"
@@ -184,6 +163,15 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
           >
             <Plus className="h-4 w-4" />
             הוסף שוכר
+          </Button>
+        )}
+        {section === 'leases' && (
+          <Button
+            size="sm"
+            onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}
+          >
+            <Plus className="h-4 w-4" />
+            חוזה חדש
           </Button>
         )}
       </div>
@@ -199,16 +187,6 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
           מציג שוכרים פעילים שחסרים להם מסמכים — לחצו על שורה לפתיחת כרטיס השוכר והשלמת הרשימה.
         </div>
       )}
-
-      <Tabs
-        tabs={[
-          { id: 'tenants', label: 'שוכרים', count: tenantCount },
-          { id: 'leases', label: 'חוזים', count: leaseCount },
-        ]}
-        active={section}
-        onChange={setSection}
-        stickyTier={propertyId ? 1 : 0}
-      />
 
       <FilterBar
         search={search}
@@ -232,7 +210,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
         )}
       </FilterBar>
 
-      {section === 'leases' && (
+      {section === 'leases' && (propertyId || view === 'leases') && (
         <>
           <div className="space-y-3 md:hidden">
             {filteredLeases.map((lease) => (
@@ -297,7 +275,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                     {!propertyId && (
                       <TableCell>
                         <Link
-                          to={`/broker/properties/${lease.property_id}?tab=tenants`}
+                          to={`/broker/properties/${lease.property_id}?tab=leases`}
                           className="text-primary hover:underline"
                         >
                           {lease.property_title}

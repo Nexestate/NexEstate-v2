@@ -165,7 +165,7 @@ export function LeasesPage() {
       </StatCardGrid>
 
       <div className="dashboard-section space-y-4">
-        <StickyWorkspaceNav items={filterNavItems} ariaLabel="סינון חוזים" />
+        <StickyWorkspaceNav sticky={false} items={filterNavItems} ariaLabel="סינון חוזים" />
         <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
 
         {filtered.length === 0 ? (
@@ -242,7 +242,7 @@ export function LeasesPage() {
                       </TableCell>
                       <TableCell>
                         <Link
-                          to={`/broker/properties/${lease.property_id}?tab=tenants`}
+                          to={`/broker/properties/${lease.property_id}?tab=leases`}
                           className="text-primary hover:underline"
                           onClick={(e) => e.stopPropagation()}
                         >
