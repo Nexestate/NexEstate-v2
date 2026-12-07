@@ -1,0 +1,298 @@
+import { CreditCard, MessageCircle, NotebookPen, Pencil, Phone } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { enrichLeasesWithUnitMonthlyRent, leaseRentDisplayAmount } from '../../lib/leaseRentDisplay';
+import { formatCurrency } from '../../lib/utils';
+import type { Lease, Payment, Tenant } from '../../types/domain';
+import {
+  PAYMENT_STATUS_LABELS,
+  TENANT_STATUS_LABELS,
+  TENANT_TYPE_LABELS,
+} from '../../types/domain';
+import { TenantDocumentsChecklist } from '../property/TenantDocumentsChecklist';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { DetailRow, DetailSection } from '../ui/DetailPanel';
+import { Tabs } from '../ui/Tabs';
+import { NavLinkButton } from './NavLinkButton';
+
+function formatDate(date: string) {
+  return new Date(date).toLocaleDateString('he-IL');
+}
+
+function tenantPrimaryName(t: Tenant): string {
+  if (t.tenant_type === 'company' && t.company_name?.trim()) return t.company_name.trim();
+  return t.full_name;
+}
+
+function whatsAppHref(phone?: string): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 9) return null;
+  const normalized = digits.startsWith('972') ? digits : `972${digits.replace(/^0/, '')}`;
+  return `https://wa.me/${normalized}`;
+}
+
+function unitLabel(unitNumber?: string, unitName?: string): string {
+  if (unitNumber && unitName) return `יח׳ ${unitNumber} · ${unitName}`;
+  if (unitNumber) return `יח׳ ${unitNumber}`;
+  return unitName ?? '—';
+}
+
+type TenantDetailWorkspaceProps = {
+  tenant: Tenant;
+  leases: Lease[];
+  payments: Payment[];
+  propertyAddress?: string;
+  unitNames: Record<string, string>;
+  managerId?: string;
+  onEdit: () => void;
+  onOpenUnit: (propertyId: string, unitId: string) => void;
+  onOpenPayment: (payment: Payment) => void;
+  propertyLink: (propertyId: string, label?: string) => React.ReactNode;
+  paymentsListHref: string;
+  onNavigatePayments: () => void;
+};
+
+export function TenantDetailWorkspace({
+  tenant,
+  leases,
+  payments,
+  propertyAddress,
+  unitNames,
+  managerId,
+  onEdit,
+  onOpenUnit,
+  onOpenPayment,
+  propertyLink,
+  paymentsListHref,
+  onNavigatePayments,
+}: TenantDetailWorkspaceProps) {
+  const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
+  const [tab, setTab] = useState('overview');
+  const wa = whatsAppHref(tenant.phone);
+
+  const enrichedLeases = useMemo(() => {
+    const units = leases
+      .filter((l) => l.unit_id && l.unit_monthly_rent != null)
+      .map((l) => ({ id: l.unit_id!, monthly_rent: l.unit_monthly_rent! }));
+    return enrichLeasesWithUnitMonthlyRent(leases, units);
+  }, [leases]);
+
+  const overdue = payments.filter((p) => p.status === 'overdue');
+  const monthlyTotal = enrichedLeases.reduce(
+    (sum, l) => sum + leaseRentDisplayAmount(l, showIncludingVat),
+    0,
+  );
+
+  const tabs = [
+    { id: 'overview', label: 'סקירה' },
+    { id: 'leases', label: 'חוזים', count: enrichedLeases.length },
+    { id: 'payments', label: 'תשלומים', count: payments.length },
+    { id: 'documents', label: 'מסמכים' },
+    { id: 'notes', label: 'הערות' },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border/90 bg-muted/15 p-4">
+        <div>
+          <h3 className="text-xl font-bold">{tenantPrimaryName(tenant)}</h3>
+          <p className="text-meta mt-1 flex flex-wrap items-center gap-2 text-sm">
+            {tenant.tenant_type ? TENANT_TYPE_LABELS[tenant.tenant_type] : 'שוכר'}
+            <Badge variant="outline">{TENANT_STATUS_LABELS[tenant.status]}</Badge>
+          </p>
+          {monthlyTotal > 0 && (
+            <p className="mt-2 text-lg font-semibold text-primary">
+              {formatCurrency(monthlyTotal)}
+              <span className="text-meta ms-2 text-sm font-normal">שכ״ד חוזי ({modeLabel})</span>
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {tenant.phone && (
+            <a
+              href={`tel:${tenant.phone}`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted"
+            >
+              <Phone className="h-4 w-4" />
+              התקשרות
+            </a>
+          )}
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </a>
+          )}
+          <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+            <Pencil className="h-4 w-4" />
+            עריכה
+          </Button>
+        </div>
+      </div>
+
+      <Tabs tabs={tabs} active={tab} onChange={setTab} className="flex-wrap" />
+
+      {tab === 'overview' && (
+        <>
+          <DetailSection title="פרטי קשר">
+            <DetailRow
+              label="טלפון"
+              value={
+                tenant.phone ? (
+                  <a href={`tel:${tenant.phone}`} className="text-primary hover:underline">
+                    {tenant.phone}
+                  </a>
+                ) : (
+                  '—'
+                )
+              }
+            />
+            <DetailRow
+              label="אימייל"
+              value={
+                tenant.email ? (
+                  <a href={`mailto:${tenant.email}`} className="text-primary hover:underline">
+                    {tenant.email}
+                  </a>
+                ) : (
+                  '—'
+                )
+              }
+            />
+            <DetailRow label="כתובת נכס" value={propertyAddress ?? '—'} />
+            {tenant.id_number && <DetailRow label="מזהה" value={tenant.id_number} />}
+            {overdue.length > 0 && (
+              <DetailRow
+                label="חוב פתוח"
+                value={
+                  <span className="font-semibold text-destructive">
+                    {formatCurrency(overdue.reduce((s, p) => s + p.amount, 0))} ({overdue.length}{' '}
+                    תשלומים)
+                  </span>
+                }
+              />
+            )}
+          </DetailSection>
+          <DetailSection title="סיכום חוזים" className="mt-4">
+            <DetailRow label="חוזים פעילים" value={String(enrichedLeases.length)} />
+            <DetailRow
+              label="יחידות"
+              value={enrichedLeases
+                .map((l) => (l.unit_number ? `יח׳ ${l.unit_number}` : '—'))
+                .join(' · ') || '—'}
+            />
+          </DetailSection>
+        </>
+      )}
+
+      {tab === 'leases' && (
+        <DetailSection title={`חוזים ויחידות (${enrichedLeases.length})`}>
+          {enrichedLeases.length === 0 ? (
+            <p className="text-meta text-sm">אין חוזים פעילים.</p>
+          ) : (
+            enrichedLeases.map((lease) => (
+              <div key={lease.id} className="mb-3 rounded-xl border border-border/80 bg-card/50 p-3 last:mb-0">
+                <DetailRow
+                  label="נכס"
+                  value={propertyLink(lease.property_id, lease.property_title ?? tenant.property_title)}
+                />
+                <DetailRow
+                  label="יחידה"
+                  value={
+                    lease.unit_id ? (
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => onOpenUnit(lease.property_id, lease.unit_id!)}
+                      >
+                        {unitLabel(lease.unit_number, lease.unit_id ? unitNames[lease.unit_id] : undefined)}
+                      </button>
+                    ) : (
+                      lease.unit_number ?? '—'
+                    )
+                  }
+                />
+                <DetailRow
+                  label="תקופה"
+                  value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
+                />
+                <DetailRow
+                  label={`שכ״ד (${modeLabel})`}
+                  value={
+                    <div>
+                      <span className="text-primary">{formatLeaseRent(lease)}</span>
+                      {leaseRentCaption(lease) ? (
+                        <p className="text-meta mt-0.5 text-xs">{leaseRentCaption(lease)}</p>
+                      ) : null}
+                    </div>
+                  }
+                />
+              </div>
+            ))
+          )}
+        </DetailSection>
+      )}
+
+      {tab === 'payments' && (
+        <DetailSection title={`תשלומים (${payments.length})`}>
+          {payments.length === 0 ? (
+            <p className="text-meta text-sm">אין תשלומים רשומים.</p>
+          ) : (
+            <ul className="max-h-64 space-y-2 overflow-y-auto">
+              {payments.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/30"
+                    onClick={() => onOpenPayment(p)}
+                  >
+                    <span>{formatDate(p.due_date)}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="font-medium">{formatCurrency(p.amount)}</span>
+                      <Badge variant="outline">{PAYMENT_STATUS_LABELS[p.status]}</Badge>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <NavLinkButton
+            to={paymentsListHref}
+            onNavigate={onNavigatePayments}
+            variant="ghost"
+            className="mt-3 w-full justify-center"
+          >
+            <CreditCard className="h-4 w-4" />
+            כל תשלומי השוכר
+          </NavLinkButton>
+        </DetailSection>
+      )}
+
+      {tab === 'documents' && (
+        <TenantDocumentsChecklist tenant={tenant} managerId={managerId} />
+      )}
+
+      {tab === 'notes' && (
+        <DetailSection title="הערות ותיעוד">
+          {tenant.notes?.trim() ? (
+            <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border/80 bg-muted/20 p-3 text-sm leading-relaxed">
+              {tenant.notes}
+            </pre>
+          ) : (
+            <p className="text-meta flex items-center gap-2 text-sm">
+              <NotebookPen className="h-4 w-4" />
+              אין הערות. הוסיפו הערות דרך «עריכה».
+            </p>
+          )}
+        </DetailSection>
+      )}
+    </div>
+  );
+}

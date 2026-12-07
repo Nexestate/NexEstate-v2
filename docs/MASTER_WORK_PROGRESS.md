@@ -1,40 +1,73 @@
 # NexEstate — Master Work Progress (Dec 2026)
 
-עדכון אוטומטי במהלך סבב העבודה. דוח בוקר מלא יופק בסיום.
+עדכון שוטף. דוח מלא (סעיף 22) יופק בסיום הסבב.
 
 ## Baseline
 
-- **main @** `0a0c3c7` (PR #10 merged)
+- **main @** `834ad10` (+ PR #11 merged) → עדכון בעת מיזוג הבא
 - **Production:** https://www.nexestate.co
+- **Vercel:** nexestate_v2 / nexus-d804
 
-## PRs פתוחים קיימים (לפני סבב)
+## פרסומים (ממוזגים)
 
-| PR | נושא | הערה |
-|----|------|------|
-| #3 | notify-share | Vercel CI FAILURE — דורש תיקון |
-| #4 | profiles role guard migration | כפילות מול #7 |
-| #5 | Signing RPC | ממתין לאישור פריסה DB |
-| #6 | Schema baseline | Draft / export חסום |
-| #7 | profiles.role guard | מועמד עיקרי לאבטחה |
+| PR | תיאור | Merge SHA | סטטוס פרוד |
+|----|--------|-----------|------------|
+| #10 | מע״מ גלובלי | `0a0c3c7` | פורסם |
+| #11 | CRM שוכרים + ניגודיות UI | `834ad10` | פורסם |
 
-## עבודה שבוצעה בסבב זה
+## בעבודה (ענף נוכחי)
 
-### feat/tenant-crm-and-ui-contrast (בהכנה)
+### `feat/dashboard-tenant-workspace-properties`
 
-- CRM שוכרים: עמודות שכ״ד (מנגנון מרכזי `leaseRentDisplay`), חוזים פעילים, סיום חוזה, מחזור, סינון ומיון, pagination, כרטיסי מובייל.
-- ניגודיות Dark mode + טבלאות + KPI cards.
+- [x] דשבורד ברוקר: KPI מורחב, הכנסה לפי נכס, חוזים לסיום, תשלומים באיחור/ממתין (`brokerDashboardInsights`)
+- [x] פרטי שוכר: לשוניות (סקירה, חוזים, תשלומים, מסמכים, הערות) + WhatsApp/טלפון
+- [x] נכסים: כרטיסים עם תמונה, תצוגת טבלה, `ManagedPropertyCard`
+- [x] בדיקות: 47/47, build OK
+- [ ] PR + מיזוג לאחר Vercel
+
+## שלבי Master Task
+
+| שלב | סטטוס | הערות |
+|-----|--------|--------|
+| A אבטחה PR #3–#7 | IN_PROGRESS | #3 Vercel fail — rebase נדרש; אין deploy Edge/DB |
+| B Schema/Storage | BLOCKED / PREP | #6 draft; MCP read-only |
+| C שוכרים | PARTIAL | #11 CRM; workspace tabs ב-PR הנוכחי |
+| D מע״מ מפורש | PREP | docs בלבד, ללא migration |
+| E נכסים/יחידות | IN_PROGRESS | כרטיסי נכס ב-PR הנוכחי |
+| F חוזים | NOT_STARTED | |
+| G פיננסי/דוחות | PARTIAL | דשבורד תשלומים; Reports בהמשך |
+| H דשבורד BI | IN_PROGRESS | PR הנוכחי |
+| I מסמכים/חתימות | NOT_STARTED | |
+| J CRM | NOT_STARTED | |
+| K Admin/Buyer | NOT_STARTED | |
+| L UI/UX גלובלי | IN_PROGRESS | theme + tables + KPI |
+| M מובייל | PARTIAL | כרטיסי שוכר/נכס |
+| N אתר ציבורי | NOT_STARTED | |
+| O שגיאות/ניטור | NOT_STARTED | |
+| P ביצועים | NOT_STARTED | |
+| Q QA מלא | PARTIAL | unit tests; E2E NOT TESTED |
+
+## PRs אבטחה פתוחים
+
+| PR | נושא | CI | פריסה |
+|----|------|-----|--------|
+| #3 notify-share | Edge + migration | FAILURE (ישן) | ממתין rebase + אישור |
+| #4 role guard | migration כפול | OK | לא למזג — #7 עדיף |
+| #5 signing RPC | | OK | אישור DB |
+| #6 schema baseline | | OK | draft |
+| #7 profiles.role | | OK | אישור migration |
 
 ## חסימות
 
-- מיגרציות / RLS / Auth / Edge בפרוד — דורש אישור נפרד.
-- איחוד שוכרים / backfill מע״מ — דורש אישור.
-- MCP Supabase read-only — שאילתת כפילויות בפרוד דורשת OAuth ידני או הרשאות.
+- כפילויות שוכרים SQL בפרוד: BLOCKED (MCP/OAuth)
+- Migrations/RLS/Auth/Edge prod: דורש אישור בעלים
 
-## QA (סבב נוכחי)
+## QA אחרון
 
-| בדיקה | סטטוס |
+| בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS (44) |
+| Vitest | PASS 47 |
 | Build | PASS |
-| VAT regression tests | PASS (אוטומטי) |
-| Production manual VAT | NOT TESTED (דורש התחברות בעלים) |
+| VAT auto | PASS |
+| Production smoke | NOT TESTED (סשן) |
+| Manual VAT 1/10/24 | NOT TESTED |
