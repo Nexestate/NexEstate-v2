@@ -6,10 +6,8 @@ import { LeaseRenewalModal } from '../../components/broker/LeaseRenewalModal';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { FilterBar } from '../../components/ui/FilterBar';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
-import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -135,48 +133,53 @@ export function LeasesPage() {
     onClick: () => applyFilter(id),
   }));
 
-  if (loading) return <PageLoader />;
-
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
+    <>
+    <BrokerWorkspaceShell
+      scope="global"
+      actions={
         <Button onClick={() => openQuickAdd('lease')}>
           <Plus className="h-4 w-4" />
           חוזה חדש
         </Button>
-      </div>
-
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" />
-        <StatCard
-          label="לחידוש (90 יום)"
-          value={expiring.length}
-          icon={RefreshCw}
-          color="#f59e0b"
-          to="/broker/leases?filter=renewal"
-        />
-        <StatCard
-          label="פג תוקף / דחוף"
-          value={expiring.filter((l) => daysUntilDate(l.end_date) < 0).length}
-          icon={AlertTriangle}
-          color="#ef4444"
-        />
-        <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" />
-      </StatCardGrid>
-
-      <div className="dashboard-section space-y-4">
-        <StickyWorkspaceNav sticky={false} items={filterNavItems} ariaLabel="סינון חוזים" />
-        <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
-
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={ScrollText}
-            title="אין חוזים להצגה"
-            description="צרו חוזה חדש או שנו את הסינון"
-            actionLabel="חוזה חדש"
-            onAction={() => openQuickAdd('lease')}
+      }
+      kpis={
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" />
+          <StatCard
+            label="לחידוש (90 יום)"
+            value={expiring.length}
+            icon={RefreshCw}
+            color="#f59e0b"
+            to="/broker/leases?filter=renewal"
           />
-        ) : (
+          <StatCard
+            label="פג תוקף / דחוף"
+            value={expiring.filter((l) => daysUntilDate(l.end_date) < 0).length}
+            icon={AlertTriangle}
+            color="#ef4444"
+          />
+          <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" />
+        </StatCardGrid>
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="חיפוש שוכר, נכס או יחידה..."
+      filters={<StickyWorkspaceNav sticky={false} items={filterNavItems} ariaLabel="סינון חוזים" className="w-full border-0 bg-transparent p-0 shadow-none" />}
+      loading={loading}
+      empty={
+        filtered.length === 0
+          ? {
+              icon: ScrollText,
+              title: 'אין חוזים להצגה',
+              description: 'צרו חוזה חדש או שנו את הסינון',
+              actionLabel: 'חוזה חדש',
+              onAction: () => openQuickAdd('lease'),
+            }
+          : null
+      }
+    >
+      {filtered.length > 0 ? (
           <>
             <div className="grid gap-4 lg:hidden">
               {filtered.map((lease) => (
@@ -294,15 +297,15 @@ export function LeasesPage() {
               </Table>
             </div>
           </>
-        )}
-      </div>
+      ) : null}
+    </BrokerWorkspaceShell>
 
-      <LeaseRenewalModal
-        lease={renewLease}
-        open={Boolean(renewLease)}
-        onClose={() => setRenewLease(null)}
-        onRenewed={load}
-      />
-    </div>
+    <LeaseRenewalModal
+      lease={renewLease}
+      open={Boolean(renewLease)}
+      onClose={() => setRenewLease(null)}
+      onRenewed={load}
+    />
+  </>
   );
 }

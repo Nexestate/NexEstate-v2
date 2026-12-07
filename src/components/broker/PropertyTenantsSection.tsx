@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
-import { FilterBar } from '../ui/FilterBar';
+import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { Button } from '../ui/Button';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -148,71 +148,65 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
     void openTenantById(openId).then(() => openLeaseById(openId));
   }, [openId, loading, leases, tenants, openLease, openTenant, openTenantById, openLeaseById]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+  const tenantFilters =
+    section === 'tenants' ? (
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(TENANT_LIST_FILTER_LABELS) as TenantListFilterId[]).map((id) => (
+          <Button
+            key={id}
+            type="button"
+            size="sm"
+            variant={tenantFilter === id ? 'default' : 'outline'}
+            onClick={() => setTenantFilter(id)}
+          >
+            {TENANT_LIST_FILTER_LABELS[id]}
+          </Button>
+        ))}
       </div>
-    );
-  }
+    ) : undefined;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        {section === 'tenants' && (
-          <Button
-            size="sm"
-            onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}
-          >
-            <Plus className="h-4 w-4" />
-            הוסף שוכר
-          </Button>
-        )}
-        {section === 'leases' && (
-          <Button
-            size="sm"
-            onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}
-          >
-            <Plus className="h-4 w-4" />
-            חוזה חדש
-          </Button>
-        )}
-      </div>
-
+  <>
       {attentionFilter === 'renewal' && propertyId && (
-        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+        <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           מציג חוזים שפגו או מסתיימים בתוך 90 יום — בחרו חוזה מהרשימה לפרטים ולעריכה.
         </div>
       )}
 
       {docsAttention && propertyId && (
-        <div className="rounded-xl border border-primary/35 bg-primary/10 px-4 py-3 text-sm">
+        <div className="mb-4 rounded-xl border border-primary/35 bg-primary/10 px-4 py-3 text-sm">
           מציג שוכרים פעילים שחסרים להם מסמכים — לחצו על שורה לפתיחת כרטיס השוכר והשלמת הרשימה.
         </div>
       )}
 
-      <div className="dashboard-section space-y-4">
-      <FilterBar
-        search={search}
-        onSearchChange={setSearch}
-        placeholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
-      >
-        {section === 'tenants' && (
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(TENANT_LIST_FILTER_LABELS) as TenantListFilterId[]).map((id) => (
-              <Button
-                key={id}
-                type="button"
-                size="sm"
-                variant={tenantFilter === id ? 'default' : 'outline'}
-                onClick={() => setTenantFilter(id)}
-              >
-                {TENANT_LIST_FILTER_LABELS[id]}
-              </Button>
-            ))}
-          </div>
-        )}
-      </FilterBar>
+    <BrokerWorkspaceShell
+      scope={propertyId ? 'property' : 'global'}
+      scopeDescription={
+        propertyId
+          ? section === 'leases'
+            ? 'חוזים בנכס זה בלבד'
+            : 'שוכרים בנכס זה בלבד'
+          : undefined
+      }
+      actions={
+        section === 'tenants' ? (
+          <Button size="sm" onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}>
+            <Plus className="h-4 w-4" />
+            הוסף שוכר
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}>
+            <Plus className="h-4 w-4" />
+            חוזה חדש
+          </Button>
+        )
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
+      filters={tenantFilters}
+      loading={loading}
+    >
 
       {section === 'leases' && (propertyId || view === 'leases') && (
         <>
@@ -336,7 +330,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
           onOpenUnit={(pid, uid) => void openUnitById(pid, uid)}
         />
       )}
-      </div>
-    </div>
+    </BrokerWorkspaceShell>
+  </>
   );
 }

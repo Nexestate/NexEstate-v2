@@ -1,10 +1,10 @@
-import { Building2, Layers, LayoutGrid, List, Pencil, Plus, Wrench } from 'lucide-react';
+import { Building2, Layers, LayoutGrid, Pencil, Plus, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { UnitFormModal, type UnitFormValues } from '../../components/property/UnitFormModal';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { FilterBar } from '../../components/ui/FilterBar';
+import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -127,10 +127,6 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
     if (propertyFilter) void openUnitById(propertyFilter, openId);
   }, [openId, units, loading, propertyFilter, openUnit, openUnitById]);
 
-  const propertyTitle = propertyFilter
-    ? properties.find((p) => p.id === propertyFilter)?.title
-    : undefined;
-
   useEffect(() => {
     if (!editingUnit?.property_id) {
       setUnitTenants([]);
@@ -184,74 +180,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
     load();
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="text-meta min-w-0 text-sm">
-          {scopedPropertyId ? (
-            <p className="text-sm text-muted-foreground">יחידות בנכס זה בלבד</p>
-          ) : propertyTitle ? (
-            <p className="font-medium text-foreground">{propertyTitle}</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">כל היחידות בנכסים המורשים</p>
-          )}
-          {propertyFilter && !scopedPropertyId && (
-            <Link to="/broker/units" className="text-link text-sm hover:underline">
-              הצג את כל היחידות
-            </Link>
-          )}
-        </div>
-        <Button
-          size="sm"
-          onClick={() => {
-            if (propertyFilter) openQuickAdd('unit', { propertyId: propertyFilter });
-            else openQuickAdd('property');
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          יחידה חדשה
-        </Button>
-      </div>
-
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="סה״כ יחידות" value={propertyScoped.length} icon={Layers} color="#8b5cf6" />
-        <StatCard label="תפוסות" value={occupiedCount} icon={Building2} color="#10b981" />
-        <StatCard label="פנויות / שמורות" value={vacantCount} icon={LayoutGrid} color="#3b82f6" />
-        <StatCard label="בתחזוקה" value={maintenanceCount} icon={Wrench} color="#f59e0b" />
-      </StatCardGrid>
-
-      <div className="dashboard-section space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש יחידה, נכס או שוכר..." />
-        <div className="flex flex-wrap gap-2">
-          {!propertyFilter && (
-            <div className="flex rounded-lg border border-border">
-              <button
-                type="button"
-                onClick={() => setView('cards')}
-                className={`flex items-center gap-1.5 px-3 py-2 text-sm ${view === 'cards' ? 'bg-primary text-white rounded-s-lg' : 'text-muted-foreground'}`}
-              >
-                <LayoutGrid className="h-4 w-4" />
-                כרטיסים
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('table')}
-                className={`flex items-center gap-1.5 px-3 py-2 text-sm ${view === 'table' ? 'bg-primary text-white rounded-e-lg' : 'text-muted-foreground'}`}
-              >
-                <List className="h-4 w-4" />
-                טבלה
-              </button>
-            </div>
-          )}
+  const unitFilters = (
+    <>
           <select
             className="h-11 rounded-xl border border-border bg-muted/50 px-3 text-sm"
             value={statusFilter}
@@ -275,9 +205,44 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             <option value="rent">מיון: שכ&quot;ד</option>
             <option value="status">מיון: סטטוס</option>
           </select>
-        </div>
-      </div>
+    </>
+  );
 
+  return (
+    <>
+    <BrokerWorkspaceShell
+      scope={scopedPropertyId ? 'property' : 'global'}
+      scopeDescription={scopedPropertyId ? 'יחידות בנכס זה בלבד' : undefined}
+      actions={
+        <Button
+          size="sm"
+          onClick={() => {
+            if (propertyFilter) openQuickAdd('unit', { propertyId: propertyFilter });
+            else openQuickAdd('property');
+          }}
+        >
+          <Plus className="h-4 w-4" />
+          יחידה חדשה
+        </Button>
+      }
+      kpis={
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="סה״כ יחידות" value={propertyScoped.length} icon={Layers} color="#8b5cf6" />
+          <StatCard label="תפוסות" value={occupiedCount} icon={Building2} color="#10b981" />
+          <StatCard label="פנויות / שמורות" value={vacantCount} icon={LayoutGrid} color="#3b82f6" />
+          <StatCard label="בתחזוקה" value={maintenanceCount} icon={Wrench} color="#f59e0b" />
+        </StatCardGrid>
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="חיפוש יחידה, נכס או שוכר..."
+      filters={unitFilters}
+      showViewToggle={!propertyFilter}
+      viewMode={view}
+      onViewModeChange={setView}
+      loading={loading}
+    >
+      <>
       <div className="hidden md:block space-y-8">
         {propertyFilter && tenantGroups.length > 0 && (
           <div className="space-y-3">
@@ -485,7 +450,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
           />
         ))}
       </div>
-      </div>
+      </>
+    </BrokerWorkspaceShell>
 
       <UnitFormModal
         open={Boolean(editingUnit)}
@@ -515,6 +481,6 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             : undefined
         }
       />
-    </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { AlertCircle, BarChart3, Building2, Download, ScrollText, Timer, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Button } from '../../components/ui/Button';
@@ -142,35 +143,32 @@ export function ReportsPage() {
     await exportLeases();
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => void exportUnits()}>
-          <Download className="h-4 w-4" />
-          ייצא יחידות
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => void exportTenants()}>
-          <Download className="h-4 w-4" />
-          ייצא שוכרים
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => void exportLeases()}>
-          <Download className="h-4 w-4" />
-          ייצא חוזים
-        </Button>
-        <Button size="sm" onClick={() => void exportFull()}>
-          <Download className="h-4 w-4" />
-          הורד דוח מלא
-        </Button>
-      </div>
-
+    <BrokerWorkspaceShell
+      scope="global"
+      scopeDescription={`מדדים וייצוא לפי מצב תצוגת שכ״ד: ${modeLabel}`}
+      loading={loading}
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={() => void exportUnits()}>
+            <Download className="h-4 w-4" />
+            ייצא יחידות
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void exportTenants()}>
+            <Download className="h-4 w-4" />
+            ייצא שוכרים
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void exportLeases()}>
+            <Download className="h-4 w-4" />
+            ייצא חוזים
+          </Button>
+          <Button size="sm" onClick={() => void exportFull()}>
+            <Download className="h-4 w-4" />
+            הורד דוח מלא
+          </Button>
+        </>
+      }
+      kpis={
       <StatCardGrid className="lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           label={`הכנסה חוזית (${modeLabel})`}
@@ -205,7 +203,8 @@ export function ReportsPage() {
           to="/broker/tenants?tab=leases"
         />
       </StatCardGrid>
-
+      }
+    >
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -283,6 +282,6 @@ export function ReportsPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </BrokerWorkspaceShell>
   );
 }
