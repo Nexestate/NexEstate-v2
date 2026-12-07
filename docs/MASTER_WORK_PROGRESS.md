@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `1476329` (PR #23 IA, אומת ב-GitHub) · **בעבודה:** PR #24 shell + QA + הרחבת DS
+- **main @** `3b06ede` (PR #24 shell + QA) · לפני: `1476329` (#23 IA)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -26,7 +26,7 @@
 | #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
 | #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
 | #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
-| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | (בתור) | Vercel PASS; e2e 4×2 (desktop+mobile) |
+| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS; e2e desktop PASS (+ mobile project) |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
