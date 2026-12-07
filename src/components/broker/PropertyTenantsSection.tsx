@@ -207,6 +207,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
         ]}
         active={section}
         onChange={setSection}
+        stickyTier={propertyId ? 1 : 0}
       />
 
       <FilterBar

@@ -11,6 +11,19 @@ describe('property workspace URLs', () => {
     expect(isPropertySubNavActive('/broker/properties/p1', '', '/broker/properties/p1')).toBe(true);
   });
 
+  it('overview is not active when tenants tab is selected', () => {
+    expect(
+      isPropertySubNavActive('/broker/properties/p1', '?tab=tenants', '/broker/properties/p1'),
+    ).toBe(false);
+    expect(
+      isPropertySubNavActive(
+        '/broker/properties/p1',
+        '?tab=tenants',
+        '/broker/properties/p1?tab=tenants',
+      ),
+    ).toBe(true);
+  });
+
   it('marks list routes active only for the same property', () => {
     expect(
       isPropertySubNavActive('/broker/units', '?property=p1', '/broker/units?property=p1'),
