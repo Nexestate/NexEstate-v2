@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { FilterBar } from '../../components/ui/FilterBar';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
@@ -17,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
+  useSetPageHeader('נכסים מנוהלים', 'תפוסה, הכנסה וסקירה מהירה');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);

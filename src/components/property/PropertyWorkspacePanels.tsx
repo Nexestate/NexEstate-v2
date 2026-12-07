@@ -11,6 +11,7 @@ import {
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
 import { sumDisplayRent } from '../../lib/rentVat';
+import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TENANT_STATUS_LABELS } from '../../types/domain';
@@ -76,6 +77,7 @@ export function AttentionList({
 export function OverviewFacts({
   property,
   tenants,
+  leases,
   snapshot,
 }: {
   property: PropertyWithUnits;
@@ -86,6 +88,7 @@ export function OverviewFacts({
   const { showIncludingVat, modeLabel } = useRentDisplay();
   const { openTenant } = useEntityDetail();
   const navigate = useNavigate();
+  const tenantMetric = activeTenantMetric(tenants, leases, property.id);
   const current = tenants.filter((t) => t.status === 'active' || t.status === 'ending');
   const displayedRent = sumDisplayRent(
     snapshot.activeLeases.map((l) => leaseRentDisplayRow(l)),
@@ -115,8 +118,13 @@ export function OverviewFacts({
               </dd>
             </div>
             <div>
-              <dt className="text-meta">שוכרים פעילים</dt>
-              <dd className="text-lg font-semibold">{current.length}</dd>
+              <dt className="text-meta">שוכרים עם חוזה פעיל</dt>
+              <dd className="text-lg font-semibold">{tenantMetric.withActiveLease}</dd>
+              {tenantMetric.mismatch ? (
+                <p className="text-meta mt-0.5 text-xs">
+                  רשומות CRM פעילות: {tenantMetric.recordsActiveOrEnding} (ייתכן שוכר ללא חוזה פעיל)
+                </p>
+              ) : null}
             </div>
             <div>
               <dt className="text-meta">חוזים פעילים</dt>
@@ -127,7 +135,7 @@ export function OverviewFacts({
               <dd className="text-lg font-semibold">{formatCurrency(displayedRent)}</dd>
             </div>
             <div>
-              <dt className="text-meta">חוזים לטיפול (90 יום)</dt>
+              <dt className="text-meta">חוזים לטיפול (±90 יום, כולל פגי תוקף)</dt>
               <dd className="text-lg font-semibold">{snapshot.leasesNeedingRenewal.length}</dd>
             </div>
             <div>

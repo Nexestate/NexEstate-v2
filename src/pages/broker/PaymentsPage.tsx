@@ -10,6 +10,7 @@ import { FilterBar } from '../../components/ui/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
@@ -29,6 +30,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'ou
 };
 
 export function PaymentsPage() {
+  useSetPageHeader('תשלומים', 'מעקב שכירות, חובות ואישורים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [searchParams] = useSearchParams();

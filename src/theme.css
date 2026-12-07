@@ -31,6 +31,7 @@
 
 /* Light: airy slate workspace */
 :root {
+  --theme-link: #1d4ed8;
   --theme-shell: #cbd8e8;
   --theme-background: #d4e0ef;
   --theme-workspace: #eef3f9;
@@ -50,6 +51,7 @@
 
 /* Dark: deep navy rail + clearly lifted blue-slate workspace (not near-black) */
 html.dark {
+  --theme-link: #93c5fd;
   --theme-shell: #0c1828;
   --theme-background: #12233a;
   --theme-workspace: #1a2f4a;
@@ -217,5 +219,29 @@ html.dashboard-shell #root {
   .overlay-blur {
     background-color: color-mix(in oklab, var(--color-sidebar) 72%, transparent);
     backdrop-filter: blur(10px);
+  }
+
+  .text-link {
+    color: var(--theme-link);
+  }
+
+  * {
+    scrollbar-color: color-mix(in oklab, var(--color-muted) 80%, var(--color-border)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-muted) 70%, var(--color-border));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
   }
 }

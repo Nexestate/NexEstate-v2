@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { FilterBar } from '../../components/ui/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
@@ -36,6 +37,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outlin
 };
 
 export function UnitsPage() {
+  useSetPageHeader('יחידות', 'תפוסה, שכירות ועריכה');
   const { user } = useAuth();
   const { leases: activeLeases } = useBrokerActiveLeases(user?.id);
   const { formatUnitRent, showIncludingVat, modeLabel } = useRentDisplay();

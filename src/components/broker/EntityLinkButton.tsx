@@ -15,7 +15,7 @@ export function EntityLinkButton({ children, className, disabled, onClick }: Ent
   return (
     <button
       type="button"
-      className={cn('text-primary hover:underline', className)}
+      className={cn('text-link font-medium hover:underline', className)}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

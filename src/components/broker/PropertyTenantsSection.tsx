@@ -7,13 +7,15 @@ import { FilterBar } from '../ui/FilterBar';
 import { Tabs } from '../ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { Button } from '../ui/Button';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
-import { countTenantsForProperty, tenantMatchesProperty } from '../../lib/tenantListAggregation';
+import { activeTenantMetric } from '../../lib/brokerMetrics';
+import { tenantMatchesProperty } from '../../lib/tenantListAggregation';
 import { TenantCrmTable } from './TenantCrmTable';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import {
@@ -40,6 +42,7 @@ type PropertyTenantsSectionProps = {
 };
 
 export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionProps) {
+  useSetPageHeader(propertyId ? undefined : 'שוכרים וחוזים', propertyId ? undefined : 'CRM שוכרים בכל הנכסים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
@@ -144,7 +147,8 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
     setSearchParams(next, { replace: true });
   };
 
-  const tenantCount = countTenantsForProperty(tenants, propertyId);
+  const tenantMetric = activeTenantMetric(tenants, leases, propertyId);
+  const tenantCount = tenantMetric.withActiveLease;
   const leaseCount = propertyId
     ? leases.filter((l) => l.property_id === propertyId).length
     : leases.length;

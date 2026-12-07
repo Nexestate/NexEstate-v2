@@ -12,7 +12,14 @@
 | Destructive | `#ef4444` |
 | Accent | `#8b5cf6` (גרפים / יחידות) |
 
-משתני `--theme-*` ב־`:root` (בהיר) ו־`html.dark` (כהה).
+משתני `--theme-*` ב־`:root` (בהיר) ו־`html.dark` (כהה). קישורים: `--theme-link` + מחלקה `.text-link`.
+
+## מדדים עסקיים (מקור אמת)
+
+ראה `src/lib/brokerMetrics.ts`:
+
+- **שוכרים ב-KPI:** `countUniqueTenantsWithActiveLease` (לא ספירת רשומות CRM בלבד).
+- **חוזים לטיפול:** `leasesRequiringAttention` (±90 יום, כולל פגי תוקף עם `is_active`).
 
 ## טיפוגרפיה (מחלקות)
 

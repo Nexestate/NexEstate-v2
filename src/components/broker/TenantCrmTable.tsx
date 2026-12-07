@@ -4,6 +4,7 @@ import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
+import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import {
   TENANT_LIFECYCLE_LABELS,
   type TenantListRow,
@@ -12,19 +13,13 @@ import {
 import { formatTenantPropertyLabel } from '../../lib/tenantListAggregation';
 import { formatCurrency } from '../../lib/utils';
 import type { Tenant } from '../../types/domain';
-import { TENANT_STATUS_LABELS, TENANT_TYPE_LABELS } from '../../types/domain';
+import { TENANT_TYPE_LABELS } from '../../types/domain';
 
 const LIFECYCLE_VARIANT: Record<string, 'success' | 'warning' | 'outline' | 'destructive'> = {
   active: 'success',
   ending: 'warning',
   ended: 'outline',
   no_lease: 'outline',
-};
-
-const TENANT_STATUS_VARIANT: Record<string, 'success' | 'warning' | 'outline'> = {
-  active: 'success',
-  ending: 'warning',
-  ended: 'outline',
 };
 
 function formatDate(date: string) {
@@ -156,8 +151,7 @@ export function TenantCrmTable({
             <TableRow>
               <TableHead>{sortHeader('name', 'שם / חברה')}</TableHead>
               <TableHead>סוג</TableHead>
-              <TableHead>סטטוס</TableHead>
-              <TableHead>מחזור</TableHead>
+              <TableHead>מחזור / חוזה</TableHead>
               {!propertyId && <TableHead>נכס</TableHead>}
               <TableHead>יחידות</TableHead>
               <TableHead>טלפון</TableHead>
@@ -189,21 +183,21 @@ export function TenantCrmTable({
                   {row.tenant.tenant_type ? TENANT_TYPE_LABELS[row.tenant.tenant_type] : '—'}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={TENANT_STATUS_VARIANT[row.tenant.status] ?? 'outline'}>
-                    {TENANT_STATUS_LABELS[row.tenant.status]}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={LIFECYCLE_VARIANT[row.lifecycle] ?? 'outline'}>
-                    {TENANT_LIFECYCLE_LABELS[row.lifecycle]}
-                  </Badge>
+                  <div className="flex flex-col gap-1">
+                    <Badge variant={LIFECYCLE_VARIANT[row.lifecycle] ?? 'outline'}>
+                      {TENANT_LIFECYCLE_LABELS[row.lifecycle]}
+                    </Badge>
+                    {row.nearestEndDate && daysUntilDate(row.nearestEndDate) < 0 && (
+                      <span className="text-xs text-destructive">תאריך סיום עבר — חוזה עדיין פעיל ב-DB</span>
+                    )}
+                  </div>
                 </TableCell>
                 {!propertyId && (
                   <TableCell>
                     {row.tenant.property_id ? (
                       <Link
                         to={`/broker/properties/${row.tenant.property_id}?tab=tenants`}
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        className="text-link inline-flex items-center gap-1 hover:underline"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Building2 className="h-3.5 w-3.5" />
@@ -229,7 +223,7 @@ export function TenantCrmTable({
                   {row.tenant.phone ? (
                     <a
                       href={`tel:${row.tenant.phone}`}
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                      className="text-link inline-flex items-center gap-1 whitespace-nowrap dir-ltr hover:underline"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <Phone className="h-3.5 w-3.5" />

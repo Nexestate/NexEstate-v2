@@ -9,6 +9,7 @@ import { FilterBar } from '../../components/ui/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { requirementsForTenantType, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
@@ -17,6 +18,7 @@ import { documentsForTenant } from '../../lib/services/tenantDocumentsService';
 import type { Tenant } from '../../types/domain';
 
 export function DocumentsVaultPage() {
+  useSetPageHeader('כספת מסמכים', 'מעקב השלמת מסמכי שוכרים');
   const { user } = useAuth();
   const { openTenant } = useEntityDetail();
   const [tenants, setTenants] = useState<Tenant[]>([]);

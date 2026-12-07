@@ -1,6 +1,7 @@
 import { Bell, Menu } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePageHeaderMeta } from '../../contexts/PageHeaderContext';
 import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';
 import { cn } from '../../lib/utils';
 import { RentDisplayToggle } from '../ui/RentDisplayToggle';
@@ -22,20 +23,32 @@ export function Header({
   className,
 }: HeaderProps) {
   const { user } = useAuth();
+  const { meta } = usePageHeaderMeta();
   const firstName = user?.full_name?.split(' ')[0] ?? 'משתמש';
   const unread = useUnreadNotifications(user?.id);
+  const pageTitle = meta.title;
+  const pageSubtitle = meta.subtitle ?? subtitle;
 
   return (
     <header className={cn('flex min-w-0 items-center justify-between gap-3 sm:gap-4', className)}>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {onMenuClick && (
           <Button variant="outline" size="icon" className="lg:hidden" onClick={onMenuClick} aria-label="תפריט">
             <Menu className="h-5 w-5" />
           </Button>
         )}
-        <div>
-          <h1 className="text-display text-foreground">שלום, {firstName}</h1>
-          <p className="text-meta mt-1 max-w-xl">{subtitle}</p>
+        <div className="min-w-0">
+          {pageTitle ? (
+            <>
+              <h1 className="text-page-title truncate text-foreground">{pageTitle}</h1>
+              <p className="text-meta mt-0.5 max-w-xl truncate">{pageSubtitle}</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-section-title text-foreground">שלום, {firstName}</h1>
+              <p className="text-meta mt-0.5 max-w-xl">{pageSubtitle}</p>
+            </>
+          )}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
