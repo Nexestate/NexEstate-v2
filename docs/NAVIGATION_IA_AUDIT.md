@@ -1,5 +1,7 @@
 # Navigation IA Audit — Broker (Dec 2026)
 
+> **עדכון 2026-12-07:** ארכיטקטורת Property-Centric — ראה `docs/PROPERTY_CENTRIC_ARCHITECTURE_AUDIT.md` (גובר על מסמך זה).
+
 ## בעיה (לפני)
 
 - תפריט צד תחת כל נכס: יחידות + שוכרים (כפילות מול מסכים גלובליים).

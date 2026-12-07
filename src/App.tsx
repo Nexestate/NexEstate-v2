@@ -102,6 +102,10 @@ export function App() {
           />
           <Route
             path="my-properties"
+            element={<Navigate to="/broker/marketing-listings" replace />}
+          />
+          <Route
+            path="marketing-listings"
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazyMyPropertiesPage />

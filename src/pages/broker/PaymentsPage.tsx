@@ -1,7 +1,13 @@
-import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 export function PaymentsPage() {
-  useSetPageHeader('תשלומים', 'כל התשלומים בנכסים המורשים');
-  return <ManagedPaymentsSection />;
+  useSetPageHeader('תשלומים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
+  return (
+    <div className="space-y-4">
+      <GlobalPortfolioBanner moduleLabel="תשלומים" globalPath="/broker/payments" />
+      <ManagedPaymentsSection />
+    </div>
+  );
 }

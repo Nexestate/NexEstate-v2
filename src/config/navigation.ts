@@ -5,15 +5,10 @@ import {
   CheckCircle,
   ClipboardList,
   Clock,
-  CreditCard,
-  FileSignature,
-  FolderOpen,
   Gavel,
   Headphones,
   Home,
-  Layers,
   LayoutDashboard,
-  ScrollText,
   Settings,
   Share2,
   Shield,
@@ -34,25 +29,21 @@ export const BROKER_NAV: NavSection[] = [
     ],
   },
   {
-    title: 'נדל"ן',
+    title: 'ניהול נדל"ן',
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
-      { to: '/broker/tenants', label: 'שוכרים', icon: Users, addNew: 'tenant' },
-      { to: '/broker/units', label: 'יחידות', icon: Layers },
-      { to: '/broker/leases', label: 'חוזים', icon: ScrollText, addNew: 'lease' },
-      { to: '/broker/my-properties', label: 'נכסים שלי', icon: Home },
+      { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
+    ],
+  },
+  {
+    title: 'שיווק ותיווך',
+    items: [
+      { to: '/broker/marketing-listings', label: 'נכסים לשיווק', icon: Home, addNew: 'property' },
       { to: '/broker/auctions', label: 'מכירות פומביות', icon: Gavel },
     ],
   },
   {
-    title: 'פיננסי',
-    items: [
-      { to: '/broker/payments', label: 'תשלומים', icon: CreditCard, addNew: 'payment' },
-      { to: '/broker/reports', label: 'דוחות וניתוח', icon: BarChart3 },
-    ],
-  },
-  {
-    title: 'עסקי',
+    title: 'ניהול עסקי',
     items: [
       { to: '/broker/clients', label: 'לקוחות', icon: Users, addNew: 'client' },
       { to: '/broker/leads', label: 'לידים', icon: Target, addNew: 'lead' },
@@ -60,18 +51,12 @@ export const BROKER_NAV: NavSection[] = [
     ],
   },
   {
-    title: 'מסמכים וחתימות',
-    items: [
-      { to: '/broker/documents', label: 'כספת מסמכים', icon: FolderOpen },
-      { to: '/broker/agreements', label: 'הסכמים וחתימה', icon: FileSignature, addNew: 'agreement' },
-    ],
-  },
-  {
     title: 'חשבון',
     items: [
-      { to: '/broker/profile', label: 'הפרופיל שלי', icon: User },
-      { to: '/admin', label: 'לוח בקרה אדמין', icon: Shield, adminOnly: true },
+      { to: '/broker/profile', label: 'פרופיל', icon: User },
       { to: '/broker/settings', label: 'הגדרות', icon: Settings },
+      { to: '/broker/settings?tab=support', label: 'תמיכה', icon: Headphones },
+      { to: '/admin', label: 'לוח בקרה אדמין', icon: Shield, adminOnly: true },
     ],
   },
 ];

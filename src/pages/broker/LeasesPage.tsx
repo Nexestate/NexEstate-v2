@@ -7,6 +7,7 @@ import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -49,7 +50,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
-  useSetPageHeader('ניהול חוזים', 'כל החוזים בנכסים המורשים');
+  useSetPageHeader('ניהול חוזים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
@@ -135,6 +136,8 @@ export function LeasesPage() {
 
   return (
     <>
+    <div className="space-y-4">
+    <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
     <BrokerWorkspaceShell
       scope="global"
       actions={
@@ -299,6 +302,7 @@ export function LeasesPage() {
           </>
       ) : null}
     </BrokerWorkspaceShell>
+    </div>
 
     <LeaseRenewalModal
       lease={renewLease}

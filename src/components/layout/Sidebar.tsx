@@ -56,8 +56,9 @@ export function Sidebar({
 
   const isManagedSectionActive =
     location.pathname.startsWith('/broker/properties') ||
-    ['/broker/units', '/broker/tenants', '/broker/leases', '/broker/payments'].some((path) =>
-      location.pathname.startsWith(path),
+    location.pathname.startsWith('/broker/reports') ||
+    ['/broker/units', '/broker/tenants', '/broker/leases', '/broker/payments', '/broker/documents'].some(
+      (path) => location.pathname.startsWith(path),
     );
 
   useEffect(() => {

@@ -2,6 +2,7 @@ import { FileCheck, FileWarning, FolderOpen } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
@@ -118,6 +119,8 @@ export function DocumentsVaultPage() {
     ) : null;
 
   return (
+    <div className="space-y-4">
+      <GlobalPortfolioBanner moduleLabel="מסמכים" globalPath="/broker/documents" />
     <BrokerWorkspaceShell
       scope="global"
       loading={loading}
@@ -154,5 +157,6 @@ export function DocumentsVaultPage() {
     >
       {table}
     </BrokerWorkspaceShell>
+    </div>
   );
 }

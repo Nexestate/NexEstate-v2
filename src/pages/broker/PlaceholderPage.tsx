@@ -3,7 +3,8 @@ import { useLocation } from 'react-router-dom';
 import { EmptyState } from '../../components/ui/EmptyState';
 
 const PAGE_TITLES: Record<string, string> = {
-  '/broker/my-properties': 'נכסים שלי',
+  '/broker/my-properties': 'נכסים לשיווק',
+  '/broker/marketing-listings': 'נכסים לשיווק',
   '/broker/auctions': 'מכירות פומביות',
   '/broker/notifications': 'התראות',
   '/broker/clients': 'לקוחות',

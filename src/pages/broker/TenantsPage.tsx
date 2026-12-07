@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 /** Global tenants list. Property-scoped URLs redirect to property detail. */
 export function TenantsPage() {
+  useSetPageHeader('ניהול שוכרים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
@@ -40,5 +43,10 @@ export function TenantsPage() {
     );
   }
 
-  return <PropertyTenantsSection />;
+  return (
+    <div className="space-y-4">
+      <GlobalPortfolioBanner moduleLabel="שוכרים" globalPath="/broker/tenants" />
+      <PropertyTenantsSection />
+    </div>
+  );
 }

@@ -57,16 +57,22 @@ export type PropertySubNavSection =
   | 'units'
   | 'tenants'
   | 'leases'
+  | 'payments'
+  | 'documents'
+  | 'tasks'
   | 'activity'
   | 'maintenance';
 
-const WORKSPACE_TABS = new Set(['activity', 'maintenance']);
+const SECONDARY_SECTIONS = new Set<PropertySubNavSection>(['activity', 'maintenance', 'tasks']);
 
 export function propertySubNavUrl(section: PropertySubNavSection, propertyId: string): string {
   if (section === 'overview') return `/broker/properties/${propertyId}`;
   if (section === 'units') return `/broker/properties/${propertyId}?tab=units`;
   if (section === 'tenants') return `/broker/properties/${propertyId}?tab=tenants`;
   if (section === 'leases') return `/broker/properties/${propertyId}?tab=leases`;
+  if (section === 'payments') return `/broker/properties/${propertyId}?tab=payments`;
+  if (section === 'documents') return `/broker/properties/${propertyId}?tab=documents`;
+  if (section === 'tasks') return `/broker/properties/${propertyId}?tab=tasks`;
   return `/broker/properties/${propertyId}?tab=${section}`;
 }
 
@@ -101,7 +107,11 @@ export function isPropertySubNavActive(
     );
   }
 
-  if (WORKSPACE_TABS.has(itemTab ?? '')) {
+  if (itemTab === 'payments' || itemTab === 'documents' || itemTab === 'tasks') {
+    return pathname === itemPath && currentParams.get('tab') === itemTab;
+  }
+
+  if (itemTab && SECONDARY_SECTIONS.has(itemTab as PropertySubNavSection)) {
     return pathname === itemPath && currentParams.get('tab') === itemTab;
   }
 
@@ -127,3 +137,14 @@ export function isPropertySubNavActive(
 }
 
 export const isPropertyNavActive = isPropertySubNavActive;
+
+export const PROPERTY_PRIMARY_SUBNAV: PropertySubNavSection[] = [
+  'overview',
+  'units',
+  'tenants',
+  'leases',
+  'payments',
+  'documents',
+];
+
+export const PROPERTY_MORE_SUBNAV: PropertySubNavSection[] = ['maintenance', 'activity', 'tasks'];
