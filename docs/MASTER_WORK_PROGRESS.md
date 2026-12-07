@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `39de788` (docs after PR #17) · PR #18 בהכנה
+- **main @** `f70a161` (PR #18 broker home + renewal + perf)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -20,6 +20,7 @@
 | #15 | חוזים, כספת מסמכים, DS | `d60ecba` | NOT TESTED |
 | #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
 | #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
+| #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -29,10 +30,12 @@
 - `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
 - PR #16: מטריקות מרכזיות, חידוש בטוח, UI
 
-## בעבודה (סבב נוכחי)
+## בעבודה (הבא)
 
-- **PR #18:** BrokerHome hero, AttentionStrip, ManagedPropertyCard grid, `createRenewalLease`, ThemeToggle בהדר, code-split routes
-- דשבורד ראשי — המשך שפה ויזואלית בשאר המסכים
+- שדרוג ויזואלי: נכסים / יחידות / דוחות / תשלומים (אחידות DS)
+- Admin / Buyer dashboards
+- כספת מסמכים + CRM משימות — עומק פונקציונלי
+- אתר ציבורי
 - Admin/Buyer נתונים אמיתיים
 - ביצועים (code-split)
 - QA מחובר בפרוד (דורש חשבון בעלים)
@@ -63,7 +66,7 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 51 |
+| Vitest | PASS 52 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |
