@@ -7,12 +7,17 @@ import {
   LayoutList,
   TrendingUp,
   Users,
-  AlertTriangle,
   DoorOpen,
+  Plus,
+  UserPlus,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AttentionStrip } from '../../components/dashboard/AttentionStrip';
+import { BrokerDashboardHero } from '../../components/dashboard/BrokerDashboardHero';
+import { ManagedPropertyCard } from '../../components/broker/ManagedPropertyCard';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -44,7 +49,7 @@ import {
   fetchTasks,
 } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
-import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
+import { formatCurrency } from '../../lib/utils';
 import type { Payment, PropertyWithUnits } from '../../types/domain';
 import type { SigningLink, Task } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS } from '../../types/domain';
@@ -57,6 +62,7 @@ type AttentionItem = {
 };
 
 export function BrokerHome() {
+  useSetPageHeader('לוח בקרה');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { showIncludingVat, modeLabel, formatPropertyIncome } = useRentDisplay();
@@ -138,11 +144,27 @@ export function BrokerHome() {
 
   const attention = useMemo<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];
+    if (expiringLeases.length > 0) {
+      items.push({
+        id: 'leases',
+        title: `${expiringLeases.length} חוזים לטיפול (±90 יום)`,
+        detail: 'חידוש או סגירה',
+        to: '/broker/leases?filter=renewal',
+      });
+    }
+    if (paymentsTracked && overdue.length > 0) {
+      items.push({
+        id: 'overdue',
+        title: `${overdue.length} תשלומים באיחור`,
+        detail: formatCurrency(sumPaymentAmounts(overdue)),
+        to: '/broker/payments',
+      });
+    }
     if (pendingAgreements.length > 0) {
       items.push({
         id: 'agreements',
-        title: `${pendingAgreements.length} הסכמים ממתינים לחתימה`,
-        detail: 'שלחו תזכורת או פתחו את קישור החתימה',
+        title: `${pendingAgreements.length} הסכמים לחתימה`,
+        detail: 'שלחו תזכורת',
         to: '/broker/agreements',
       });
     }
@@ -151,20 +173,28 @@ export function BrokerHome() {
       items.push({
         id: 'tasks',
         title: `${openTasks.length} משימות פתוחות`,
-        detail: 'טפלו במשימות הקרובות כדי לא לפספס מעקב',
+        detail: 'מעקב CRM',
         to: '/broker/tasks',
       });
     }
     if (stats.properties === 0 && !isSharedOnlyRole) {
       items.push({
         id: 'property',
-        title: 'אין נכס מנוהל עדיין',
-        detail: 'הוסיפו נכס כדי לנהל שוכרים, הסכמים ותשלומים במקום אחד',
+        title: 'הוספת נכס ראשון',
+        detail: 'התחלת ניהול תיק',
         to: '/broker/properties',
       });
     }
-    return items.slice(0, 3);
-  }, [isSharedOnlyRole, pendingAgreements.length, stats.properties, tasks]);
+    return items.slice(0, 5);
+  }, [
+    expiringLeases.length,
+    isSharedOnlyRole,
+    overdue,
+    paymentsTracked,
+    pendingAgreements.length,
+    stats.properties,
+    tasks,
+  ]);
 
   if (loading) return <PageSkeleton />;
 
@@ -209,37 +239,35 @@ export function BrokerHome() {
   }
 
   return (
-    <div className="space-y-10">
-      <p className="text-meta text-sm">סקירת תיק נכסים · נתונים בזמן אמת מהמערכת</p>
+    <div className="space-y-8">
+      <BrokerDashboardHero
+        monthlyIncome={formatCurrency(displayedMonthlyIncome)}
+        occupancyPercent={stats.occupancyPercent}
+        activeLeases={activeLeaseCount}
+        modeLabel={modeLabel}
+        actions={[
+          { id: 'property', label: 'נכס', icon: Building2, onClick: () => openQuickAdd('property') },
+          { id: 'tenant', label: 'שוכר', icon: UserPlus, onClick: () => openQuickAdd('tenant') },
+          { id: 'lease', label: 'חוזה', icon: FileSignature, onClick: () => openQuickAdd('lease') },
+          {
+            id: 'payment',
+            label: 'תשלום',
+            icon: Banknote,
+            onClick: () => openQuickAdd('payment'),
+            variant: 'default',
+          },
+          { id: 'task', label: 'משימה', icon: Plus, onClick: () => openQuickAdd('task') },
+        ]}
+      />
 
-      {attention.length > 0 && (
-        <PageSection className="border-warning/40 bg-warning/5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-warning/20 text-warning ring-1 ring-warning/35">
-              <AlertTriangle className="h-6 w-6" />
-            </span>
-            <div>
-              <h2 className="text-page-title">דורש תשומת לב עכשיו</h2>
-              <p className="text-meta">טיפול מהיר בפריטים הקריטיים ביותר</p>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {attention.map((item) => (
-              <Link
-                key={item.id}
-                to={item.to}
-                className="flex items-start justify-between gap-4 rounded-2xl border border-border/90 bg-card/80 p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-              >
-                <div>
-                  <p className="text-lg font-semibold">{item.title}</p>
-                  <p className="text-meta mt-1">{item.detail}</p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold text-primary">פתח ←</span>
-              </Link>
-            ))}
-          </div>
-        </PageSection>
-      )}
+      <AttentionStrip
+        items={attention.map((item) => ({
+          id: item.id,
+          title: item.title,
+          to: item.to,
+          tone: item.id === 'leases' || item.id === 'overdue' ? 'warning' : 'primary',
+        }))}
+      />
 
       <StatCardGrid>
         <StatCard
@@ -283,28 +311,7 @@ export function BrokerHome() {
         />
       </StatCardGrid>
 
-      <Card className="overflow-hidden border-success/30">
-        <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-success/10 text-success">
-              <Banknote className="h-6 w-6" />
-            </span>
-            <div>
-              <p className="text-meta">הכנסות חודשיות ({modeLabel})</p>
-              <p className="text-2xl font-bold tabular-nums sm:text-3xl">{formatCurrency(displayedMonthlyIncome)}</p>
-            </div>
-          </div>
-          <div className="text-start sm:text-end">
-            <p className="text-meta">תפוסה</p>
-            <p className="text-3xl font-bold text-success">{stats.occupancyPercent}%</p>
-          </div>
-        </CardContent>
-        <div className="h-2 bg-muted">
-          <div className="h-full rounded-full bg-success transition-all" style={{ width: `${stats.occupancyPercent}%` }} />
-        </div>
-      </Card>
-
-      <div className="grid gap-8 xl:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-1">
           <CardHeader>
             <CardTitle>הכנסה לפי נכס</CardTitle>
@@ -402,11 +409,13 @@ export function BrokerHome() {
         </Card>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="elevation-card">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>משימות קרובות</CardTitle>
-            <Link to="/broker/tasks" className="text-sm text-primary hover:underline">הכל ←</Link>
+            <Link to="/broker/tasks" className="text-link text-sm hover:underline">
+              הכל
+            </Link>
           </CardHeader>
           <CardContent>
             {upcomingTasks.length === 0 ? (
@@ -421,18 +430,19 @@ export function BrokerHome() {
             ) : (
               <div className="space-y-2">
                 {upcomingTasks.map((task) => (
-                  <div key={task.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                  <div key={task.id} className="flex items-center gap-3 rounded-xl border border-border/80 p-3">
                     <ClipboardList className="h-4 w-4 shrink-0 text-primary" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{task.title}</p>
                       {task.due_date && (
-                        <p className="text-meta">
-                          {new Date(task.due_date).toLocaleDateString('he-IL')}
-                        </p>
+                        <p className="text-meta">{new Date(task.due_date).toLocaleDateString('he-IL')}</p>
                       )}
                     </div>
                     <Badge
-                      style={{ backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`, color: TASK_PRIORITY_COLORS[task.priority] }}
+                      style={{
+                        backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`,
+                        color: TASK_PRIORITY_COLORS[task.priority],
+                      }}
                     >
                       {TASK_PRIORITY_LABELS[task.priority]}
                     </Badge>
@@ -443,94 +453,80 @@ export function BrokerHome() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="elevation-card">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>נכסים מנוהלים</CardTitle>
-            <Link to="/broker/properties" className="text-sm text-primary hover:underline">הכל ←</Link>
+            <CardTitle>קישורי חתימה אחרונים</CardTitle>
+            <Button size="sm" variant="outline" onClick={() => openQuickAdd('agreement')}>
+              קישור חדש
+            </Button>
           </CardHeader>
           <CardContent>
-            {properties.length === 0 ? (
+            {links.length === 0 ? (
               <EmptyState
-                icon={Building2}
-                title="אין נכסים מנוהלים"
-                description="הוסיפו נכס ראשון — משם מנהלים שוכרים, הסכמים ותשלומים."
-                actionLabel="הוסף נכס"
-                onAction={() => openQuickAdd('property')}
+                icon={FileSignature}
+                title="אין קישורי חתימה"
+                description="צרו קישור מאובטח ללקוח או שוכר — הסטטוס יופיע כאן."
+                actionLabel="צור הסכם"
+                onAction={() => openQuickAdd('agreement')}
                 className="py-6"
               />
             ) : (
-              <div className="space-y-3">
-                {properties.slice(0, 4).map((property) => {
-                  const occupancy = getOccupancyPercent(property.occupiedUnits, property.totalUnits);
-                  return (
-                    <Link
-                      key={property.id}
-                      to={`/broker/properties/${property.id}`}
-                      className="flex items-center gap-4 rounded-xl border border-border p-4 transition-colors hover:border-primary/50 hover:bg-muted/30"
-                    >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                        <Building2 className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium">{property.title}</p>
-                        <p className="text-meta">
-                          {property.occupiedUnits}/{property.totalUnits} מושכרות •{' '}
-                          {formatPropertyIncome(
-                            leases,
-                            property.id,
-                            property.monthlyIncome,
-                            property.units,
-                          )}
-                          /חודש
-                        </p>
+              <div className="space-y-2">
+                {links.slice(0, 4).map((link) => (
+                  <div
+                    key={link.id}
+                    className="flex items-center justify-between rounded-xl border border-border/80 p-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileSignature className="h-4 w-4 text-primary" />
+                      <div>
+                        <p className="font-medium">{link.client_name}</p>
+                        <p className="text-meta">{link.client_phone}</p>
                       </div>
-                      <Badge variant="success">{occupancy}%</Badge>
-                    </Link>
-                  );
-                })}
+                    </div>
+                    <Badge variant={link.status === 'signed' ? 'success' : 'warning'}>
+                      {SIGNING_STATUS_LABELS[link.status]}
+                    </Badge>
+                  </div>
+                ))}
               </div>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>קישורי חתימה אחרונים</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => openQuickAdd('agreement')}>
-            קישור חדש
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {links.length === 0 ? (
-            <EmptyState
-              icon={FileSignature}
-              title="אין קישורי חתימה"
-              description="צרו קישור מאובטח ללקוח או שוכר — הסטטוס יופיע כאן."
-              actionLabel="צור הסכם"
-              onAction={() => openQuickAdd('agreement')}
-              className="py-6"
-            />
-          ) : (
-            <div className="space-y-2">
-              {links.slice(0, 4).map((link) => (
-                <div key={link.id} className="flex items-center justify-between rounded-xl border border-border p-3">
-                  <div className="flex items-center gap-3">
-                    <FileSignature className="h-4 w-4 text-primary" />
-                    <div>
-                      <p className="font-medium">{link.client_name}</p>
-                      <p className="text-meta">{link.client_phone}</p>
-                    </div>
-                  </div>
-                  <Badge variant={link.status === 'signed' ? 'success' : 'warning'}>
-                    {SIGNING_STATUS_LABELS[link.status]}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <PageSection variant="plain">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-section-title">נכסים מנוהלים</h2>
+          <Link to="/broker/properties" className="text-link text-sm font-medium hover:underline">
+            כל הנכסים
+          </Link>
+        </div>
+        {properties.length === 0 ? (
+          <EmptyState
+            icon={Building2}
+            title="אין נכסים מנוהלים"
+            description="הוסיפו נכס ראשון — משם מנהלים שוכרים, הסכמים ותשלומים."
+            actionLabel="הוסף נכס"
+            onAction={() => openQuickAdd('property')}
+            className="py-6"
+          />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {properties.slice(0, 6).map((property) => (
+              <ManagedPropertyCard
+                key={property.id}
+                property={property}
+                leases={leases}
+                showIncludingVat={showIncludingVat}
+                modeLabel={modeLabel}
+                formatPropertyIncome={formatPropertyIncome}
+              />
+            ))}
+          </div>
+        )}
+      </PageSection>
+
     </div>
   );
 }

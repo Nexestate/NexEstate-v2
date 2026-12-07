@@ -1,28 +1,87 @@
 import { CalendarClock, Info } from 'lucide-react';
-import { Button } from '../ui/Button';
-import { SlidePanel } from '../ui/SlidePanel';
-import { useQuickAdd } from '../../contexts/QuickAddContext';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
+import { suggestedRenewalDates } from '../../lib/leaseRenewal';
+import { createRenewalLease } from '../../lib/services';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { Lease } from '../../types/domain';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { SlidePanel } from '../ui/SlidePanel';
 
 type LeaseRenewalModalProps = {
   lease: Lease | null;
   open: boolean;
   onClose: () => void;
-  /** @deprecated חידוש בכתיבה לחוזה קיים מושבת — ללא שינוי DB */
   onRenewed?: () => void;
 };
 
-export function LeaseRenewalModal({ lease, open, onClose }: LeaseRenewalModalProps) {
-  const { openQuickAdd } = useQuickAdd();
+export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRenewalModalProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [monthlyRent, setMonthlyRent] = useState('');
+  const [closePrevious, setClosePrevious] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!lease || !open) return;
+    const suggested = suggestedRenewalDates(lease.end_date);
+    setStartDate(suggested.start_date);
+    setEndDate(suggested.end_date);
+    setMonthlyRent(String(lease.monthly_rent));
+    setClosePrevious(true);
+  }, [lease, open]);
 
   if (!lease) return null;
 
   const days = daysUntilDate(lease.end_date);
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.id) return;
+    setSaving(true);
+    try {
+      await createRenewalLease(user.id, {
+        previous_lease_id: lease.id,
+        property_id: lease.property_id,
+        tenant_id: lease.tenant_id,
+        tenant_name: lease.tenant_name,
+        unit_id: lease.unit_id,
+        start_date: startDate,
+        end_date: endDate,
+        monthly_rent: Number(monthlyRent),
+        include_vat: lease.include_vat === true,
+        vat_rate: lease.vat_rate ?? undefined,
+        close_previous: closePrevious,
+      });
+      notifyEntityCreated('lease');
+      toast({
+        variant: 'success',
+        title: 'חוזה חידוש נוצר',
+        description: closePrevious
+          ? 'נוצר חוזה חדש והחוזה הקודם סומן כלא פעיל — ההיסטוריה נשמרת.'
+          : 'נוצר חוזה חדש. סמנו את החוזה הישן כלא פעיל כשתסיימו.',
+      });
+      onRenewed?.();
+      onClose();
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'חידוש נכשל',
+        description: err instanceof Error ? err.message : 'נסו שוב',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SlidePanel open={open} onClose={onClose} title="חידוש חוזה שכירות">
-      <div className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div className="rounded-2xl border border-border/80 bg-muted/25 p-4">
           <p className="font-semibold">{lease.tenant_name}</p>
           <p className="text-meta text-sm">
@@ -35,31 +94,40 @@ export function LeaseRenewalModal({ lease, open, onClose }: LeaseRenewalModalPro
           </p>
         </div>
 
-        <div className="flex gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4 text-sm">
-          <Info className="h-5 w-5 shrink-0 text-warning" />
+        <div className="flex gap-3 rounded-2xl border border-primary/30 bg-primary/8 p-4 text-sm">
+          <Info className="h-5 w-5 shrink-0 text-primary" />
           <p>
-            עדכון תאריך סיום ישירות בחוזה הקיים אינו זמין בשלב זה — כדי לשמור היסטוריה, חתימות ותשלומים.
-            השלב הבא: יצירת <strong>חוזה חדש</strong> לתקופת חידוש וסגירת החוזה הישן ידנית. אין שינוי אוטומטי
-            בפרודקשן.
+            נוצר <strong>חוזה חדש</strong> לתקופת החידוש. החוזה הקודם נשמר במערכת וניתן לסמן אותו כלא פעיל — ללא
+            דריסת תאריכים על אותו רשומה.
           </p>
         </div>
 
+        <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} required />
+        <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+        <Input label="תאריך סיום" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 p-4">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={closePrevious}
+            onChange={(e) => setClosePrevious(e.target.checked)}
+          />
+          <span className="text-sm">
+            סמן את החוזה הנוכחי כלא פעיל לאחר יצירת החוזה החדש
+            <span className="text-meta mt-1 block">מומלץ — שומר היסטוריה ומונע כפילות «פעיל» על אותה יחידה.</span>
+          </span>
+        </label>
+
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            type="button"
-            className="flex-1"
-            onClick={() => {
-              openQuickAdd('lease', { propertyId: lease.property_id });
-              onClose();
-            }}
-          >
-            פתח יצירת חוזה חדש
+          <Button type="submit" className="flex-1" disabled={saving}>
+            {saving ? 'שומר...' : 'צור חוזה חידוש'}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
-            סגור
+            ביטול
           </Button>
         </div>
-      </div>
+      </form>
     </SlidePanel>
   );
 }

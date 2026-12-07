@@ -43,6 +43,8 @@
 |------|------|
 | Button, Card, Input, Badge | `src/components/ui/` |
 | StatCard | `src/components/dashboard/StatCard.tsx` |
+| BrokerDashboardHero / AttentionStrip | `src/components/dashboard/` |
+| ThemeToggle | `src/components/ui/ThemeToggle.tsx` — בהיר/כהה בהדר + הגדרות |
 | Table | `src/components/ui/Table.tsx` |
 | PageHeader | `src/components/ui/PageHeader.tsx` |
 | ErrorBoundary | `src/components/ui/ErrorBoundary.tsx` |

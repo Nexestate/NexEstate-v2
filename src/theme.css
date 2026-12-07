@@ -196,6 +196,18 @@ html.dashboard-shell #root {
     border: 1px solid color-mix(in oklab, var(--color-border) 90%, white 8%);
   }
 
+  .dashboard-hero {
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--color-primary) 14%, var(--color-card)) 0%,
+      color-mix(in oklab, var(--color-card) 92%, var(--color-workspace)) 48%,
+      color-mix(in oklab, var(--color-success) 10%, var(--color-workspace)) 100%
+    );
+    box-shadow:
+      0 1px 0 color-mix(in oklab, white 12%, transparent),
+      0 24px 56px -32px rgb(7 18 34 / 0.55);
+  }
+
   .dashboard-section {
     @apply space-y-5 rounded-3xl border p-6 lg:p-8;
     border-color: color-mix(in oklab, var(--color-border) 85%, white 6%);
