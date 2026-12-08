@@ -13,9 +13,13 @@
 
 Apply `supabase/draft/sql/20261208140000_rpc_signing_public_minimal.sql`; run `scripts/local-signing-rpc-tests.sql`.
 
-## Not tested
+## Client
 
-Full `/sign/:token` Playwright on staging.
+No fallback to `get_signing_link_by_token` (avoids leaking full row).
+
+## E2E
+
+`e2e/signing-public.spec.ts` (invalid token, no internal fields in HTML).
 
 ## Deploy
 
