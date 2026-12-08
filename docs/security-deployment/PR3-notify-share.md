@@ -12,6 +12,7 @@ Verify JWT / service role usage, validate `property_id` + sharer identity server
 
 ## Tests performed (pre-deploy)
 
+- [x] Vitest logic/authorize modules (15 tests) — Dec 2026 on `feat/master-continuation-pr32`
 - [ ] Invoke without auth → 401
 - [ ] Invoke with user A token for user B property → 403
 - [ ] Happy path share email delivered (staging)

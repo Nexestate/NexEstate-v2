@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `c515aba` (PR #30) · PR #31 KPI+QA (branch) · PR #28 Draft `fa6ffa7` |
+| `main` (GitHub) | `68c1164` (PR #31) · PR #32 security prep (branch) · PR #28 Draft `fa6ffa7`+ |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 

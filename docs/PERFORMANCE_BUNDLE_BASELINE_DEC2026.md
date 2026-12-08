@@ -2,7 +2,7 @@
 
 | Metric | Before (#30 main) | After (#31 local build) | Notes |
 |--------|-------------------|-------------------------|--------|
-| Main chunk (min) | ~808 KB | ~808 KB (rollup warning >500KB) | No regression target this sprint |
+| Main chunk (min) | ~813 KB (PR #31) | ~812.6 KB (PR #32 local) | Kanban lazy-load deferred (generic TS) |
 | Gzip (approx) | ~222 KB | ~222 KB | `npm run build:qa` |
 
 ## Candidates (not all implemented)
