@@ -27,14 +27,23 @@ CREATE TRIGGER profiles_prevent_role_self_escalation
   FOR EACH ROW
   EXECUTE FUNCTION public.profiles_prevent_role_self_escalation();
 
--- 2) Signup / OAuth: never trust client-provided role in user_metadata.
+-- 2) Signup / OAuth: allowlisted self-service business roles only (never admin/superadmin).
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_requested TEXT := NULLIF(TRIM(NEW.raw_user_meta_data->>'role'), '');
+  v_role public.user_role := 'buyer';
 BEGIN
+  IF v_requested IN (
+    'broker', 'developer', 'owner', 'buyer', 'investor', 'manager', 'receiver', 'partner'
+  ) THEN
+    v_role := v_requested::public.user_role;
+  END IF;
+
   INSERT INTO public.profiles (id, email, full_name, role)
   VALUES (
     NEW.id,
@@ -45,7 +54,7 @@ BEGIN
       NULLIF(TRIM(NEW.raw_user_meta_data->>'given_name'), ''),
       ''
     ),
-    'buyer'::user_role
+    v_role
   )
   ON CONFLICT (id) DO UPDATE SET
     email = EXCLUDED.email,

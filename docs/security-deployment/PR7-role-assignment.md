@@ -2,8 +2,9 @@
 
 ## Default signup
 
-All new accounts receive `profiles.role = buyer` in `handle_new_user`.  
-`raw_user_meta_data.role` is **ignored** (blocks OAuth/signup escalation).
+`handle_new_user` accepts **allowlisted** self-service roles in metadata (`broker`, `developer`, `owner`, `buyer`, `investor`, `manager`, `receiver`, `partner`) — aligned with `SIGNUP_ROLES` in `src/lib/authErrors.ts`.  
+`admin` / `superadmin` in metadata → forced to `buyer`.  
+Property access still requires shares/invites; role ≠ data access.
 
 ## Legitimate non-buyer roles
 
