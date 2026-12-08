@@ -7,7 +7,7 @@ Target project: `ynpdtbgmbunntckqmcaf` · **No production deploy performed in th
 | Area | What ran | Result |
 |------|-----------|--------|
 | PR #3 notify-share logic | Vitest: `notifyShareLogic.test.ts` (10), `notifyShareAuthorize.test.ts` (5) | **PASS** |
-| PR #7 role guard | Migration file reviewed; SQL manual script in `supabase/tests/profile_role_escalation.sql` | **Pending staging** |
+| PR #7 role guard | `supabase/draft/sql/20261205120000_profiles_role_guard.sql` + `supabase/draft/tests/profile_role_escalation.sql` | **Pending local/staging apply** |
 | PR #5 signing RPC | Not merged on main; see branch `phase-0.5b.2/pr-e-rpc-signing` | **Pending isolated DB** |
 | PR #6 schema baseline | MCP auth **skipped by owner** — no live schema export | **Blocked** |
 

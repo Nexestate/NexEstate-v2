@@ -2,6 +2,8 @@
 
 **Status:** Prepared in repo · **NOT deployed to production** (`ynpdtbgmbunntckqmcaf`)
 
+**Migration file (manual only):** `supabase/draft/sql/20261205120000_profiles_role_guard.sql`
+
 ## Problem
 
 Potential role or RLS paths allowing a user to elevate privileges (e.g. self-assign admin, bypass `profiles.role` checks via client-only UI).

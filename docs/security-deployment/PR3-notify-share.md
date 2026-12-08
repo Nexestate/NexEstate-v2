@@ -2,6 +2,8 @@
 
 **Status:** Prepared · **NOT deployed to production**
 
+**Migration (manual only):** `supabase/draft/sql/20261205150000_notify_share_delivery_guard.sql`
+
 ## Problem
 
 `notify-share` may accept unauthenticated or cross-tenant payloads, enabling email spam or property data leakage.
