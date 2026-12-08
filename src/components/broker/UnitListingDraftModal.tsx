@@ -5,11 +5,15 @@ import { Input } from '../ui/Input';
 import { useToast } from '../../contexts/ToastContext';
 import {
   buildInitialUnitListingDraft,
+  canDraftUnitListing,
   draftKey,
   loadUnitListingDraft,
   saveUnitListingDraft,
   type UnitListingDraft,
 } from '../../lib/marketingListingDraft';
+import { isMarketingListingsDbEnabled } from '../../lib/marketingListingsSchema';
+import { createMarketingListingDraft, updateMarketingListing } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 
 type Props = {
@@ -32,21 +36,51 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
     setDraft(existing ?? buildInitialUnitListingDraft(property, unit));
   }, [open, property, unit]);
 
-  const save = (listingStatus: UnitListingDraft['listingStatus']) => {
-    const next: UnitListingDraft = {
-      ...draft,
-      listingStatus,
-      updatedAt: new Date().toISOString(),
-    };
-    saveUnitListingDraft(next);
-    setDraft(next);
-    toast({
-      title: listingStatus === 'ready' ? 'טיוטה מוכנה' : 'טיוטה נשמרה',
-      description:
-        'הנתונים נשמרו מקומית ל-QA בלבד — לא פורסם באתר ולא עודכנו נתוני ניהול.',
-      variant: 'success',
-    });
-    onClose();
+  const useListingService = isDemoMode() || isMarketingListingsDbEnabled();
+
+  const save = async (listingStatus: UnitListingDraft['listingStatus']) => {
+    if (!canDraftUnitListing()) {
+      toast({ title: 'לא זמין', description: 'טיוטת פרסום אינה מופעלת בסביבה זו.', variant: 'warning' });
+      return;
+    }
+    try {
+      if (useListingService) {
+        const row = await createMarketingListingDraft({
+          propertyId: draft.propertyId,
+          unitId: draft.unitId,
+          listingType: 'rent',
+          title: draft.title,
+          description: draft.description,
+          marketingCity: draft.city,
+          marketingAddress: draft.address,
+          marketingAreaSqm: draft.areaSqm ? Number(draft.areaSqm) : undefined,
+          marketingFloor: draft.floor ? Number(draft.floor) : undefined,
+          askingPrice: draft.askPrice ? Number(draft.askPrice) : undefined,
+          availableFrom: draft.availableFrom || undefined,
+        });
+        if (listingStatus === 'ready') {
+          await updateMarketingListing(row.id, { lifecycleStatus: 'ready' });
+        }
+      } else {
+        const next: UnitListingDraft = {
+          ...draft,
+          listingStatus,
+          updatedAt: new Date().toISOString(),
+        };
+        saveUnitListingDraft(next);
+        setDraft(next);
+      }
+      toast({
+        title: listingStatus === 'ready' ? 'טיוטה מוכנה' : 'טיוטה נשמרה',
+        description: useListingService
+          ? 'נשמר במנגנון מודעות (בדיקה) — לא משנה שכ״ד חוזי.'
+          : 'נשמר מקומית ל-QA — לא פורסם באתר.',
+        variant: 'success',
+      });
+      onClose();
+    } catch {
+      toast({ title: 'שגיאה', description: 'לא ניתן לשמור את המודעה.', variant: 'error' });
+    }
   };
 
   return (

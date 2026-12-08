@@ -12,7 +12,16 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constants';
 import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
-import { fetchLeads, fetchProperties } from '../../lib/services';
+import { MarketingListingsTable } from '../../components/broker/MarketingListingsTable';
+import {
+  fetchAllMarketingListings,
+  fetchLeads,
+  fetchMarketingListingsForProperty,
+  fetchProperties,
+  publishMarketingListing,
+  setMarketingListingLifecycle,
+} from '../../lib/services';
+import type { MarketingListingRow } from '../../lib/marketingListingsSchema';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatListingPrice } from '../../lib/utils';
 import type { PropertyKind } from '../../types';
@@ -33,14 +42,20 @@ export function MyPropertiesPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
+  const [marketingRows, setMarketingRows] = useState<MarketingListingRow[]>([]);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
     setError('');
     try {
-      const [owned, leads] = await Promise.all([fetchProperties(user.id), fetchLeads(user.id)]);
+      const [owned, leads, adRows] = await Promise.all([
+        fetchProperties(user.id),
+        fetchLeads(user.id),
+        fetchAllMarketingListings(),
+      ]);
       setProperties(owned);
+      setMarketingRows(adRows);
       const counts: Record<string, number> = {};
       for (const lead of leads) {
         const pid = lead.property_id;
@@ -67,6 +82,32 @@ export function MyPropertiesPage() {
 
   const listings = useMemo(() => filterMarketingListings(properties), [properties]);
   const notListed = useMemo(() => filterWithoutMarketingIntent(properties), [properties]);
+  const propertyTitleById = useMemo(
+    () => Object.fromEntries(properties.map((p) => [p.id, p.title])),
+    [properties],
+  );
+
+  const handlePublishListing = async (listingId: string) => {
+    const row = marketingRows.find((r) => r.id === listingId);
+    if (!row?.unit_id) return;
+    const property = properties.find((p) => p.id === row.property_id);
+    const unit = property?.units?.find((u) => u.id === row.unit_id);
+    if (!unit) return;
+    const scoped = await fetchMarketingListingsForProperty(row.property_id);
+    const result = await publishMarketingListing(listingId, unit, scoped);
+    if (!('row' in result)) return;
+    await load();
+  };
+
+  const handlePauseListing = async (id: string) => {
+    await setMarketingListingLifecycle(id, 'paused');
+    await load();
+  };
+
+  const handleRemoveListing = async (id: string) => {
+    await setMarketingListingLifecycle(id, 'removed');
+    await load();
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim();
@@ -201,6 +242,13 @@ export function MyPropertiesPage() {
           : null
       }
     >
+      <MarketingListingsTable
+        listings={marketingRows}
+        propertyTitles={propertyTitleById}
+        onPublish={handlePublishListing}
+        onPause={handlePauseListing}
+        onRemove={handleRemoveListing}
+      />
       {grid}
       {notListed.length > 0 && listings.length > 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">

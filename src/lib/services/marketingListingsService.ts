@@ -83,6 +83,19 @@ function rowFromInput(id: string, input: MarketingListingInput): MarketingListin
   };
 }
 
+export async function fetchAllMarketingListings(): Promise<MarketingListingRow[]> {
+  if (isDemoMode() || !isMarketingListingsDbEnabled()) {
+    return [...demoStore];
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('marketing_listings')
+    .select('*')
+    .order('updated_at', { ascending: false });
+  throwIfError(error);
+  return (data ?? []) as MarketingListingRow[];
+}
+
 export async function fetchMarketingListingsForProperty(
   propertyId: string,
 ): Promise<MarketingListingRow[]> {

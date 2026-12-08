@@ -29,6 +29,7 @@ export {
 } from './landingPagesService';
 export {
   createMarketingListingDraft,
+  fetchAllMarketingListings,
   fetchMarketingListingsForProperty,
   publishMarketingListing,
   setMarketingListingLifecycle,
