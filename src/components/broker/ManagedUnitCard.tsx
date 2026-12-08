@@ -1,4 +1,4 @@
-import { Building2, Layers, Pencil, User } from 'lucide-react';
+import { Building2, Layers, Megaphone, Pencil, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -19,9 +19,10 @@ type ManagedUnitCardProps = {
   rentLabel: string;
   onOpen: () => void;
   onEdit: () => void;
+  onPublishRent?: () => void;
 };
 
-export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit }: ManagedUnitCardProps) {
+export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, onPublishRent }: ManagedUnitCardProps) {
   const status = unit.unit_status as UnitStatus;
 
   return (
@@ -78,18 +79,34 @@ export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit }: ManagedUnit
               <p className="text-sm text-muted-foreground">ללא שכ&quot;ד</p>
             )}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit();
-            }}
-          >
-            <Pencil className="h-4 w-4" />
-            עריכה
-          </Button>
+          <div className="flex flex-col gap-1.5">
+            {onPublishRent ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPublishRent();
+                }}
+              >
+                <Megaphone className="h-4 w-4" />
+                פרסום להשכרה
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit();
+              }}
+            >
+              <Pencil className="h-4 w-4" />
+              עריכה
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>

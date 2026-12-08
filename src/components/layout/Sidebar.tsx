@@ -11,6 +11,10 @@ import type { NavSection, PermissionLevel } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Logo } from './Logo';
+import {
+  PropertySidebarPropertyTree,
+  usePropertySidebarExpansion,
+} from './PropertySidebarPropertyTree';
 
 interface SidebarProps {
   sections: NavSection[];
@@ -53,6 +57,8 @@ export function Sidebar({
   const activePropertyId =
     location.pathname.match(/^\/broker\/properties\/([^/]+)/)?.[1] ??
     new URLSearchParams(location.search).get('property');
+
+  const { expandedPropertyId, toggleExpand } = usePropertySidebarExpansion(activePropertyId);
 
   const isManagedSectionActive =
     location.pathname.startsWith('/broker/properties') ||
@@ -153,23 +159,14 @@ export function Sidebar({
                           </li>
                         ) : (
                           managedProperties.map((prop) => (
-                            <li key={prop.id}>
-                              <NavLink
-                                to={`/broker/properties/${prop.id}`}
-                                onClick={onClose}
-                                className={() =>
-                                  cn(
-                                    'flex min-w-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs transition-colors',
-                                    activePropertyId === prop.id
-                                      ? 'border-primary/50 bg-primary/10 font-medium text-primary shadow-sm'
-                                      : 'border-transparent text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground',
-                                  )
-                                }
-                              >
-                                <span className="truncate">{prop.title}</span>
-                                <span className="shrink-0 text-sidebar-foreground/65">({prop.totalUnits})</span>
-                              </NavLink>
-                            </li>
+                            <PropertySidebarPropertyTree
+                              key={prop.id}
+                              prop={prop}
+                              activePropertyId={activePropertyId}
+                              expandedPropertyId={expandedPropertyId}
+                              onToggleExpand={toggleExpand}
+                              onNavigate={onClose}
+                            />
                           ))
                         )}
                       </ul>

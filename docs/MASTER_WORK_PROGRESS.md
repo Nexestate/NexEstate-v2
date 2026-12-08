@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `4cdf2e5` (PR #26 property-centric IA) · לפני: `7fda9c2` (#25) · **בעבודה:** PR #27 marketing intent + QA
+- **main @** `4557e73` (PR #27 marketing `featured` + QA) · לפני: `4cdf2e5` (#26) · **בעבודה:** PR #29 sidebar subtree, KPI drill-down, דוחות, טיוטת פרסום יחידה (QA)
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -29,7 +29,8 @@
 | #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS |
 | #25 | CRM shell (לידים/משימות) | `7fda9c2` | Vercel PASS |
 | #26 | Property-centric IA + marketing split | `4cdf2e5` | Vercel PASS; e2e 5→11 (ב-#27) |
-| #27 | Marketing intent (visibility) + QA + DS touches | (בתור) | — |
+| #27 | Marketing intent (`featured`) + QA + DS touches | `4557e73` | Vercel PASS |
+| #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | (branch) | e2e 15 / vitest 72 |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`

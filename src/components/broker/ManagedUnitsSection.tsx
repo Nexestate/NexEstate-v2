@@ -1,6 +1,13 @@
-import { Building2, Layers, LayoutGrid, Pencil, Plus, Wrench } from 'lucide-react';
+import { Building2, Bookmark, Layers, LayoutGrid, Pencil, Plus, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { UnitListingDraftModal } from './UnitListingDraftModal';
+import { canDraftUnitListing } from '../../lib/marketingListingDraft';
+import {
+  globalUnitsFilterHref,
+  parseUnitStatusFilter,
+  propertyUnitsFilterHref,
+} from '../../lib/workspaceFilterParams';
 import { UnitFormModal, type UnitFormValues } from '../../components/property/UnitFormModal';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -43,11 +50,17 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   const { formatUnitRent, showIncludingVat, modeLabel } = useRentDisplay();
   const { openQuickAdd } = useQuickAdd();
   const { openUnit, openUnitById, openTenantById, openLeaseById } = useEntityDetail();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const propertyFilter = scopedPropertyId ?? searchParams.get('property');
   const openId = searchParams.get('open');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>(() =>
+    parseUnitStatusFilter(searchParams.get('unitStatus')),
+  );
+  const [listingDraftUnit, setListingDraftUnit] = useState<
+    (PropertyUnit & { propertyTitle: string }) | null
+  >(null);
+  const listingDraftEnabled = canDraftUnitListing();
   const [sortBy, setSortBy] = useState<'unit_number' | 'rent' | 'status'>('unit_number');
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [loading, setLoading] = useState(true);
@@ -87,10 +100,33 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   );
 
   const occupiedCount = propertyScoped.filter((u) => u.unit_status === 'occupied').length;
-  const vacantCount = propertyScoped.filter(
-    (u) => u.unit_status === 'available' || u.unit_status === 'reserved',
-  ).length;
+  const availableCount = propertyScoped.filter((u) => u.unit_status === 'available').length;
+  const reservedCount = propertyScoped.filter((u) => u.unit_status === 'reserved').length;
   const maintenanceCount = propertyScoped.filter((u) => u.unit_status === 'maintenance').length;
+
+  useEffect(() => {
+    setStatusFilter(parseUnitStatusFilter(searchParams.get('unitStatus')));
+  }, [searchParams]);
+
+  const applyStatusFilter = (status: 'all' | UnitStatus) => {
+    setStatusFilter(status);
+    const next = new URLSearchParams(searchParams);
+    if (status === 'all') next.delete('unitStatus');
+    else next.set('unitStatus', status);
+    setSearchParams(next, { replace: true });
+  };
+
+  const statLink = (status: 'all' | UnitStatus) => {
+    if (scopedPropertyId) {
+      if (status === 'all') return propertyUnitsFilterHref(scopedPropertyId);
+      return propertyUnitsFilterHref(scopedPropertyId, status);
+    }
+    return globalUnitsFilterHref(propertyFilter, status);
+  };
+
+  const inContextUnits = Boolean(scopedPropertyId || propertyFilter);
+
+  const statClick = (status: 'all' | UnitStatus) => () => applyStatusFilter(status);
 
   const filtered = useMemo(() => {
     let list = propertyScoped.filter((u) => {
@@ -116,6 +152,15 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   );
 
   const listForMainView = propertyFilter ? otherUnits : filtered;
+
+  const publishRentForUnit = (unit: PropertyUnit & { propertyTitle: string }) => {
+    if (!listingDraftEnabled || unit.unit_status !== 'available') return;
+    setListingDraftUnit(unit);
+  };
+
+  const listingDraftProperty = listingDraftUnit
+    ? properties.find((p) => p.id === listingDraftUnit.property_id)
+    : undefined;
 
   useEffect(() => {
     if (!openId || loading) return;
@@ -226,11 +271,47 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
         </Button>
       }
       kpis={
-        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="סה״כ יחידות" value={propertyScoped.length} icon={Layers} color="#8b5cf6" />
-          <StatCard label="תפוסות" value={occupiedCount} icon={Building2} color="#10b981" />
-          <StatCard label="פנויות / שמורות" value={vacantCount} icon={LayoutGrid} color="#3b82f6" />
-          <StatCard label="בתחזוקה" value={maintenanceCount} icon={Wrench} color="#f59e0b" />
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <StatCard
+            label="סה״כ יחידות"
+            value={propertyScoped.length}
+            icon={Layers}
+            color="#8b5cf6"
+            to={inContextUnits ? undefined : statLink('all')}
+            onClick={inContextUnits ? statClick('all') : undefined}
+          />
+          <StatCard
+            label="תפוסות"
+            value={occupiedCount}
+            icon={Building2}
+            color="#10b981"
+            to={inContextUnits ? undefined : statLink('occupied')}
+            onClick={inContextUnits ? statClick('occupied') : undefined}
+          />
+          <StatCard
+            label="פנויות"
+            value={availableCount}
+            icon={LayoutGrid}
+            color="#3b82f6"
+            to={inContextUnits ? undefined : statLink('available')}
+            onClick={inContextUnits ? statClick('available') : undefined}
+          />
+          <StatCard
+            label="שמורות"
+            value={reservedCount}
+            icon={Bookmark}
+            color="#6366f1"
+            to={inContextUnits ? undefined : statLink('reserved')}
+            onClick={inContextUnits ? statClick('reserved') : undefined}
+          />
+          <StatCard
+            label="בתחזוקה"
+            value={maintenanceCount}
+            icon={Wrench}
+            color="#f59e0b"
+            to={inContextUnits ? undefined : statLink('maintenance')}
+            onClick={inContextUnits ? statClick('maintenance') : undefined}
+          />
         </StatCardGrid>
       }
       search={search}
@@ -346,6 +427,11 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                   openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
                 }
                 onEdit={() => setEditingUnit(unit)}
+                onPublishRent={
+                  listingDraftEnabled && unit.unit_status === 'available'
+                    ? () => publishRentForUnit(unit)
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -447,11 +533,25 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
               openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
             }
             onEdit={() => setEditingUnit(unit)}
+            onPublishRent={
+              listingDraftEnabled && unit.unit_status === 'available'
+                ? () => publishRentForUnit(unit)
+                : undefined
+            }
           />
         ))}
       </div>
       </>
     </BrokerWorkspaceShell>
+
+      {listingDraftUnit && listingDraftProperty ? (
+        <UnitListingDraftModal
+          open
+          onClose={() => setListingDraftUnit(null)}
+          property={listingDraftProperty}
+          unit={listingDraftUnit}
+        />
+      ) : null}
 
       <UnitFormModal
         open={Boolean(editingUnit)}

@@ -1,4 +1,4 @@
-import { Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
+import { BarChart3, Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
@@ -45,6 +45,7 @@ import {
 } from '../../lib/services';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { supabase } from '../../lib/supabase';
+import { propertyReportsHref } from '../../lib/workspaceFilterParams';
 import type { PropertyKind, PropertyStatus, PropertyVisibility } from '../../types';
 import type { PropertyUnit, Tenant } from '../../types/domain';
 
@@ -276,26 +277,34 @@ export function PropertyDetailPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <Building2 className="h-7 w-7" />
-          </span>
-          {!property.images?.[0] ? (
+      <div
+        className={
+          property.images?.[0]
+            ? 'flex flex-wrap items-center justify-end gap-2'
+            : 'flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between'
+        }
+      >
+        {!property.images?.[0] ? (
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <Building2 className="h-7 w-7" />
+            </span>
             <div>
-              <h2 className="text-display">{property.title}</h2>
+              <h1 className="text-display">{property.title}</h1>
               <p className="text-meta mt-1 flex items-center gap-1">
                 <MapPin className="h-4 w-4" />
                 {property.address}, {property.city}
               </p>
             </div>
-          ) : (
-            <p className="text-meta sr-only">
-              {property.title}, {property.address}, {property.city}
-            </p>
-          )}
-        </div>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
+          {tab === 'overview' && (
+            <Button variant="outline" onClick={() => navigate(propertyReportsHref(property.id))}>
+              <BarChart3 className="h-4 w-4" />
+              דוחות הנכס
+            </Button>
+          )}
           <Button variant="outline" onClick={() => void openEdit()}>
             <Pencil className="h-4 w-4" />
             עריכה

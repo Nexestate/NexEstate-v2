@@ -104,17 +104,21 @@ SELECT id, title, status, broker_id FROM properties WHERE broker_id = '<uuid>';
 
 ---
 
-## 5. פרסום מנכס מנוהל (עתידי)
+## 5. פרסום מנכס מנוהל
 
-ראה `docs/DRAFT_LISTING_LINK_TO_UNIT.md` — Draft ל-PR סכימה (לא בפרוד ללא אישור).
+- **פרסום נכס (מסחרי):** `featured` + סטטוס שיווקי (PR #27) — לא מסיקים כוונה מ־`visibility` בלבד.
+- **פרסום יחידה פנויה:** טיוטת UI ב־`UnitListingDraftModal` — localStorage בלבד ב־`VITE_QA_DEMO` / `VITE_ENABLE_MARKETING_LISTING_DRAFT`; **אין כתיבה ל־DB** עד PR #28 `marketing_listings`.
+- ראה `docs/DRAFT_LISTING_LINK_TO_UNIT.md`.
 
 ---
 
 ## 6. יישום בקוד (סבב זה)
 
-- `navigation.ts`, `MobileBottomNav`, `Sidebar` — מבנה חדש
-- `propertyNav.ts`, `PropertySubNav` — תשלומים, מסמכים, משימות; ביטול redirect החוצה
-- `PropertyDocumentsSection`, `PropertyTasksSection`
+- `navigation.ts`, `MobileBottomNav`, `Sidebar` + `PropertySidebarPropertyTree` — עץ נכס מתקפל, מונים ליחידות/שוכרים
+- `propertyNav.ts`, `PropertySubNav` — «עוד» בתוך שורת הגלילה; סנכרון routes עם הסיידבר
+- `propertySidebarNav.ts`, `workspaceFilterParams.ts` — קישורי KPI (`unitStatus`, דוחות, תשלומים)
+- `ReportsPage` — סינון `?property=` + `period`
+- `StatCard` אינטראקטיבי; `ManagedUnitsSection` מפריד פנויות/שמורות
+- `AgreementsPage` — גלובלי + `?property=`; פריט «הסכמים לחתימה» תחת ניהול עסקי
 - `MyPropertiesPage` → שיווק; `lib/marketingListings.ts`
 - `GlobalPortfolioBanner` על מסכים גלובליים
-- `docs/MASTER_WORK_PROGRESS.md` עדכון

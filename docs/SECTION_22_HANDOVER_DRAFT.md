@@ -7,7 +7,7 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `4cdf2e5` (PR #26) · PR #27 marketing intent (open) |
+| `main` (GitHub) | `4557e73` (PR #27) · PR #29 sidebar/KPI/reports (branch) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -33,7 +33,8 @@
 | #24 | BrokerWorkspaceShell + Playwright QA | `3b06ede` |
 | #25 | CRM shell (לידים/משימות) | `7fda9c2` |
 | #26 | Property-centric IA | `4cdf2e5` |
-| #27 | Marketing visibility intent + QA | (בתור) |
+| #27 | Marketing `featured` intent + QA | `4557e73` |
+| #29 | Sidebar subtree, דוחות, KPI, טיוטת פרסום יחידה | (בתור) |
 | Draft | `marketing_listings` schema | PR נפרד — לא לפרוד |
 
 ### פירוט PR #12

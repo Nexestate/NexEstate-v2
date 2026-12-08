@@ -84,11 +84,8 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
         className,
       )}
     >
-      <nav
-        className="flex items-center gap-1"
-        aria-label="ניווט נכס"
-      >
-        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card/60 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="ניווט נכס">
+        <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card/60 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {PROPERTY_PRIMARY_SUBNAV.map((id) => {
             const to = propertySubNavUrl(id, propertyId);
             const Icon = ICONS[id];
@@ -100,7 +97,6 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
               </Link>
             );
           })}
-        </div>
 
         <div className="relative shrink-0" ref={moreRef}>
           <button
@@ -146,6 +142,7 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
               </Link>
             </div>
           ) : null}
+        </div>
         </div>
       </nav>
     </div>
