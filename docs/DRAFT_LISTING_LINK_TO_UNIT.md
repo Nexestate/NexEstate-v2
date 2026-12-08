@@ -1,4 +1,6 @@
-# Draft — קישור מודעת שיווק ליחידה (לא לפרוד)
+# Draft — קישור מודעת שיווק ליחידה
+
+**עדכון (PR #28 branch):** סכימה מורחבת — `lifecycle_status`, מחיר שיווקי נפרד, תמונות, מניעת כפילות `one_published_per_unit`, טיוטת RLS. Frontend QA משתמש ב-`UnitListingDraftModal` + localStorage עד אישור מיגרציה. (לא לפרוד)
 
 ## מטרה
 
