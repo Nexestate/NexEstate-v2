@@ -13,6 +13,7 @@ const LazyEntityDetailModal = lazy(() =>
 );
 import { QuickAddModals } from '../broker/QuickAddModals';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { DemoModeBanner } from './DemoModeBanner';
 import { Header } from './Header';
 import { MobileBottomNav } from '../mobile/MobileBottomNav';
 import { Sidebar, SidebarOverlay, MobileSidebarDrawer } from './Sidebar';
@@ -92,6 +93,8 @@ export function DashboardLayout({
               >
                 {header}
               </div>
+
+              <DemoModeBanner />
 
               <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <div className="p-4 pb-28 sm:p-5 lg:px-8 lg:pb-10 lg:pt-5 xl:max-w-[1600px] xl:mx-auto">
