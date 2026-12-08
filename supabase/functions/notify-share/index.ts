@@ -20,6 +20,10 @@ const PERMISSION_LABELS: Record<string, string> = {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
 
+  if (Deno.env.get('NOTIFY_SHARE_DISABLED') === 'true') {
+    return jsonResponse({ error: 'Share notifications temporarily disabled' }, 503);
+  }
+
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) {

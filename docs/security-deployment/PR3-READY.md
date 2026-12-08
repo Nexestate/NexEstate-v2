@@ -15,7 +15,10 @@
 1. `20261205150000_notify_share_delivery_guard.sql`
 2. Deploy Edge `notify-share`
 
-Rollback Edge to previous revision; DB table harmless if unused.
+## Emergency rollback (do **not** restore insecure Edge)
+
+1. Set `NOTIFY_SHARE_DISABLED=true` → 503 (no email; no impersonation).  
+2. Forward-fix on hardened Edge. **Do not** redeploy pre-JWT Edge.
 
 ## Not tested on prod
 
