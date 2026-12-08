@@ -65,10 +65,14 @@ export function TasksPage() {
 
   const counts = useMemo(() => {
     const list = tasks ?? [];
+    const open = list.filter((t) => t.status === 'open').length;
+    const inProgress = list.filter((t) => t.status === 'in_progress').length;
+    const done = list.filter((t) => t.status === 'done').length;
     return {
-      open: list.filter((t) => t.status === 'open').length,
-      inProgress: list.filter((t) => t.status === 'in_progress').length,
-      done: list.filter((t) => t.status === 'done').length,
+      open,
+      inProgress,
+      done,
+      notDone: open + inProgress,
     };
   }, [tasks]);
 
@@ -132,7 +136,14 @@ export function TasksPage() {
         filters={<ViewToggle view={view} onChange={setView} />}
         kpis={
           tasks && tasks.length > 0 ? (
-            <StatCardGrid className="sm:grid-cols-3">
+            <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                label="משימות פתוחות"
+                value={counts.notDone}
+                icon={ListTodo}
+                color="#6366f1"
+                onClick={() => applyStatus(statusFilter === 'not_done' ? 'all' : 'not_done')}
+              />
               <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" onClick={() => applyStatus(statusFilter === 'open' ? 'all' : 'open')} />
               <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" onClick={() => applyStatus(statusFilter === 'in_progress' ? 'all' : 'in_progress')} />
               <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" onClick={() => applyStatus(statusFilter === 'done' ? 'all' : 'done')} />

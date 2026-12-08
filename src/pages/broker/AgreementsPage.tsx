@@ -28,7 +28,9 @@ export function AgreementsPage() {
   const { openQuickAdd } = useQuickAdd();
   const [searchParams, setSearchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
-  const pendingOnly = searchParams.get('status') === 'pending';
+  const statusFilter = searchParams.get('status');
+  const pendingOnly = statusFilter === 'pending';
+  const signedOnly = statusFilter === 'signed';
   const { links, loading, fetchLinks, cancelLink, deleteLink, markAsSent, emailSigningLink } =
     useSigningLinks();
   const scopedLinks = useMemo(
@@ -38,15 +40,18 @@ export function AgreementsPage() {
 
   const pendingLinks = useMemo(() => filterSigningLinksPending(scopedLinks), [scopedLinks]);
 
-  const filteredLinks = useMemo(
-    () => (pendingOnly ? pendingLinks : scopedLinks),
-    [pendingOnly, pendingLinks, scopedLinks],
-  );
+  const signedLinks = useMemo(() => scopedLinks.filter((l) => l.status === 'signed'), [scopedLinks]);
 
-  const togglePendingFilter = () => {
+  const filteredLinks = useMemo(() => {
+    if (pendingOnly) return pendingLinks;
+    if (signedOnly) return signedLinks;
+    return scopedLinks;
+  }, [pendingOnly, signedOnly, pendingLinks, signedLinks, scopedLinks]);
+
+  const setAgreementStatusFilter = (status: 'all' | 'pending' | 'signed') => {
     const next = new URLSearchParams(searchParams);
-    if (pendingOnly) next.delete('status');
-    else next.set('status', 'pending');
+    if (status === 'all') next.delete('status');
+    else next.set('status', status);
     setSearchParams(next, { replace: true });
   };
   const [copied, setCopied] = useState<string | null>(null);
@@ -82,31 +87,21 @@ export function AgreementsPage() {
             value={scopedLinks.length}
             icon={FileSignature}
             color="#8b5cf6"
-            onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete('status');
-              setSearchParams(next, { replace: true });
-            }}
+            onClick={() => setAgreementStatusFilter('all')}
           />
           <StatCard
             label="ממתינים לחתימה"
             value={pendingLinks.length}
             icon={Timer}
             color="#f59e0b"
-            onClick={() => {
-              if (!pendingOnly) togglePendingFilter();
-            }}
+            onClick={() => setAgreementStatusFilter(pendingOnly ? 'all' : 'pending')}
           />
           <StatCard
             label="חתומים"
-            value={scopedLinks.filter((l) => l.status === 'signed').length}
+            value={signedLinks.length}
             icon={FileCheck}
             color="#10b981"
-            onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete('status');
-              setSearchParams(next, { replace: true });
-            }}
+            onClick={() => setAgreementStatusFilter(signedOnly ? 'all' : 'signed')}
           />
         </StatCardGrid>
       ) : null}

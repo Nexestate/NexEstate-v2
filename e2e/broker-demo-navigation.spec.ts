@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { seedDemoSession } from './helpers';
+import { openMobileNav, seedDemoSession } from './helpers';
 
 test.describe('Broker demo navigation (local QA)', () => {
   test.beforeEach(async ({ page }) => {
@@ -49,7 +49,8 @@ test.describe('Broker demo navigation (local QA)', () => {
 
   test('property workspace uses single subnav', async ({ page }) => {
     await page.goto('/broker/properties');
-    const propertyLink = page.locator('aside a[href*="/broker/properties/"]').first();
+    await openMobileNav(page);
+    const propertyLink = page.getByRole('complementary').locator('a[href*="/broker/properties/"]').first();
     const href = await propertyLink.getAttribute('href');
     test.skip(!href, 'No demo properties in sidebar');
     await propertyLink.click();
@@ -67,7 +68,8 @@ test.describe('Broker demo navigation (local QA)', () => {
 
   test('sidebar does not show removed global CRM property modules', async ({ page }) => {
     await page.goto('/broker');
-    const aside = page.locator('aside');
+    await openMobileNav(page);
+    const aside = page.getByRole('complementary');
     await expect(aside.getByRole('link', { name: 'נכסים מנוהלים' })).toBeVisible();
     await expect(aside.getByRole('link', { name: 'נכסים לשיווק' })).toBeVisible();
     await expect(aside.getByRole('link', { name: 'שוכרים' })).toHaveCount(0);

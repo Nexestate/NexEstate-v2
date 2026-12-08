@@ -1,6 +1,7 @@
 import { daysUntilDate, overduePayments, pendingPayments } from './brokerDashboardInsights';
 import { leaseNeedsAttention } from './propertyWorkspace';
-import type { Lease, Payment, SigningLink, Task } from '../types/domain';
+import type { Lead, Lease, Payment, SigningLink, Task } from '../types/domain';
+import type { LeadStatus } from '../types/domain';
 import type { LeaseListFilter, PaymentFocusFilter } from './workspaceFilterParams';
 import type { TenantListFilterId } from './tenantListViewModel';
 import { buildTenantListRows, matchesTenantListFilter } from './tenantListViewModel';
@@ -35,6 +36,23 @@ export function filterTasksByStatus(
 
 export function filterSigningLinksPending(links: SigningLink[]): SigningLink[] {
   return links.filter((l) => l.status === 'pending' || l.status === 'sent');
+}
+
+export function isActiveLead(lead: Lead): boolean {
+  return lead.status !== 'won' && lead.status !== 'lost';
+}
+
+export function filterLeadsByScope(
+  leads: Lead[],
+  scope: 'all' | 'active' | LeadStatus,
+): Lead[] {
+  if (scope === 'all') return leads;
+  if (scope === 'active') return leads.filter(isActiveLead);
+  return leads.filter((l) => l.status === scope);
+}
+
+export function countLeadsByScope(leads: Lead[], scope: 'all' | 'active' | LeadStatus): number {
+  return filterLeadsByScope(leads, scope).length;
 }
 
 export function countTenantRowsByFilter(

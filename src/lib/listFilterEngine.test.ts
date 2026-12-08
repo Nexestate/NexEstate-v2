@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { filterLeasesByListFilter, filterSigningLinksPending } from './listFilterEngine';
-import type { Lease, SigningLink } from '../types/domain';
+import {
+  countLeadsByScope,
+  filterLeadsByScope,
+  filterLeasesByListFilter,
+  filterSigningLinksPending,
+  filterTasksByStatus,
+} from './listFilterEngine';
+import type { Lead, Lease, SigningLink, Task } from '../types/domain';
 
 const baseLease = (overrides: Partial<Lease>): Lease => ({
   id: 'l1',
@@ -23,6 +29,25 @@ describe('listFilterEngine', () => {
     const list = filterLeasesByListFilter([soon, ok], 'renewal');
     expect(list).toHaveLength(1);
     expect(list[0].id).toBe(soon.id);
+  });
+
+  it('active leads exclude won and lost', () => {
+    const leads: Lead[] = [
+      { id: '1', status: 'new', full_name: 'A', phone: '1' } as Lead,
+      { id: '2', status: 'won', full_name: 'B', phone: '2' } as Lead,
+      { id: '3', status: 'contacted', full_name: 'C', phone: '3' } as Lead,
+    ];
+    expect(filterLeadsByScope(leads, 'active')).toHaveLength(2);
+    expect(countLeadsByScope(leads, 'qualified')).toBe(0);
+  });
+
+  it('not_done tasks include open and in_progress', () => {
+    const tasks: Task[] = [
+      { id: '1', status: 'open', title: 'a' } as Task,
+      { id: '2', status: 'done', title: 'b' } as Task,
+      { id: '3', status: 'in_progress', title: 'c' } as Task,
+    ];
+    expect(filterTasksByStatus(tasks, 'not_done')).toHaveLength(2);
   });
 
   it('pending agreements include pending and sent', () => {

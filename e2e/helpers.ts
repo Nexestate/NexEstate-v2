@@ -8,6 +8,14 @@ export const DEMO_PROFILE = {
   role: 'broker' as const,
 };
 
+export async function openMobileNav(page: Page) {
+  const menu = page.getByRole('button', { name: 'תפריט' });
+  if (await menu.isVisible().catch(() => false)) {
+    await menu.click();
+    await expect(page.getByRole('complementary')).toBeVisible();
+  }
+}
+
 export async function seedDemoSession(page: Page) {
   await page.goto('/login');
   const dismiss = page.getByRole('button', { name: 'הבנתי' });
@@ -18,4 +26,34 @@ export async function seedDemoSession(page: Page) {
   }, DEMO_PROFILE);
   await page.goto('/broker');
   await expect(page).toHaveURL(/\/broker/);
+}
+
+export async function toggleTheme(page: Page) {
+  const toggle = page.getByRole('button', { name: /עבור למצב/ });
+  await toggle.click();
+}
+
+export async function assertNoHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => {
+    const doc = document.documentElement;
+    return doc.scrollWidth > doc.clientWidth + 2;
+  });
+  expect(overflow).toBe(false);
+}
+
+/** Toggle managed-property list in sidebar (label flips when already open on /broker/properties). */
+export async function ensureManagedPropertyListOpen(page: Page) {
+  await openMobileNav(page);
+  const trees = page.getByRole('button', { name: 'פתח תפריט נכס' });
+  if ((await trees.count()) > 0) return;
+  await page.getByRole('button', { name: /רשימת נכסים/ }).click();
+  await expect(trees.first()).toBeVisible({ timeout: 10_000 });
+}
+
+export async function expectManagedPropertyCount(page: Page, min: number) {
+  await page.goto('/broker/properties');
+  await ensureManagedPropertyListOpen(page);
+  const sidebar = page.getByRole('complementary');
+  const managedLinks = sidebar.locator('a[href^="/broker/properties/prop-"]');
+  await expect(managedLinks).toHaveCount(min, { timeout: 10_000 });
 }

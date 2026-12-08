@@ -46,6 +46,7 @@ import {
   tasksFilterHref,
   tenantsFilterHref,
   agreementsFilterHref,
+  leadsFilterHref,
 } from '../../lib/workspaceFilterParams';
 import {
   fetchBrokerDashboardStats,
@@ -321,12 +322,29 @@ export function BrokerHome() {
         <StatCard
           label="חוזים פעילים"
           value={activeLeaseCount}
-          subtitle={`${expiringLeases.length} לטיפול (±90 יום)`}
           icon={LayoutList}
           color="#8b5cf6"
           to={leasesFilterHref({ filter: 'active' })}
         />
-        <StatCard label="לידים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to="/broker/leads" />
+        <StatCard
+          label="חוזים לטיפול"
+          value={expiringLeases.length}
+          subtitle="±90 יום"
+          icon={LayoutList}
+          color="#f59e0b"
+          to={leasesFilterHref({ filter: 'renewal' })}
+        />
+        {paymentsTracked && overdue.length > 0 ? (
+          <StatCard
+            label="תשלומים באיחור"
+            value={overdue.length}
+            subtitle={formatCurrency(sumPaymentAmounts(overdue))}
+            icon={Banknote}
+            color="#ef4444"
+            to={paymentsFilterHref(undefined, 'overdue')}
+          />
+        ) : null}
+        <StatCard label="לידים פעילים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to={leadsFilterHref('active')} />
         <StatCard
           label="משימות פתוחות"
           value={tasks.filter((t) => t.status !== 'done').length}

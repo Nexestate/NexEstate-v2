@@ -8,6 +8,7 @@ import type {
 } from '../types/domain';
 
 export * from './demoData.stats';
+import { buildDemoManagedPropertyMetal34 } from './demoData.managedPortfolio';
 
 // ─── Properties & Units ───────────────────────────────────────────
 
@@ -71,6 +72,7 @@ export const DEMO_PROPERTIES: PropertyWithUnits[] = [
     occupiedUnits: 0,
     monthlyIncome: 0,
   },
+  buildDemoManagedPropertyMetal34(),
 ];
 
 export function getDemoProperty(id: string): PropertyWithUnits | undefined {

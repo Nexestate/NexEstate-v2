@@ -1,13 +1,13 @@
 # דוח מסירה — סעיף 22 (טיוטה, לא סיום)
 
-**עודכן:** 2026-12-07 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
+**עודכן:** 2026-12-08 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
 
 ## 1. Baseline פרודקשן
 
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `d2b7d72` (PR #29) · PR #30 KPI מלא (branch) |
+| `main` (GitHub) | `c515aba` (PR #30) · PR #31 KPI+QA (branch) · PR #28 Draft `fa6ffa7` |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
 
@@ -35,8 +35,9 @@
 | #26 | Property-centric IA | `4cdf2e5` |
 | #27 | Marketing `featured` intent + QA | `4557e73` |
 | #29 | Sidebar subtree, דוחות, KPI יחידות, טיוטת פרסום (QA) | `d2b7d72` |
-| #30 | KPI לחיצים — שוכרים, חוזים, תשלומים, משימות, מסמכים, הסכמים | (בתור) |
-| Draft | `marketing_listings` schema | PR נפרד — לא לפרוד |
+| #30 | KPI לחיצים — שוכרים, חוזים, תשלומים, משימות, מסמכים, הסכמים | `c515aba` |
+| #31 | השלמת KPI (לידים, משימות, תחזוקה), demo רב-נכס, Playwright מטריצה | (בתור) |
+| Draft | PR #28 `marketing_listings` + service + RLS | `fa6ffa7` — לא לפרוד |
 
 ### פירוט PR #12
 
@@ -95,5 +96,27 @@
 | קובץ | תיאור |
 |------|--------|
 | `prod-smoke-landing.png` | login פרוד (אין דשבורד) |
+| `test-results/` (Playwright) | כשלונות + `property-centric-qa` screenshots על כל פרויקט viewport |
 
 **לפני/אחרי דשבורד:** נדרשות בדיקות מחוברות — חסר.
+
+## 8. סבב 2026-12-08 (PR #31 / #28 Draft)
+
+**הושלם בפועל**
+
+- KPI: לידים (`leadStatus`, contacted), משימות `not_done` (גלובלי + נכס), הסכמים `signed`, תחזוקה → `unitStatus=maintenance`, Home חוזים לטיפול נפרד
+- Demo: נכס מנוהל שני `prop-3` מתכת 34
+- Playwright: 6 פרויקטי viewport, `kpi-and-filters` + `responsive-shell`, Vitest 76
+- PR #28 Draft @ `fa6ffa7`: `marketingListingsService`, RLS טיוטה, בדיקות שירות (ללא מיגרציה בפרוד)
+- מסמכי אישור פריסה אבטחה: `docs/security-deployment/PR3|5|6|7-*.md`
+- `docs/KPI_INTERACTIVE_AUDIT.md`, `docs/PERFORMANCE_BUNDLE_BASELINE_DEC2026.md`
+
+**מוכן לאישור**
+
+- מיזוג PR #31 לאחר CI
+- בדיקת מיגרציה #28 בסביבה מבודדת
+
+**חסום**
+
+- פריסת אבטחה #3–#7, מיגרציה #28/#21 בפרוד ללא אישור מפורש
+- Design System מלא, CRM/Admin/Buyer נתונים אמיתיים, chart code-split
