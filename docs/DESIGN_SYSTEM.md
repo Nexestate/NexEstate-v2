@@ -42,7 +42,7 @@
 | רכיב | נתיב |
 |------|------|
 | Button, Card, Input, Badge | `src/components/ui/` |
-| StatCard | `src/components/dashboard/StatCard.tsx` |
+| StatCard | `src/components/dashboard/StatCard.tsx` — תומך `to` / `onClick`, affordance לחיץ (hover/focus/«לחץ לפרטים») |
 | BrokerDashboardHero / AttentionStrip | `src/components/dashboard/` |
 | ThemeToggle | `src/components/ui/ThemeToggle.tsx` — בהיר/כהה בהדר + הגדרות |
 | Table | `src/components/ui/Table.tsx` |

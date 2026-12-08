@@ -1,6 +1,6 @@
 import { AlertCircle, BarChart3, Building2, Download, ScrollText, Timer, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
@@ -25,12 +25,24 @@ import {
 import { fetchLeases, fetchPayments, fetchTenants } from '../../lib/services';
 import type { Payment } from '../../types/domain';
 import type { PropertyWithUnits } from '../../types/domain';
+import {
+  REPORT_PERIOD_LABELS,
+  collectedPaymentsInPeriod,
+  parseReportPeriod,
+  paymentMatchesPeriod,
+  resolveReportPeriodRange,
+  type ReportPeriodPreset,
+} from '../../lib/reportPeriodFilter';
+import { leasesFilterHref, paymentsFilterHref } from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
   useSetPageHeader('דוחות וניתוח');
   const { user } = useAuth();
   const { showIncludingVat, modeLabel } = useRentDisplay();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const propertyFilter = searchParams.get('property') ?? '';
+  const { preset: periodPreset, from: periodFrom, to: periodTo } = parseReportPeriod(searchParams);
   const [stats, setStats] = useState({
     monthlyIncome: 0,
     units: 0,
@@ -48,19 +60,135 @@ export function ReportsPage() {
   const [managedProps, setManagedProps] = useState<PropertyWithUnits[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const scopedProperties = useMemo(
+    () => (propertyFilter ? managedProps.filter((p) => p.id === propertyFilter) : managedProps),
+    [managedProps, propertyFilter],
+  );
+
+  const scopedLeases = useMemo(
+    () => (propertyFilter ? leases.filter((l) => l.property_id === propertyFilter) : leases),
+    [leases, propertyFilter],
+  );
+
+  const scopedPayments = useMemo(
+    () =>
+      propertyFilter
+        ? payments.filter((p) => p.property_id === propertyFilter)
+        : payments,
+    [payments, propertyFilter],
+  );
+
+  const periodRange = useMemo(
+    () => resolveReportPeriodRange(periodPreset, periodFrom, periodTo),
+    [periodPreset, periodFrom, periodTo],
+  );
+
+  const paymentsInPeriod = useMemo(
+    () => scopedPayments.filter((p) => paymentMatchesPeriod(p, periodRange)),
+    [scopedPayments, periodRange],
+  );
+
+  const collectedInPeriod = useMemo(
+    () => collectedPaymentsInPeriod(scopedPayments, periodRange),
+    [scopedPayments, periodRange],
+  );
+
   const displayedMonthlyIncome = useMemo(
-    () => contractMonthlyIncome(leases, showIncludingVat),
-    [leases, showIncludingVat],
+    () => contractMonthlyIncome(scopedLeases, showIncludingVat),
+    [scopedLeases, showIncludingVat],
   );
 
   const incomeBuckets = useMemo(
-    () => incomeByProperty(leases, managedProps, showIncludingVat),
-    [leases, managedProps, showIncludingVat],
+    () => incomeByProperty(scopedLeases, scopedProperties, showIncludingVat),
+    [scopedLeases, scopedProperties, showIncludingVat],
   );
 
-  const expiringSoon = useMemo(() => leasesRequiringAttention(leases), [leases]);
-  const overdue = useMemo(() => overduePayments(payments), [payments]);
-  const pending = useMemo(() => pendingPayments(payments), [payments]);
+  const occupancyPercent = useMemo(() => {
+    const total = scopedProperties.reduce((s, p) => s + (p.totalUnits ?? 0), 0);
+    const occupied = scopedProperties.reduce((s, p) => s + (p.occupiedUnits ?? 0), 0);
+    return getOccupancyPercent(occupied, total);
+  }, [scopedProperties]);
+
+  const expiringSoon = useMemo(() => leasesRequiringAttention(scopedLeases), [scopedLeases]);
+  const overdue = useMemo(() => overduePayments(scopedPayments), [scopedPayments]);
+  const pending = useMemo(
+    () => (periodRange ? pendingPayments(paymentsInPeriod) : pendingPayments(scopedPayments)),
+    [scopedPayments, paymentsInPeriod, periodRange],
+  );
+
+  const setPropertyFilter = (id: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('property', id);
+    else next.delete('property');
+    setSearchParams(next, { replace: true });
+  };
+
+  const setPeriodPreset = (preset: ReportPeriodPreset) => {
+    const next = new URLSearchParams(searchParams);
+    if (preset === 'snapshot') next.delete('period');
+    else next.set('period', preset);
+    if (preset !== 'custom') {
+      next.delete('from');
+      next.delete('to');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const reportFilters = (
+    <div className="flex flex-wrap gap-2">
+      <select
+        className="h-11 min-w-[12rem] rounded-xl border border-border bg-muted/50 px-3 text-sm"
+        value={propertyFilter}
+        onChange={(e) => setPropertyFilter(e.target.value)}
+        aria-label="סינון נכס"
+      >
+        <option value="">כל הנכסים המנוהלים</option>
+        {managedProps.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.title}
+          </option>
+        ))}
+      </select>
+      <select
+        className="h-11 min-w-[11rem] rounded-xl border border-border bg-muted/50 px-3 text-sm"
+        value={periodPreset}
+        onChange={(e) => setPeriodPreset(e.target.value as ReportPeriodPreset)}
+        aria-label="סינון תקופה"
+      >
+        {(Object.keys(REPORT_PERIOD_LABELS) as ReportPeriodPreset[]).map((key) => (
+          <option key={key} value={key}>
+            {REPORT_PERIOD_LABELS[key]}
+          </option>
+        ))}
+      </select>
+      {periodPreset === 'custom' ? (
+        <>
+          <input
+            type="date"
+            className="h-11 rounded-xl border border-border bg-muted/50 px-3 text-sm"
+            value={periodFrom ?? ''}
+            onChange={(e) => {
+              const next = new URLSearchParams(searchParams);
+              next.set('from', e.target.value);
+              setSearchParams(next, { replace: true });
+            }}
+            aria-label="מתאריך"
+          />
+          <input
+            type="date"
+            className="h-11 rounded-xl border border-border bg-muted/50 px-3 text-sm"
+            value={periodTo ?? ''}
+            onChange={(e) => {
+              const next = new URLSearchParams(searchParams);
+              next.set('to', e.target.value);
+              setSearchParams(next, { replace: true });
+            }}
+            aria-label="עד תאריך"
+          />
+        </>
+      ) : null}
+    </div>
+  );
 
   useEffect(() => {
     if (!user?.id) return;
@@ -90,7 +218,8 @@ export function ReportsPage() {
 
   const exportUnits = async () => {
     const { properties: props } = await fetchManagedPropertySidebar(user?.id);
-    const rows = props.flatMap((p) =>
+    const scoped = propertyFilter ? props.filter((p) => p.id === propertyFilter) : props;
+    const rows = scoped.flatMap((p) =>
       p.units.map((u) => [
         p.title,
         u.unit_number,
@@ -120,11 +249,14 @@ export function ReportsPage() {
   };
 
   const exportLeases = async () => {
-    const leases = await fetchLeases(user?.id);
+    const leaseRows = await fetchLeases(user?.id);
+    const scoped = propertyFilter
+      ? leaseRows.filter((l) => l.property_id === propertyFilter)
+      : leaseRows;
     downloadCsv(
       'leases.csv',
       ['שוכר', 'נכס', 'יחידה', 'שכ"ד', 'פיקדון', 'התחלה', 'סיום', 'פעיל'],
-      leases.map((l) => [
+      scoped.map((l) => [
         l.tenant_name,
         l.property_title ?? '',
         l.unit_number ?? '',
@@ -146,8 +278,13 @@ export function ReportsPage() {
   return (
     <BrokerWorkspaceShell
       scope="global"
-      scopeDescription={`מדדים וייצוא לפי מצב תצוגת שכ״ד: ${modeLabel}`}
+      scopeDescription={
+        propertyFilter
+          ? `דוח מסונן לנכס · ${modeLabel}${periodPreset !== 'snapshot' ? ` · ${REPORT_PERIOD_LABELS[periodPreset]}` : ' · מדדי מצב נוכחי'}`
+          : `כל הנכסים המנוהלים · ${modeLabel}${periodPreset !== 'snapshot' ? ` · ${REPORT_PERIOD_LABELS[periodPreset]}` : ''}`
+      }
       loading={loading}
+      filters={reportFilters}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={() => void exportUnits()}>
@@ -173,26 +310,57 @@ export function ReportsPage() {
         <StatCard
           label={`הכנסה חוזית (${modeLabel})`}
           value={formatCurrency(displayedMonthlyIncome)}
+          subtitle={periodPreset !== 'snapshot' ? 'מצב נוכחי — לא מסונן לפי תקופה' : undefined}
           icon={TrendingUp}
           color="#10b981"
-          to="/broker"
+          to={propertyFilter ? leasesFilterHref({ propertyId: propertyFilter }) : '/broker/leases'}
         />
-        <StatCard label="תפוסה" value={`${stats.occupancyPercent}%`} icon={Building2} color="#3b82f6" to="/broker/properties" />
-        <StatCard label="יחידות" value={stats.units} icon={BarChart3} color="#8b5cf6" to="/broker/units" />
+        {periodRange ? (
+          <StatCard
+            label="הכנסה שנגבתה בתקופה"
+            value={formatCurrency(sumPaymentAmounts(collectedInPeriod))}
+            subtitle={`${collectedInPeriod.length} תשלומים`}
+            icon={TrendingUp}
+            color="#059669"
+            to={paymentsFilterHref(propertyFilter || undefined)}
+          />
+        ) : null}
+        <StatCard
+          label="תפוסה"
+          value={`${occupancyPercent}%`}
+          icon={Building2}
+          color="#3b82f6"
+          to={propertyFilter ? `/broker/properties/${propertyFilter}?tab=units` : '/broker/properties'}
+        />
+        <StatCard
+          label="יחידות"
+          value={scopedProperties.reduce((s, p) => s + (p.totalUnits ?? 0), 0)}
+          icon={BarChart3}
+          color="#8b5cf6"
+          to={
+            propertyFilter
+              ? `/broker/properties/${propertyFilter}?tab=units`
+              : '/broker/units'
+          }
+        />
         <StatCard
           label="שוכרים עם חוזה פעיל"
           value={stats.tenants}
           icon={Users}
           color="#f59e0b"
-          to="/broker/tenants"
+          to={
+            propertyFilter
+              ? `/broker/properties/${propertyFilter}?tab=tenants`
+              : '/broker/tenants'
+          }
         />
         <StatCard
           label="תשלומים באיחור"
           value={formatCurrency(sumPaymentAmounts(overdue))}
-          subtitle={`${overdue.length} פריטים`}
+          subtitle={`${overdue.length} פריטים · מצב נוכחי`}
           icon={AlertCircle}
           color="#ef4444"
-          to="/broker/payments"
+          to={paymentsFilterHref(propertyFilter || undefined, 'overdue')}
         />
         <StatCard
           label="חוזים לטיפול (±90 יום)"
@@ -200,7 +368,7 @@ export function ReportsPage() {
           subtitle="מעקב מהיר"
           icon={ScrollText}
           color="#3b82f6"
-          to="/broker/tenants?tab=leases"
+          to={leasesFilterHref({ propertyId: propertyFilter || undefined, filter: 'renewal' })}
         />
       </StatCardGrid>
       }
@@ -220,7 +388,7 @@ export function ReportsPage() {
             <CardTitle className="text-base">תזרים תשלומים פתוח</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {payments.length === 0 ? (
+            {scopedPayments.length === 0 ? (
               <p className="text-meta rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm">
                 אין רשומות תשלום — סכומי חוב/ממתין אינם זמינים.
               </p>
@@ -241,7 +409,7 @@ export function ReportsPage() {
               <span className="font-bold text-destructive">{formatCurrency(sumPaymentAmounts(overdue))}</span>
             </div>
             <Link
-              to="/broker/payments"
+              to={paymentsFilterHref(propertyFilter || undefined)}
               className="text-link inline-flex h-9 w-full items-center justify-center rounded-lg border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"
             >
               מעבר לניהול תשלומים
@@ -256,7 +424,14 @@ export function ReportsPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">תפוסה לפי נכס</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {properties.map((p) => {
+            {properties.filter((p) => !propertyFilter || p.id === propertyFilter).length === 0 ? (
+              <p className="text-meta rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm">
+                אין נכסים מורשים להצגה בסינון הנוכחי.
+              </p>
+            ) : null}
+            {properties
+              .filter((p) => !propertyFilter || p.id === propertyFilter)
+              .map((p) => {
               const occ = getOccupancyPercent(p.occupiedUnits, p.totalUnits);
               return (
                 <div key={p.id}>

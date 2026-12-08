@@ -26,7 +26,8 @@ npm run test:e2e
 - החלפת מצב כהה/בהיר (כפתור בכותרת)
 - צילום בסיס לדשבורד (`broker-home.png` בפלט הבדיקה)
 - פרויקט `tablet` (iPad) ו-`mobile-chrome` (Pixel 5)
-- `e2e/property-centric-qa.spec.ts` — redirects, שיווק מפורש, לשוניות נכס, צילומים
+- `e2e/property-centric-qa.spec.ts` — redirects, שיווק מפורש, עץ נכס בסיידבר, הסכמים לחתימה, דוחות `?property=`, KPI `unitStatus`, לשוניות נכס, צילומים
+- **15** בדיקות Chromium (דצמבר 2026, PR #29)
 
 ## מה לא נכלל
 

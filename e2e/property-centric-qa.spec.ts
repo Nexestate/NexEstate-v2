@@ -24,6 +24,38 @@ test.describe('Property-centric QA', () => {
     await expect(page.getByText('תצוגת יחידות מרוכזת')).toBeVisible();
   });
 
+  test('sidebar property tree expands and links to units', async ({ page }) => {
+    await page.goto('/broker/properties');
+    const expand = page.getByRole('button', { name: 'פתח תפריט נכס' }).first();
+    await expand.click();
+    const unitsLink = page.getByRole('link', { name: /^יחידות/ }).first();
+    await unitsLink.click();
+    await expect(page).toHaveURL(/tab=units/);
+    await expect(page.getByRole('navigation', { name: 'ניווט נכס' }).getByRole('link', { name: 'יחידות' })).toBeVisible();
+  });
+
+  test('agreements under business nav', async ({ page }) => {
+    await page.goto('/broker');
+    await page.getByRole('link', { name: 'הסכמים לחתימה' }).click();
+    await expect(page).toHaveURL(/\/broker\/agreements/);
+    await expect(page.getByRole('heading', { name: /הסכמי חתימה/ })).toBeVisible();
+  });
+
+  test('reports property filter from query', async ({ page }) => {
+    await page.goto('/broker/properties');
+    const href = await page.locator('a[href*="/broker/properties/"]').first().getAttribute('href');
+    const id = href?.match(/properties\/([^/?]+)/)?.[1];
+    expect(id).toBeTruthy();
+    await page.goto(`/broker/reports?property=${id}`);
+    await expect(page.getByLabel('סינון נכס')).toHaveValue(id!);
+  });
+
+  test('units KPI applies unitStatus filter', async ({ page }) => {
+    await page.goto('/broker/units');
+    await page.getByRole('link', { name: /תפוסות/ }).first().click();
+    await expect(page).toHaveURL(/unitStatus=occupied/);
+  });
+
   test('property primary tabs navigate in context', async ({ page }) => {
     await page.goto('/broker/properties');
     const link = page.locator('a[href*="/broker/properties/"]').first();
