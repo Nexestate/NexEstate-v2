@@ -27,7 +27,7 @@ npm run test:e2e
 - צילום בסיס לדשבורד (`broker-home.png` בפלט הבדיקה)
 - פרויקט `tablet` (iPad) ו-`mobile-chrome` (Pixel 5)
 - `e2e/property-centric-qa.spec.ts` — redirects, שיווק מפורש, עץ נכס בסיידבר, הסכמים לחתימה, דוחות `?property=`, KPI `unitStatus`, לשוניות נכס, צילומים
-- **15** בדיקות Chromium (דצמבר 2026, PR #29)
+- **17** בדיקות Chromium (דצמבר 2026, PR #30 — כולל KPI חוזים וניווט נכסים)
 
 ## מה לא נכלל
 

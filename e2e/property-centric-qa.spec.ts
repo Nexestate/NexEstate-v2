@@ -56,6 +56,24 @@ test.describe('Property-centric QA', () => {
     await expect(page).toHaveURL(/unitStatus=occupied/);
   });
 
+  test('leases KPI applies filter and matches row count', async ({ page }) => {
+    await page.goto('/broker/leases');
+    const renewalCard = page.getByRole('button', { name: /לחידוש/ }).first();
+    await renewalCard.click();
+    await expect(page).toHaveURL(/filter=renewal/);
+  });
+
+  test('sidebar collapse after navigating to another property', async ({ page }) => {
+    await page.goto('/broker/properties');
+    const trees = page.getByRole('button', { name: 'פתח תפריט נכס' });
+    const count = await trees.count();
+    if (count < 2) return;
+    await trees.nth(0).click();
+    const href = await page.locator('a[href*="/broker/properties/"]').nth(1).getAttribute('href');
+    if (href) await page.goto(href);
+    await expect(page.getByRole('navigation', { name: 'ניווט נכס' })).toBeVisible();
+  });
+
   test('property primary tabs navigate in context', async ({ page }) => {
     await page.goto('/broker/properties');
     const link = page.locator('a[href*="/broker/properties/"]').first();

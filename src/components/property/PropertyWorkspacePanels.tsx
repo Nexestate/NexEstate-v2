@@ -1,5 +1,11 @@
 import { AlertTriangle, CheckCircle2, FileSignature, FileText, Wrench } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  agreementsFilterHref,
+  leasesFilterHref,
+  propertyUnitsFilterHref,
+  tenantsFilterHref,
+} from '../../lib/workspaceFilterParams';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import {
@@ -114,12 +120,24 @@ export function OverviewFacts({
             <div>
               <dt className="text-meta">יחידות תפוסות</dt>
               <dd className="text-value text-2xl">
-                {property.occupiedUnits}/{property.totalUnits}
+                <Link
+                  to={propertyUnitsFilterHref(property.id, 'occupied')}
+                  className="hover:text-primary hover:underline"
+                >
+                  {property.occupiedUnits}/{property.totalUnits}
+                </Link>
               </dd>
             </div>
             <div>
               <dt className="text-meta">שוכרים עם חוזה פעיל</dt>
-              <dd className="text-lg font-semibold">{tenantMetric.withActiveLease}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={tenantsFilterHref({ propertyId: property.id, filter: 'active' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {tenantMetric.withActiveLease}
+                </Link>
+              </dd>
               {tenantMetric.mismatch ? (
                 <p className="text-meta mt-0.5 text-xs">
                   רשומות CRM פעילות: {tenantMetric.recordsActiveOrEnding} (ייתכן שוכר ללא חוזה פעיל)
@@ -128,7 +146,14 @@ export function OverviewFacts({
             </div>
             <div>
               <dt className="text-meta">חוזים פעילים</dt>
-              <dd className="text-lg font-semibold">{snapshot.activeLeases.length}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={leasesFilterHref({ propertyId: property.id, filter: 'active' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.activeLeases.length}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-meta">שכ&quot;ד חודשי ({modeLabel})</dt>
@@ -136,17 +161,33 @@ export function OverviewFacts({
             </div>
             <div>
               <dt className="text-meta">חוזים לטיפול (±90 יום, כולל פגי תוקף)</dt>
-              <dd className="text-lg font-semibold">{snapshot.leasesNeedingRenewal.length}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={leasesFilterHref({ propertyId: property.id, filter: 'renewal' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.leasesNeedingRenewal.length}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-meta">הסכמי חתימה</dt>
               <dd className="text-lg font-semibold">
-                {snapshot.signedAgreements.length} חתומים · {snapshot.unsignedAgreements.length} ממתינים
+                <Link to={agreementsFilterHref({ propertyId: property.id })} className="hover:text-primary hover:underline">
+                  {snapshot.signedAgreements.length} חתומים · {snapshot.unsignedAgreements.length} ממתינים
+                </Link>
               </dd>
             </div>
             <div>
               <dt className="text-meta">יחידות בתחזוקה</dt>
-              <dd className="text-lg font-semibold">{snapshot.maintenanceUnits}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={propertyUnitsFilterHref(property.id, 'maintenance')}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.maintenanceUnits}
+                </Link>
+              </dd>
             </div>
           </dl>
           <p className="text-meta mt-4 border-t border-border/60 pt-4">

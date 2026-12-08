@@ -1,5 +1,7 @@
-import { Copy, ExternalLink, FileDown, FileSignature, MoreHorizontal, Plus } from 'lucide-react';
+import { Copy, ExternalLink, FileCheck, FileDown, FileSignature, MoreHorizontal, Plus, Timer } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { filterSigningLinksPending } from '../../lib/listFilterEngine';
 import { AgreementLinkActionsMenu } from '../../components/broker/AgreementLinkActionsMenu';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -24,14 +26,29 @@ const STATUS_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'outlin
 
 export function AgreementsPage() {
   const { openQuickAdd } = useQuickAdd();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
+  const pendingOnly = searchParams.get('status') === 'pending';
   const { links, loading, fetchLinks, cancelLink, deleteLink, markAsSent, emailSigningLink } =
     useSigningLinks();
-  const filteredLinks = useMemo(
+  const scopedLinks = useMemo(
     () => (propertyFilter ? links.filter((l) => l.property_id === propertyFilter) : links),
     [links, propertyFilter],
   );
+
+  const pendingLinks = useMemo(() => filterSigningLinksPending(scopedLinks), [scopedLinks]);
+
+  const filteredLinks = useMemo(
+    () => (pendingOnly ? pendingLinks : scopedLinks),
+    [pendingOnly, pendingLinks, scopedLinks],
+  );
+
+  const togglePendingFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    if (pendingOnly) next.delete('status');
+    else next.set('status', 'pending');
+    setSearchParams(next, { replace: true });
+  };
   const [copied, setCopied] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -58,6 +75,42 @@ export function AgreementsPage() {
 
   return (
     <div className="space-y-6">
+      {scopedLinks.length > 0 ? (
+        <StatCardGrid className="mb-4 sm:grid-cols-3">
+          <StatCard
+            label="סה״כ קישורים"
+            value={scopedLinks.length}
+            icon={FileSignature}
+            color="#8b5cf6"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('status');
+              setSearchParams(next, { replace: true });
+            }}
+          />
+          <StatCard
+            label="ממתינים לחתימה"
+            value={pendingLinks.length}
+            icon={Timer}
+            color="#f59e0b"
+            onClick={() => {
+              if (!pendingOnly) togglePendingFilter();
+            }}
+          />
+          <StatCard
+            label="חתומים"
+            value={scopedLinks.filter((l) => l.status === 'signed').length}
+            icon={FileCheck}
+            color="#10b981"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('status');
+              setSearchParams(next, { replace: true });
+            }}
+          />
+        </StatCardGrid>
+      ) : null}
+
       <PageHeader
         title="הסכמי חתימה (CRM)"
         description={
