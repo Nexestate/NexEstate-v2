@@ -1,6 +1,8 @@
 import { Phone, User, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { countLeadsByScope, filterLeadsByScope } from '../../lib/listFilterEngine';
+import { parseLeadListFilter, type LeadListFilter } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from '../../components/broker/CrmDetailModal';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
@@ -30,6 +32,8 @@ export function LeadsPage() {
   useSetPageHeader('לידים ולקוחות');
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const leadStatusFilter = parseLeadListFilter(searchParams.get('leadStatus'));
   const [section, setSection] = useState<'leads' | 'clients'>(
     pathname.includes('/clients') ? 'clients' : 'leads',
   );
@@ -55,16 +59,22 @@ export function LeadsPage() {
 
   useEntityCreated(['lead', 'client'], load);
 
-  const filteredLeads = useMemo(
-    () =>
-      leads.filter(
-        (l) =>
-          l.full_name.includes(search) ||
-          l.phone.includes(search) ||
-          (l.property_title?.includes(search) ?? false),
-      ),
-    [leads, search],
-  );
+  const applyLeadFilter = (filter: LeadListFilter) => {
+    const next = new URLSearchParams(searchParams);
+    if (filter === 'all') next.delete('leadStatus');
+    else next.set('leadStatus', filter);
+    setSearchParams(next, { replace: true });
+  };
+
+  const filteredLeads = useMemo(() => {
+    let list = filterLeadsByScope(leads, leadStatusFilter);
+    return list.filter(
+      (l) =>
+        l.full_name.includes(search) ||
+        l.phone.includes(search) ||
+        (l.property_title?.includes(search) ?? false),
+    );
+  }, [leads, search, leadStatusFilter]);
 
   const filteredClients = useMemo(
     () =>
@@ -84,7 +94,17 @@ export function LeadsPage() {
     items: filteredLeads.filter((l) => l.status === status),
   }));
 
-  const activeLeads = useMemo(() => leads.filter((l) => l.status !== 'won' && l.status !== 'lost').length, [leads]);
+  const leadKpis = useMemo(
+    () => ({
+      active: countLeadsByScope(leads, 'active'),
+      new: countLeadsByScope(leads, 'new'),
+      contacted: countLeadsByScope(leads, 'contacted'),
+      qualified: countLeadsByScope(leads, 'qualified'),
+      won: countLeadsByScope(leads, 'won'),
+      lost: countLeadsByScope(leads, 'lost'),
+    }),
+    [leads],
+  );
 
   const sectionBody =
     section === 'leads' ? (
@@ -203,9 +223,50 @@ export function LeadsPage() {
         kpis={
           !loading ? (
             <>
-              <StatCardGrid className="sm:grid-cols-2">
-                <StatCard label="לידים פעילים" value={activeLeads} icon={Users} color="#3b82f6" />
-                <StatCard label="לקוחות במערכת" value={clients.length} icon={User} color="#8b5cf6" />
+              <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+                <StatCard
+                  label="לידים פעילים"
+                  value={leadKpis.active}
+                  icon={Users}
+                  color="#3b82f6"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'active' ? 'all' : 'active')}
+                />
+                <StatCard
+                  label="חדשים"
+                  value={leadKpis.new}
+                  icon={Users}
+                  color="#14b8a6"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'new' ? 'all' : 'new')}
+                />
+                <StatCard
+                  label="נוצר קשר"
+                  value={leadKpis.contacted}
+                  icon={Users}
+                  color="#3b82f6"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'contacted' ? 'all' : 'contacted')}
+                />
+                <StatCard
+                  label="מוכשרים"
+                  value={leadKpis.qualified}
+                  icon={Users}
+                  color="#8b5cf6"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'qualified' ? 'all' : 'qualified')}
+                />
+                <StatCard
+                  label="נסגרו (זכייה)"
+                  value={leadKpis.won}
+                  icon={Users}
+                  color="#10b981"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'won' ? 'all' : 'won')}
+                />
+                <StatCard
+                  label="אבודים"
+                  value={leadKpis.lost}
+                  icon={Users}
+                  color="#64748b"
+                  onClick={() => applyLeadFilter(leadStatusFilter === 'lost' ? 'all' : 'lost')}
+                />
+                <StatCard label="לקוחות במערכת" value={clients.length} icon={User} color="#f59e0b" to="/broker/clients" />
               </StatCardGrid>
               <Tabs
                 tabs={[

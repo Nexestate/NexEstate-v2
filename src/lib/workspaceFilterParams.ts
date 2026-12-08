@@ -1,4 +1,4 @@
-import type { UnitStatus } from '../types/domain';
+import type { LeadStatus, UnitStatus } from '../types/domain';
 import { propertySubNavUrl } from './propertyNav';
 import type { TenantListFilterId } from './tenantListViewModel';
 
@@ -10,7 +10,11 @@ export type PaymentFocusFilter = 'overdue' | 'pending' | 'paid';
 
 export type TaskStatusFilter = 'open' | 'in_progress' | 'done' | 'all' | 'not_done';
 
-export type AgreementStatusFilter = 'pending' | 'all';
+export type AgreementStatusFilter = 'pending' | 'signed' | 'all';
+
+export type LeadListFilter = 'all' | 'active' | LeadStatus;
+
+const LEAD_STATUS_VALUES: LeadStatus[] = ['new', 'contacted', 'qualified', 'won', 'lost'];
 
 export function parseUnitStatusFilter(value: string | null): UnitStatus | 'all' {
   if (value && VALID_UNIT_STATUS.includes(value as UnitStatus)) return value as UnitStatus;
@@ -181,4 +185,21 @@ export function documentsFilterHref(options: {
 
 export function maintenanceFilterHref(propertyId: string): string {
   return propertySubNavUrl('maintenance', propertyId);
+}
+
+export function maintenanceUnitsHref(propertyId: string): string {
+  return propertyUnitsFilterHref(propertyId, 'maintenance');
+}
+
+export function parseLeadListFilter(value: string | null): LeadListFilter {
+  if (value === 'active') return 'active';
+  if (value && LEAD_STATUS_VALUES.includes(value as LeadStatus)) return value as LeadStatus;
+  return 'all';
+}
+
+export function leadsFilterHref(filter?: LeadListFilter): string {
+  const params = new URLSearchParams();
+  if (filter && filter !== 'all') params.set('leadStatus', filter);
+  const q = params.toString();
+  return q ? `/broker/leads?${q}` : '/broker/leads';
 }

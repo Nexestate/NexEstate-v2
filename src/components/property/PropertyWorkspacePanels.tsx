@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   agreementsFilterHref,
   leasesFilterHref,
+  maintenanceUnitsHref,
   propertyUnitsFilterHref,
   tenantsFilterHref,
 } from '../../lib/workspaceFilterParams';
@@ -358,10 +359,10 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
         title="תחזוקה"
         description="יחידות במצב תחזוקה בנכס."
         action={
-          <Link to={`/broker/properties/${propertyId}?tab=units`}>
+          <Link to={maintenanceUnitsHref(propertyId)}>
             <Button size="sm" variant="outline">
               <Wrench className="h-4 w-4" />
-              יחידות
+              יחידות בתחזוקה
             </Button>
           </Link>
         }
@@ -369,10 +370,12 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
       {count === 0 ? (
         <EmptyState icon={Wrench} title="אין יחידות בתחזוקה" description="כל היחידות זמינות או תפוסות." />
       ) : (
-        <Card>
+        <Card className="transition-colors hover:border-primary/40">
           <CardContent className="py-6">
-            <p className="text-value">{count}</p>
-            <p className="text-meta">יחידות דורשות טיפול — עדכנו סטטוס ביחידות.</p>
+            <Link to={maintenanceUnitsHref(propertyId)} className="block hover:text-primary">
+              <p className="text-value">{count}</p>
+              <p className="text-meta">יחידות דורשות טיפול — לחצו לרשימה מסוננת.</p>
+            </Link>
           </CardContent>
         </Card>
       )}

@@ -25,9 +25,12 @@ npm run test:e2e
 - ניווט נכס — subnav יחיד ולשוניות יחידות/חוזים
 - החלפת מצב כהה/בהיר (כפתור בכותרת)
 - צילום בסיס לדשבורד (`broker-home.png` בפלט הבדיקה)
-- פרויקט `tablet` (iPad) ו-`mobile-chrome` (Pixel 5)
-- `e2e/property-centric-qa.spec.ts` — redirects, שיווק מפורש, עץ נכס בסיידבר, הסכמים לחתימה, דוחות `?property=`, KPI `unitStatus`, לשוניות נכס, צילומים
-- **17** בדיקות Chromium (דצמבר 2026, PR #30 — כולל KPI חוזים וניווט נכסים)
+- פרויקטים: `desktop` (1280), `desktop-1024`, `tablet-768`, `mobile-430`, `mobile-390`, `mobile-360`
+- `e2e/property-centric-qa.spec.ts` — redirects, שיווק, עץ נכס, הסכמים, דוחות, KPI
+- `e2e/kpi-and-filters.spec.ts` — לידים פעילים, תחזוקה prop-3, חזרה בדפדפן, דוחות ב-URL
+- `e2e/responsive-shell.spec.ts` — RTL, theme, subnav, שני נכסים מנוהלים בסיידבר
+- **144** בדיקות סה״כ (24×6 פרויקטים, PR #31) · Vitest **76**
+- צילומים: `screenshot: on` · כשלונות ב-`test-results/`
 
 ## מה לא נכלל
 

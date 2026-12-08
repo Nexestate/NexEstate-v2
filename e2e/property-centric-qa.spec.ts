@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { seedDemoSession } from './helpers';
+import { openMobileNav, seedDemoSession } from './helpers';
 
 const PROPERTY_TABS = ['סקירה', 'יחידות', 'שוכרים', 'חוזים', 'תשלומים', 'מסמכים'] as const;
 
@@ -26,6 +26,7 @@ test.describe('Property-centric QA', () => {
 
   test('sidebar property tree expands and links to units', async ({ page }) => {
     await page.goto('/broker/properties');
+    await openMobileNav(page);
     const expand = page.getByRole('button', { name: 'פתח תפריט נכס' }).first();
     await expand.click();
     const unitsLink = page.getByRole('link', { name: /^יחידות/ }).first();
@@ -36,7 +37,11 @@ test.describe('Property-centric QA', () => {
 
   test('agreements under business nav', async ({ page }) => {
     await page.goto('/broker');
-    await page.getByRole('link', { name: 'הסכמים לחתימה' }).click();
+    await openMobileNav(page);
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: 'הסכמים לחתימה', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/broker\/agreements/);
     await expect(page.getByRole('heading', { name: /הסכמי חתימה/ })).toBeVisible();
   });
@@ -75,9 +80,7 @@ test.describe('Property-centric QA', () => {
   });
 
   test('property primary tabs navigate in context', async ({ page }) => {
-    await page.goto('/broker/properties');
-    const link = page.locator('a[href*="/broker/properties/"]').first();
-    await link.click();
+    await page.goto('/broker/properties/prop-1');
     const nav = page.getByRole('navigation', { name: 'ניווט נכס' });
   for (const label of PROPERTY_TABS) {
       await nav.getByRole('link', { name: label, exact: true }).click();

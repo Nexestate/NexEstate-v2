@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `d2b7d72` (PR #29 sidebar subtree, דוחות, KPI יחידות, הסכמים בתפריט) · לפני: `4557e73` (#27) · **בעבודה:** PR #30 KPI drill-down מלא
+- **main @** `c515aba` (PR #30 KPI drill-down מלא) · #29 `d2b7d72` · **בעבודה:** PR #31 KPI השלמות + Playwright מטריצה
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -31,7 +31,9 @@
 | #26 | Property-centric IA + marketing split | `4cdf2e5` | Vercel PASS; e2e 5→11 (ב-#27) |
 | #27 | Marketing intent (`featured`) + QA + DS touches | `4557e73` | Vercel PASS |
 | #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | `d2b7d72` | Vercel PASS · e2e 15 |
-| #30 | KPI drill-down בכל המודולים + `listFilterEngine` | (branch) | e2e 17 / vitest 74 |
+| #30 | KPI drill-down בכל המודולים + `listFilterEngine` | `c515aba` | Vercel PASS · e2e 17 / vitest 74 |
+| #31 | לידים/משימות KPI, demo prop-3, Playwright רזולוציות | (branch) | vitest 76 · e2e 24×6 projects |
+| #28 | **Draft** marketing_listings + service + RLS sketch | `fa6ffa7` | לא לפרוד |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
