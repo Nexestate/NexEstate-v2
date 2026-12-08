@@ -2,24 +2,38 @@
 
 ## דרישות
 
-- Docker Desktop **פוען** (בסבב 2026-12-08: `supabase start` נכשל — daemon לא זמין).
+- Docker Desktop **פועל**.
+- אם פורט 54322 תפוס (למשל Insytix מקומי) — NexEstate משתמש ב-**54421–54427** (`config.toml`).
 - Supabase CLI 3.x (`npx supabase --version`).
 - **אל** תריץ `supabase db push --linked` או `migration repair` על `ynpdtbgmbunntckqmcaf`.
 
-## אתחול
+## אתחול (8 בדצמבר — אומת)
 
 ```powershell
 cd C:\Users\User\NexEstate-v2
-# ודא: project_id ב-config.toml הוא nexestate-v2 (מקומי), לא ref פרוד
+# project_id = nexestate-v2 · פורטים 54421–54427 (Insytix נשאר על 54321)
 npx supabase start
 ```
 
-מיגרציות ש **כן** יוחלו אוטומטית (מ-`supabase/migrations/` בלבד):
+**חשוב:** המיגרציות ב-repo תלויות ב-`schema.sql`. אם `start` נכשל על `profiles does not exist`:
+
+1. העבר זמנית את `supabase/migrations/*.sql` לתיקייה אחרת.
+2. `npx supabase start`
+3. טען בסיס: `Get-Content schema.sql -Raw | docker exec -i supabase_db_nexestate-v2 psql -U postgres -d postgres`
+4. הרץ שוב את `schema.sql` (idempotent), אז המיגרציות + `supabase/draft/sql/*.sql` באותה שיטה.
+
+**כתובות מקומיות:** API `http://127.0.0.1:54421` · DB `127.0.0.1:54422` · Studio `http://127.0.0.1:54423` · Mailpit `http://127.0.0.1:54424`
+
+מיגרציות repo (אחרי schema):
 
 - `20261010120000_support_and_import_batches.sql`
 - `20261017130000_tenant_document_files.sql`
 
-מיגרציות אבטחה/שיווק: **ידני** מ-`supabase/draft/sql/` אחרי `start`.
+טיוטות אבטחה (ידני, מקומי בלבד):
+
+- `supabase/draft/sql/20261205120000_profiles_role_guard.sql` — **אומת:** עדכון role ל-admin נחסם
+- `supabase/draft/sql/20261205150000_notify_share_delivery_guard.sql`
+- בדיקה: `scripts/local-p0-seed-and-role-test.sql`
 
 ## בדיקות אבטחה ממוקדות (אחרי start)
 
