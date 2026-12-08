@@ -84,7 +84,7 @@
 |--|-----------|-------------------|
 | מטרה | תפעול, שוכרים, חוזים, תשלומים, תחזוקה | פרסום, לידים, שיתוף, מחיר מבקש |
 | מסך כניסה | `/broker/properties` → workspace | `/broker/marketing-listings` (alias: `/broker/my-properties`) |
-| סינון UI (בלי migration) | כל נכס מורשה | `status ∈ { for_sale, for_rent }` |
+| סינון UI (בלי migration) | כל נכס מורשה | `status ∈ { for_sale, for_rent }` **וגם** `visibility ∈ { public, off_market }` (כוונה מפורשת) |
 | כפילות רשומה | אותו `properties.id` יכול להופיע בשניהם **רק אם** יש לו סטטוס שיווק פעיל — מכוון עד קישור `listing ↔ unit` |
 
 ---

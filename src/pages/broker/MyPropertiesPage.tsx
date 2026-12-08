@@ -11,10 +11,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constants';
-import {
-  filterManagedOnlyNotListed,
-  filterMarketingListings,
-} from '../../lib/marketingListings';
+import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
 import { fetchLeads, fetchProperties } from '../../lib/services';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatListingPrice } from '../../lib/utils';
@@ -69,7 +66,7 @@ export function MyPropertiesPage() {
   useEntityCreated(['property', 'unit'], load);
 
   const listings = useMemo(() => filterMarketingListings(properties), [properties]);
-  const notListed = useMemo(() => filterManagedOnlyNotListed(properties), [properties]);
+  const notListed = useMemo(() => filterWithoutMarketingIntent(properties), [properties]);
 
   const filtered = useMemo(() => {
     const q = search.trim();
@@ -167,7 +164,7 @@ export function MyPropertiesPage() {
       loading={loading}
       error={error || null}
       onRetry={load}
-      scopeDescription="מודעות עם סטטוס למכירה או להשכרה. נכס מנוהל ללא מודעה פעילה מופיע תחת נכסים מנוהלים בלבד."
+      scopeDescription="מודעה מוצגת כאן רק לאחר פרסום מפורש מנכס מנוהל (סטטוס למכירה/להשכרה + סימון מודעה פעילה)."
       actions={
         <Button onClick={() => openQuickAdd('property')}>
           <Plus className="h-4 w-4" />

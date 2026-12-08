@@ -25,7 +25,8 @@ npm run test:e2e
 - ניווט נכס — subnav יחיד ולשוניות יחידות/חוזים
 - החלפת מצב כהה/בהיר (כפתור בכותרת)
 - צילום בסיס לדשבורד (`broker-home.png` בפלט הבדיקה)
-- פרויקט `mobile-chrome` (Pixel 5) — אותן בדיקות ב-viewport מובייל
+- פרויקט `tablet` (iPad) ו-`mobile-chrome` (Pixel 5)
+- `e2e/property-centric-qa.spec.ts` — redirects, שיווק מפורש, לשוניות נכס, צילומים
 
 ## מה לא נכלל
 
