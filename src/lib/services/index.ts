@@ -27,6 +27,15 @@ export {
   getPublicLandingPage,
   submitPublicLead,
 } from './landingPagesService';
+export {
+  createMarketingListingDraft,
+  fetchMarketingListingsForProperty,
+  publishMarketingListing,
+  setMarketingListingLifecycle,
+  updateMarketingListing,
+  unitAllowsMarketingPublish,
+} from './marketingListingsService';
+export type { MarketingListingInput, PublishBlockReason } from './marketingListingsService';
 export type { PropertyLandingPage, PublicLandingPage } from './landingPagesService';
 export {
   fetchLeases,

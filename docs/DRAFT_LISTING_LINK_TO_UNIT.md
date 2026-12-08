@@ -33,6 +33,8 @@ CREATE INDEX marketing_listings_unit_id ON marketing_listings(unit_id);
 1. מנכס מנוהל → יחידה פנויה → "פרסום להשכרה".
 2. יצירת `marketing_listings` עם `unit_id`.
 3. תצוגה ב"נכסים לשיווק" מסננת `marketing_listings` (לא כל `properties`).
+4. שכבת שירות: `src/lib/services/marketingListingsService.ts` (טיוטה, `VITE_ENABLE_MARKETING_LISTINGS_DB` + מיגרציה).
+5. RLS טיוטה: `supabase/migrations/DRAFT_20261208120000_marketing_listings_rls.sql` — יש לבדוק בפרויקט מבודד לפני prod.
 4. לידים מקושרים ל-`listing_id` (הרחבה עתידית ל-`leads`).
 
 ## מיגרציה
