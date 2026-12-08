@@ -40,6 +40,14 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   }
 
   const client = requireSupabase();
+  const { data: publicData, error: publicError } = await client.rpc('get_signing_link_public_by_token', {
+    p_token: token,
+  });
+  if (!publicError && publicData) {
+    const row = Array.isArray(publicData) ? publicData[0] : publicData;
+    if (row) return mapSigningRow(row as Record<string, unknown>);
+  }
+
   const { data, error } = await client.rpc('get_signing_link_by_token', { p_token: token });
   throwIfError(error);
 
