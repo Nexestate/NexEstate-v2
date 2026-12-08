@@ -164,7 +164,7 @@ export function MyPropertiesPage() {
       loading={loading}
       error={error || null}
       onRetry={load}
-      scopeDescription="מודעה מוצגת כאן רק כאשר יש כוונת שיווק מפורשת: סטטוס למכירה/להשכרה ונראות ציבורית או מחוץ לשוק."
+      scopeDescription="מודעה מוצגת כאן רק לאחר פרסום מפורש מנכס מנוהל (סטטוס למכירה/להשכרה + סימון מודעה פעילה)."
       actions={
         <Button onClick={() => openQuickAdd('property')}>
           <Plus className="h-4 w-4" />

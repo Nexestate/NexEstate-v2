@@ -27,7 +27,7 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
     setSaving(true);
     try {
       await updateProperty(property.id, {
-        visibility: 'public',
+        featured: true,
         status: marketingStatus,
       });
       toast({ variant: 'success', title: 'המודעה פורסמה לאזור השיווק' });
@@ -50,7 +50,9 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
       <CardContent className="space-y-3 text-sm text-muted-foreground">
         {listed ? (
           <>
-            <p>הנכס מופיע ב<strong className="text-foreground">נכסים לשיווק</strong> עם נראות ציבורית.</p>
+            <p>
+              הנכס מופיע ב<strong className="text-foreground">נכסים לשיווק</strong> לאחר פרסום מפורש.
+            </p>
             <Link to="/broker/marketing-listings" className="text-primary hover:underline">
               צפייה במודעות השיווק
             </Link>
@@ -58,7 +60,7 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
         ) : (
           <>
             <p>
-              נכס מנוהל אינו מוצג לשיווק עד פרסום מפורש. פרסום יעדכן נראות לציבורי וישמור על סטטוס מכירה/השכרה.
+              נכס מנוהל אינו מוצג לשיווק עד פרסום מפורש (סימון מודעה פעילה — ללא הסתמכות על נראות קיימת).
             </p>
             <Button type="button" size="sm" onClick={() => void publish()} disabled={saving}>
               פרסום לשיווק

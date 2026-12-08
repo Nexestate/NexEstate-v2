@@ -127,6 +127,7 @@ function mapProperty(row: unknown, units: PropertyWithUnits['units']): PropertyW
     kind: data.kind as string,
     status: data.status as string,
     visibility: (data.visibility as PropertyWithUnits['visibility']) ?? 'private',
+    featured: Boolean(data.featured),
     price: data.price as number | undefined,
     area_sqm: data.area_sqm as number | undefined,
     broker_id: data.broker_id as string | undefined,
