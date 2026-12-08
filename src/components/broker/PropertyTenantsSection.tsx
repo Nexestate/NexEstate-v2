@@ -1,6 +1,15 @@
-import { Building2, Calendar, Plus } from 'lucide-react';
+import { Building2, Calendar, Plus, ScrollText, UserMinus, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { StatCard, StatCardGrid } from '../dashboard/StatCard';
+import { countTenantRowsByFilter, filterLeasesByListFilter } from '../../lib/listFilterEngine';
+import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import {
+  parseLeaseListFilter,
+  parseTenantListFilter,
+  type LeaseListFilter,
+} from '../../lib/workspaceFilterParams';
 import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
 import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
@@ -11,7 +20,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
-import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
+import { tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
 import { tenantMatchesProperty } from '../../lib/tenantListAggregation';
 import { TenantCrmTable } from './TenantCrmTable';
@@ -50,8 +59,13 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
   const { formatLeaseRent, modeLabel, showIncludingVat } = useRentDisplay();
-  const [searchParams] = useSearchParams();
-  const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>(() =>
+    parseTenantListFilter(searchParams.get('tenantFilter')),
+  );
+  const [leaseFilter, setLeaseFilter] = useState<LeaseListFilter>(() =>
+    parseLeaseListFilter(searchParams.get('filter')),
+  );
   const [tenantSort, setTenantSort] = useState<TenantSortKey>('name');
   const [tenantPage, setTenantPage] = useState(1);
   const openId = searchParams.get('open');
@@ -96,6 +110,60 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
 
   useEntityCreated(['lease', 'tenant'], load);
 
+  useEffect(() => {
+    setTenantFilter(parseTenantListFilter(searchParams.get('tenantFilter')));
+    setLeaseFilter(parseLeaseListFilter(searchParams.get('filter')));
+  }, [searchParams]);
+
+  const applyTenantFilter = (id: TenantListFilterId) => {
+    setTenantFilter(id);
+    const next = new URLSearchParams(searchParams);
+    if (id === 'all') next.delete('tenantFilter');
+    else next.set('tenantFilter', id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const applyLeaseFilter = (id: LeaseListFilter) => {
+    setLeaseFilter(id);
+    const next = new URLSearchParams(searchParams);
+    if (id === 'all') next.delete('filter');
+    else next.set('filter', id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const scopedTenants = useMemo(
+    () => tenants.filter((t) => tenantMatchesProperty(t, propertyId)),
+    [tenants, propertyId],
+  );
+
+  const tenantKpis = useMemo(
+    () => ({
+      all: countTenantRowsByFilter(scopedTenants, leases, 'all', showIncludingVat),
+      active: countTenantRowsByFilter(scopedTenants, leases, 'active', showIncludingVat),
+      ending: countTenantRowsByFilter(scopedTenants, leases, 'ending', showIncludingVat),
+      no_lease: countTenantRowsByFilter(scopedTenants, leases, 'no_lease', showIncludingVat),
+      ended: countTenantRowsByFilter(scopedTenants, leases, 'ended', showIncludingVat),
+    }),
+    [scopedTenants, leases, showIncludingVat],
+  );
+
+  const scopedLeases = useMemo(
+    () => leases.filter((l) => !propertyId || l.property_id === propertyId),
+    [leases, propertyId],
+  );
+
+  const leaseKpis = useMemo(() => {
+    const active = scopedLeases.filter((l) => l.is_active);
+    const renewal = leasesRequiringAttention(scopedLeases);
+    return {
+      active: active.length,
+      renewal: renewal.length,
+      expired: active.filter((l) => daysUntilDate(l.end_date) < 0).length,
+      ended: scopedLeases.filter((l) => !l.is_active).length,
+      future: filterLeasesByListFilter(scopedLeases, 'future').length,
+    };
+  }, [scopedLeases]);
+
   const filteredLeases = useMemo(() => {
     let list = leases.filter((l) => {
       const matchesSearch =
@@ -106,10 +174,12 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
       return matchesSearch && matchesProperty;
     });
     if (attentionFilter === 'renewal') {
-      list = list.filter((l) => l.is_active && leaseNeedsAttention(l.end_date));
+      list = filterLeasesByListFilter(list, 'renewal');
+    } else if (leaseFilter !== 'all') {
+      list = filterLeasesByListFilter(list, leaseFilter);
     }
     return list;
-  }, [leases, search, propertyId, attentionFilter]);
+  }, [leases, search, propertyId, attentionFilter, leaseFilter]);
 
   const tenantCrmRows = useMemo(() => {
     const scoped = tenants.filter((t) => tenantMatchesProperty(t, propertyId));
@@ -157,7 +227,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
             type="button"
             size="sm"
             variant={tenantFilter === id ? 'default' : 'outline'}
-            onClick={() => setTenantFilter(id)}
+            onClick={() => applyTenantFilter(id)}
           >
             {TENANT_LIST_FILTER_LABELS[id]}
           </Button>
@@ -206,6 +276,25 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
       searchPlaceholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
       filters={tenantFilters}
       loading={loading}
+      kpis={
+        section === 'tenants' ? (
+          <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label='סה"כ שורות' value={tenantKpis.all} icon={Users} color="#8b5cf6" onClick={() => applyTenantFilter('all')} />
+            <StatCard label="עם חוזה פעיל" value={tenantKpis.active} icon={UserPlus} color="#10b981" onClick={() => applyTenantFilter('active')} />
+            <StatCard label="לקראת סיום" value={tenantKpis.ending} icon={Calendar} color="#f59e0b" onClick={() => applyTenantFilter('ending')} />
+            <StatCard label="ללא חוזה פעיל" value={tenantKpis.no_lease} icon={UserMinus} color="#3b82f6" onClick={() => applyTenantFilter('no_lease')} />
+            <StatCard label="לשעבר" value={tenantKpis.ended} icon={Users} color="#64748b" onClick={() => applyTenantFilter('ended')} />
+          </StatCardGrid>
+        ) : section === 'leases' ? (
+          <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label="פעילים" value={leaseKpis.active} icon={ScrollText} color="#3b82f6" onClick={() => applyLeaseFilter('active')} />
+            <StatCard label="לטיפול (±90)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" onClick={() => applyLeaseFilter('renewal')} />
+            <StatCard label="פג תוקף" value={leaseKpis.expired} icon={ScrollText} color="#ef4444" onClick={() => applyLeaseFilter('expired')} />
+            <StatCard label="עתידיים" value={leaseKpis.future} icon={Calendar} color="#8b5cf6" onClick={() => applyLeaseFilter('future')} />
+            <StatCard label="הסתיימו" value={leaseKpis.ended} icon={ScrollText} color="#64748b" onClick={() => applyLeaseFilter('ended')} />
+          </StatCardGrid>
+        ) : null
+      }
     >
 
       {section === 'leases' && (propertyId || view === 'leases') && (

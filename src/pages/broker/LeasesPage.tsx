@@ -17,13 +17,15 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import { filterLeasesByListFilter } from '../../lib/listFilterEngine';
+import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceFilterParams';
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import type { Lease } from '../../types/domain';
 
-type LeaseFilter = 'all' | 'active' | 'renewal' | 'ended';
+type LeaseFilter = LeaseListFilter;
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -60,9 +62,7 @@ export function LeasesPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<LeaseFilter>(
-    (searchParams.get('filter') as LeaseFilter) || 'all',
-  );
+  const [filter, setFilter] = useState<LeaseFilter>(() => parseLeaseListFilter(searchParams.get('filter')));
   const [renewLease, setRenewLease] = useState<Lease | null>(null);
   const openId = searchParams.get('open') ?? id;
 
@@ -82,8 +82,7 @@ export function LeasesPage() {
   useEntityCreated('lease', load);
 
   useEffect(() => {
-    const f = searchParams.get('filter') as LeaseFilter | null;
-    if (f && ['active', 'renewal', 'ended'].includes(f)) setFilter(f);
+    setFilter(parseLeaseListFilter(searchParams.get('filter')));
   }, [searchParams]);
 
   const applyFilter = (id: LeaseFilter) => {
@@ -104,6 +103,11 @@ export function LeasesPage() {
   const active = useMemo(() => leases.filter((l) => l.is_active), [leases]);
   const expiring = useMemo(() => leasesRequiringAttention(leases), [leases]);
   const ended = useMemo(() => leases.filter((l) => !l.is_active), [leases]);
+  const expiredActive = useMemo(
+    () => leases.filter((l) => l.is_active && daysUntilDate(l.end_date) < 0),
+    [leases],
+  );
+  const futureLeases = useMemo(() => filterLeasesByListFilter(leases, 'future'), [leases]);
 
   const filtered = useMemo(() => {
     let list = leases.filter((l) => {
@@ -113,9 +117,7 @@ export function LeasesPage() {
         (l.unit_number?.includes(search) ?? false);
       return q;
     });
-    if (filter === 'active') list = list.filter((l) => l.is_active);
-    if (filter === 'renewal') list = list.filter((l) => l.is_active && leaseNeedsAttention(l.end_date));
-    if (filter === 'ended') list = list.filter((l) => !l.is_active);
+    if (filter !== 'all') list = filterLeasesByListFilter(list, filter);
     return [...list].sort((a, b) => a.end_date.localeCompare(b.end_date));
   }, [leases, search, filter]);
 
@@ -147,22 +149,30 @@ export function LeasesPage() {
         </Button>
       }
       kpis={
-        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" />
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+          <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" onClick={() => applyFilter('active')} />
           <StatCard
-            label="לחידוש (90 יום)"
+            label="לחידוש (±90 יום)"
             value={expiring.length}
             icon={RefreshCw}
             color="#f59e0b"
-            to="/broker/leases?filter=renewal"
+            onClick={() => applyFilter('renewal')}
           />
           <StatCard
-            label="פג תוקף / דחוף"
-            value={expiring.filter((l) => daysUntilDate(l.end_date) < 0).length}
+            label="פג תוקף (פעיל)"
+            value={expiredActive.length}
             icon={AlertTriangle}
             color="#ef4444"
+            onClick={() => applyFilter('expired')}
           />
-          <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" />
+          <StatCard
+            label="עתידיים"
+            value={futureLeases.length}
+            icon={Calendar}
+            color="#8b5cf6"
+            onClick={() => applyFilter('future')}
+          />
+          <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" onClick={() => applyFilter('ended')} />
         </StatCardGrid>
       }
       search={search}

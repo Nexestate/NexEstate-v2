@@ -1,6 +1,8 @@
 import { AlertCircle, CheckCircle2, CreditCard, Plus, Timer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { filterPaymentsByFocus } from '../../lib/listFilterEngine';
+import { parsePaymentFocus, type PaymentFocusFilter } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { EntityLinkButton } from './EntityLinkButton';
 import { useAuth } from '../../contexts/AuthContext';
@@ -32,12 +34,27 @@ export interface ManagedPaymentsSectionProps {
 export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: ManagedPaymentsSectionProps) {
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { openPayment, openPaymentById, openTenantById, openUnitById } = useEntityDetail();
   const propertyFilter = scopedPropertyId ?? searchParams.get('property');
   const tenantFilter = searchParams.get('tenant');
   const openId = searchParams.get('open');
   const [search, setSearch] = useState('');
+  const [focus, setFocus] = useState<PaymentFocusFilter | 'all'>(() =>
+    parsePaymentFocus(searchParams.get('focus')),
+  );
+
+  useEffect(() => {
+    setFocus(parsePaymentFocus(searchParams.get('focus')));
+  }, [searchParams]);
+
+  const applyFocus = (next: PaymentFocusFilter | 'all') => {
+    setFocus(next);
+    const params = new URLSearchParams(searchParams);
+    if (next === 'all') params.delete('focus');
+    else params.set('focus', next);
+    setSearchParams(params, { replace: true });
+  };
 
   const loadPayments = useCallback(async () => {
     if (!user?.id) return [];
@@ -58,16 +75,15 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
     return list;
   }, [payments, propertyFilter, tenantFilter]);
 
-  const filtered = useMemo(
-    () =>
-      scoped.filter(
-        (p) =>
-          p.tenant_name.includes(search) ||
-          p.property_title.includes(search) ||
-          p.unit_number.includes(search),
-      ),
-    [scoped, search],
-  );
+  const filtered = useMemo(() => {
+    let list = filterPaymentsByFocus(scoped, focus);
+    return list.filter(
+      (p) =>
+        p.tenant_name.includes(search) ||
+        p.property_title.includes(search) ||
+        p.unit_number.includes(search),
+    );
+  }, [scoped, search, focus]);
 
   const totals = useMemo(
     () => ({
@@ -132,6 +148,7 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'pending' || p.status === 'pending_verification').length} רשומות`}
               icon={Timer}
               color="#f59e0b"
+              onClick={() => applyFocus(focus === 'pending' ? 'all' : 'pending')}
             />
             <StatCard
               label="באיחור"
@@ -139,6 +156,7 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'overdue').length} רשומות`}
               icon={AlertCircle}
               color="#ef4444"
+              onClick={() => applyFocus(focus === 'overdue' ? 'all' : 'overdue')}
             />
             <StatCard
               label="שולמו (בטווח)"
@@ -146,6 +164,7 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'paid').length} רשומות`}
               icon={CheckCircle2}
               color="#10b981"
+              onClick={() => applyFocus(focus === 'paid' ? 'all' : 'paid')}
             />
           </StatCardGrid>
         }

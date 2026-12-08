@@ -40,6 +40,14 @@ import {
 } from '../../lib/brokerDashboardInsights';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import {
+  globalUnitsFilterHref,
+  leasesFilterHref,
+  paymentsFilterHref,
+  tasksFilterHref,
+  tenantsFilterHref,
+  agreementsFilterHref,
+} from '../../lib/workspaceFilterParams';
+import {
   fetchBrokerDashboardStats,
   fetchManagedPropertySidebar,
 } from '../../lib/services/brokerStatsService';
@@ -159,7 +167,7 @@ export function BrokerHome() {
         id: 'overdue',
         title: `${overdue.length} תשלומים באיחור`,
         detail: formatCurrency(sumPaymentAmounts(overdue)),
-        to: '/broker/payments',
+        to: paymentsFilterHref(undefined, 'overdue'),
       });
     }
     if (pendingAgreements.length > 0) {
@@ -167,7 +175,7 @@ export function BrokerHome() {
         id: 'agreements',
         title: `${pendingAgreements.length} הסכמים לחתימה`,
         detail: 'שלחו תזכורת',
-        to: '/broker/agreements',
+        to: agreementsFilterHref({ pendingOnly: true }),
       });
     }
     const openTasks = tasks.filter((t) => t.status !== 'done');
@@ -176,7 +184,7 @@ export function BrokerHome() {
         id: 'tasks',
         title: `${openTasks.length} משימות פתוחות`,
         detail: 'מעקב CRM',
-        to: '/broker/tasks',
+        to: tasksFilterHref({ status: 'not_done' }),
       });
     }
     if (stats.properties === 0 && !isSharedOnlyRole) {
@@ -301,14 +309,14 @@ export function BrokerHome() {
           subtitle={`${vacantUnits} פנויות`}
           icon={DoorOpen}
           color="#14b8a6"
-          to="/broker/units"
+          to={globalUnitsFilterHref(undefined, 'available')}
         />
         <StatCard
           label="שוכרים עם חוזה פעיל"
           value={stats.tenants}
           icon={Users}
           color="#f59e0b"
-          to="/broker/tenants"
+          to={tenantsFilterHref({ filter: 'active' })}
         />
         <StatCard
           label="חוזים פעילים"
@@ -316,7 +324,7 @@ export function BrokerHome() {
           subtitle={`${expiringLeases.length} לטיפול (±90 יום)`}
           icon={LayoutList}
           color="#8b5cf6"
-          to="/broker/leases?filter=renewal"
+          to={leasesFilterHref({ filter: 'active' })}
         />
         <StatCard label="לידים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to="/broker/leads" />
         <StatCard
@@ -324,7 +332,7 @@ export function BrokerHome() {
           value={tasks.filter((t) => t.status !== 'done').length}
           icon={ClipboardList}
           color="#f59e0b"
-          to="/broker/tasks"
+          to={tasksFilterHref({ status: 'not_done' })}
         />
       </StatCardGrid>
 

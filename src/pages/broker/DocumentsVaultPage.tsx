@@ -1,6 +1,7 @@
 import { FileCheck, FileWarning, FolderOpen } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { documentsFilterHref } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
@@ -23,7 +24,8 @@ export function DocumentsVaultPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const onlyMissing = searchParams.get('onlyMissing') === '1';
 
   const load = useCallback(() => {
     if (!user?.id) return;
@@ -127,9 +129,29 @@ export function DocumentsVaultPage() {
       kpis={
         tenants.length > 0 ? (
           <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard label="שוכרים במעקב" value={tenants.length} icon={FolderOpen} color="#3b82f6" />
-            <StatCard label="תיק מלא" value={completeCount} icon={FileCheck} color="#10b981" />
-            <StatCard label="חסרים מסמכים" value={needing.size} icon={FileWarning} color="#f59e0b" />
+            <StatCard label="שוכרים במעקב" value={tenants.length} icon={FolderOpen} color="#3b82f6" to={documentsFilterHref({})} />
+            <StatCard
+              label="תיק מלא"
+              value={completeCount}
+              icon={FileCheck}
+              color="#10b981"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete('onlyMissing');
+                setSearchParams(next, { replace: true });
+              }}
+            />
+            <StatCard
+              label="חסרים מסמכים"
+              value={needing.size}
+              icon={FileWarning}
+              color="#f59e0b"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.set('onlyMissing', '1');
+                setSearchParams(next, { replace: true });
+              }}
+            />
           </StatCardGrid>
         ) : null
       }
@@ -140,7 +162,12 @@ export function DocumentsVaultPage() {
         <button
           type="button"
           className={`rounded-lg border px-3 py-2 text-sm ${onlyMissing ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
-          onClick={() => setOnlyMissing((v) => !v)}
+          onClick={() => {
+            const next = new URLSearchParams(searchParams);
+            if (onlyMissing) next.delete('onlyMissing');
+            else next.set('onlyMissing', '1');
+            setSearchParams(next, { replace: true });
+          }}
         >
           רק חסרים
         </button>

@@ -33,7 +33,13 @@ import {
   resolveReportPeriodRange,
   type ReportPeriodPreset,
 } from '../../lib/reportPeriodFilter';
-import { leasesFilterHref, paymentsFilterHref } from '../../lib/workspaceFilterParams';
+import {
+  appendReportScope,
+  globalUnitsFilterHref,
+  leasesFilterHref,
+  paymentsFilterHref,
+  tenantsFilterHref,
+} from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
@@ -122,6 +128,8 @@ export function ReportsPage() {
     else next.delete('property');
     setSearchParams(next, { replace: true });
   };
+
+  const drillHref = (href: string) => appendReportScope(href, searchParams);
 
   const setPeriodPreset = (preset: ReportPeriodPreset) => {
     const next = new URLSearchParams(searchParams);
@@ -313,7 +321,9 @@ export function ReportsPage() {
           subtitle={periodPreset !== 'snapshot' ? 'מצב נוכחי — לא מסונן לפי תקופה' : undefined}
           icon={TrendingUp}
           color="#10b981"
-          to={propertyFilter ? leasesFilterHref({ propertyId: propertyFilter }) : '/broker/leases'}
+          to={drillHref(
+            propertyFilter ? leasesFilterHref({ propertyId: propertyFilter, filter: 'active' }) : leasesFilterHref({ filter: 'active' }),
+          )}
         />
         {periodRange ? (
           <StatCard
@@ -322,7 +332,7 @@ export function ReportsPage() {
             subtitle={`${collectedInPeriod.length} תשלומים`}
             icon={TrendingUp}
             color="#059669"
-            to={paymentsFilterHref(propertyFilter || undefined)}
+            to={drillHref(paymentsFilterHref(propertyFilter || undefined))}
           />
         ) : null}
         <StatCard
@@ -330,29 +340,25 @@ export function ReportsPage() {
           value={`${occupancyPercent}%`}
           icon={Building2}
           color="#3b82f6"
-          to={propertyFilter ? `/broker/properties/${propertyFilter}?tab=units` : '/broker/properties'}
+          to={drillHref(
+            propertyFilter
+              ? globalUnitsFilterHref(propertyFilter)
+              : '/broker/properties',
+          )}
         />
         <StatCard
           label="יחידות"
           value={scopedProperties.reduce((s, p) => s + (p.totalUnits ?? 0), 0)}
           icon={BarChart3}
           color="#8b5cf6"
-          to={
-            propertyFilter
-              ? `/broker/properties/${propertyFilter}?tab=units`
-              : '/broker/units'
-          }
+          to={drillHref(globalUnitsFilterHref(propertyFilter || undefined))}
         />
         <StatCard
           label="שוכרים עם חוזה פעיל"
           value={stats.tenants}
           icon={Users}
           color="#f59e0b"
-          to={
-            propertyFilter
-              ? `/broker/properties/${propertyFilter}?tab=tenants`
-              : '/broker/tenants'
-          }
+          to={drillHref(tenantsFilterHref({ propertyId: propertyFilter || undefined, filter: 'active' }))}
         />
         <StatCard
           label="תשלומים באיחור"
@@ -360,7 +366,7 @@ export function ReportsPage() {
           subtitle={`${overdue.length} פריטים · מצב נוכחי`}
           icon={AlertCircle}
           color="#ef4444"
-          to={paymentsFilterHref(propertyFilter || undefined, 'overdue')}
+          to={drillHref(paymentsFilterHref(propertyFilter || undefined, 'overdue'))}
         />
         <StatCard
           label="חוזים לטיפול (±90 יום)"
@@ -368,7 +374,7 @@ export function ReportsPage() {
           subtitle="מעקב מהיר"
           icon={ScrollText}
           color="#3b82f6"
-          to={leasesFilterHref({ propertyId: propertyFilter || undefined, filter: 'renewal' })}
+          to={drillHref(leasesFilterHref({ propertyId: propertyFilter || undefined, filter: 'renewal' }))}
         />
       </StatCardGrid>
       }
@@ -409,7 +415,7 @@ export function ReportsPage() {
               <span className="font-bold text-destructive">{formatCurrency(sumPaymentAmounts(overdue))}</span>
             </div>
             <Link
-              to={paymentsFilterHref(propertyFilter || undefined)}
+              to={drillHref(paymentsFilterHref(propertyFilter || undefined))}
               className="text-link inline-flex h-9 w-full items-center justify-center rounded-lg border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"
             >
               מעבר לניהול תשלומים

@@ -1,6 +1,8 @@
 import { Calendar, CheckCircle2, Circle, ListTodo } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { filterTasksByStatus } from '../../lib/listFilterEngine';
+import type { TaskStatusFilter } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from './CrmDetailModal';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
@@ -29,8 +31,10 @@ export function PropertyTasksSection({
   propertyTitle: string;
 }) {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<'table' | 'kanban'>('kanban');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
   const [detailView, setDetailView] = useState<CrmDetailView | null>(null);
   const { data: allTasks, loading, reload } = useAsyncData(() => fetchTasks(user?.id), [user?.id]);
 
@@ -44,10 +48,24 @@ export function PropertyTasksSection({
     [allTasks, propertyTitle],
   );
 
-  const filtered = useMemo(
-    () => tasks.filter((t) => t.title.includes(search) || t.client_name?.includes(search)),
-    [tasks, search],
-  );
+  useEffect(() => {
+    const raw = searchParams.get('taskStatus');
+    const allowed: TaskStatusFilter[] = ['open', 'in_progress', 'done', 'not_done'];
+    setStatusFilter(raw && allowed.includes(raw as TaskStatusFilter) ? (raw as TaskStatusFilter) : 'all');
+  }, [searchParams]);
+
+  const applyStatus = (status: TaskStatusFilter) => {
+    setStatusFilter(status);
+    const next = new URLSearchParams(searchParams);
+    if (status === 'all') next.delete('taskStatus');
+    else next.set('taskStatus', status);
+    setSearchParams(next, { replace: true });
+  };
+
+  const filtered = useMemo(() => {
+    const byStatus = filterTasksByStatus(tasks, statusFilter);
+    return byStatus.filter((t) => t.title.includes(search) || t.client_name?.includes(search));
+  }, [tasks, search, statusFilter]);
 
   const kanbanColumns = STATUSES.map((status) => ({
     id: status,
@@ -130,9 +148,9 @@ export function PropertyTasksSection({
         kpis={
           tasks.length > 0 ? (
             <StatCardGrid className="sm:grid-cols-3">
-              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" />
-              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" />
-              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" />
+              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" onClick={() => applyStatus(statusFilter === 'open' ? 'all' : 'open')} />
+              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" onClick={() => applyStatus(statusFilter === 'in_progress' ? 'all' : 'in_progress')} />
+              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" onClick={() => applyStatus(statusFilter === 'done' ? 'all' : 'done')} />
             </StatCardGrid>
           ) : null
         }
