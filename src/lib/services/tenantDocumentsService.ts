@@ -65,22 +65,38 @@ function tenantDocPath(
   return `${managerId}/${propertyId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
 }
 
-async function resolveTenantPropertyId(tenantId: string): Promise<string> {
+async function resolveTenantPropertyId(tenantId: string, explicitPropertyId?: string): Promise<string> {
   const client = requireSupabase();
-  const { data, error } = await client
+  const { data: rows, error } = await client
     .from('leases')
     .select('property_id')
     .eq('tenant_id', tenantId)
     .eq('is_active', true)
-    .not('property_id', 'is', null)
-    .order('start_date', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .not('property_id', 'is', null);
   throwIfError(error);
-  if (!data?.property_id) {
+
+  const propertyIds = [...new Set((rows ?? []).map((r) => r.property_id as string).filter(Boolean))];
+
+  if (explicitPropertyId) {
+    if (!propertyIds.includes(explicitPropertyId)) {
+      throw new ServiceError(
+        'אין חוזה פעיל לשוכר בנכס שנבחר — לא ניתן לשייך מסמך לנכס זה',
+        'TENANT_DOC_PROPERTY_MISMATCH',
+      );
+    }
+    return explicitPropertyId;
+  }
+
+  if (propertyIds.length === 0) {
     throw new ServiceError('לא נמצא חוזה פעיל עם נכס לשוכר — לא ניתן לשמור מסמך בכספת', 'TENANT_DOC_NO_PROPERTY');
   }
-  return data.property_id as string;
+  if (propertyIds.length > 1) {
+    throw new ServiceError(
+      'לשוכר מספר חוזים פעילים בנכסים שונים — יש לבחור נכס בהקשר השוכר לפני העלאת מסמך',
+      'TENANT_DOC_AMBIGUOUS_PROPERTY',
+    );
+  }
+  return propertyIds[0]!;
 }
 
 async function resolveStorageOwnerId(tenantId: string, fallbackManagerId: string): Promise<string> {
@@ -169,14 +185,16 @@ function storageErrorMessage(err: unknown): string {
 export async function uploadTenantDocument(input: {
   managerId: string;
   tenantId: string;
+  /** Required when tenant has more than one active lease on different properties. */
+  propertyId?: string;
   tenantType?: TenantType;
   requirementId: string;
   file: File;
 }): Promise<TenantDocumentFile[]> {
-  const { managerId, tenantId, requirementId, file } = input;
+  const { managerId, tenantId, propertyId: propertyIdInput, requirementId, file } = input;
   const existing = await fetchTenantDocumentFiles(tenantId);
   const ownerId = await resolveStorageOwnerId(tenantId, managerId);
-  const propertyId = await resolveTenantPropertyId(tenantId);
+  const propertyId = await resolveTenantPropertyId(tenantId, propertyIdInput);
   const path = tenantDocPath(ownerId, propertyId, tenantId, requirementId, file.name);
 
   if (!isDemoMode()) {
