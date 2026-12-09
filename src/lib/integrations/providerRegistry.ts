@@ -47,7 +47,7 @@ export const PROVIDERS: ProviderEntry[] = [
     category: 'accounting',
     priority: 1,
     docsUrl: 'https://developers.morning.co/api',
-    stage: 'coming_soon',
+    stage: 'mock_local',
     capabilities: [
       { key: 'oauth_client_credentials', label: 'הזדהות OAuth 2.0', doc: 'documented' },
       { key: 'documents_api', label: 'הפקת מסמכים (REST)', doc: 'documented' },

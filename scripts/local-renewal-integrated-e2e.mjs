@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Local E2E: renewal (atomic RPC) → finance copy → signing → vault row (synthetic).
- * Requires: bootstrap DB, finance drafts through 33300, schema signing_links, optional Edge serve.
+ * Local E2E: renewal (atomic RPC) → finance copy → signing → PDF (Hebrew) → vault → charges.
+ * Requires: local Supabase, finance migrations, Edge `complete-signing`.
  */
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
@@ -156,6 +156,19 @@ async function main() {
   const { data: oldLease } = await admin.from('leases').select('is_active').eq('id', lease.id).single();
   check('previous_closed', oldLease?.is_active === false);
 
+  const { data: newLease } = await admin
+    .from('leases')
+    .select('is_active, start_date')
+    .eq('id', newId)
+    .single();
+  check('new_lease_scheduled', newLease?.is_active === true && newLease?.start_date === renewStart);
+
+  const { count: leaseHistory } = await admin
+    .from('leases')
+    .select('*', { count: 'exact', head: true })
+    .eq('tenant_id', tenant.id);
+  check('lease_history_count', leaseHistory === 2, String(leaseHistory));
+
   const token = `renew-sign-${suffix}`;
   const linkRes = await admin
     .from('signing_links')
@@ -167,19 +180,16 @@ async function main() {
       status: 'pending',
       expires_at: new Date(Date.now() + 86400000).toISOString(),
       property_id: prop.id,
+      deal_type: 'rent',
     })
     .select('id')
     .single();
   if (linkRes.error) throw linkRes.error;
   const link = linkRes.data;
 
-  const sess = await b.client.auth.getSession();
   const signRes = await fetch(`${LOCAL_API_URL}/functions/v1/complete-signing`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${sess.data.session?.access_token}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       token,
       client_name: `שוכר ${suffix}`,
@@ -187,9 +197,9 @@ async function main() {
       signature_data: png,
     }),
   });
-  const signBody = await signRes.json();
-  check('signing_200', signRes.status === 200, String(signRes.status));
-  check('signature_saved', signBody.signature_saved === true);
+  const signBody = await signRes.json().catch(() => ({}));
+  check('signing_200', signRes.status === 200, JSON.stringify(signBody).slice(0, 120));
+  check('signature_saved', signBody.success === true && signBody.data?.status === 'signed');
 
   const { data: signedRow } = await admin
     .from('signing_links')
@@ -197,6 +207,38 @@ async function main() {
     .eq('id', link.id)
     .single();
   check('row_signed', signedRow?.status === 'signed');
+  check('pdf_url_set', Boolean(signedRow?.pdf_url));
+
+  const storageBase = LOCAL_API_URL.replace(/\/rest\/v1\/?$/, '');
+  const pdfFetchUrl = signedRow?.pdf_url?.replace('http://kong:8000', storageBase) ?? null;
+  const pdfRes = await fetch(pdfFetchUrl);
+  const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
+  check('pdf_download_ok', pdfRes.ok && pdfBuf.slice(0, 5).toString() === '%PDF-', String(pdfRes.status));
+
+  const vaultPath = `${b.id}/${prop.id}/${tenant.id}/signed-${suffix}.pdf`;
+  const { error: vaultUpErr } = await admin.storage.from('tenant-documents').upload(vaultPath, pdfBuf, {
+    contentType: 'application/pdf',
+    upsert: true,
+  });
+  check('vault_storage_upload', !vaultUpErr, vaultUpErr?.message ?? '');
+
+  const vaultEntry = {
+    id: `doc-${suffix}`,
+    label: 'הסכם חתום',
+    category: 'contract',
+    storage_path: vaultPath,
+    uploaded_at: new Date().toISOString(),
+  };
+  const { error: vaultMetaErr } = await admin
+    .from('tenants')
+    .update({ document_files: [vaultEntry] })
+    .eq('id', tenant.id);
+  check('vault_document_files', !vaultMetaErr);
+  const { data: tenantAfter } = await admin.from('tenants').select('document_files').eq('id', tenant.id).single();
+  check(
+    'vault_row_persisted',
+    Array.isArray(tenantAfter?.document_files) && tenantAfter.document_files.some((d) => d.storage_path === vaultPath),
+  );
 
   const { data: chargesBefore } = await admin
     .from('billing_charges')
@@ -221,6 +263,7 @@ async function main() {
     .neq('status', 'void');
   check('no_duplicate_charges', chargeCount === 1, `count=${chargeCount} before=${chargesBefore?.length}`);
 
+  await admin.storage.from('tenant-documents').remove([vaultPath]);
   await admin.from('signing_links').delete().eq('id', link.id);
   await admin.auth.admin.deleteUser(b.id);
 }
@@ -228,7 +271,8 @@ async function main() {
 main()
   .then(() => {
     const failed = Object.entries(results).filter(([, v]) => v !== 'PASS');
-    for (const [k, v] of Object.entries(results)) console.log(`${v === 'PASS' ? 'PASS' : 'FAIL'}  ${k}${v === 'PASS' ? '' : `  ${v}`}`);
+    for (const [k, v] of Object.entries(results))
+      console.log(`${v === 'PASS' ? 'PASS' : 'FAIL'}  ${k}${v === 'PASS' ? '' : `  ${v}`}`);
     console.log(`\n${Object.keys(results).length - failed.length}/${Object.keys(results).length} PASS`);
     process.exit(failed.length ? 1 : 0);
   })

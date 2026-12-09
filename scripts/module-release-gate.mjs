@@ -69,6 +69,6 @@ for (const c of checks) {
 console.log(
   fail
     ? '\nModule gate: fix before treating Vercel flags as live.'
-    : '\nModule gate: infra OK — redeploy Vercel so TRUE flags reach the browser bundle.',
+    : '\nModule gate: infra OK — pair with release-gate-security.mjs after Vercel Production build (ae2f143+).',
 );
 process.exit(fail ? 1 : 0);

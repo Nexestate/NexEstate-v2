@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 /**
- * Release gate: behavioral security checks (local demo keys or prod anon from env).
- * Set NEXESTATE_ANON_KEY for prod REST probes (never log the key).
+ * Release gate: behavioral security checks.
+ * Prefer deploy CLI anon RLS probes (scripts/smoke-queries/anon-rls-probes.sql).
+ * Optional REST probes when NEXESTATE_ANON_KEY is a JWT anon key (publishable sb_* may 401).
  */
+import { spawnSync } from 'node:child_process';
+import { buildSupabaseDeployEnv } from './lib/load-supabase-deploy-env.mjs';
+import { NEXESTATE_PROJECT_REF } from './lib/nexestate-project.mjs';
+import { resolveProdAnonJwt } from './lib/resolve-prod-anon-jwt.mjs';
+
 const SUPABASE_URL = process.env.NEXESTATE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://ynpdtbgmbunntckqmcaf.supabase.co';
-const ANON = process.env.NEXESTATE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+const ANON = resolveProdAnonJwt();
+const remote = `--remote=${NEXESTATE_PROJECT_REF}`;
 
 const fakeUuid = '00000000-0000-4000-8000-000000000001';
 
@@ -26,13 +33,62 @@ async function rest(path, { method = 'GET', body, headers = {} } = {}) {
   return { status: res.status, rows, text: text.slice(0, 200) };
 }
 
+function runAnonRlsSql() {
+  let env;
+  let repoRoot;
+  try {
+    ({ env, repoRoot } = buildSupabaseDeployEnv());
+  } catch (e) {
+    console.error('SKIP anon RLS SQL (no deploy env):', e.message);
+    return null;
+  }
+  const r = spawnSync(
+    'npx',
+    ['supabase', 'db', 'query', remote, '--read-only', '-f', 'scripts/smoke-queries/anon-rls-probes.sql'],
+    { cwd: repoRoot, env, encoding: 'utf8', shell: true },
+  );
+  if (r.status !== 0) return { ok: false, detail: (r.stderr || r.stdout || '').slice(0, 200) };
+  const required = [
+    'properties',
+    'signing_links',
+    'tenant_message_batches',
+    'tenant_card_shares',
+    'marketing_listings',
+  ];
+  const docTable = /"relname"\s*:\s*"tenant_document_files"/.test(r.stdout)
+    ? 'tenant_document_files'
+    : /"relname"\s*:\s*"document_files"/.test(r.stdout)
+      ? 'document_files'
+      : null;
+  if (docTable) required.push(docTable);
+  let rows = [];
+  try {
+    rows = JSON.parse(r.stdout)?.rows ?? [];
+  } catch {
+    return { ok: false, detail: 'could not parse RLS probe JSON' };
+  }
+  const byName = Object.fromEntries(rows.map((row) => [row.relname, row]));
+  const ok = required.every((t) => byName[t]?.rls_on === true && (byName[t]?.policy_count ?? 0) >= 1);
+  return { ok, detail: `${required.length} tables; missing=${required.filter((t) => !ok && !byName[t]?.rls_on).join(',')}` };
+}
+
 async function main() {
-  if (!ANON) {
-    console.error('SKIP: set NEXESTATE_ANON_KEY or VITE_SUPABASE_ANON_KEY for REST probes');
-    process.exit(2);
+  let fail = 0;
+
+  const sql = runAnonRlsSql();
+  if (sql === null) {
+    fail++;
+  } else if (sql.ok) {
+    console.log('PASS module tables RLS enabled with policies');
+  } else {
+    console.log(`FAIL anon RLS SQL ${sql.detail}`);
+    fail++;
   }
 
-  let fail = 0;
+  if (!ANON) {
+    console.log('SKIP REST anon probes (no NEXESTATE_ANON_KEY)');
+    process.exit(fail ? 1 : 0);
+  }
 
   const priv = await rest(`properties?select=id&id=eq.${fakeUuid}`);
   const hiddenOk =
@@ -40,25 +96,18 @@ async function main() {
     priv.status === 406;
   console.log(
     hiddenOk
-      ? 'PASS anon cannot read fake property UUID'
-      : `FAIL anon property probe status=${priv.status} (check NEXESTATE_ANON_KEY)`,
+      ? 'PASS anon REST cannot read fake property UUID'
+      : `FAIL anon property probe status=${priv.status}`,
   );
-  if (!hiddenOk) {
-    if (priv.status === 401) {
-      console.error('Hint: use production publishable anon key from Supabase Dashboard');
-    }
-    fail++;
-  }
+  if (!hiddenOk) fail++;
 
-  const pubTry = await rest(
-    'properties?select=id&visibility=eq.private&limit=1',
-  );
+  const pubTry = await rest('properties?select=id&visibility=eq.private&limit=1');
   const noPrivateLeak =
     pubTry.status === 200 && Array.isArray(pubTry.rows) && pubTry.rows.length === 0;
   console.log(
     noPrivateLeak
-      ? 'PASS anon list private visibility empty'
-      : `FAIL anon may see private rows (${pubTry.rows?.length})`,
+      ? 'PASS anon REST private visibility list empty'
+      : `FAIL anon may see private rows status=${pubTry.status} count=${pubTry.rows?.length}`,
   );
   if (!noPrivateLeak) fail++;
 

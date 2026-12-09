@@ -1,20 +1,38 @@
 import { PDFDocument, rgb, StandardFonts } from 'npm:pdf-lib@1.17.1';
+import type { PDFFont } from 'npm:pdf-lib@1.17.1';
+import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { HEBREW_FONT_B64 } from './hebrew-font-b64.ts';
+
+let hebrewFontBytesPromise: Promise<Uint8Array> | null = null;
+
+async function loadHebrewFontBytes(): Promise<Uint8Array> {
+  if (!hebrewFontBytesPromise) {
+    hebrewFontBytesPromise = Promise.resolve(
+      Uint8Array.from(atob(HEBREW_FONT_B64), (c) => c.charCodeAt(0)),
+    );
+  }
+  return hebrewFontBytesPromise;
+}
+
+function hasHebrew(text: string): boolean {
+  return /[\u0590-\u05FF]/.test(text);
+}
 
 function dealTypeLabel(dealType: string | null): string {
   const map: Record<string, string> = {
-    sale: 'Sale / Mechirah',
-    rent: 'Rent / Haskarah',
-    exclusive: 'Exclusive',
+    sale: 'מכירה',
+    rent: 'השכרה',
+    exclusive: 'בלעדיות',
   };
   return map[dealType || ''] || dealType || '—';
 }
 
 function agreementTypeLabel(t: string | null): string {
   const map: Record<string, string> = {
-    exclusive: 'Exclusive',
-    open: 'Open',
-    mediation: 'Mediation',
+    exclusive: 'בלעדי',
+    open: 'פתוח',
+    mediation: 'תיווך',
   };
   return map[t || ''] || t || '—';
 }
@@ -23,18 +41,27 @@ export async function buildAgreementPdfBytes(
   link: Record<string, unknown>,
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
   const page = doc.addPage([595, 842]);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const latin = await doc.embedFont(StandardFonts.Helvetica);
+  const latinBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const hebrewBytes = await loadHebrewFontBytes();
+  const hebrew = await doc.embedFont(hebrewBytes, { subset: true });
   const { width, height } = page.getSize();
   let y = height - 50;
 
+  const pickFont = (text: string, bold: boolean): PDFFont => {
+    if (hasHebrew(text)) return hebrew;
+    return bold ? latinBold : latin;
+  };
+
   const draw = (text: string, size = 11, bold = false) => {
+    const font = pickFont(text, bold);
     page.drawText(text, {
       x: 50,
       y,
       size,
-      font: bold ? fontBold : font,
+      font,
       color: rgb(0.15, 0.15, 0.2),
       maxWidth: width - 100,
     });
@@ -48,35 +75,35 @@ export async function buildAgreementPdfBytes(
     height: 70,
     color: rgb(0.23, 0.51, 0.96),
   });
-  page.drawText('NexEstate — Signed Agreement', {
+  page.drawText('NexEstate — הסכם חתום', {
     x: 50,
     y: height - 42,
     size: 18,
-    font: fontBold,
+    font: hebrew,
     color: rgb(1, 1, 1),
   });
   y = height - 100;
 
-  draw('Agreement Confirmation', 14, true);
+  draw('אישור חתימה דיגיטלית', 14, true);
   y -= 6;
 
   const rows: [string, string][] = [
-    ['Client', String(link.client_name || '—')],
-    ['Phone', String(link.client_phone || '—')],
-    ['Email', String(link.client_email || '—')],
-    ['ID', String(link.signer_id_number || '—')],
-    ['Deal type', dealTypeLabel(link.deal_type as string | null)],
-    ['Agreement', agreementTypeLabel(link.agreement_type as string | null)],
-    ['Property', String(link.property_description || link.exact_address || '—')],
-    ['Address', String(link.exact_address || link.property_address || '—')],
-    ['Price', link.price != null ? String(link.price) : '—'],
+    ['שם', String(link.client_name || '—')],
+    ['טלפון', String(link.client_phone || '—')],
+    ['דוא״ל', String(link.client_email || '—')],
+    ['ת.ז.', String(link.signer_id_number || '—')],
+    ['סוג עסקה', dealTypeLabel(link.deal_type as string | null)],
+    ['הסכם', agreementTypeLabel(link.agreement_type as string | null)],
+    ['נכס', String(link.property_description || link.exact_address || '—')],
+    ['כתובת', String(link.exact_address || link.property_address || '—')],
+    ['מחיר', link.price != null ? String(link.price) : '—'],
     [
-      'Commission',
+      'עמלה',
       link.commission_percent != null ? `${link.commission_percent}%` : '—',
     ],
-    ['Broker', String(link.broker_name || '—')],
-    ['Signed at', String(link.signed_at || new Date().toISOString())],
-    ['Ref', String(link.token || '—').slice(0, 24)],
+    ['מתווך', String(link.broker_name || '—')],
+    ['נחתם ב', String(link.signed_at || new Date().toISOString())],
+    ['מזהה', String(link.token || '—').slice(0, 24)],
   ];
 
   for (const [label, value] of rows) {
@@ -100,7 +127,7 @@ export async function buildAgreementPdfBytes(
       const img = png || jpg;
       if (img) {
         y -= 10;
-        draw('Signature:', 12, true);
+        draw('חתימה:', 12, true);
         const maxW = 220;
         const scale = Math.min(maxW / img.width, 80 / img.height);
         page.drawImage(img, {
@@ -115,11 +142,11 @@ export async function buildAgreementPdfBytes(
     }
   }
 
-  page.drawText('Generated by NexEstate digital signing', {
+  page.drawText('הופק באמצעות NexEstate — חתימה דיגיטלית', {
     x: 50,
     y: 30,
     size: 8,
-    font,
+    font: hebrew,
     color: rgb(0.5, 0.5, 0.55),
   });
 
