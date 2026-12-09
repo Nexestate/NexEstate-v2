@@ -51,7 +51,25 @@ Deno.serve(async (req: Request) => {
     }
 
     if (link.status === 'signed') {
-      return jsonResponse({ error: 'This agreement has already been signed' }, 400);
+      const pdf = await generateAndStoreAgreementPdf(
+        supabase,
+        link as Record<string, unknown>,
+      );
+      return jsonResponse({
+        success: true,
+        signature_saved: true,
+        already_signed: true,
+        data: {
+          id: link.id,
+          status: link.status,
+          signed_at: link.signed_at,
+          pdf_url: pdf.pdfUrl,
+          pdf_status: pdf.pdfUrl ? 'ready' : 'failed',
+          pdf_error: pdf.error ?? null,
+          can_regenerate_pdf: true,
+          token,
+        },
+      });
     }
 
     if (link.expires_at && new Date(link.expires_at) < new Date()) {
@@ -80,10 +98,22 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Failed to save signature' }, 500);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(
-      supabase,
-      updatedLink as Record<string, unknown>,
-    );
+    // Signature is committed — PDF / email failures must not fail the signing response.
+    let pdfUrl: string | null = null;
+    let pdfStatus: 'ready' | 'failed' | 'unchanged' = 'failed';
+    let pdfError: string | undefined;
+    try {
+      const pdf = await generateAndStoreAgreementPdf(
+        supabase,
+        updatedLink as Record<string, unknown>,
+      );
+      pdfUrl = pdf.pdfUrl;
+      pdfStatus = pdf.status === 'unchanged' ? 'ready' : pdf.status;
+      pdfError = pdf.error;
+    } catch (pdfErr) {
+      console.error('Agreement PDF failed after signing:', pdfErr);
+      pdfError = pdfErr instanceof Error ? pdfErr.message : String(pdfErr);
+    }
     const agreementLink = pdfUrl || `${appBaseUrl()}/sign/${token}`;
 
     const dealType = String(updatedLink.deal_type || 'sale');
@@ -121,7 +151,7 @@ Deno.serve(async (req: Request) => {
           signedAt: signedAtDisplay,
           agreementLink,
         }),
-      });
+      }).catch((e) => console.error('Broker signed-agreement email failed:', e));
     }
 
     if (client_email) {
@@ -136,17 +166,21 @@ Deno.serve(async (req: Request) => {
           signedAt: signedAtDisplay,
           agreementLink,
         }),
-      });
+      }).catch((e) => console.error('Client signed-agreement email failed:', e));
     }
 
     return jsonResponse({
       success: true,
+      signature_saved: true,
       message: 'Agreement signed successfully',
       data: {
         id: updatedLink.id,
         status: updatedLink.status,
         signed_at: updatedLink.signed_at,
         pdf_url: pdfUrl,
+        pdf_status: pdfUrl ? 'ready' : 'failed',
+        pdf_error: pdfUrl ? null : pdfError ?? 'pdf_generation_failed',
+        can_regenerate_pdf: true,
         token,
       },
     });

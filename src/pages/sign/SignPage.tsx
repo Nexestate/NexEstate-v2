@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
-import { completeSigning, fetchSigningLink } from '../../lib/services';
+import { completeSigning, fetchSigningLink, regenerateAgreementPdf } from '../../lib/services';
 import type { SigningLink } from '../../types/domain';
 
 export function SignPage() {
@@ -17,6 +17,8 @@ export function SignPage() {
   const [signed, setSigned] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfPending, setPdfPending] = useState(false);
+  const [regeneratingPdf, setRegeneratingPdf] = useState(false);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -65,11 +67,29 @@ export function SignPage() {
     });
     setSubmitting(false);
 
-    if (result.ok) {
+    if (result.ok && result.signatureSaved) {
       if (result.pdfUrl) setPdfUrl(result.pdfUrl);
+      setPdfPending(result.pdfStatus === 'failed' || !result.pdfUrl);
       setSigned(true);
+      if (result.alreadySigned && !result.pdfUrl) {
+        setError('');
+      }
     } else {
       setError('שגיאה בשמירת החתימה. נסה שוב.');
+    }
+  };
+
+  const handleRegeneratePdf = async () => {
+    if (!token) return;
+    setRegeneratingPdf(true);
+    setError('');
+    const { pdfUrl: url } = await regenerateAgreementPdf({ token, force: true });
+    setRegeneratingPdf(false);
+    if (url) {
+      setPdfUrl(url);
+      setPdfPending(false);
+    } else {
+      setError('לא הצלחנו להפיק את המסמך. נסו שוב או פנו למתווך.');
     }
   };
 
@@ -98,19 +118,35 @@ export function SignPage() {
           <div className="mb-6 grid h-16 w-16 place-items-center rounded-full bg-success/10 mx-auto">
             <CheckCircle className="h-8 w-8 text-success" />
           </div>
-          <h1 className="text-2xl font-bold">החתימה הושלמה בהצלחה!</h1>
-          <p className="mt-2 text-muted-foreground">תודה {link.client_name}, ההסכם נחתם.</p>
+          <h1 className="text-2xl font-bold" data-testid="sign-success-title">
+            החתימה נשמרה בהצלחה
+          </h1>
+          <p className="mt-2 text-muted-foreground">תודה {name || link.client_name}, ההסכם נחתם ואושר במערכת.</p>
 
-          {(pdfUrl || link.pdf_url) && (
+          {(pdfUrl || link.pdf_url) ? (
             <a
               href={pdfUrl || link.pdf_url}
               target="_blank"
               rel="noreferrer"
               className="mt-6 inline-flex text-sm font-medium text-primary hover:underline"
+              data-testid="sign-pdf-download"
             >
               הורדת הסכם PDF
             </a>
-          )}
+          ) : pdfPending ? (
+            <div className="mt-6 space-y-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm" data-testid="sign-pdf-pending">
+              <p>החתימה נשמרה. הפקת המסמך הסופי טרם הושלמה.</p>
+              <Button type="button" variant="outline" disabled={regeneratingPdf} onClick={() => void handleRegeneratePdf()}>
+                {regeneratingPdf ? 'מפיק מסמך…' : 'הפקת מסמך PDF מחדש'}
+              </Button>
+            </div>
+          ) : null}
+
+          {error ? (
+            <p className="mt-4 text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
 
           {link.property_address && (
             <Card className="mt-8 text-start">
