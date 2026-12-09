@@ -2,6 +2,7 @@
 -- Atomic lease renewal + scheduled activation for future start dates.
 
 -- activate leases whose start_date has arrived (replaces client-only is_active:false drafts)
+-- See supabase/migrations/20261209103000_lease_renewal_activation.sql for canonical implementation.
 create or replace function public.activate_due_scheduled_leases()
 returns integer
 language plpgsql
@@ -9,10 +10,35 @@ security definer
 set search_path = public
 as $$
 declare
+  v_today date := current_date;
+  v_rec record;
   activated_count integer := 0;
 begin
-  -- For each due future renewal: activate new, deactivate previous linked by same unit+tenant where marked
-  -- Implementation placeholder — wire renewal_of_lease_id column when approved
+  for v_rec in
+    select l.id, l.renewal_of_lease_id, l.unit_id
+    from public.leases l
+    where l.is_active = false
+      and l.start_date <= v_today
+      and l.end_date >= v_today
+    order by l.start_date
+    for update skip locked
+  loop
+    if v_rec.unit_id is not null and exists (
+      select 1 from public.leases o
+      where o.unit_id = v_rec.unit_id
+        and o.is_active = true
+        and o.id <> v_rec.id
+        and (v_rec.renewal_of_lease_id is null or o.id <> v_rec.renewal_of_lease_id)
+    ) then
+      continue;
+    end if;
+    update public.leases set is_active = true, updated_at = now() where id = v_rec.id;
+    if v_rec.renewal_of_lease_id is not null then
+      update public.leases set is_active = false, updated_at = now()
+      where id = v_rec.renewal_of_lease_id and is_active = true;
+    end if;
+    activated_count := activated_count + 1;
+  end loop;
   return activated_count;
 end;
 $$;
@@ -52,14 +78,15 @@ begin
 
   insert into leases (
     manager_id, property_id, unit_id, tenant_id,
-    start_date, end_date, monthly_rent, include_vat, vat_rate, is_active
+    start_date, end_date, monthly_rent, include_vat, vat_rate, is_active, renewal_of_lease_id
   )
   values (
     v_prev.manager_id, v_prev.property_id, v_prev.unit_id, v_prev.tenant_id,
     p_start_date, p_end_date, p_monthly_rent,
     coalesce(p_include_vat, v_prev.include_vat),
     case when coalesce(p_include_vat, v_prev.include_vat) then coalesce(p_vat_rate, v_prev.vat_rate) else null end,
-    p_start_date <= v_today
+    p_start_date <= v_today,
+    p_previous_lease_id
   )
   returning id into v_new_id;
 

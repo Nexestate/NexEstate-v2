@@ -75,6 +75,8 @@ async function main() {
       ? 'PASS'
       : 'FAIL';
 
+  await admin.from('leases').update({ is_active: false }).eq('id', newId);
+
   const { data: prev2 } = await admin
     .from('leases')
     .insert({
@@ -105,6 +107,16 @@ async function main() {
   const { data: futRow } = await admin.from('leases').select('is_active').eq('id', futId).single();
   results.future_prev_active = activeStill?.is_active === true ? 'PASS' : 'FAIL';
   results.future_new_inactive = futRow?.is_active === false ? 'PASS' : 'FAIL';
+
+  await admin.from('leases').update({ start_date: new Date().toISOString().slice(0, 10) }).eq('id', futId);
+  const { data: actCount, error: actErr } = await admin.rpc('activate_due_scheduled_leases');
+  results.scheduled_activation =
+    actErr ? `FAIL:${actErr.message}` : Number(actCount) >= 1 ? 'PASS' : `FAIL:count=${actCount}`;
+  const { data: prev2After } = await admin.from('leases').select('is_active').eq('id', prev2.id).single();
+  const { data: futAfter } = await admin.from('leases').select('is_active, renewal_of_lease_id').eq('id', futId).single();
+  results.scheduled_prev_closed = prev2After?.is_active === false ? 'PASS' : 'FAIL';
+  results.scheduled_new_active = futAfter?.is_active === true ? 'PASS' : 'FAIL';
+  results.renewal_link = futAfter?.renewal_of_lease_id === prev2.id ? 'PASS' : 'FAIL';
 
   console.log(JSON.stringify({ label: 'PR21 lease renewal e2e (RPC)', results }, null, 2));
   if (Object.values(results).some((v) => String(v).startsWith('FAIL'))) process.exitCode = 1;

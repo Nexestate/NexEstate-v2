@@ -164,7 +164,7 @@ export async function fetchProperties(brokerId?: string): Promise<PropertyWithUn
   for (const prop of properties) {
     const { data: units, error: unitsError } = await client
       .from('property_units')
-      .select('*, tenants(full_name)')
+      .select('*')
       .eq('property_id', prop.id)
       .order('unit_number');
     throwIfError(unitsError);
@@ -195,7 +195,7 @@ export async function fetchProperty(id: string): Promise<PropertyWithUnits | und
 
   const { data: units, error: unitsError } = await client
     .from('property_units')
-    .select('*, tenants(full_name)')
+    .select('*')
     .eq('property_id', id)
     .order('unit_number');
   throwIfError(unitsError);
