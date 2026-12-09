@@ -8,8 +8,13 @@ import {
   renewalStartIsFuture,
   validateRenewalDateRange,
 } from '../../lib/leaseRenewalPolicy';
-import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../../lib/leaseRenewalWrite';
+import {
+  isLeaseRenewalWriteEnabled,
+  isRenewLeaseRpcEnabled,
+  LEASE_RENEWAL_DISABLED_MESSAGE,
+} from '../../lib/leaseRenewalWrite';
 import { createRenewalLease } from '../../lib/services';
+import { createLeaseRenewalSigningLink } from '../../lib/services/leasesService';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { Lease } from '../../types/domain';
@@ -31,7 +36,10 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
   const [endDate, setEndDate] = useState('');
   const [monthlyRent, setMonthlyRent] = useState('');
   const [closePrevious, setClosePrevious] = useState(true);
+  const [requireSignature, setRequireSignature] = useState(false);
+  const [signingUrl, setSigningUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const signingAvailable = isRenewLeaseRpcEnabled();
 
   useEffect(() => {
     if (!lease || !open) return;
@@ -40,9 +48,35 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
     setEndDate(suggested.end_date);
     setMonthlyRent(String(lease.monthly_rent));
     setClosePrevious(true);
+    setRequireSignature(false);
+    setSigningUrl(null);
   }, [lease, open]);
 
   if (!lease) return null;
+
+  if (signingUrl) {
+    return (
+      <SlidePanel open={open} onClose={onClose} title="חידוש חוזה שכירות">
+        <div className="space-y-4 text-sm" data-testid="renewal-signing-result">
+          <p className="font-semibold">נוצרה טיוטת חוזה חידוש — ממתינה לחתימת השוכר</p>
+          <p className="text-meta">
+            החוזה החדש יופעל רק לאחר החתימה ובתחילת התקופה. החוזה הנוכחי נשאר פעיל עד אז ואינו משתנה.
+          </p>
+          <code dir="ltr" className="block break-all rounded-lg bg-muted/40 p-3 text-xs" data-testid="renewal-signing-url">
+            {signingUrl}
+          </code>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" className="flex-1" onClick={() => void navigator.clipboard?.writeText(signingUrl)}>
+              העתקת קישור לחתימה
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              סגירה
+            </Button>
+          </div>
+        </div>
+      </SlidePanel>
+    );
+  }
 
   const days = daysUntilDate(lease.end_date);
   const renewalEnabled = isLeaseRenewalWriteEnabled();
@@ -59,7 +93,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
     }
     setSaving(true);
     try {
-      await createRenewalLease(user.id, {
+      const newLeaseId = await createRenewalLease(user.id, {
         previous_lease_id: lease.id,
         property_id: lease.property_id,
         tenant_id: lease.tenant_id,
@@ -71,8 +105,15 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         include_vat: lease.include_vat === true,
         vat_rate: lease.vat_rate ?? undefined,
         close_previous: closePrevious,
+        require_signature: signingAvailable && requireSignature,
       });
       notifyEntityCreated('lease');
+      if (signingAvailable && requireSignature) {
+        const { token } = await createLeaseRenewalSigningLink(newLeaseId);
+        setSigningUrl(`${window.location.origin}/sign/${token}`);
+        onRenewed?.();
+        return;
+      }
       toast({
         variant: 'success',
         title: 'חוזה חידוש נוצר',
@@ -128,7 +169,26 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
         <Input label="תאריך סיום" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
 
-        {futureStart ? (
+        {renewalEnabled && signingAvailable ? (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 p-4">
+            <input
+              type="checkbox"
+              name="renewal-require-signature"
+              className="mt-1"
+              checked={requireSignature}
+              onChange={(e) => setRequireSignature(e.target.checked)}
+            />
+            <span className="text-sm">
+              שליחה לחתימת השוכר
+              <span className="text-meta mt-1 block">
+                תנאי החוזה הקודם (אמצעי תשלום, ערבויות, הצמדה, תנאים מיוחדים) מועתקים לטיוטה. החתימה הקודמת אינה
+                מועתקת — החוזה החדש יופעל רק לאחר חתימה חדשה.
+              </span>
+            </span>
+          </label>
+        ) : null}
+
+        {requireSignature && signingAvailable ? null : futureStart ? (
           <div className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
             תחילת החוזה בעתיד — החוזה הנוכחי יישאר פעיל עד אז, והחוזה החדש יישמר כלא פעיל (ללא כפל בהכנסות בדשבורד).
           </div>
@@ -151,7 +211,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="submit" className="flex-1" disabled={saving || !renewalEnabled}>
-            {saving ? 'שומר...' : 'צור חוזה חידוש'}
+            {saving ? 'שומר...' : requireSignature && signingAvailable ? 'צור טיוטה ושלח לחתימה' : 'צור חוזה חידוש'}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
             ביטול

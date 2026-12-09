@@ -93,6 +93,10 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
     include_vat: (row.include_vat as boolean | null) ?? undefined,
     vat_rate: (row.vat_rate as number | null) ?? undefined,
     payment_method: (row.payment_method as PaymentMethod | null) ?? undefined,
+    renewal_of_lease_id: (row.renewal_of_lease_id as string | null) ?? undefined,
+    requires_signature: (row.requires_signature as boolean | null) ?? undefined,
+    agreement_signed_at: (row.agreement_signed_at as string | null) ?? undefined,
+    agreement_document_url: (row.agreement_document_url as string | null) ?? undefined,
   };
 }
 
@@ -706,7 +710,33 @@ export type RenewalLeaseInput = {
   vat_rate?: number;
   /** When true, marks the previous lease inactive (history preserved). */
   close_previous?: boolean;
+  /** RPC path only: new lease stays inactive until the tenant signs the renewal agreement. */
+  require_signature?: boolean;
 };
+
+const RENEWAL_RPC_ERRORS: Record<string, string> = {
+  lease_not_permitted: 'אין הרשאה לחדש חוזה זה',
+  lease_already_renewed: 'לחוזה זה כבר קיים חוזה חידוש',
+  invalid_rent: 'שכר הדירה חייב להיות גדול מאפס',
+  'active lease conflict on unit': 'קיים חוזה פעיל אחר על היחידה',
+  'invalid date range': 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה',
+  lease_not_awaiting_signature: 'החוזה אינו ממתין לחתימה',
+  lease_already_signed: 'החוזה כבר נחתם',
+};
+
+function renewalRpcError(message: string): ServiceError {
+  const key = Object.keys(RENEWAL_RPC_ERRORS).find((k) => message.includes(k));
+  return new ServiceError(key ? RENEWAL_RPC_ERRORS[key] : message, key);
+}
+
+/** RPC path only: creates (or returns the open) signing link for a renewal awaiting signature. */
+export async function createLeaseRenewalSigningLink(leaseId: string): Promise<{ linkId: string; token: string }> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('create_lease_renewal_signing_link', { p_lease_id: leaseId });
+  if (error) throw renewalRpcError(error.message);
+  const row = (data as { link_id: string; token: string }[])[0];
+  return { linkId: row.link_id, token: row.token };
+}
 
 /** Creates a new lease for renewal and optionally closes the previous one — no in-place overwrite. */
 export async function createRenewalLease(managerId: string, input: RenewalLeaseInput): Promise<string> {
@@ -764,8 +794,9 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
       p_close_previous: closePrevious,
       p_include_vat: input.include_vat === true,
       p_vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      p_require_signature: input.require_signature === true,
     });
-    if (rpcErr) throw new ServiceError(rpcErr.message);
+    if (rpcErr) throw renewalRpcError(rpcErr.message);
     if (!rpcId) throw new ServiceError('renew_lease_atomic returned no id');
     return rpcId as string;
   }

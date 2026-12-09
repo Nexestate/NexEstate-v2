@@ -50,4 +50,70 @@ test.describe('Lease renewal (Supabase Local UI)', () => {
     expect(rows?.[0]?.is_active).toBe(true);
     expect(Number(rows?.[0]?.monthly_rent)).toBe(5100);
   });
+
+  test('renewal sent for signing activates only after the tenant signs', async ({ page, browser }, testInfo) => {
+    const fixture = await seedLeaseRenewalFixture();
+    const broker = createClient(LOCAL_URL, LOCAL_ANON, { auth: { persistSession: false } });
+    await broker.auth.signInWithPassword({ email: fixture.brokerEmail, password: LOCAL_E2E_PASSWORD });
+    const { data: prevBefore } = await broker.from('leases').select('*').eq('id', fixture.previousLeaseId).single();
+
+    await loginLocalBroker(page, fixture.brokerEmail, LOCAL_E2E_PASSWORD);
+    await page.goto('/broker/leases');
+    await page.getByPlaceholder(/חיפוש/i).fill(fixture.tenantName);
+    const row = page.getByRole('row').filter({ hasText: fixture.tenantName });
+    await row.getByRole('button', { name: 'חידוש', exact: true }).click();
+    const start = new Date();
+    const end = new Date(start);
+    end.setFullYear(end.getFullYear() + 1);
+    await page.getByLabel(/תאריך התחלה/i).fill(start.toISOString().slice(0, 10));
+    await page.getByLabel(/תאריך סיום/i).fill(end.toISOString().slice(0, 10));
+    await page.getByLabel(/שכ"ד חודשי/i).fill('5300');
+    await page.locator('input[name="renewal-require-signature"]').check();
+    await page.getByRole('button', { name: 'צור טיוטה ושלח לחתימה' }).click();
+    const urlBox = page.getByTestId('renewal-signing-url');
+    await expect(urlBox).toContainText('/sign/', { timeout: 20_000 });
+    const signingPath = new URL((await urlBox.textContent())!.trim()).pathname;
+    await page.screenshot({ path: testInfo.outputPath('lease-renewal-signing-link.png') });
+
+    const { data: draft } = await broker
+      .from('leases')
+      .select('id, is_active, requires_signature, agreement_signed_at')
+      .eq('renewal_of_lease_id', fixture.previousLeaseId)
+      .single();
+    expect(draft).toMatchObject({ is_active: false, requires_signature: true, agreement_signed_at: null });
+    const { data: prevPending } = await broker.from('leases').select('is_active').eq('id', fixture.previousLeaseId).single();
+    expect(prevPending?.is_active).toBe(true);
+
+    const tenantCtx = await browser.newContext({ locale: 'he-IL' });
+    const tenantPage = await tenantCtx.newPage();
+    await tenantPage.goto(signingPath);
+    await expect(tenantPage.getByText('הסכם חידוש שכירות').first()).toBeVisible({ timeout: 20_000 });
+    await expect(tenantPage.getByTestId('renewal-terms')).toContainText('5,300.00');
+    await tenantPage.getByLabel('טלפון').fill('0501234567');
+    const canvas = tenantPage.locator('canvas').first();
+    const box = (await canvas.boundingBox())!;
+    await tenantPage.mouse.move(box.x + 20, box.y + 20);
+    await tenantPage.mouse.down();
+    await tenantPage.mouse.move(box.x + 120, box.y + 60, { steps: 8 });
+    await tenantPage.mouse.move(box.x + 200, box.y + 30, { steps: 8 });
+    await tenantPage.mouse.up();
+    await tenantPage.getByRole('button', { name: 'חתום ושלח' }).click();
+    await expect(tenantPage.getByText('החתימה הושלמה בהצלחה!')).toBeVisible({ timeout: 30_000 });
+    await tenantPage.screenshot({ path: testInfo.outputPath('lease-renewal-signed.png') });
+    await tenantCtx.close();
+
+    const { data: signed } = await broker
+      .from('leases')
+      .select('is_active, agreement_signed_at, monthly_rent')
+      .eq('id', draft!.id)
+      .single();
+    expect(signed?.is_active).toBe(true);
+    expect(signed?.agreement_signed_at).not.toBeNull();
+    expect(Number(signed?.monthly_rent)).toBe(5300);
+    const { data: prevAfter } = await broker.from('leases').select('*').eq('id', fixture.previousLeaseId).single();
+    expect(prevAfter?.is_active).toBe(false);
+    expect(prevAfter?.agreement_signed_at).toBe(prevBefore?.agreement_signed_at);
+    expect(prevAfter?.agreement_document_url).toBe(prevBefore?.agreement_document_url);
+    expect(prevAfter?.monthly_rent).toBe(prevBefore?.monthly_rent);
+  });
 });

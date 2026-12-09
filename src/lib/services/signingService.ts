@@ -26,6 +26,15 @@ function mapSigningRow(row: Record<string, unknown>): SigningLink {
   };
 }
 
+/** Renewal terms text for `lease_renewal` links (public, token-scoped). */
+export async function fetchLeaseRenewalTerms(token: string): Promise<string | null> {
+  if (isDemoMode()) return null;
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_lease_renewal_terms_by_token', { p_token: token });
+  if (error) return null;
+  return (data as string | null) ?? null;
+}
+
 export async function fetchSigningLink(token: string): Promise<SigningLink | null> {
   if (isDemoMode()) return getDemoSigningLink(token) ?? null;
 
@@ -106,7 +115,12 @@ export async function completeSigning(
   });
   throwIfError(error);
 
-  if (!data) return { ok: false };
+  if (!data) {
+    // A previous attempt (e.g. the Edge call that failed after saving) may already have signed it.
+    const { data: pub } = await client.rpc('get_signing_link_public_by_token', { p_token: token });
+    const current = Array.isArray(pub) ? pub[0] : pub;
+    return { ok: current?.status === 'signed' };
+  }
 
   // Try to generate PDF after RPC fallback
   const { data: row } = await client

@@ -212,6 +212,11 @@ export interface Lease {
   /** Optional DB column (future): whether monthly_rent includes VAT. */
   monthly_rent_includes_vat?: boolean | null;
   payment_method?: PaymentMethod;
+  renewal_of_lease_id?: string;
+  /** Renewal awaiting tenant signature before it can become active. */
+  requires_signature?: boolean;
+  agreement_signed_at?: string;
+  agreement_document_url?: string;
 }
 
 export interface SigningLink {
