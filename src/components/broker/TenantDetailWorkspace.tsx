@@ -17,6 +17,7 @@ import { Tabs } from '../ui/Tabs';
 import { NavLinkButton } from './NavLinkButton';
 import { TenantMessageModal } from './TenantMessageModal';
 import { TenantShareCardModal } from './TenantShareCardModal';
+import { LeaseAgreementStatus } from './LeaseAgreementStatus';
 import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
 import {
   isTenantMessagingProductEnabled,
@@ -269,6 +270,7 @@ export function TenantDetailWorkspace({
                   label="תקופה"
                   value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
                 />
+                <LeaseAgreementStatus lease={lease} />
                 <DetailRow
                   label={`שכ״ד (${modeLabel})`}
                   value={

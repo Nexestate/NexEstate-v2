@@ -30,3 +30,16 @@ describe('isLeaseRenewalWriteEnabled', () => {
     expect(isLeaseRenewalWriteEnabled()).toBe(true);
   });
 });
+
+describe('isRenewLeaseRpcEnabled', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('is true only when VITE_USE_RENEW_LEASE_RPC is true', async () => {
+    vi.stubEnv('VITE_USE_RENEW_LEASE_RPC', 'true');
+    const { isRenewLeaseRpcEnabled } = await import('./leaseRenewalWrite');
+    expect(isRenewLeaseRpcEnabled()).toBe(true);
+  });
+});

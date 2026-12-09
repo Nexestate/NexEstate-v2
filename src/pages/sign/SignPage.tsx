@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
 import { completeSigning, fetchSigningLink } from '../../lib/services';
+import { fetchLeaseRenewalTerms } from '../../lib/services/signingService';
 import type { SigningLink } from '../../types/domain';
 
 export function SignPage() {
@@ -22,6 +23,12 @@ export function SignPage() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [signature, setSignature] = useState<string | null>(null);
+  const [renewalTerms, setRenewalTerms] = useState<string | null>(null);
+  const isRenewal = link?.agreement_type === 'lease_renewal';
+
+  useEffect(() => {
+    if (token && isRenewal) void fetchLeaseRenewalTerms(token).then(setRenewalTerms);
+  }, [token, isRenewal]);
 
   useEffect(() => {
     if (!token) {
@@ -143,14 +150,24 @@ export function SignPage() {
             <div className="mb-2 grid h-12 w-12 place-items-center rounded-xl bg-primary/10 mx-auto">
               <FileSignature className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle>הסכם תיווך</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {link?.agreement_type === 'exclusive' ? 'הסכם בלעדיות' : 'הסכם תיווך רגיל'}
-              {link?.commission_percent && ` • עמלה ${link.commission_percent}%`}
-            </p>
+            <CardTitle>{isRenewal ? 'הסכם חידוש שכירות' : 'הסכם תיווך'}</CardTitle>
+            {isRenewal ? null : (
+              <p className="text-sm text-muted-foreground">
+                {link?.agreement_type === 'exclusive' ? 'הסכם בלעדיות' : 'הסכם תיווך רגיל'}
+                {link?.commission_percent && ` • עמלה ${link.commission_percent}%`}
+              </p>
+            )}
           </CardHeader>
 
           <CardContent>
+            {isRenewal && renewalTerms ? (
+              <pre
+                data-testid="renewal-terms"
+                className="mb-6 whitespace-pre-wrap rounded-xl border border-border/80 bg-muted/30 p-4 font-sans text-sm leading-relaxed"
+              >
+                {renewalTerms}
+              </pre>
+            ) : null}
             {link?.property_title && (
               <div className="mb-6 rounded-xl bg-muted/50 p-4">
                 <p className="text-sm text-muted-foreground">נכס</p>

@@ -80,10 +80,13 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Failed to save signature' }, 500);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(
-      supabase,
-      updatedLink as Record<string, unknown>,
-    );
+    // The signature is already committed: PDF / email failures must not report the signing as failed.
+    let pdfUrl: string | null = null;
+    try {
+      pdfUrl = await generateAndStoreAgreementPdf(supabase, updatedLink as Record<string, unknown>);
+    } catch (pdfErr) {
+      console.error('Agreement PDF failed after signing:', pdfErr);
+    }
     const agreementLink = pdfUrl || `${appBaseUrl()}/sign/${token}`;
 
     const dealType = String(updatedLink.deal_type || 'sale');
@@ -121,7 +124,7 @@ Deno.serve(async (req: Request) => {
           signedAt: signedAtDisplay,
           agreementLink,
         }),
-      });
+      }).catch((e) => console.error('Broker signed-agreement email failed:', e));
     }
 
     if (client_email) {
@@ -136,7 +139,7 @@ Deno.serve(async (req: Request) => {
           signedAt: signedAtDisplay,
           agreementLink,
         }),
-      });
+      }).catch((e) => console.error('Client signed-agreement email failed:', e));
     }
 
     return jsonResponse({
