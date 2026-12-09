@@ -2,10 +2,12 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md` (טיוטה — לא סיום).
 
-## Baseline (עדכון 2026-12-09 PM)
+## Baseline (עדכון 2026-12-09 PM — המשך)
 
-- **main @** `a7ba28a` — **PR #46 מוזג** (תיקון `fetchProperties` / embed יחידות)
-- **בפיתוח:** `fix/p0-marketing-mobile-vat` — P0 שיווק, מובייל sidebar/כותרות, מע״מ לפי הקשר, סוגי נכס
+- **main @** `5684b90` — **#47 MERGED** · Production GitHub Deployment **success** `2026-12-09T08:28:56Z` (ראה `docs/PRODUCTION_VERIFY_DEC2026.md`)
+- **PRs פתוחים:** [#48](https://github.com/Nexestate/NexEstate-v2/pull/48) הסתרת mock שוכרים בפרוד · [#49](https://github.com/Nexestate/NexEstate-v2/pull/49) RLS draft featured+visibility
+- **#28 קוד מתקדם:** `prep/marketing-local-integration` @ `40503b6` · **#21 UI:** `prep/lease-renewal-ui-rpc` @ `13c85d2` (מול PR #21 @ `894f5ac`)
+- **Finance Phase A:** `docs/FINANCE_MODULE_ARCHITECTURE.md`
 - **תיעוד P0:** `docs/P0_MARKETING_AUDIT_DEC2026.md`
 
 ## Baseline (היסטורי)
