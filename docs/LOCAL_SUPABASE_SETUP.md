@@ -44,3 +44,15 @@ psql <local-url> -f supabase/draft/tests/profile_role_escalation.sql
 ```
 
 סכימת בסיס מלאה לפרוד **אינה** משוכפלת — בדיקות מקומיות מכסות רק טבלאות קיימות במיגרציות + seed סינתטי שתוסיף.
+
+## אינטגרציה מלאה PR #34–#37 (Auth API אמיתי)
+
+```powershell
+npx supabase start
+# Edge מקומי (נדרש ל-PR #35 — קוד מענף security/pr3-notify-share-ready בעץ הפונקציות, או functions serve אחרי checkout זמני)
+npx supabase functions serve --no-verify-jwt
+# בסקריפט על ענף security/pr7-profile-role-guard-ready:
+node scripts/local-stack-integration.mjs
+```
+
+תוצאה מצופה: **15/15 PASS** — תווית **LOCAL TESTED** בלבד. ראו `docs/LOCAL_STACK_INTEGRATION_RESULTS_DEC2026.md` על ענף PR #34.

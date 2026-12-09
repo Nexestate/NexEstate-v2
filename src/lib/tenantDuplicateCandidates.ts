@@ -38,7 +38,10 @@ function hintName(t: Tenant): string {
   return `${name} (${t.id.slice(0, 8)}…)`;
 }
 
-/** In-memory / client-side scoring — never merge by name alone. */
+/**
+ * Advisory duplicate hints for CRM UI — never blocks save.
+ * Shared phone/email is valid (family office, guarantor, company line); user confirms before submit.
+ */
 export function findTenantDuplicateCandidates(
   tenants: Tenant[],
   input: TenantMatchInput,
