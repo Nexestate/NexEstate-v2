@@ -54,7 +54,7 @@ export function CrmLinkedTasks({ userId, clientId, propertyId, onOpenTask }: Crm
           {tasks.map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate font-medium">{t.title}</span>
-              <Badge variant="secondary">{TASK_STATUS_LABELS[t.status]}</Badge>
+              <Badge variant="outline">{TASK_STATUS_LABELS[t.status]}</Badge>
               {onOpenTask ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => onOpenTask(t)}>
                   פתח
