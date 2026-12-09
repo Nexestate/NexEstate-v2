@@ -1,5 +1,15 @@
 # אימות Production — דצמבר 2026
 
+## #48 @ `1371a2a` (אחרון)
+
+| שדה | ערך |
+|-----|-----|
+| **GitHub `main`** | `1371a2aabe3fa550ea48237dc9543599f4defe40` |
+| **GitHub Deployment (Production)** | `2026-12-09T08:50:45Z` |
+| **Deployment status** | `success` — SHA `1371a2a` |
+| **Vercel environment** | Production |
+| **Smoke (לא מחובר)** | `GET https://www.nexestate.co/login` → **200** (לא הורץ מחדש בסבב זה — אין redeploy מטרתי) |
+
 ## #47 @ `5684b90`
 
 | שדה | ערך |

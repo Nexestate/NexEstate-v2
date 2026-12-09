@@ -1,0 +1,1 @@
+SELECT id, public FROM storage.buckets ORDER BY id;

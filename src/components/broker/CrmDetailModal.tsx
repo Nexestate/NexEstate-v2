@@ -2,7 +2,15 @@ import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { findMatchesForClient, findMatchesForLead, fetchProperties, updateClient, updateLead, updateTask } from '../../lib/services';
+import {
+  createTask,
+  findMatchesForClient,
+  findMatchesForLead,
+  fetchProperties,
+  updateClient,
+  updateLead,
+  updateTask,
+} from '../../lib/services';
 import type { LeadMatchResult } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
@@ -21,6 +29,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ClientFormModal } from './ClientFormModal';
+import { CrmLinkedTasks } from './CrmLinkedTasks';
 import { LeadFormModal, TaskFormModal } from './QuickAddModals';
 
 export type CrmDetailView =
@@ -59,6 +68,7 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
   const [clientMatchesLoading, setClientMatchesLoading] = useState(false);
   const [leadMatchesLoading, setLeadMatchesLoading] = useState(false);
   const [clientProperties, setClientProperties] = useState<Array<{ id: string; title: string }>>([]);
+  const [taskAddOpen, setTaskAddOpen] = useState(false);
 
   useEffect(() => {
     setLocalView(view);
@@ -211,6 +221,14 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
               </div>
             )}
 
+            {user?.id && localView.data.property_id ? (
+              <CrmLinkedTasks
+                userId={user.id}
+                propertyId={localView.data.property_id}
+                onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
+              />
+            ) : null}
+
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge
                 style={{
@@ -220,6 +238,9 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
               >
                 {LEAD_STATUS_LABELS[localView.data.status]}
               </Badge>
+              <Button type="button" size="sm" variant="outline" onClick={() => setTaskAddOpen(true)}>
+                משימת מעקב
+              </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4" />
                 עריכה
@@ -292,7 +313,18 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
               </div>
             )}
 
+            {user?.id ? (
+              <CrmLinkedTasks
+                userId={user.id}
+                clientId={localView.data.id}
+                onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
+              />
+            ) : null}
+
             <div className="flex flex-wrap gap-2 pt-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setTaskAddOpen(true)}>
+                משימה מקושרת
+              </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4" />
                 עריכה
@@ -366,6 +398,29 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
                 status: values.status ?? localView.data.status,
               },
             });
+          }}
+        />
+      )}
+
+      {localView && user?.id && (localView.kind === 'client' || localView.kind === 'lead') && (
+        <TaskFormModal
+          open={taskAddOpen}
+          onClose={() => setTaskAddOpen(false)}
+          title={localView.kind === 'client' ? 'משימה ללקוח' : 'משימת מעקב לליד'}
+          onSubmit={async (values) => {
+            await createTask(user.id, {
+              title: values.title,
+              priority: values.priority,
+              due_date: values.due_date,
+              ...(localView.kind === 'client'
+                ? { client_id: localView.data.id }
+                : localView.data.property_id
+                  ? { property_id: localView.data.property_id }
+                  : {}),
+            });
+            notifyEntityCreated('task');
+            setTaskAddOpen(false);
+            onUpdated();
           }}
         />
       )}

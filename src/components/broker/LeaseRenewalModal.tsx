@@ -8,7 +8,12 @@ import {
   renewalStartIsFuture,
   validateRenewalDateRange,
 } from '../../lib/leaseRenewalPolicy';
-import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../../lib/leaseRenewalWrite';
+import {
+  isLeaseRenewalWriteEnabled,
+  isRenewalFinanceCombinedAllowed,
+  LEASE_RENEWAL_DISABLED_MESSAGE,
+  RENEWAL_FINANCE_COMBINED_BLOCKED_MESSAGE,
+} from '../../lib/leaseRenewalWrite';
 import { createRenewalLease } from '../../lib/services';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
@@ -46,6 +51,8 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
 
   const days = daysUntilDate(lease.end_date);
   const renewalEnabled = isLeaseRenewalWriteEnabled();
+  const combinedAllowed = isRenewalFinanceCombinedAllowed();
+  const canSubmitRenewal = renewalEnabled && combinedAllowed;
   const futureStart = renewalStartIsFuture(startDate);
   const willClosePrevious = effectiveClosePrevious(closePrevious, startDate);
   const dateError = validateRenewalDateRange(startDate, endDate);
@@ -114,6 +121,10 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           <div className="rounded-2xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
             {LEASE_RENEWAL_DISABLED_MESSAGE}
           </div>
+        ) : !combinedAllowed ? (
+          <div className="rounded-2xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
+            {RENEWAL_FINANCE_COMBINED_BLOCKED_MESSAGE}
+          </div>
         ) : (
           <div className="flex gap-3 rounded-2xl border border-primary/30 bg-primary/8 p-4 text-sm">
             <Info className="h-5 w-5 shrink-0 text-primary" />
@@ -150,7 +161,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" className="flex-1" disabled={saving || !renewalEnabled}>
+          <Button type="submit" className="flex-1" disabled={saving || !canSubmitRenewal}>
             {saving ? 'שומר...' : 'צור חוזה חידוש'}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>

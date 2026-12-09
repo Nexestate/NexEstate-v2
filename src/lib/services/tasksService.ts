@@ -2,6 +2,50 @@ import { DEMO_TASKS } from '../../data/demoData';
 import type { Task, TaskPriority, TaskStatus } from '../../types/domain';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
+export async function fetchTasksForClient(userId: string, clientId: string, limit = 8): Promise<Task[]> {
+  if (isDemoMode()) {
+    return DEMO_TASKS.filter((t) => (t as Task & { client_id?: string }).client_id === clientId).slice(0, limit);
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('tasks')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('client_id', clientId)
+    .order('due_date', { ascending: true })
+    .limit(limit);
+  throwIfError(error);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    due_date: row.due_date ?? undefined,
+    created_at: row.created_at,
+  }));
+}
+
+export async function fetchTasksForProperty(userId: string, propertyId: string, limit = 8): Promise<Task[]> {
+  if (isDemoMode()) return DEMO_TASKS.slice(0, limit);
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('tasks')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('property_id', propertyId)
+    .order('due_date', { ascending: true })
+    .limit(limit);
+  throwIfError(error);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    due_date: row.due_date ?? undefined,
+    created_at: row.created_at,
+  }));
+}
+
 export async function fetchTasks(userId?: string): Promise<Task[]> {
   if (isDemoMode()) return DEMO_TASKS;
 
@@ -24,7 +68,13 @@ export async function fetchTasks(userId?: string): Promise<Task[]> {
 
 export async function createTask(
   userId: string,
-  payload: { title: string; priority: TaskPriority; due_date?: string },
+  payload: {
+    title: string;
+    priority: TaskPriority;
+    due_date?: string;
+    client_id?: string;
+    property_id?: string;
+  },
 ): Promise<string> {
   if (isDemoMode()) {
     const id = `task-${Date.now()}`;
@@ -47,6 +97,8 @@ export async function createTask(
       title: payload.title,
       priority: payload.priority,
       due_date: payload.due_date,
+      client_id: payload.client_id ?? null,
+      property_id: payload.property_id ?? null,
       status: 'open',
     })
     .select('id')

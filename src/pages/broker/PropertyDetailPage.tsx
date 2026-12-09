@@ -22,6 +22,8 @@ import {
   propertyFormToPayload,
   type PropertyFormValues,
 } from '../../components/property/PropertyFormModal';
+import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
+import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
 import { SharePropertyModal } from '../../components/property/SharePropertyModal';
 import { UnitOnboardingModal } from '../../components/broker/UnitOnboardingModal';
@@ -356,7 +358,17 @@ export function PropertyDetailPage() {
       {tab === 'units' && id && <ManagedUnitsSection propertyId={id} />}
       {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
       {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
-      {tab === 'payments' && id && <ManagedPaymentsSection propertyId={id} />}
+      {tab === 'payments' && id && (
+        <div className="space-y-6">
+          {isFinanceLedgerEnabled() ? (
+            <>
+              <PropertyFinancePanel propertyId={id} />
+              <p className="text-meta text-xs">למטה: תשלומי שכירות היסטוריים (מודול קיים).</p>
+            </>
+          ) : null}
+          <ManagedPaymentsSection propertyId={id} />
+        </div>
+      )}
       {tab === 'documents' && id && <PropertyDocumentsSection propertyId={id} />}
       {tab === 'tasks' && id && (
         <PropertyTasksSection propertyId={id} propertyTitle={property.title} />

@@ -1,125 +1,66 @@
 # NexEstate — Master Work Progress (Dec 2026)
 
-עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md` (טיוטה — לא סיום).
+עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
-## Baseline (עדכון 2026-12-09 PM — המשך)
+## Baseline (2026-12-09 — Wave 1)
 
-- **main @** `5684b90` — **#47 MERGED** · Production GitHub Deployment **success** `2026-12-09T08:28:56Z` (ראה `docs/PRODUCTION_VERIFY_DEC2026.md`)
-- **PRs פתוחים:** [#48](https://github.com/Nexestate/NexEstate-v2/pull/48) הסתרת mock שוכרים בפרוד · [#49](https://github.com/Nexestate/NexEstate-v2/pull/49) RLS draft featured+visibility
-- **#28 קוד מתקדם:** `prep/marketing-local-integration` @ `40503b6` · **#21 UI:** `prep/lease-renewal-ui-rpc` @ `13c85d2` (מול PR #21 @ `894f5ac`)
-- **Finance Phase A:** `docs/FINANCE_MODULE_ARCHITECTURE.md`
-- **תיעוד P0:** `docs/P0_MARKETING_AUDIT_DEC2026.md`
+- **main @** `1371a2a` — **#48 MERGED** (הסתרת mock שוכרים בפרוד)
+- **Production:** GitHub Deployments **success** `2026-12-09T08:50:45Z` · SHA **`1371a2a`** (`docs/PRODUCTION_VERIFY_DEC2026.md`)
+- **#49:** `security/public-marketing-featured-rls` — מיגרציה Draft + **LOCAL TESTED** (`scripts/local-public-marketing-rls.mjs`) · **לא בפרוד**
+- **#28:** `prep/marketing-local-integration` — **rebase על main** · integration מקומי PASS
+- **Finance:** Phase A mapping done · Phase B draft SQL + Mock providers על `prep/finance-phase-b-core`
+- **#21 UI:** `prep/lease-renewal-ui-rpc` @ `13c85d2` · **#37** E2E 5/5 (לא נפתח מחדש)
 
-## Baseline (היסטורי)
+## Waves — סטטוס
 
-- **main @** `0fa5d05` (PR #44) · #43 harness 503 · #42 lazy chart · #39 `ee73df3`
-- **Production DEPLOYED (GitHub):** `0fa5d05` · 2026-12-09 — smoke `/login` 200
-- **Production:** https://www.nexestate.co
-- **Vercel:** nexestate_v2 (CLI חסום ל-nexus-d804 — ראה `docs/VERCEL_CLI_NEXESTATE.md`)
-- **Staging בענן:** לא — `docs/NO_CLOUD_STAGING_POLICY.md`
-- **אישור תשתיות:** `SECURITY_INFRA_APPROVAL_FINAL_DEC2026.md` · `DEPLOY_APPROVAL_PACKAGES_DEC2026.md` · #37 @ `35e8a9f`
-- **PR #40 merged (docs):** `84b460a`
+| Wave | יעד | סטטוס | הערות |
+|------|-----|--------|--------|
+| **1** | #48 merge + CI, #49 local, #28 rebase | **Mostly done** | #48 deployed; #49 script pushed; #28 צריך `git push` אחרי rebase |
+| **2** | #28 מוצר מלא (UI→DB, Storage, Playwright) | **In progress** | service + scripts מקומיים עוברים; דף ציבורי/E2E UI→DB בהמשך |
+| **3** | הודעות + שיתוף שוכר אמיתי, #21+כספת | **Not started** | אחרי #48 אין mock בפרוד; אין עדיין טבלאות DB |
+| **4** | Finance B מימוש UI+בדיקות | **Started** | SQL מקומי הוחל; UI לא |
+| **5** | Finance C, מרכז אינטגרציות, matrix | **Partial** | matrix + interfaces + mock; אין UI הגדרות |
 
-## פרסומים (ממוזגים)
+## PR / ענפים
 
-| PR | תיאור | Merge SHA | Smoke פרוד |
-|----|--------|-----------|------------|
-| #10 | מע״מ גלובלי | `0a0c3c7` | NOT TESTED (דשבורד) |
-| #11 | CRM שוכרים + ניגודיות UI | `834ad10` | NOT TESTED |
-| #12 | דשבורד BI, workspace שוכר, כרטיסי נכס | `4a8d3e1` | NOT TESTED |
-| #13 | ניווט, ErrorBoundary, דוחות/תשלומים | `0815165` | NOT TESTED |
-| #14 | יחידות KPI + כרטיסים | `ac1e78d` | NOT TESTED |
-| #15 | חוזים, כספת מסמכים, DS | `d60ecba` | NOT TESTED |
-| #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
-| #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
-| #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
-| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED (UX: כפילות sticky — מתוקן ב־#20) |
-| #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | `8445e27` | NOT TESTED |
-| #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
-| #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
-| #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
-| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS |
-| #25 | CRM shell (לידים/משימות) | `7fda9c2` | Vercel PASS |
-| #26 | Property-centric IA + marketing split | `4cdf2e5` | Vercel PASS; e2e 5→11 (ב-#27) |
-| #27 | Marketing intent (`featured`) + QA + DS touches | `4557e73` | Vercel PASS |
-| #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | `d2b7d72` | Vercel PASS · e2e 15 |
-| #30 | KPI drill-down בכל המודולים + `listFilterEngine` | `c515aba` | Vercel PASS · e2e 17 / vitest 74 |
-| #31 | לידים/משימות KPI, demo prop-3, Playwright רזולוציות | `68c1164` | Vercel PASS · vitest 76 · e2e 144 |
-| #39 | אזהרות כפילות שוכר (ללא חסימה), סקריפטי אינטגרציה מקומית | `ee73df3` | **DEPLOYED** GitHub Production |
-| #32 | אבטחה Vitest, מיגרציות DRAFT, Demo banner, owner checklist | (branch) | vitest 91 |
-| #28 | **Draft** marketing_listings + service + RLS sketch | `fa6ffa7` | לא לפרוד |
-| — | `vitest/config` | `afafcbe` | — |
+| PR | Branch | SHA (אחרון בסבב) | בדיקות | Merged | Deployed |
+|----|--------|------------------|---------|--------|----------|
+| #48 | `fix/prod-hide-tenant-mock` | `1371a2a` | build, vitest 101, Playwright 7/7, Vercel | **כן** | **כן** `1371a2a` |
+| #49 | `security/public-marketing-featured-rls` | (ahead of origin) | local RLS 8/8 PASS | לא | לא |
+| #28 | `prep/marketing-local-integration` | rebase local | vitest service 4/4, `local-marketing-*` PASS | Draft | לא |
+| Finance B | `prep/finance-phase-b-core` | pending push | vitest mock 1/1; SQL apply local | Draft | לא |
 
-פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
+## שמונה הערות בעל המערכת
 
-## QA פרודקשן (בעל מערכת)
+| # | נושא | סטטוס |
+|---|------|--------|
+| 1 | הודעות לשוכרים | Mock הוסתר בפרוד (#48); תשתית DB — Wave 3 |
+| 2 | שיתוף כרטיס שוכר | PDF מקומי; קישור מאובטח — לא |
+| 3 | חידוש הסכם #21 | ענף `13c85d2` — לא ממוזג |
+| 4 | סיידבר מובייל | **Deployed** (#47) |
+| 5 | כותרות מלאות | **Deployed** (#47) |
+| 6 | מע״מ הקשר | **Deployed** (#47) |
+| 7 | סוגי נכס ENUM | draft `20261209140000` — לא בפרוד |
+| 8 | בניין בשיווק P0 | Frontend (#47–48); RLS #49 מקומי; מודול #28 |
 
-- `docs/PRODUCTION_QA_FINDINGS_DEC2026.md` — ממצאים P0/P1
-- PR #16: מטריקות מרכזיות, חידוש בטוח, UI
+## דרישות פיננסי + אינטגרציות (תמצית)
 
-## אימות פרודקשן (סבב זה)
+- **CRM פנימי** — מקור האמת; Monday/CRM חיצוני **לא בפיתוח**
+- **Finance Phase B** — טיוטת סכימה `20261209160000_finance_phase_b_core.sql` (מקומי)
+- **אינטגרציות** — `docs/INTEGRATIONS_PROVIDER_MATRIX.md` · adapters `mock_local` בלבד; ספקים אמיתיים «בקרוב»
+
+## חסימות / נדרש מבעלים
+
+- אישור פריסת מיגרציה **#49** ל-`ynpdtbgmbunntckqmcaf`
+- אישור תשתית #34–#37, ENUM, Storage marketing
+- SQL read-only לבניין בשיווק: `docs/P0_MARKETING_AUDIT_DEC2026.md`
+
+## QA מקומי
 
 | בדיקה | תוצאה |
 |--------|--------|
-| PR #23 merged → `main` @ `1476329` | **PASS** (GitHub main) |
-| PR #23 Production deploy (Vercel) | **PASS** (deployment completed) |
-| אתר ציבורי + login טעינה | PASS (ללא auth) |
-| Bundle ראשי אחרי שינויי #24 מקומי | ~808KB (gzip ~222KB) — ללא רגרסיה |
-| Lazy chunks ב-build | PASS (נפרדים ב-dist) |
-| דשבורד / sticky / VAT ידני בפרוד | **NOT TESTED** (אין גישה מחוברת בסבב) |
-| QA מקומי Playwright | PASS — ניווט, theme, subnav, screenshot בסיס |
-
-## חידוש חוזים
-
-- `createRenewalLease` + `leaseRenewalPolicy` — ללא סגירה מוקדמת בעתיד, `is_active:false` לטיוטה, בדיקת כפילות יחידה, rollback אם סגירה נכשלת.
-- **כתיבת חידוש בפרוד:** מושבתת כברירת מחדל (`leaseRenewalWrite` / `VITE_ENABLE_LEASE_RENEWAL`) עד RPC; UI אזהרה ב־`LeaseRenewalModal`.
-- **RPC prep:** Draft PR #21 (`prep/lease-renewal-rpc-migration`) — **לא בפריסת UI / לא הוחל בפרוד** ללא אישור.
-- **הפעלה אוטומטית ביום התחלה:** עדיין חסר (stub `activate_due_scheduled_leases`).
-
-## ניווט / IA (`docs/NAVIGATION_IA_AUDIT.md`)
-
-- נכס: `סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות` — subnav דביק יחיד.
-- צד: רשימת נכסים **בלי** תת-שוכרים/יחידות; `brokerGlobalNav` ל-active גלובלי.
-- יחידות בנכס: `?tab=units` + `ManagedUnitsSection` (לא `/units?property=`).
-- כותרת הדר: שם נכס + subtitle בהקשר נכס.
-
-## בעבודה (הבא)
-
-- שדרוג ויזואלי: workspace נכס, יחידות, דוחות, תשלומים, CRM, הגדרות (DS מלא)
-- Admin / Buyer dashboards
-- כספת מסמכים + CRM משימות — עומק פונקציונלי
-- אתר ציבורי
-- Admin/Buyer נתונים אמיתיים
-- ביצועים (code-split)
-- QA מחובר בפרוד (דורש חשבון בעלים)
-
-## שלבי Master Task
-
-| שלב | סטטוס | הערות |
-|-----|--------|--------|
-| A אבטחה #3–#7 | IN_PROGRESS | #3 Vercel PASS; תוכנית ב־`SECURITY_DEPLOY_PLAN_PR3-7.md` |
-| B Schema/Storage | BLOCKED / PREP | אין שינוי פרוד ללא אישור |
-| C שוכרים | PARTIAL | workspace tabs #12 |
-| D מע״מ מפורש | PREP | ללא migration |
-| E נכסים/יחידות | PARTIAL | כרטיסים #12–#14; hero נכס #15 |
-| F חוזים | IN_PROGRESS | מסך ייעודי + חידוש #15 |
-| G פיננסי/דוחות | PARTIAL | #13 |
-| H דשבורד BI | PARTIAL | #12–#13 |
-| I מסמכים/חתימות | PARTIAL | כספת UI #15; הסכמים קיים |
-| J CRM | PARTIAL | Leads/Tasks |
-| K Admin/Buyer | NOT_STARTED | |
-| L UI/UX / DS | IN_PROGRESS | DESIGN_SYSTEM, sidebar, sections |
-| M מובייל | PARTIAL | bottom nav |
-| N אתר ציבורי | NOT_STARTED | |
-| O שגיאות | STARTED | ErrorBoundary |
-| P ביצועים | IN_PROGRESS | לפני: main ~963KB → אחרי split #22: main ~809KB (−154KB) |
-| Q QA | PARTIAL | Vitest 47; פרוד דשבורד NOT TESTED |
-
-## QA אחרון (מקומי)
-
-| בדיקה | תוצאה |
-|--------|--------|
-| Vitest | PASS 62 |
-| VAT subset | PASS 21 |
-| Build | PASS |
-| Production smoke דשבורד | **NOT TESTED** |
+| Vitest (main + #48) | 101 PASS |
+| Playwright pr47 gate mobile-390 | 7 PASS |
+| #49 RLS script | 8 PASS |
+| #28 marketing integration | PASS |
+| Finance mock provider | 1 PASS |
