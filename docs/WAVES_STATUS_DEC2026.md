@@ -12,7 +12,7 @@
 | 5 — integrations hub | [#53](https://github.com/Nexestate/NexEstate-v2/pull/53) merged | `5905e42` | **Deployed** | Playwright `integrations-hub` 4/4 | Live |
 | Docs / resume | [#54](https://github.com/Nexestate/NexEstate-v2/pull/54) Draft | `8752c37` | This file | — | — |
 
-## P0 — #51 what changed (`a9ce1b9`)
+## P0 — #51 what changed (`c802a8a` on `fix/signing-pdf-hebrew-crash`)
 
 | Layer | Delivers |
 |-------|----------|
@@ -39,8 +39,9 @@
 
 | Package | Doc / branch |
 |---------|----------------|
-| #51 Edge only | `docs/PR51_EDGE_DEPLOY_APPROVAL_DEC2026.md` · `a9ce1b9` |
-| #52 Finance migrations | PR #52 + `supabase/draft/sql/*finance*` |
+| #51 Edge only | `docs/PR51_EDGE_DEPLOY_APPROVAL_DEC2026.md` · `c802a8a` · sample PDF on branch |
+| #52 Finance migrations | `docs/PR52_DEPLOY_APPROVAL_DEC2026.md` · PR #52 |
+| #49 / #34 security | `docs/SECURITY_DEPLOY_CHECKLIST_P49_P34_DEC2026.md` |
 | #49 RLS featured | PR #49 · preflight TBD |
 | #34–#37 | Per existing deploy packages |
 
