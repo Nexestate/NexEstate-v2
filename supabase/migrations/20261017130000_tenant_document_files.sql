@@ -12,26 +12,50 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
+-- Path v2: {managerId}/{propertyId}/{tenantId}/{requirementId}/file
+-- Path v1 (legacy): {managerId}/{tenantId}/... — managers/brokers only; partners require v2.
 CREATE OR REPLACE FUNCTION public.tenant_document_path_tenant_id(p_name text)
 RETURNS uuid
 LANGUAGE sql
 IMMUTABLE
 AS $$
-  SELECT NULLIF((storage.foldername(p_name))[2], '')::uuid;
+  SELECT CASE
+    WHEN COALESCE((storage.foldername(p_name))[3], '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-'
+      THEN NULLIF((storage.foldername(p_name))[3], '')::uuid
+    ELSE NULLIF((storage.foldername(p_name))[2], '')::uuid
+  END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.tenant_document_property_ids(p_tenant_id uuid)
-RETURNS SETOF uuid
+CREATE OR REPLACE FUNCTION public.tenant_document_path_property_id(p_name text)
+RETURNS uuid
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN COALESCE((storage.foldername(p_name))[3], '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-'
+      THEN NULLIF((storage.foldername(p_name))[2], '')::uuid
+    ELSE NULL::uuid
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.tenant_share_can_access_document(p_name text, p_min_level text)
+RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT DISTINCT l.property_id
-  FROM public.leases l
-  WHERE l.tenant_id = p_tenant_id
-    AND l.is_active = true
-    AND l.property_id IS NOT NULL;
+  SELECT EXISTS (
+    SELECT 1
+    WHERE public.tenant_document_path_property_id(p_name) IS NOT NULL
+      AND public.has_property_share(public.tenant_document_path_property_id(p_name), p_min_level)
+      AND EXISTS (
+        SELECT 1 FROM public.leases l
+        WHERE l.tenant_id = public.tenant_document_path_tenant_id(p_name)
+          AND l.property_id = public.tenant_document_path_property_id(p_name)
+          AND l.is_active = true
+      )
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.actor_can_read_tenant_document(p_name text)
@@ -49,11 +73,7 @@ AS $$
       WHERE t.id = public.tenant_document_path_tenant_id(p_name)
         AND (t.manager_id = auth.uid() OR t.broker_id = auth.uid())
     )
-    OR EXISTS (
-      SELECT 1
-      FROM public.tenant_document_property_ids(public.tenant_document_path_tenant_id(p_name)) pid
-      WHERE public.has_property_share(pid, 'view')
-    )
+    OR public.tenant_share_can_access_document(p_name, 'view')
   );
 $$;
 
@@ -72,11 +92,7 @@ AS $$
       WHERE t.id = public.tenant_document_path_tenant_id(p_name)
         AND (t.manager_id = auth.uid() OR t.broker_id = auth.uid())
     )
-    OR EXISTS (
-      SELECT 1
-      FROM public.tenant_document_property_ids(public.tenant_document_path_tenant_id(p_name)) pid
-      WHERE public.has_property_share(pid, 'edit')
-    )
+    OR public.tenant_share_can_access_document(p_name, 'edit')
   );
 $$;
 

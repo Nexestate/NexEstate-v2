@@ -184,7 +184,7 @@ async function main() {
       is_active: true,
     });
   }
-  const storagePath = `${brokerId}/${tenantRow.id}/id-doc/role-test.png`;
+  const storagePath = `${brokerId}/${prop.id}/${tenantRow.id}/id-doc/role-test.png`;
   const png = new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/png' });
 
   const adminStorage = createClient(API_URL, ANON, { auth: { persistSession: false } });
@@ -214,7 +214,7 @@ async function main() {
   const viewClient = createClient(API_URL, ANON, { auth: { persistSession: false } });
   await viewClient.auth.signInWithPassword({ email: viewPartnerEmail, password: pw });
   const viewDl = await viewClient.storage.from('tenant-documents').download(storagePath);
-  const viewUp = await viewClient.storage.from('tenant-documents').upload(`${brokerId}/${tenantRow.id}/id-doc/view-try.png`, png, { upsert: true });
+  const viewUp = await viewClient.storage.from('tenant-documents').upload(`${brokerId}/${prop.id}/${tenantRow.id}/id-doc/view-try.png`, png, { upsert: true });
   results.pr37_storage_partner_view_read = viewDl.error ? `FAIL:${viewDl.error.message}` : 'PASS';
   results.pr37_storage_partner_view_no_upload = viewUp.error ? 'PASS' : 'FAIL:uploaded';
 

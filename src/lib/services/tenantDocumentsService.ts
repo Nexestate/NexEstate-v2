@@ -55,8 +55,32 @@ export function embedDocsInNotes(humanNotes: string, files: TenantDocumentFile[]
   return base ? `${base}${payload}` : payload.trimStart();
 }
 
-function tenantDocPath(managerId: string, tenantId: string, requirementId: string, fileName: string): string {
-  return `${managerId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
+function tenantDocPath(
+  managerId: string,
+  propertyId: string,
+  tenantId: string,
+  requirementId: string,
+  fileName: string,
+): string {
+  return `${managerId}/${propertyId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
+}
+
+async function resolveTenantPropertyId(tenantId: string): Promise<string> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('leases')
+    .select('property_id')
+    .eq('tenant_id', tenantId)
+    .eq('is_active', true)
+    .not('property_id', 'is', null)
+    .order('start_date', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  throwIfError(error);
+  if (!data?.property_id) {
+    throw new ServiceError('לא נמצא חוזה פעיל עם נכס לשוכר — לא ניתן לשמור מסמך בכספת', 'TENANT_DOC_NO_PROPERTY');
+  }
+  return data.property_id as string;
 }
 
 async function resolveStorageOwnerId(tenantId: string, fallbackManagerId: string): Promise<string> {
@@ -152,7 +176,8 @@ export async function uploadTenantDocument(input: {
   const { managerId, tenantId, requirementId, file } = input;
   const existing = await fetchTenantDocumentFiles(tenantId);
   const ownerId = await resolveStorageOwnerId(tenantId, managerId);
-  const path = tenantDocPath(ownerId, tenantId, requirementId, file.name);
+  const propertyId = await resolveTenantPropertyId(tenantId);
+  const path = tenantDocPath(ownerId, propertyId, tenantId, requirementId, file.name);
 
   if (!isDemoMode()) {
     const client = requireSupabase();
