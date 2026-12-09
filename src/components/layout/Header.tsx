@@ -11,14 +11,12 @@ import { Button } from '../ui/Button';
 interface HeaderProps {
   onMenuClick?: () => void;
   notificationsPath?: string;
-  showRentVatToggle?: boolean;
   className?: string;
 }
 
 export function Header({
   onMenuClick,
   notificationsPath = '/broker/notifications',
-  showRentVatToggle = false,
   className,
 }: HeaderProps) {
   const { user } = useAuth();
@@ -39,9 +37,11 @@ export function Header({
         <div className="min-w-0">
           {pageTitle ? (
             <>
-              <h1 className="text-page-title truncate text-foreground">{pageTitle}</h1>
+              <h1 className="text-page-title line-clamp-2 break-words text-foreground">{pageTitle}</h1>
               {pageSubtitle ? (
-                <p className="text-meta mt-0.5 max-w-xl truncate">{pageSubtitle}</p>
+                <p className="text-meta mt-0.5 max-w-xl line-clamp-2 break-words text-muted-foreground">
+                  {pageSubtitle}
+                </p>
               ) : null}
             </>
           ) : (
@@ -49,9 +49,9 @@ export function Header({
           )}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-[45%] shrink-0 flex-wrap items-center justify-end gap-2 sm:max-w-none">
         <ThemeToggle />
-        {showRentVatToggle && <RentDisplayToggle />}
+        {meta.showRentVat ? <RentDisplayToggle className="max-sm:scale-90" /> : null}
         <Link to={notificationsPath} aria-label={unread > 0 ? `${unread} התראות שלא נקראו` : 'התראות'}>
         <Button
           variant="outline"

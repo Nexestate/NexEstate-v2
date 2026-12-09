@@ -271,8 +271,10 @@ export function MobileSidebarDrawer({
   return (
     <div
       className={cn(
-        'fixed inset-y-0 start-0 z-50 w-[min(100vw-3rem,16rem)] transform transition-transform duration-200 lg:hidden',
-        open ? 'pointer-events-auto translate-x-0' : 'pointer-events-none translate-x-full',
+        'fixed inset-y-0 start-0 z-50 w-[17.5rem] max-w-[calc(100vw-0.75rem)] overflow-hidden transition-transform duration-200 ease-out lg:hidden',
+        open
+          ? 'pointer-events-auto translate-x-0 opacity-100'
+          : 'pointer-events-none translate-x-full opacity-0',
       )}
       aria-hidden={!open}
     >

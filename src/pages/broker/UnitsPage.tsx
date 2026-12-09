@@ -7,7 +7,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 /** Global units list — property-scoped URLs redirect into property workspace. */
 export function UnitsPage() {
-  useSetPageHeader('ניהול יחידות', 'כל היחידות בנכסים המורשים');
+  useSetPageHeader('ניהול יחידות', 'כל היחידות בנכסים המורשים', { showRentVat: true });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');

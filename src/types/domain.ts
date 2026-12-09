@@ -24,7 +24,10 @@ export type PropertyKind =
   | 'office'
   | 'commercial'
   | 'industrial'
-  | 'land';
+  | 'warehouse'
+  | 'mixed_use'
+  | 'land'
+  | 'other';
 export type PropertyStatus = 'for_sale' | 'for_rent' | 'sold' | 'rented';
 export type PermissionLevel = 'view' | 'edit' | 'admin';
 

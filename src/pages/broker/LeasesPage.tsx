@@ -53,7 +53,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
-  useSetPageHeader('ניהול חוזים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
+  useSetPageHeader('ניהול חוזים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל', { showRentVat: true });
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();

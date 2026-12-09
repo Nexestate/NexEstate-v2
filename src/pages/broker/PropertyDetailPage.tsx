@@ -22,6 +22,7 @@ import {
   propertyFormToPayload,
   type PropertyFormValues,
 } from '../../components/property/PropertyFormModal';
+import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
 import { SharePropertyModal } from '../../components/property/SharePropertyModal';
 import { UnitOnboardingModal } from '../../components/broker/UnitOnboardingModal';
 import { UnitFormModal, type UnitFormValues } from '../../components/property/UnitFormModal';
@@ -123,7 +124,8 @@ export function PropertyDetailPage() {
                     : tab === 'activity'
                       ? 'פעילות'
                       : undefined;
-  useSetPageHeader(property?.title, propertyHeaderSubtitle);
+  const headerShowsVat = ['overview', 'units', 'leases', 'payments'].includes(tab);
+  useSetPageHeader(property?.title, propertyHeaderSubtitle, { showRentVat: headerShowsVat });
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editInitial, setEditInitial] = useState<Partial<PropertyFormValues> | undefined>();
@@ -191,7 +193,7 @@ export function PropertyDetailPage() {
     const payload = propertyFormToPayload(values, user.id);
     const rest: Partial<typeof payload> = { ...payload };
     delete rest.broker_id;
-    await updateProperty(id, rest);
+    await updateProperty(id, sanitizeManagedPropertyUpdate(rest));
     reload();
   };
 
@@ -378,7 +380,8 @@ export function PropertyDetailPage() {
         onClose={() => setEditOpen(false)}
         onSubmit={handleEdit}
         initial={editInitial}
-        title="עריכת נכס"
+        title="עריכת נכס מנוהל"
+        managedProperty
       />
 
       <UnitOnboardingModal

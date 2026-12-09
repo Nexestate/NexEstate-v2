@@ -84,7 +84,8 @@ export async function searchPublicProperties(
   const client = requireSupabase();
   let query = client
     .from('properties')
-    .select('id, title, city, address, price, kind, status, rooms, area_sqm')
+    .select('id, title, city, address, price, kind, status, rooms, area_sqm, featured, visibility')
+    .eq('featured', true)
     .in('visibility', ['public', 'auction'])
     .order('created_at', { ascending: false });
 

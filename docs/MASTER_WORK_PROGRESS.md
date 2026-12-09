@@ -2,7 +2,13 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md` (טיוטה — לא סיום).
 
-## Baseline
+## Baseline (עדכון 2026-12-09 PM)
+
+- **main @** `a7ba28a` — **PR #46 מוזג** (תיקון `fetchProperties` / embed יחידות)
+- **בפיתוח:** `fix/p0-marketing-mobile-vat` — P0 שיווק, מובייל sidebar/כותרות, מע״מ לפי הקשר, סוגי נכס
+- **תיעוד P0:** `docs/P0_MARKETING_AUDIT_DEC2026.md`
+
+## Baseline (היסטורי)
 
 - **main @** `0fa5d05` (PR #44) · #43 harness 503 · #42 lazy chart · #39 `ee73df3`
 - **Production DEPLOYED (GitHub):** `0fa5d05` · 2026-12-09 — smoke `/login` 200

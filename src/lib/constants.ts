@@ -21,12 +21,15 @@ export const AGREEMENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export const PROPERTY_KIND_LABELS: Record<PropertyKind, string> = {
-  apartment: 'דירה',
-  house: 'בית',
-  office: 'משרד',
+  apartment: 'מגורים (דירה)',
+  house: 'מגורים (בית)',
+  office: 'משרדים',
   commercial: 'מסחרי',
   industrial: 'תעשייה',
+  warehouse: 'מחסנים ולוגיסטיקה',
+  mixed_use: 'שימושים מעורבים',
   land: 'מגרש',
+  other: 'אחר',
 };
 
 export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
