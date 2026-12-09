@@ -5,6 +5,7 @@
  * Optional REST probes when NEXESTATE_ANON_KEY is a JWT anon key (publishable sb_* may 401).
  */
 import { spawnSync } from 'node:child_process';
+import { createClient } from '@supabase/supabase-js';
 import { buildSupabaseDeployEnv } from './lib/load-supabase-deploy-env.mjs';
 import { NEXESTATE_PROJECT_REF } from './lib/nexestate-project.mjs';
 import { resolveProdAnonJwt } from './lib/resolve-prod-anon-jwt.mjs';
@@ -15,22 +16,9 @@ const remote = `--remote=${NEXESTATE_PROJECT_REF}`;
 
 const fakeUuid = '00000000-0000-4000-8000-000000000001';
 
-async function rest(path, { method = 'GET', body, headers = {} } = {}) {
-  const h = { apikey: ANON, Authorization: `Bearer ${ANON}`, ...headers };
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    method,
-    headers: h,
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(15000),
-  });
-  const text = await res.text();
-  let rows = [];
-  try {
-    rows = text ? JSON.parse(text) : [];
-  } catch {
-    /* */
-  }
-  return { status: res.status, rows, text: text.slice(0, 200) };
+function anonDenied(err, rows) {
+  if (err?.code === '42501' || err?.code === 'PGRST301') return true;
+  return !err && Array.isArray(rows) && rows.length === 0;
 }
 
 function runAnonRlsSql() {
@@ -85,37 +73,35 @@ async function main() {
     fail++;
   }
 
-  if (!ANON) {
-    console.log('SKIP REST anon probes (no NEXESTATE_ANON_KEY)');
+  if (!ANON?.startsWith('eyJ')) {
+    console.log('SKIP anon client probes (no JWT via resolve-prod-anon-jwt)');
     process.exit(fail ? 1 : 0);
   }
 
-  const priv = await rest(`properties?select=id&id=eq.${fakeUuid}`);
-  const hiddenOk =
-    (priv.status === 200 && Array.isArray(priv.rows) && priv.rows.length === 0) ||
-    priv.status === 406;
+  const anon = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false } });
+
+  const priv = await anon.from('properties').select('id').eq('id', fakeUuid);
+  const hiddenOk = anonDenied(priv.error, priv.data);
   console.log(
     hiddenOk
-      ? 'PASS anon REST cannot read fake property UUID'
-      : `FAIL anon property probe status=${priv.status}`,
+      ? 'PASS anon client properties blocked (denied or empty)'
+      : `FAIL anon property probe ${priv.error?.code ?? 'rows'}`,
   );
   if (!hiddenOk) fail++;
 
-  const pubTry = await rest('properties?select=id&visibility=eq.private&limit=1');
-  const noPrivateLeak =
-    pubTry.status === 200 && Array.isArray(pubTry.rows) && pubTry.rows.length === 0;
+  const pubTry = await anon.from('properties').select('id').eq('visibility', 'private').limit(1);
+  const noPrivateLeak = anonDenied(pubTry.error, pubTry.data);
   console.log(
     noPrivateLeak
-      ? 'PASS anon REST private visibility list empty'
-      : `FAIL anon may see private rows status=${pubTry.status} count=${pubTry.rows?.length}`,
+      ? 'PASS anon client private visibility blocked'
+      : `FAIL anon private leak ${pubTry.data?.length}`,
   );
   if (!noPrivateLeak) fail++;
 
-  const signing = await rest('signing_links?select=id&limit=1');
-  const signingOk =
-    (signing.status === 200 && Array.isArray(signing.rows) && signing.rows.length === 0) || signing.status === 401;
+  const signing = await anon.from('signing_links').select('id').limit(1);
+  const signingOk = anonDenied(signing.error, signing.data);
   console.log(
-    signingOk ? 'PASS anon signing_links not enumerable' : `FAIL signing_links anon status=${signing.status}`,
+    signingOk ? 'PASS anon signing_links not enumerable' : `FAIL signing_links ${signing.error?.code}`,
   );
   if (!signingOk) fail++;
 
