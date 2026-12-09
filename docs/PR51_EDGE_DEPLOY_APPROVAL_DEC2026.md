@@ -18,7 +18,10 @@ After the client signs, `complete-signing` updates `signing_links` to `signed` a
 
 ## Branch / SHA
 
-- Branch: `fix/signing-pdf-reliability` (after cherry-pick of `770e78e`)
+- Branch: `fix/signing-pdf-hebrew-crash` (PR #51 head)
+- **Tested SHA:** `c802a8a` (2026-12-09) — `node scripts/local-signing-pdf-hebrew.mjs` → **13/13 PASS** with `supabase functions serve` on local stack
+- **Sample artifact:** `docs/samples/PR51_HEBREW_SIGNED_SAMPLE.pdf` (synthetic Hebrew name/address; open for RTL/visual check)
+- **Font:** Noto Sans Hebrew (SIL Open Font License 1.1); embedded via `hebrew-font-data.ts` for Edge bundle
 - Deploy these paths only:
   - `supabase/functions/complete-signing/`
   - `supabase/functions/generate-agreement-pdf/`

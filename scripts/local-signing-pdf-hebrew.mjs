@@ -139,6 +139,20 @@ async function run() {
   const early = await invoke('generate-agreement-pdf', { token: token2 }, b.token);
   check('unsigned_pdf_blocked', early.status === 400);
 
+  if (process.env.SAVE_SAMPLE_PDF) {
+    const { data: blob, error: dlErr } = await admin.storage
+      .from('signed-contracts')
+      .download(`${b.id}/${link.id}.pdf`);
+    if (!dlErr && blob) {
+      const { writeFileSync, mkdirSync } = await import('node:fs');
+      const { dirname } = await import('node:path');
+      const out = process.env.SAVE_SAMPLE_PDF;
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, Buffer.from(await blob.arrayBuffer()));
+      console.log('SAVED_SAMPLE', out);
+    }
+  }
+
   await admin.storage.from('signed-contracts').remove([`${b.id}/${link.id}.pdf`]);
   await admin.from('signing_links').delete().eq('id', link.id);
   await admin.from('signing_links').delete().eq('token', token2);
