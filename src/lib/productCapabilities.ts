@@ -1,12 +1,26 @@
 import { isDemoMode } from './services/serviceHelpers';
 
-/** Tenant outbound messaging — requires DB + Edge; demo/QA only until infra PR. */
-export function isTenantMessagingProductEnabled(): boolean {
-  return isDemoMode();
+function envTrue(name: keyof ImportMetaEnv): boolean {
+  return import.meta.env[name] === 'true';
 }
 
-/** Internal secure share links — not implemented; never imply success in production. */
+/** Tenant outbound messaging (in-app batch; email only when Edge provider configured). */
+export function isTenantMessagingProductEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_TENANT_MESSAGING');
+}
+
+/** Secure internal card share (RPC create_tenant_card_share). */
 export function isTenantSecureShareEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_TENANT_CARD_SHARE');
+}
+
+/** Document vault uploads to tenant-documents bucket. */
+export function isTenantDocumentsVaultEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_TENANT_DOCUMENTS');
+}
+
+/** Resend/email delivery — never implied in UI until explicitly wired server-side. */
+export function isTenantOutboundEmailUiEnabled(): boolean {
   return false;
 }
 

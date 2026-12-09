@@ -3,14 +3,9 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { Lease, Tenant } from '../../types/domain';
 import { isTenantSecureShareEnabled, isTenantSharePrintEnabled } from '../../lib/productCapabilities';
+import type { TenantShareSection } from '../../lib/tenantCardShare';
 
-export type TenantShareSection =
-  | 'profile'
-  | 'contact'
-  | 'units'
-  | 'leases_summary'
-  | 'financial_summary'
-  | 'notes';
+export type { TenantShareSection };
 
 const SECTION_LABELS: Record<TenantShareSection, string> = {
   profile: 'פרטי שוכר',
@@ -27,7 +22,11 @@ type TenantShareCardModalProps = {
   tenant: Tenant;
   leases: Lease[];
   propertyTitles: Record<string, string>;
-  onInternalShare?: (payload: { sections: TenantShareSection[]; previewText: string }) => void;
+  onInternalShare?: (payload: {
+    sections: TenantShareSection[];
+    previewText: string;
+    recipientEmail: string;
+  }) => void | Promise<void>;
 };
 
 function tenantDisplayName(t: Tenant): string {
@@ -125,7 +124,7 @@ export function TenantShareCardModal({
               variant="outline"
               size="sm"
               disabled={!internalEmail.trim() || !sections.length}
-              onClick={() => onInternalShare?.({ sections, previewText })}
+              onClick={() => void onInternalShare?.({ sections, previewText, recipientEmail: internalEmail.trim() })}
             >
               שיתוף פנימי
             </Button>

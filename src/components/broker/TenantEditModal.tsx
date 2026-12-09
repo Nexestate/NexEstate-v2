@@ -12,6 +12,7 @@ import {
   updateTenant,
 } from '../../lib/services';
 import type { Lease, PropertyUnit, Tenant, TenantDocumentFile, TenantStatus, TenantType } from '../../types/domain';
+import { isTenantDocumentsVaultEnabled } from '../../lib/productCapabilities';
 import { TenantDocumentsPanel } from '../property/TenantDocumentsPanel';
 import {
   PAYMENT_METHOD_LABELS,
@@ -374,7 +375,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
           </div>
         </section>
 
-        {managerId && (
+        {managerId && isTenantDocumentsVaultEnabled() && (
           <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
             <h3 className="text-sm font-semibold">מסמכים</h3>
             <p className="text-meta text-xs">העלאה ומחיקה נשמרות מיד — אין צורך ללחוץ «שמור» רק בשביל קבצים.</p>

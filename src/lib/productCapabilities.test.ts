@@ -1,0 +1,24 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+
+describe('productCapabilities flags', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('enables tenant modules only on literal true', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ENABLE_TENANT_MESSAGING', 'true');
+    vi.stubEnv('VITE_ENABLE_TENANT_CARD_SHARE', 'TRUE');
+    vi.stubEnv('VITE_ENABLE_TENANT_DOCUMENTS', '1');
+    const mod = await import('./productCapabilities');
+    expect(mod.isTenantMessagingProductEnabled()).toBe(true);
+    expect(mod.isTenantSecureShareEnabled()).toBe(false);
+    expect(mod.isTenantDocumentsVaultEnabled()).toBe(false);
+    expect(mod.isTenantOutboundEmailUiEnabled()).toBe(false);
+  });
+
+  it('finance stays off without ledger flag', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ENABLE_FINANCE_LEDGER', 'false');
+    const { isFinanceLedgerEnabled } = await import('./productCapabilities');
+    expect(isFinanceLedgerEnabled()).toBe(false);
+  });
+});

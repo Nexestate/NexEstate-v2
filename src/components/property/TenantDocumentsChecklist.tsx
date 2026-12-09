@@ -1,3 +1,4 @@
+import { isTenantDocumentsVaultEnabled } from '../../lib/productCapabilities';
 import type { Tenant } from '../../types/domain';
 import { TenantDocumentsPanel } from './TenantDocumentsPanel';
 
@@ -17,5 +18,12 @@ export function TenantDocumentsChecklist({ tenant, managerId, className }: Tenan
       </div>
     );
   }
-  return <TenantDocumentsPanel tenant={tenant} managerId={managerId} editable={false} className={className} />;
+  if (!isTenantDocumentsVaultEnabled()) {
+    return (
+      <p className="text-meta text-sm">כספת מסמכים כבויה בסביבה זו (דגל Vercel).</p>
+    );
+  }
+  return (
+    <TenantDocumentsPanel tenant={tenant} managerId={managerId} editable={false} className={className} />
+  );
 }

@@ -21,8 +21,11 @@ import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
 import {
   isFinanceLedgerEnabled,
   isTenantMessagingProductEnabled,
+  isTenantSecureShareEnabled,
   isTenantSharePrintEnabled,
 } from '../../lib/productCapabilities';
+import { createTenantCardShare } from '../../lib/services/tenantCardShareService';
+import { useToast } from '../../contexts/ToastContext';
 import { TenantFinancePanel } from '../finance/TenantFinancePanel';
 
 function formatDate(date: string) {
@@ -81,7 +84,9 @@ export function TenantDetailWorkspace({
   propertyId,
   propertyTitles = {},
 }: TenantDetailWorkspaceProps) {
+  const { toast } = useToast();
   const messagingEnabled = isTenantMessagingProductEnabled();
+  const secureShareEnabled = isTenantSecureShareEnabled();
   const sharePrintEnabled = isTenantSharePrintEnabled();
   const financeLedgerEnabled = isFinanceLedgerEnabled();
   const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
@@ -161,13 +166,13 @@ export function TenantDetailWorkspace({
           {messagingEnabled ? (
             <Button type="button" size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
               <Send className="h-4 w-4" />
-              הודעה (Demo)
+              הודעה לשוכר
             </Button>
           ) : null}
-          {sharePrintEnabled ? (
+          {sharePrintEnabled || secureShareEnabled ? (
             <Button type="button" size="sm" variant="outline" onClick={() => setShareOpen(true)}>
               <Share2 className="h-4 w-4" />
-              שיתוף / PDF
+              שיתוף כרטיס
             </Button>
           ) : null}
           <Button type="button" size="sm" variant="outline" onClick={onEdit}>
@@ -185,7 +190,29 @@ export function TenantDetailWorkspace({
           recipients={messageRecipients}
         />
       ) : null}
-      <TenantShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} tenant={tenant} leases={enrichedLeases} propertyTitles={propertyTitles} />
+      <TenantShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        tenant={tenant}
+        leases={enrichedLeases}
+        propertyTitles={propertyTitles}
+        onInternalShare={
+          secureShareEnabled
+            ? async ({ sections, recipientEmail }) => {
+                try {
+                  await createTenantCardShare({
+                    tenantId: tenant.id,
+                    sections,
+                    recipientEmail,
+                  });
+                  toast({ variant: 'success', title: 'נוצר שיתוף פנימי למשתמש רשום' });
+                } catch {
+                  toast({ variant: 'error', title: 'שיתוף פנימי נכשל — ודאו שהנמען רשום במערכת' });
+                }
+              }
+            : undefined
+        }
+      />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 

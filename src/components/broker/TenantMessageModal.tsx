@@ -12,7 +12,12 @@ import {
   type TenantMessageRecipient,
 } from '../../lib/tenantMessaging';
 import { useToast } from '../../contexts/ToastContext';
-import { isTenantMessagingProductEnabled } from '../../lib/productCapabilities';
+import {
+  isTenantMessagingProductEnabled,
+  isTenantOutboundEmailUiEnabled,
+} from '../../lib/productCapabilities';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { createTenantMessageBatchInApp } from '../../lib/services/tenantMessagingService';
 
 type TenantMessageModalProps = {
   open: boolean;
@@ -57,16 +62,36 @@ export function TenantMessageModal({
     try {
       const recipientIds = uniqueRecipients.map((r) => r.tenantId);
       const idempotencyKey = buildIdempotencyKey({ recipientIds, subject, body });
-      sendTenantMessagesMock({
-        idempotencyKey,
-        propertyId,
-        kind,
-        channel,
-        subject,
-        body,
-        recipientIds,
-      });
-      toast({ variant: 'success', title: `[Demo] נרשמה הודעה ל-${recipientIds.length} נמענים (לא נשלחה בפועל)` });
+      if (isDemoMode() || channel !== 'in_app') {
+        sendTenantMessagesMock({
+          idempotencyKey,
+          propertyId,
+          kind,
+          channel,
+          subject,
+          body,
+          recipientIds,
+        });
+        toast({
+          variant: 'success',
+          title: isDemoMode()
+            ? `[Demo] נרשמה הודעה ל-${recipientIds.length} נמענים`
+            : 'נשמר במצב הדגמה מקומי בלבד',
+        });
+      } else {
+        await createTenantMessageBatchInApp({
+          idempotencyKey,
+          propertyId,
+          tenantIds: recipientIds,
+          kind,
+          subject,
+          body,
+        });
+        toast({
+          variant: 'success',
+          title: `נרשמה הודעת מערכת ל-${recipientIds.length} שוכרים (ללא דוא״ל)`,
+        });
+      }
       setConfirmOpen(false);
       onSent?.();
       onClose();
@@ -107,8 +132,12 @@ export function TenantMessageModal({
               value={channel}
               onChange={(e) => setChannel(e.target.value as TenantMessageChannel)}
             >
-              <option value="in_app">הודעה במערכת (מדומה)</option>
-              <option value="email_mock">אימייל (מדומה)</option>
+              <option value="in_app">
+                {isDemoMode() ? 'הודעה במערכת (מדומה)' : 'הודעה במערכת (ללא דוא״ל)'}
+              </option>
+              {isDemoMode() || isTenantOutboundEmailUiEnabled() ? (
+                <option value="email_mock">{isDemoMode() ? 'אימייל (מדומה)' : 'אימייל'}</option>
+              ) : null}
               <option value="whatsapp_prepare">הכנת WhatsApp (לא שליחה אוטומטית)</option>
             </select>
           </div>
