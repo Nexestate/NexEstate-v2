@@ -5,7 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
-import type { PropertyUnit } from '../../types/domain';
+import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
+import { UnitMarketingButton } from './UnitMarketingButton';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
 import { EntityLinkButton } from './EntityLinkButton';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
@@ -19,6 +20,7 @@ const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outlin
 
 interface ManagedUnitsTableProps {
   propertyId: string;
+  property?: Pick<PropertyWithUnits, 'id' | 'title' | 'city' | 'address'>;
   units: PropertyUnit[];
   onEdit?: (unit: PropertyUnit) => void;
   highlightUnitId?: string | null;
@@ -26,10 +28,17 @@ interface ManagedUnitsTableProps {
 
 export function ManagedUnitsTable({
   propertyId,
+  property: propertyMeta,
   units,
   onEdit,
   highlightUnitId,
 }: ManagedUnitsTableProps) {
+  const propertySlice = propertyMeta ?? {
+    id: propertyId,
+    title: '',
+    city: '',
+    address: '',
+  };
   const { user } = useAuth();
   const { leases } = useBrokerActiveLeases(user?.id);
   const { formatUnitRent, modeLabel } = useRentDisplay();
@@ -45,6 +54,7 @@ export function ManagedUnitsTable({
           <TableHead>סטטוס</TableHead>
           <TableHead>שוכר</TableHead>
           <TableHead>חוזה</TableHead>
+          <TableHead className="min-w-[9rem]">שיווק</TableHead>
           {onEdit && <TableHead className="w-12" />}
         </TableRow>
       </TableHeader>
@@ -83,6 +93,16 @@ export function ManagedUnitsTable({
               ) : (
                 <span className="text-muted-foreground">—</span>
               )}
+            </TableCell>
+            <TableCell onClick={(e) => e.stopPropagation()}>
+              <UnitMarketingButton
+                property={{
+                  ...propertySlice,
+                  title: propertySlice.title || `נכס`,
+                }}
+                unit={unit}
+                showStatus
+              />
             </TableCell>
             {onEdit && (
               <TableCell>
