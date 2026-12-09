@@ -11,7 +11,7 @@ import {
   Plus,
   UserPlus,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AttentionStrip } from '../../components/dashboard/AttentionStrip';
 import { BrokerDashboardHero } from '../../components/dashboard/BrokerDashboardHero';
@@ -27,7 +27,11 @@ import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
-import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
+const IncomeByPropertyChart = lazy(() =>
+  import('../../components/dashboard/IncomeByPropertyChart').then((m) => ({
+    default: m.IncomeByPropertyChart,
+  })),
+);
 import {
   activeLeases,
   contractMonthlyIncome,
@@ -360,7 +364,9 @@ export function BrokerHome() {
             <CardTitle>הכנסה לפי נכס</CardTitle>
           </CardHeader>
           <CardContent>
-            <IncomeByPropertyChart buckets={incomeBuckets} modeLabel={modeLabel} />
+            <Suspense fallback={<PageSkeleton cards={1} />}>
+              <IncomeByPropertyChart buckets={incomeBuckets} modeLabel={modeLabel} />
+            </Suspense>
           </CardContent>
         </Card>
 
