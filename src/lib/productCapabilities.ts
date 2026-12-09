@@ -1,8 +1,12 @@
 import { isDemoMode } from './services/serviceHelpers';
 
-/** Tenant outbound messaging — requires DB + Edge; demo/QA only until infra PR. */
+/** Tenant messaging DB + Edge (`create_tenant_message_batch`, `send-tenant-messages`) — off until migration is applied. */
+export function isTenantMessagingDbEnabled(): boolean {
+  return !isDemoMode() && import.meta.env.VITE_ENABLE_TENANT_MESSAGING === 'true';
+}
+
 export function isTenantMessagingProductEnabled(): boolean {
-  return isDemoMode();
+  return isDemoMode() || isTenantMessagingDbEnabled();
 }
 
 /** Internal secure share links — not implemented; never imply success in production. */

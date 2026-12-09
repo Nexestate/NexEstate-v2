@@ -1,4 +1,7 @@
-import { Building2, Calendar, Plus, ScrollText, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Building2, Calendar, Plus, ScrollText, Send, UserMinus, UserPlus, Users } from 'lucide-react';
+import { TenantMessageModal } from './TenantMessageModal';
+import { isTenantMessagingProductEnabled } from '../../lib/productCapabilities';
+import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
@@ -194,6 +197,24 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
     });
   }, [tenants, leases, propertyId, search, tenantFilter, docsAttention, showIncludingVat]);
 
+  const messagingEnabled = isTenantMessagingProductEnabled();
+  const [messageOpen, setMessageOpen] = useState(false);
+  const messageRecipients = useMemo<TenantMessageRecipient[]>(
+    () =>
+      tenantCrmRows
+        .filter((row) => !row.tenant.id.startsWith('__unit__'))
+        .map((row) => ({
+          tenantId: row.tenant.id,
+          tenantName:
+            row.tenant.tenant_type === 'company' && row.tenant.company_name?.trim()
+              ? row.tenant.company_name.trim()
+              : row.tenant.full_name,
+          email: row.tenant.email,
+          phone: row.tenant.phone,
+        })),
+    [tenantCrmRows],
+  );
+
   const sortedTenantRows = useMemo(
     () => sortTenantListRows(tenantCrmRows, tenantSort, tenantSort === 'rent'),
     [tenantCrmRows, tenantSort],
@@ -260,10 +281,23 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
       }
       actions={
         section === 'tenants' ? (
-          <Button size="sm" onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}>
-            <Plus className="h-4 w-4" />
-            הוסף שוכר
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {messagingEnabled ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!messageRecipients.length}
+                onClick={() => setMessageOpen(true)}
+              >
+                <Send className="h-4 w-4" />
+                הודעה לשוכרים
+              </Button>
+            ) : null}
+            <Button size="sm" onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}>
+              <Plus className="h-4 w-4" />
+              הוסף שוכר
+            </Button>
+          </div>
         ) : (
           <Button size="sm" onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}>
             <Plus className="h-4 w-4" />
@@ -420,6 +454,14 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
         />
       )}
     </BrokerWorkspaceShell>
+    {messagingEnabled ? (
+      <TenantMessageModal
+        open={messageOpen}
+        onClose={() => setMessageOpen(false)}
+        propertyId={propertyId}
+        recipients={messageRecipients}
+      />
+    ) : null}
   </>
   );
 }

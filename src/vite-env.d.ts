@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_URL?: string;
   readonly VITE_QA_DEMO?: string;
   readonly VITE_ENABLE_MARKETING_LISTING_DRAFT?: string;
+  readonly VITE_ENABLE_TENANT_MESSAGING?: string;
 }
 
 interface ImportMeta {
