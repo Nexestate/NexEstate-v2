@@ -68,7 +68,13 @@ export async function fetchTasks(userId?: string): Promise<Task[]> {
 
 export async function createTask(
   userId: string,
-  payload: { title: string; priority: TaskPriority; due_date?: string },
+  payload: {
+    title: string;
+    priority: TaskPriority;
+    due_date?: string;
+    client_id?: string;
+    property_id?: string;
+  },
 ): Promise<string> {
   if (isDemoMode()) {
     const id = `task-${Date.now()}`;
@@ -91,6 +97,8 @@ export async function createTask(
       title: payload.title,
       priority: payload.priority,
       due_date: payload.due_date,
+      client_id: payload.client_id ?? null,
+      property_id: payload.property_id ?? null,
       status: 'open',
     })
     .select('id')
