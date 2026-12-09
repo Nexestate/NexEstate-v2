@@ -1,6 +1,6 @@
 # NexEstate — Approved Development Waves: status (2026-12-09 PM)
 
-**Baseline:** `main` @ `5905e42` (#53 integrations hub deployed). **Prod Supabase** `ynpdtbgmbunntckqmcaf` — no migration / RLS / Edge / Storage / data changes this session (prod SQL audit blocked: MCP disconnected).
+**Baseline:** `main` @ `5905e42` (#53 integrations hub deployed). **Prod Supabase** `ynpdtbgmbunntckqmcaf` — **2026-12-09:** owner approved prod rollout; **blocked** on CLI `database_write` + `edge_functions_write`; MCP auth skipped. See `docs/PRODUCTION_DEPLOY_LOG_DEC2026.md`.
 
 | Wave | Branch / PR | SHA | Status | Tests | Prod / deploy |
 |------|-------------|-----|--------|-------|----------------|

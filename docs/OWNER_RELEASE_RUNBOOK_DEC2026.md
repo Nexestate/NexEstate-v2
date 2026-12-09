@@ -14,6 +14,17 @@
 
 **NO-GO:** אין גיבוי עדכני ואין אישור עסקי להמשך.
 
+### הרשאות CLI (חסימה נוכחית 2026-12-09)
+
+אסימון Supabase ב-CLI חסר:
+
+- `database_write` — מיגרציות / `migration list`
+- `edge_functions_write` — פריסת Edge
+
+צור **scoped PAT** ב-Dashboard עם הרשאות אלו לפרויקט `ynpdtbgmbunntckqmcaf` בלבד, אחר כך `npx supabase login`.
+
+שאילתות READ-ONLY להדבקה: `scripts/production-dashboard-preflight.sql`
+
 ---
 
 ## 2. שאילתות READ-ONLY (SQL Editor — ללא INSERT/UPDATE)
