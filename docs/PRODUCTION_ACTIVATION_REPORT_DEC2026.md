@@ -22,9 +22,9 @@
 
 ## 2. סנכרון GitHub
 
-PR מרכזי מ-`feat/finance-ledger-local` → `main`: כל קבצי `supabase/migrations/`, Edge functions, סקריפטים, תיעוד.
-
-**לא** בוצע push ישיר ל-`main`.
+- **PR [#52](https://github.com/Nexestate/NexEstate-v2/pull/52)** — **MERGED** 2026-12-09
+- **Merge commit:** `44b3609`
+- **Head לפני merge:** `81a4ce0` (build fix)
 
 ## 3. Edge Functions (פרוד)
 
