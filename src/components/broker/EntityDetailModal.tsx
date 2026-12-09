@@ -1,4 +1,5 @@
 import { Building2, CreditCard, Home, Pencil, User } from 'lucide-react';
+import { UnitMarketingButton } from './UnitMarketingButton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
@@ -218,6 +219,17 @@ export function EntityDetailModal() {
                     תשלומים
                   </NavLinkButton>
                 )}
+                <UnitMarketingButton
+                  property={{
+                    id: view.data.property_id,
+                    title: view.data.propertyTitle ?? '',
+                    city: '',
+                    address: '',
+                  }}
+                  unit={view.data}
+                  variant="default"
+                  stopPropagation={false}
+                />
                 {editButton}
               </>
             }

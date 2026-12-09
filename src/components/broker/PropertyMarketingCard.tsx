@@ -1,4 +1,6 @@
 import { AlertTriangle, Megaphone } from 'lucide-react';
+import { canDraftUnitListing } from '../../lib/marketingListingDraft';
+import { UnitMarketingButton } from './UnitMarketingButton';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { hasExplicitMarketingIntent } from '../../lib/marketingListings';
@@ -33,6 +35,8 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
 
   const unitCount = property.units?.length ?? 0;
   const vacantUnits = (property.units ?? []).filter((u) => u.unit_status !== 'occupied').length;
+  const marketableUnits = (property.units ?? []).filter((u) => u.unit_status === 'available');
+  const unitDraftEnabled = canDraftUnitListing();
   const buildingGuard = canPublishWholeBuildingAsListing(property);
   const needsWholeBuildingAck = unitCount > 1;
   const occupiedWarning = !buildingGuard.ok ? buildingGuard.reason : undefined;
@@ -115,6 +119,34 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
               </Button>
             </>
           )}
+          {unitDraftEnabled && marketableUnits.length > 0 ? (
+            <div className="space-y-2 border-t border-border/80 pt-3">
+              <p className="text-sm font-medium text-foreground">שיווק יחידות פנויות</p>
+              <ul className="space-y-2">
+                {marketableUnits.map((unit) => (
+                  <li
+                    key={unit.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2"
+                  >
+                    <span>
+                      יחידה {unit.unit_number}
+                      {unit.unit_name ? ` · ${unit.unit_name}` : ''}
+                    </span>
+                    <UnitMarketingButton
+                      property={{
+                        id: property.id,
+                        title: property.title,
+                        city: property.city,
+                        address: property.address,
+                      }}
+                      unit={unit}
+                      showStatus
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -1,8 +1,7 @@
 import { Building2, Bookmark, Layers, LayoutGrid, Pencil, Plus, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { UnitListingDraftModal } from './UnitListingDraftModal';
-import { canDraftUnitListing } from '../../lib/marketingListingDraft';
+import { UnitMarketingButton } from './UnitMarketingButton';
 import {
   globalUnitsFilterHref,
   parseUnitStatusFilter,
@@ -57,10 +56,6 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>(() =>
     parseUnitStatusFilter(searchParams.get('unitStatus')),
   );
-  const [listingDraftUnit, setListingDraftUnit] = useState<
-    (PropertyUnit & { propertyTitle: string }) | null
-  >(null);
-  const listingDraftEnabled = canDraftUnitListing();
   const [sortBy, setSortBy] = useState<'unit_number' | 'rent' | 'status'>('unit_number');
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [loading, setLoading] = useState(true);
@@ -82,6 +77,11 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   }, [load]);
 
   useEntityCreated(['property', 'unit'], load);
+
+  const scopedPropertyMeta = useMemo(
+    () => (propertyFilter ? properties.find((p) => p.id === propertyFilter) : undefined),
+    [properties, propertyFilter],
+  );
 
   const units = useMemo(
     () =>
@@ -153,14 +153,6 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
 
   const listForMainView = propertyFilter ? otherUnits : filtered;
 
-  const publishRentForUnit = (unit: PropertyUnit & { propertyTitle: string }) => {
-    if (!listingDraftEnabled || unit.unit_status !== 'available') return;
-    setListingDraftUnit(unit);
-  };
-
-  const listingDraftProperty = listingDraftUnit
-    ? properties.find((p) => p.id === listingDraftUnit.property_id)
-    : undefined;
 
   useEffect(() => {
     if (!openId || loading) return;
@@ -416,7 +408,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
           </div>
         )}
 
-        {listForMainView.length > 0 && view === 'cards' && !propertyFilter && (
+        {listForMainView.length > 0 && view === 'cards' && (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {listForMainView.map((unit) => (
               <ManagedUnitCard
@@ -427,11 +419,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                   openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
                 }
                 onEdit={() => setEditingUnit(unit)}
-                onPublishRent={
-                  listingDraftEnabled && unit.unit_status === 'available'
-                    ? () => publishRentForUnit(unit)
-                    : undefined
-                }
+                propertyMeta={properties.find((p) => p.id === unit.property_id)}
               />
             ))}
           </div>
@@ -455,6 +443,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                   <TableHead>חוזה</TableHead>
                   <TableHead>שטח</TableHead>
                   <TableHead>שכ&quot;ד</TableHead>
+                  <TableHead className="min-w-[9rem]">שיווק</TableHead>
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -501,6 +490,20 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                     <TableCell className="font-medium text-primary">
                       {unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
                     </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <UnitMarketingButton
+                        property={
+                          scopedPropertyMeta ?? {
+                            id: unit.property_id,
+                            title: unit.propertyTitle,
+                            city: '',
+                            address: '',
+                          }
+                        }
+                        unit={unit}
+                        showStatus
+                      />
+                    </TableCell>
                     <TableCell>
                       <Button
                         type="button"
@@ -533,25 +536,12 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
               openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
             }
             onEdit={() => setEditingUnit(unit)}
-            onPublishRent={
-              listingDraftEnabled && unit.unit_status === 'available'
-                ? () => publishRentForUnit(unit)
-                : undefined
-            }
+            propertyMeta={properties.find((p) => p.id === unit.property_id)}
           />
         ))}
       </div>
       </>
     </BrokerWorkspaceShell>
-
-      {listingDraftUnit && listingDraftProperty ? (
-        <UnitListingDraftModal
-          open
-          onClose={() => setListingDraftUnit(null)}
-          property={listingDraftProperty}
-          unit={listingDraftUnit}
-        />
-      ) : null}
 
       <UnitFormModal
         open={Boolean(editingUnit)}

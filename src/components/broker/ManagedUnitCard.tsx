@@ -1,11 +1,13 @@
-import { Building2, Layers, Megaphone, Pencil, User } from 'lucide-react';
+import { Building2, Layers, Pencil, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import type { PropertyWithUnits } from '../../types/domain';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent } from '../ui/Card';
 import { unitShowsTenant } from '../../lib/unitOccupancy';
 import type { PropertyUnit, UnitStatus } from '../../types/domain';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
+import { UnitMarketingButton } from './UnitMarketingButton';
 
 const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outline'> = {
   occupied: 'success',
@@ -19,11 +21,17 @@ type ManagedUnitCardProps = {
   rentLabel: string;
   onOpen: () => void;
   onEdit: () => void;
-  onPublishRent?: () => void;
+  propertyMeta?: Pick<PropertyWithUnits, 'id' | 'title' | 'city' | 'address'>;
 };
 
-export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, onPublishRent }: ManagedUnitCardProps) {
+export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, propertyMeta }: ManagedUnitCardProps) {
   const status = unit.unit_status as UnitStatus;
+  const property = propertyMeta ?? {
+    id: unit.property_id,
+    title: unit.propertyTitle,
+    city: '',
+    address: '',
+  };
 
   return (
     <Card
@@ -79,21 +87,8 @@ export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, onPublishRent
               <p className="text-sm text-muted-foreground">ללא שכ&quot;ד</p>
             )}
           </div>
-          <div className="flex flex-col gap-1.5">
-            {onPublishRent ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPublishRent();
-                }}
-              >
-                <Megaphone className="h-4 w-4" />
-                פרסום להשכרה
-              </Button>
-            ) : null}
+          <div className="flex flex-col items-end gap-1.5">
+            <UnitMarketingButton property={property} unit={unit} />
             <Button
               type="button"
               variant="outline"

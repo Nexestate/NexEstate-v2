@@ -5,6 +5,7 @@ import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
 import { lazy, Suspense } from 'react';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
+import { UnitListingDraftProvider } from '../../contexts/UnitListingDraftContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
 const LazyEntityDetailModal = lazy(() =>
@@ -65,6 +66,7 @@ export function DashboardLayout({
   const shell = (
     <QuickAddProvider>
       <PageHeaderProvider>
+      <UnitListingDraftProvider>
       <EntityDetailProvider userId={user?.id}>
         <div className="flex h-[100dvh] min-h-0 min-w-0 overflow-hidden bg-shell">
           <div className="hidden h-full shrink-0 shadow-2xl shadow-black/40 ring-1 ring-white/5 lg:block">
@@ -113,6 +115,7 @@ export function DashboardLayout({
           <LazyEntityDetailModal />
         </Suspense>
       </EntityDetailProvider>
+      </UnitListingDraftProvider>
       </PageHeaderProvider>
     </QuickAddProvider>
   );

@@ -22,9 +22,18 @@ export type UnitListingDraft = {
   floor: string;
   askPrice: string;
   availableFrom: string;
-  listingStatus: 'draft' | 'ready';
+  listingStatus: 'draft' | 'ready' | 'paused' | 'published';
+  imageUrls: string[];
   updatedAt: string;
 };
+
+export type UnitListingMarketingAction =
+  | 'create'
+  | 'continue_draft'
+  | 'edit'
+  | 'pause'
+  | 'remove'
+  | 'publish_explicit';
 
 const STORAGE_KEY = 'nexestate.unitListingDrafts.v1';
 
@@ -56,14 +65,48 @@ export function saveUnitListingDraft(draft: UnitListingDraft): void {
   writeStore(store);
 }
 
+export function loadUnitListingDraftForUnit(
+  propertyId: string,
+  unitId: string,
+  dealType: 'for_rent' | 'for_sale' = 'for_rent',
+): UnitListingDraft | undefined {
+  return loadUnitListingDraft(draftKey(propertyId, unitId, dealType));
+}
+
 export function hasActiveDraftForUnit(propertyId: string, unitId: string): boolean {
+  const d = loadUnitListingDraftForUnit(propertyId, unitId);
+  return Boolean(d && d.listingStatus !== 'published');
+}
+
+export function removeUnitListingDraft(propertyId: string, unitId: string, dealType = 'for_rent'): void {
+  const key = draftKey(propertyId, unitId, dealType);
   const store = readStore();
-  return Object.values(store).some(
-    (d) =>
-      d.propertyId === propertyId &&
-      d.unitId === unitId &&
-      (d.listingStatus === 'draft' || d.listingStatus === 'ready'),
-  );
+  delete store[key];
+  writeStore(store);
+}
+
+export function isUnitAvailableForMarketing(unit: Pick<PropertyUnit, 'unit_status'>): boolean {
+  return unit.unit_status === 'available';
+}
+
+export function unitListingMarketingUi(
+  propertyId: string,
+  unitId: string,
+): { statusLabel: string | null; buttonLabel: string } {
+  const draft = loadUnitListingDraftForUnit(propertyId, unitId);
+  if (!draft) return { statusLabel: null, buttonLabel: 'שיווק היחידה' };
+  switch (draft.listingStatus) {
+    case 'draft':
+      return { statusLabel: 'טיוטה', buttonLabel: 'המשך עריכת טיוטה' };
+    case 'ready':
+      return { statusLabel: 'מוכנה לפרסום', buttonLabel: 'עריכת מודעה' };
+    case 'paused':
+      return { statusLabel: 'מושהית', buttonLabel: 'המשך עריכת מודעה' };
+    case 'published':
+      return { statusLabel: 'פורסמה (טיוטה מקומית)', buttonLabel: 'עריכת מודעה' };
+    default:
+      return { statusLabel: null, buttonLabel: 'שיווק היחידה' };
+  }
 }
 
 export function buildInitialUnitListingDraft(
@@ -83,9 +126,10 @@ export function buildInitialUnitListingDraft(
     address: property.address ?? '',
     areaSqm: unit.area_sqm != null ? String(unit.area_sqm) : '',
     floor: unit.floor != null ? String(unit.floor) : '',
-    askPrice: unit.monthly_rent != null ? String(unit.monthly_rent) : '',
+    askPrice: '',
     availableFrom: new Date().toISOString().slice(0, 10),
     listingStatus: 'draft',
+    imageUrls: [],
     updatedAt: new Date().toISOString(),
   };
 }

@@ -344,6 +344,12 @@ export function PropertyDetailPage() {
               <PropertyUnitCards units={property.units} />
               <ManagedUnitsTable
                 propertyId={property.id}
+                property={{
+                  id: property.id,
+                  title: property.title,
+                  city: property.city,
+                  address: property.address,
+                }}
                 units={property.units}
                 onEdit={(unit) => {
                   setEditingUnit(unit);
