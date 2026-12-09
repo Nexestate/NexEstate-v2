@@ -15,15 +15,6 @@ import {
   requestPushPermission,
 } from '../../lib/pushNotifications';
 import { ROLE_LABELS } from '../../lib/roles';
-import {
-  deleteOutboundWebhook,
-  fetchOutboundWebhooks,
-  fetchPaymentIntegrations,
-  upsertOutboundWebhook,
-  upsertPaymentIntegration,
-} from '../../lib/services';
-import type { PaymentIntegration } from '../../types/domain';
-import { PAYMENT_PROVIDER_VENDOR_LABELS } from '../../types/domain';
 import { validatePassword, validatePasswordMatch, validateRequired } from '../../lib/validation';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -33,6 +24,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { SupportRequestForm } from '../../components/support/SupportRequestForm';
+import { IntegrationsHub } from '../../components/settings/IntegrationsHub';
 import { cn } from '../../lib/utils';
 
 const TABS = [
@@ -68,12 +60,6 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   const [password, setPassword] = useState({ new: '', confirm: '' });
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
   const [pushStatus, setPushStatus] = useState(getPushPermission());
-  const [meshulamKey, setMeshulamKey] = useState('');
-  const [morningKey, setMorningKey] = useState('');
-  const [billingLoading, setBillingLoading] = useState(false);
-  const [integrations, setIntegrations] = useState<PaymentIntegration[]>([]);
-  const [webhookUrl, setWebhookUrl] = useState('');
-  const [webhookId, setWebhookId] = useState<string | undefined>();
   const [billingForm, setBillingForm] = useState({
     business_name: '',
     tax_id: '',
@@ -90,7 +76,6 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
 
   useEffect(() => {
     if (!user || variant === 'buyer' || active !== 'billing') return;
-    setBillingLoading(true);
     setBillingForm({
       business_name: user.business_name ?? '',
       tax_id: user.tax_id ?? '',
@@ -99,14 +84,6 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
       bank_account: user.bank_account ?? '',
       bank_account_holder: user.bank_account_holder ?? '',
     });
-    Promise.all([fetchPaymentIntegrations(user.id), fetchOutboundWebhooks(user.id)])
-      .then(([ints, hooks]) => {
-        setIntegrations(ints);
-        const hook = hooks[0];
-        setWebhookUrl(hook?.url ?? '');
-        setWebhookId(hook?.id);
-      })
-      .finally(() => setBillingLoading(false));
   }, [user, variant, active]);
 
   const tabs = variant === 'buyer' ? TABS : [...TABS.slice(0, 3), BILLING_TAB, ...TABS.slice(3)];
@@ -239,39 +216,6 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
         bank_account: billingForm.bank_account.trim() || null,
         bank_account_holder: billingForm.bank_account_holder.trim() || null,
       });
-
-      if (meshulamKey.trim()) {
-        await upsertPaymentIntegration(user.id, {
-          provider_type: 'acquiring',
-          vendor: 'meshulam',
-          display_name: PAYMENT_PROVIDER_VENDOR_LABELS.meshulam,
-          is_active: true,
-          is_sandbox: true,
-          credentials: { api_key: meshulamKey.trim() },
-        });
-      }
-      if (morningKey.trim()) {
-        await upsertPaymentIntegration(user.id, {
-          provider_type: 'invoicing',
-          vendor: 'morning',
-          display_name: PAYMENT_PROVIDER_VENDOR_LABELS.morning,
-          is_active: true,
-          is_sandbox: true,
-          credentials: { api_key: morningKey.trim() },
-        });
-      }
-
-      if (webhookUrl.trim()) {
-        await upsertOutboundWebhook(user.id, { id: webhookId, url: webhookUrl.trim() });
-      } else if (webhookId) {
-        await deleteOutboundWebhook(webhookId);
-        setWebhookId(undefined);
-      }
-
-      setMeshulamKey('');
-      setMorningKey('');
-      const ints = await fetchPaymentIntegrations(user.id);
-      setIntegrations(ints);
       flashSaved();
     } catch (err) {
       const display = getAuthErrorDisplay(err);
@@ -460,7 +404,7 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
               <div className="space-y-6">
                 <CardTitle className="text-base">גבייה וחשבוניות</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  הגדר פרטי חשבון בנק, חבר ספקי סליקה וחשבוניות, וקבל התראות webhook על תשלומים.
+                  פרטי העסק וחשבון הבנק לקבלת העברות.
                 </p>
 
                 <div className="space-y-3 rounded-xl border border-border p-4">
@@ -499,58 +443,14 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                   </div>
                 </div>
 
-                {integrations.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {integrations.map((i) => (
-                      <Badge key={i.id} variant={i.status === 'connected' ? 'success' : 'outline'}>
-                        {PAYMENT_PROVIDER_VENDOR_LABELS[i.vendor]} · {i.status === 'connected' ? 'מחובר' : 'לא מחובר'}
-                        {i.is_sandbox ? ' (sandbox)' : ''}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-
-                <div className="space-y-3 rounded-xl border border-border p-4">
-                  <p className="font-medium">{PAYMENT_PROVIDER_VENDOR_LABELS.meshulam}</p>
-                  <p className="text-xs text-muted-foreground">סליקת אשראי (Grow / Meshulam)</p>
-                  <Input
-                    label="מפתח API"
-                    type="password"
-                    value={meshulamKey}
-                    onChange={(e) => setMeshulamKey(e.target.value)}
-                    placeholder="הזן מפתח API חדש..."
-                  />
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-border p-4">
-                  <p className="font-medium">{PAYMENT_PROVIDER_VENDOR_LABELS.morning}</p>
-                  <p className="text-xs text-muted-foreground">הפקת חשבוניות (Green Invoice / Morning)</p>
-                  <Input
-                    label="מפתח API"
-                    type="password"
-                    value={morningKey}
-                    onChange={(e) => setMorningKey(e.target.value)}
-                    placeholder="הזן מפתח API חדש..."
-                  />
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-border p-4">
-                  <p className="font-medium">Webhook יוצא</p>
-                  <p className="text-xs text-muted-foreground">
-                    URL שיקבל POST עם אירוע payment.success לאחר תשלום מוצלח
-                  </p>
-                  <Input
-                    label="Webhook URL"
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://..."
-                    dir="ltr"
-                  />
-                </div>
-
-                <Button onClick={() => void handleSaveBilling()} disabled={saving || billingLoading}>
-                  {saved ? 'נשמר!' : saving ? 'שומר...' : 'שמור הגדרות גבייה'}
+                <Button onClick={() => void handleSaveBilling()} disabled={saving}>
+                  {saved ? 'נשמר!' : saving ? 'שומר...' : 'שמור פרטי גבייה'}
                 </Button>
+
+                <div className="space-y-3 border-t border-border pt-6">
+                  <CardTitle className="text-base">אינטגרציות</CardTitle>
+                  <IntegrationsHub />
+                </div>
               </div>
             )}
 
