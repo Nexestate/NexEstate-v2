@@ -24,6 +24,8 @@ Requires **one** `functions serve` from `NexEstate-v2` with `send-tenant-message
 - `VITE_ENABLE_TENANT_CARD_SHARE=false`
 - `TENANT_MESSAGING_PROVIDER` unset → **503** (no accidental email)
 
+מדריך בעלים: `OWNER_RELEASE_RUNBOOK_DEC2026.md` (ענף finance). תלות: **#35** לא חובה; **#49** לפני שיווק ציבורי במקביל.
+
 ## Owner GO
 
 - [ ] Apply migrations on staging → re-run suites
