@@ -23,7 +23,9 @@ create or replace function public.renew_lease_atomic(
   p_start_date date,
   p_end_date date,
   p_monthly_rent numeric,
-  p_close_previous boolean default true
+  p_close_previous boolean default true,
+  p_include_vat boolean default null,
+  p_vat_rate numeric default null
 )
 returns uuid
 language plpgsql
@@ -54,7 +56,9 @@ begin
   )
   values (
     v_prev.manager_id, v_prev.property_id, v_prev.unit_id, v_prev.tenant_id,
-    p_start_date, p_end_date, p_monthly_rent, v_prev.include_vat, v_prev.vat_rate,
+    p_start_date, p_end_date, p_monthly_rent,
+    coalesce(p_include_vat, v_prev.include_vat),
+    case when coalesce(p_include_vat, v_prev.include_vat) then coalesce(p_vat_rate, v_prev.vat_rate) else null end,
     p_start_date <= v_today
   )
   returning id into v_new_id;
