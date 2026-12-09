@@ -7,12 +7,12 @@
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `ee73df3` (PR #39 merged) · אבטחה #34–#37 בענפים · Draft #21/#28 |
-| Production DEPLOYED | GitHub env `Production` @ `ee73df3` (2026-12-09T06:39:06Z) |
+| `main` (GitHub) | `0fa5d05` · #43/#44 merged · אבטחה #34–#36 READY FOR APPROVAL |
+| Production DEPLOYED | GitHub env `Production` @ `0fa5d05` (2026-12-09T07:11:47Z) |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` (MCP קריאה בלבד) |
 | Staging בענן | **לא מאושר** — פיתוח: Local Stack + Preview |
-| אינטגרציה | PR #35 **503 PASS** (env-file) · #37 storage full-flow PASS · #21 RPC E2E PASS (ענף prep) |
+| אינטגרציה | #35 harness 503 · #37 @ `35e8a9f` · #28 `40503b6` full flow · #21 `35ce9bc` RPC+UI scaffold |
 
 ## 2. פרסומים לפרודקשן (ממוזגים)
 

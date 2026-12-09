@@ -4,12 +4,12 @@
 
 ## Baseline
 
-- **main @** `ee73df3` (PR #39 — אזהרות כפילות שוכר + אינטגרציה מקומית) · Vitest **92** · Playwright **144**
-- **Production DEPLOYED (GitHub):** `ee73df3` · 2026-12-09 — smoke `/login` 200
+- **main @** `0fa5d05` (PR #44) · #43 harness 503 · #42 lazy chart · #39 `ee73df3`
+- **Production DEPLOYED (GitHub):** `0fa5d05` · 2026-12-09 — smoke `/login` 200
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 (CLI חסום ל-nexus-d804 — ראה `docs/VERCEL_CLI_NEXESTATE.md`)
 - **Staging בענן:** לא — `docs/NO_CLOUD_STAGING_POLICY.md`
-- **אישור תשתיות:** `docs/INFRASTRUCTURE_APPROVAL_DEC2026.md` · חבילות פריסה: `docs/DEPLOY_APPROVAL_PACKAGES_DEC2026.md` (ענף #37)
+- **אישור תשתיות:** `SECURITY_INFRA_APPROVAL_FINAL_DEC2026.md` · `DEPLOY_APPROVAL_PACKAGES_DEC2026.md` · #37 @ `35e8a9f`
 - **PR #40 merged (docs):** `84b460a`
 
 ## פרסומים (ממוזגים)
