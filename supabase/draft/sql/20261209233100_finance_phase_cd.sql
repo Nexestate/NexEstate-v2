@@ -1,4 +1,4 @@
--- DRAFT ONLY — Finance Phase C/D (meters charge, tariffs, shared allocation, recurring ancillary). Local after 20261209230000.
+-- DRAFT ONLY — Finance Phase C/D. Local after 20261209230000. Migration id: 20261209233100 (was 20261209240000).
 -- Prod ynpdtbgmbunntckqmcaf — explicit approval required.
 
 -- Historical tariffs per meter
@@ -74,8 +74,10 @@ CREATE TRIGGER finance_assert_refs BEFORE INSERT OR UPDATE ON lease_ancillary_su
 
 ALTER TABLE billing_charges ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
-CREATE UNIQUE INDEX IF NOT EXISTS billing_charges_meter_reading_idx
-  ON billing_charges ((metadata->>'meter_reading_id'))
+-- Per-tenant uniqueness (shared meters create one charge per tenant per reading)
+DROP INDEX IF EXISTS billing_charges_meter_reading_idx;
+CREATE UNIQUE INDEX IF NOT EXISTS billing_charges_meter_reading_tenant_idx
+  ON billing_charges ((metadata->>'meter_reading_id'), tenant_id)
   WHERE metadata ? 'meter_reading_id' AND status <> 'void';
 
 -- Resolve tariff for a reading date

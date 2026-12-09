@@ -1,4 +1,5 @@
--- DRAFT ONLY — after 20261209240000. Renewal copy RPC + meter allocation helpers. Local dev only.
+-- DRAFT ONLY — after 20261209233100. Renewal copy RPC + meter allocation helpers. Local dev only.
+-- Migration id: 20261209233200 (replaces invalid timestamp 20261209241000).
 
 DO $$ BEGIN
   CREATE TYPE finance_meter_allocation_method AS ENUM ('percent_manual', 'equal', 'by_area');
@@ -30,6 +31,10 @@ DECLARE
   v_total_share numeric := 0;
   v_tenant_id uuid;
   v_lease_id uuid;
+  v_grand numeric;
+  v_running numeric := 0;
+  v_i int := 0;
+  v_n int;
 BEGIN
   SELECT * INTO r FROM meter_readings WHERE id = p_reading_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'finance_meter_reading_not_found' USING ERRCODE = 'P0001'; END IF;
@@ -48,9 +53,18 @@ BEGIN
   IF m.is_shared THEN
     SELECT coalesce(sum(share_percent), 0) INTO v_total_share FROM meter_reading_allocations WHERE reading_id = r.id;
     IF abs(v_total_share - 100) > 0.02 THEN RAISE EXCEPTION 'finance_meter_allocations_incomplete' USING ERRCODE = 'P0001'; END IF;
-    FOR alloc IN SELECT * FROM meter_reading_allocations WHERE reading_id = r.id LOOP
-      v_amount := round(r.consumption * coalesce(v_tariff, 0) * (alloc.share_percent / 100.0), 2);
-      IF alloc.amount IS NOT NULL THEN v_amount := alloc.amount; END IF;
+    v_grand := coalesce(r.amount, round(r.consumption * coalesce(v_tariff, 0), 2));
+    SELECT count(*) INTO v_n FROM meter_reading_allocations WHERE reading_id = r.id;
+    FOR alloc IN SELECT * FROM meter_reading_allocations WHERE reading_id = r.id ORDER BY id LOOP
+      v_i := v_i + 1;
+      IF alloc.amount IS NOT NULL THEN
+        v_amount := alloc.amount;
+      ELSIF v_i = v_n THEN
+        v_amount := round(v_grand - v_running, 2);
+      ELSE
+        v_amount := round(v_grand * (alloc.share_percent / 100.0), 2);
+        v_running := v_running + v_amount;
+      END IF;
       INSERT INTO billing_charges (
         manager_id, tenant_id, lease_id, property_id, unit_id, category, description, amount, frequency, due_date,
         vat_applicable, amount_basis, payee_type, status, metadata)
@@ -128,6 +142,11 @@ $$;
 
 REVOKE ALL ON FUNCTION public.finance_copy_renewal_terms(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.finance_copy_renewal_terms(uuid, uuid) TO authenticated;
+
+DROP INDEX IF EXISTS billing_charges_meter_reading_idx;
+CREATE UNIQUE INDEX IF NOT EXISTS billing_charges_meter_reading_tenant_idx
+  ON billing_charges ((metadata->>'meter_reading_id'), tenant_id)
+  WHERE metadata ? 'meter_reading_id' AND status <> 'void';
 
 -- Refresh balance views after billing_charges.metadata (Postgres cannot OR REPLACE when c.* column order shifts)
 DROP VIEW IF EXISTS public.finance_tenant_balances CASCADE;

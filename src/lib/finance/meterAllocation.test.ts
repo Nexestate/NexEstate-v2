@@ -19,4 +19,24 @@ describe('meterAllocation', () => {
     expect(out.find((r) => r.unitId === 'a')!.sharePercent).toBe(25);
     expect(out.find((r) => r.unitId === 'b')!.sharePercent).toBe(75);
   });
+
+  it('equal split for 5 and 10 units sums to 100%', () => {
+    for (const n of [2, 5, 10]) {
+      const units = Array.from({ length: n }, (_, i) => ({
+        unitId: `u${i}`,
+        tenantId: `t${i}`,
+        leaseId: `l${i}`,
+        unitNumber: String(i + 1),
+        areaSqm: 30 + i,
+      }));
+      const out = computeMeterShares('equal', units);
+      expect(validateShareTotal(out)).toBeNull();
+      expect(out.reduce((s, r) => s + r.sharePercent, 0)).toBe(100);
+    }
+  });
+
+  it('manual percent must total 100%', () => {
+    const bad = computeMeterShares('percent_manual', rows, { a: 40, b: 40 });
+    expect(validateShareTotal(bad)).toMatch(/100%/);
+  });
 });

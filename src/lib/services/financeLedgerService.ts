@@ -766,7 +766,7 @@ export async function subscribeLeaseCatalog(input: {
   throwIfError(error);
 }
 
-/** Atomic renewal copy via RPC when draft 20261209241000 is applied; falls back to multi-step client inserts. */
+/** Atomic renewal copy via RPC when draft 20261209233200 is applied; falls back to multi-step client inserts. */
 export async function copyRenewalFinanceTerms(_managerId: string, fromLeaseId: string, toLeaseId: string): Promise<void> {
   const client = requireSupabase();
   const rpc = await client.rpc('finance_copy_renewal_terms', {

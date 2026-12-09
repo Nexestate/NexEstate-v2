@@ -4,11 +4,11 @@
 
 | Wave | Branch / PR | SHA | Status | Tests | Prod / deploy |
 |------|-------------|-----|--------|-------|----------------|
-| 2 — unit marketing (#28) | [#28](https://github.com/Nexestate/NexEstate-v2/pull/28) Draft | `cef5e9e` | **Local + tested** | Playwright UI→DB + RPC guards (see PR body) | Migrations + Storage approval |
-| 3 — messaging + tenant card share | [#50](https://github.com/Nexestate/NexEstate-v2/pull/50) Draft | `f3dd64a` | **Local + tested** | SQL 43/43 scripts, Playwright 6/6 | Migrations + Edge `send-tenant-messages` + Resend |
-| #21 — lease renewal + signing | [#21](https://github.com/Nexestate/NexEstate-v2/pull/21) Draft | `9e5d65e` | **Local + tested** | SQL + Playwright 2/2 | Migration approval; `renew_lease_atomic` auth fix |
-| **P0 Signing PDF** | [#51](https://github.com/Nexestate/NexEstate-v2/pull/51) Draft *(head outdated)* + **`fix/signing-pdf-reliability`** | **`a9ce1b9`** | **Ready for Edge approval** | **`scripts/local-signing-pdf-hebrew.mjs` 13/13**; SignPage UX | **Edge deploy only** — see `docs/PR51_EDGE_DEPLOY_APPROVAL_DEC2026.md` |
-| 4 — Finance Phase B | [#52](https://github.com/Nexestate/NexEstate-v2/pull/52) Draft | **`bda1b4d`** | **In progress (local)** | SQL **44/44**, Vitest 10/10, Playwright UI→DB 3/3 | 3 draft SQL files; flag `VITE_ENABLE_FINANCE_LEDGER` off in prod |
+| 2 — unit marketing (#28) | [#28](https://github.com/Nexestate/NexEstate-v2/pull/28) Draft | `cef5e9e` | **Local + tested** *(not re-run this session)* | Playwright UI→DB + RPC guards (see PR body) | Migrations + Storage approval |
+| 3 — messaging + tenant card share | [#50](https://github.com/Nexestate/NexEstate-v2/pull/50) Draft | `f3dd64a` | **Local + tested** *(not re-run this session)* | SQL 43/43 scripts, Playwright 6/6 | Migrations + Edge `send-tenant-messages` + Resend |
+| #21 — lease renewal + signing | [#21](https://github.com/Nexestate/NexEstate-v2/pull/21) Draft | `9e5d65e` | **Local + tested** *(full E2E vault pending)* | SQL + Playwright 2/2 | Migration approval; renewal not one atomic TX with finance copy |
+| **P0 Signing PDF** | [#51](https://github.com/Nexestate/NexEstate-v2/pull/51) · **`fix/signing-pdf-hebrew-crash`** | **`c802a8a`** | **Ready for Edge approval** | **`local-signing-pdf-hebrew.mjs` 13/13** @ 2026-12-09 local; sample `docs/samples/PR51_HEBREW_SIGNED_SAMPLE.pdf` | **Edge deploy only** — not deployed |
+| 4 — Finance Phase B | [#52](https://github.com/Nexestate/NexEstate-v2/pull/52) Draft | *push pending* | **Final QA (local)** | ledger 53/53, meter QA **16/16**, Vitest **4/4**, Playwright **6/6** | draft SQL `33100`/`33200` (renamed from invalid `24:xx`); flag off in prod |
 | 5 — integrations hub | [#53](https://github.com/Nexestate/NexEstate-v2/pull/53) merged | `5905e42` | **Deployed** | Playwright `integrations-hub` 4/4 | Live |
 | Docs / resume | [#54](https://github.com/Nexestate/NexEstate-v2/pull/54) Draft | `8752c37` | This file | — | — |
 
