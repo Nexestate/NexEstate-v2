@@ -17,19 +17,9 @@ const failLine = (label, d) => {
   fail++;
 };
 
-async function rest(path) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: ANON, Authorization: `Bearer ${ANON}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  const text = await res.text();
-  let rows = [];
-  try {
-    rows = text ? JSON.parse(text) : [];
-  } catch {
-    /* */
-  }
-  return { status: res.status, rows };
+function denied(err, rows) {
+  if (err?.code === '42501' || err?.code === 'PGRST301') return true;
+  return !err && Array.isArray(rows) && rows.length === 0;
 }
 
 async function main() {
@@ -50,23 +40,29 @@ async function main() {
   home.ok ? pass(`site ${SITE} HTTP ${home.status}`) : failLine(`site ${SITE}`, String(home.status));
 
   if (!ANON?.startsWith('eyJ')) {
-    failLine('anon JWT for REST probes');
+    failLine('anon JWT for client probes');
   } else {
+    const anon = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false } });
     const fake = '00000000-0000-4000-8000-000000000001';
-    const priv = await rest(`properties?select=id&id=eq.${fake}`);
-    priv.status === 200 && Array.isArray(priv.rows) && priv.rows.length === 0
-      ? pass('anon REST fake property empty')
-      : failLine('anon REST property probe', String(priv.status));
+    const priv = await anon.from('properties').select('id').eq('id', fake);
+    denied(priv.error, priv.data)
+      ? pass('anon client properties blocked')
+      : failLine('anon properties', priv.error?.code);
 
-    const batches = await rest('tenant_message_batches?select=id&limit=1');
-    batches.status === 200 && Array.isArray(batches.rows) && batches.rows.length === 0
-      ? pass('anon cannot list tenant_message_batches')
-      : failLine('tenant_message_batches anon', String(batches.status));
+    const batches = await anon.from('tenant_message_batches').select('id').limit(1);
+    denied(batches.error, batches.data)
+      ? pass('anon tenant_message_batches blocked')
+      : failLine('tenant_message_batches', batches.error?.code);
 
-    const cards = await rest('tenant_card_shares?select=id&limit=1');
-    cards.status === 200 && Array.isArray(cards.rows) && cards.rows.length === 0
-      ? pass('anon cannot list tenant_card_shares')
-      : failLine('tenant_card_shares anon', String(cards.status));
+    const cards = await anon.from('tenant_card_shares').select('id').limit(1);
+    denied(cards.error, cards.data)
+      ? pass('anon tenant_card_shares blocked')
+      : failLine('tenant_card_shares', cards.error?.code);
+
+    const mkt = await anon.from('marketing_listings').select('id').limit(1);
+    denied(mkt.error, mkt.data)
+      ? pass('anon marketing_listings blocked or empty')
+      : failLine('marketing_listings', String(mkt.data?.length));
   }
 
   const msgEdge = await fetch(`${SUPABASE_URL}/functions/v1/send-tenant-messages`, {
