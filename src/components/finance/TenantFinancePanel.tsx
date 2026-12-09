@@ -1,5 +1,6 @@
 import { AlertCircle, Banknote, CalendarClock, PiggyBank, Plus, Receipt, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { chargesToCsv, downloadCsv, receiptsToCsv } from '../../lib/finance/exportLedgerCsv';
 import {
   CHARGE_CATEGORY_LABELS,
   CHARGE_STATUS_LABELS,
@@ -32,6 +33,7 @@ import { DetailSection } from '../ui/DetailPanel';
 import { AddChargeModal } from './AddChargeModal';
 import { RecordReceiptModal } from './RecordReceiptModal';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+import { TenantFinanceInstrumentsSection } from './TenantFinanceInstrumentsSection';
 
 type Props = {
   tenantId: string;
@@ -237,6 +239,12 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           <Plus className="h-4 w-4" />
           הוספת חיוב
         </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-charges-${tenantId}.csv`, chargesToCsv(charges))}>
+          ייצוא חיובים
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-receipts-${tenantId}.csv`, receiptsToCsv(receipts))}>
+          ייצוא תקבולים
+        </Button>
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
       {error ? (
@@ -432,6 +440,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         ) : null}
         <p className="text-meta mt-2 text-xs">צ׳ק דחוי הוא תשלום צפוי בלבד — נרשם כתקבול רק לאחר פירעון.</p>
       </DetailSection>
+
+      <TenantFinanceInstrumentsSection tenantId={tenantId} managerId={managerId} lease={lease} onRefresh={() => void load()} />
 
       <RecordReceiptModal
         open={receiptOpen}

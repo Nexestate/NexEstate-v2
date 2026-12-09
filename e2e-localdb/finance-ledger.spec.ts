@@ -80,9 +80,9 @@ test.describe.serial('finance ledger UI→DB (Supabase Local)', () => {
 
     await panel.locator('input[name="rent-from"]').fill(`${year}-01-01`);
     await panel.locator('input[name="rent-to"]').fill(`${year}-03-31`);
-    await panel.getByRole('button', { name: 'הפקת חיובים' }).click();
+    await panel.getByRole('button', { name: 'הפקת חיובים', exact: true }).click();
     await expect(panel.getByText('נוצרו 3 חיובי שכירות')).toBeVisible();
-    await panel.getByRole('button', { name: 'הפקת חיובים' }).click();
+    await panel.getByRole('button', { name: 'הפקת חיובים', exact: true }).click();
     await expect(panel.getByText('כל חיובי השכירות לתקופה כבר קיימים')).toBeVisible();
 
     await panel.getByRole('button', { name: 'הוספת חיוב' }).click();
@@ -190,5 +190,41 @@ test.describe.serial('finance ledger UI→DB (Supabase Local)', () => {
     const { data: lease } = await admin.from('leases').select('monthly_rent').eq('id', leaseId).single();
     expect(Number(lease!.monthly_rent)).toBe(4000);
     await page.screenshot({ path: 'test-results/localdb/wave4-checks.png', fullPage: true });
+  });
+
+  test('finance instruments: catalog row and recurring generate UI→DB', async ({ page }) => {
+    const { panel } = await openFinance(page);
+    const instruments = panel.getByTestId('tenant-finance-instruments');
+    await expect(instruments).toBeVisible();
+
+    const label = `חנייה ${tag}`;
+    await instruments.locator('input[name="catalog-label"]').fill(label);
+    await instruments.locator('select[name="catalog-category"]').selectOption('parking');
+    await instruments.getByRole('button', { name: 'הוספה לקטלוג' }).click();
+    await expect.poll(async () => {
+      const { count } = await admin
+        .from('charge_catalog_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('manager_id', broker.id)
+        .eq('label', label);
+      return count ?? 0;
+    }).toBe(1);
+
+    const { data: cat } = await admin.from('charge_catalog_items').select('id').eq('manager_id', broker.id).eq('label', label).single();
+    await admin.from('charge_catalog_items').update({ default_amount: 180 }).eq('id', cat!.id);
+    await broker.client.from('lease_ancillary_subscriptions').upsert({
+      manager_id: broker.id,
+      lease_id: leaseId,
+      catalog_item_id: cat!.id,
+      billing_day: 8,
+      is_active: true,
+    });
+
+    await instruments.getByRole('button', { name: 'הפקת חיובי מנוי לחודש הנוכחי' }).click();
+    await expect.poll(async () => {
+      const { count } = await admin.from('billing_charges').select('id', { count: 'exact', head: true }).eq('lease_id', leaseId).eq('catalog_item_id', cat!.id);
+      return count ?? 0;
+    }).toBeGreaterThan(0);
+    await page.screenshot({ path: 'test-results/localdb/wave4-catalog-recurring.png', fullPage: true });
   });
 });

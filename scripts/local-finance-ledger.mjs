@@ -285,12 +285,100 @@ async function run() {
   const { data: leaseAfter } = await admin.from('leases').select('monthly_rent').eq('id', lease.id).single();
   check('lease_rent_unchanged', Number(leaseAfter.monthly_rent) === 5000);
 
+  // Charge catalog
+  const cat = await a.client
+    .from('charge_catalog_items')
+    .insert({ manager_id: a.id, label: `QA Cat ${suffix}`, category: 'management_fee', default_amount: 250, default_frequency: 'one_time' })
+    .select('id')
+    .single();
+  check('catalog_item_insert', !cat.error, cat.error?.message);
+  const bCat = await b.client.from('charge_catalog_items').select('id').eq('id', cat.data?.id ?? '');
+  check('catalog_hidden_from_other', (bCat.data ?? []).length === 0);
+
+  // Property meters (if draft applied)
+  const meter = await a.client
+    .from('property_meters')
+    .insert({ manager_id: a.id, property_id: prop.id, kind: 'water', meter_number: `M-${suffix}` })
+    .select('id')
+    .single();
+  check('meter_insert', !meter.error, meter.error?.message);
+  if (!meter.error && meter.data?.id) {
+    const rd = await a.client
+      .from('meter_readings')
+      .insert({
+        manager_id: a.id,
+        meter_id: meter.data.id,
+        previous_reading: 100,
+        current_reading: 110,
+        reading_date: `${year}-01-15`,
+        tariff_per_unit: 5,
+        amount: 50,
+        status: 'draft',
+      })
+      .select('consumption, status')
+      .single();
+    check('meter_reading_consumption', rd.data?.consumption === 10 && rd.data?.status === 'draft', rd.error?.message);
+    await admin.from('meter_readings').delete().eq('meter_id', meter.data.id);
+    await admin.from('property_meters').delete().eq('id', meter.data.id);
+  }
+
+  const { data: unit } = await admin
+    .from('property_units')
+    .insert({ property_id: prop.id, unit_number: `U-${suffix}`, broker_id: a.id })
+    .select('id')
+    .single();
+  await admin.from('leases').update({ unit_id: unit?.id }).eq('id', lease.id);
+  let meterChargeIds = [];
+  if (unit?.id) {
+    const m2 = await a.client
+      .from('property_meters')
+      .insert({ manager_id: a.id, property_id: prop.id, unit_id: unit.id, kind: 'electricity', meter_number: `E-${suffix}` })
+      .select('id')
+      .single();
+    const rd2 = await a.client
+      .from('meter_readings')
+      .insert({
+        manager_id: a.id,
+        meter_id: m2.data.id,
+        previous_reading: 0,
+        current_reading: 100,
+        reading_date: `${year}-02-01`,
+        tariff_per_unit: 1.5,
+        amount: 150,
+        status: 'confirmed',
+      })
+      .select('id')
+      .single();
+    const charged = await a.client.rpc('finance_charge_meter_reading', { p_reading_id: rd2.data.id });
+    check('meter_reading_charge_rpc', !charged.error && (charged.data ?? []).length === 1, charged.error?.message);
+    meterChargeIds = charged.data ?? [];
+    const dup = await a.client.rpc('finance_charge_meter_reading', { p_reading_id: rd2.data.id });
+    check('meter_double_charge_denied', !!dup.error);
+    const sub = await a.client
+      .from('lease_ancillary_subscriptions')
+      .insert({ manager_id: a.id, lease_id: lease.id, catalog_item_id: cat.data.id, billing_day: 5 })
+      .select('id')
+      .single();
+    check('lease_ancillary_sub', !sub.error, sub.error?.message);
+    const anc = await a.client.rpc('finance_generate_ancillary_charges', { p_lease_id: lease.id, p_month: `${year}-03-01` });
+    check('ancillary_generate', !anc.error && Number(anc.data) >= 1, anc.error?.message);
+    const ancDup = await a.client.rpc('finance_generate_ancillary_charges', { p_lease_id: lease.id, p_month: `${year}-03-01` });
+    check('ancillary_idempotent', Number(ancDup.data) === 0);
+    await admin.from('billing_charges').delete().in('id', meterChargeIds);
+    await admin.from('meter_readings').delete().eq('meter_id', m2.data.id);
+    await admin.from('property_meters').delete().eq('id', m2.data.id);
+    await admin.from('lease_ancillary_subscriptions').delete().eq('lease_id', lease.id);
+  }
+
   // Cleanup (service role)
   await admin.from('payment_allocations').delete().in('receipt_id', [r1.data, credit.data].filter(Boolean));
   await admin.from('payment_receipts').delete().eq('manager_id', a.id);
   await admin.from('billing_charges').delete().eq('manager_id', a.id);
   await admin.from('checks').delete().eq('manager_id', a.id);
   await admin.from('standing_orders').delete().eq('manager_id', a.id);
+  await admin.from('charge_catalog_items').delete().eq('manager_id', a.id);
+  await admin.from('lease_ancillary_subscriptions').delete().eq('manager_id', a.id);
+  await admin.from('property_units').delete().eq('property_id', prop.id);
   await admin.from('financial_audit_log').delete().eq('manager_id', a.id);
   await admin.from('leases').delete().eq('id', lease.id);
   await admin.from('tenants').delete().in('id', [tenant, otherTenant]);
