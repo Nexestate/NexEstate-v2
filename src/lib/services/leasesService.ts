@@ -778,6 +778,33 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
   );
   if (conflict) throw new ServiceError(conflict);
 
+  const { isFinanceLedgerEnabled } = await import('../productCapabilities');
+  if (isFinanceLedgerEnabled() && isRenewalFinanceCombinedAllowed()) {
+    const idempotencyKey = `renew:${input.previous_lease_id}:${input.start_date}:${input.end_date}`;
+    const { data: rpcId, error: rpcErr } = await client.rpc('renew_lease_with_finance_atomic', {
+      p_previous_lease_id: input.previous_lease_id,
+      p_start_date: input.start_date,
+      p_end_date: input.end_date,
+      p_monthly_rent: input.monthly_rent,
+      p_close_previous: closePrevious,
+      p_include_vat: input.include_vat === true,
+      p_vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      p_copy_finance: true,
+      p_idempotency_key: idempotencyKey,
+    });
+    if (rpcErr) {
+      const msg = String(rpcErr.message ?? '');
+      if (msg.includes('does not exist') || msg.includes('42883')) {
+        throw new ServiceError(
+          'חידוש אטומי עם העתקה פיננסית דורש מיגרציית renew_lease_with_finance_atomic בשרת.',
+        );
+      }
+      throwIfError(rpcErr);
+    }
+    if (!rpcId) throw new ServiceError('Renewal RPC returned no id');
+    return rpcId as string;
+  }
+
   const { data, error } = await client
     .from('leases')
     .insert({
@@ -808,7 +835,6 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
     }
   }
 
-  const { isFinanceLedgerEnabled } = await import('../productCapabilities');
   if (isFinanceLedgerEnabled()) {
     const { copyRenewalFinanceTerms } = await import('./financeLedgerService');
     try {

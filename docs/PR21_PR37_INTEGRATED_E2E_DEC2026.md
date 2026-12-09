@@ -15,9 +15,14 @@
 
 **Current app guard:** `createRenewalLease` with finance ledger on is **blocked** without `VITE_ENABLE_LEASE_RENEWAL_ATOMIC=true` (see `docs/PR52_DEPLOY_APPROVAL_DEC2026.md`).
 
-## E2E automation
+## E2E automation (local)
 
-Not yet a single Playwright spec across #21+#51+#37. Resume after atomic RPC merges finance copy inside Postgres.
+`node scripts/local-renewal-integrated-e2e.mjs` → **10/10 PASS** (2026-12-09) עם:
+
+- מיגרציות finance עד `33300`
+- Edge חתימה עברית (#51) טעון ב-`functions serve` יחיד
+
+כולל: RPC אטומי, idempotency, העתקת ancillary, חתימה, יצירת שכ״ד ללא כפילות. כספת PDF — שלב נפרד (#37) בסקריפט עתידי.
 
 ## Owner GO
 

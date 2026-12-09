@@ -21,6 +21,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ClientFormModal } from './ClientFormModal';
+import { CrmLinkedTasks } from './CrmLinkedTasks';
 import { LeadFormModal, TaskFormModal } from './QuickAddModals';
 
 export type CrmDetailView =
@@ -211,6 +212,14 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
               </div>
             )}
 
+            {user?.id && localView.data.property_id ? (
+              <CrmLinkedTasks
+                userId={user.id}
+                propertyId={localView.data.property_id}
+                onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
+              />
+            ) : null}
+
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge
                 style={{
@@ -291,6 +300,14 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
                 )}
               </div>
             )}
+
+            {user?.id ? (
+              <CrmLinkedTasks
+                userId={user.id}
+                clientId={localView.data.id}
+                onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
+              />
+            ) : null}
 
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>

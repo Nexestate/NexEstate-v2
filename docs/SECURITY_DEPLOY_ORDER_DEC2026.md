@@ -1,39 +1,40 @@
-# P0 Security — recommended production deploy order (no execution in this doc)
+# P0 Security & infra — סדר פריסה אחד (מעודכן)
 
-**Target only:** `ynpdtbgmbunntckqmcaf` · NexEstate · **owner executes after explicit GO**
+**Target:** `ynpdtbgmbunntckqmcaf` בלבד. **לא** לפרוס #7 / #3 / #5 / #6 — הוחלפו.
 
-Verify backup/PITR availability in Dashboard **before** any step — do not assume.
+## מיפוי ישן → מודרני
 
-| Order | PR | Risk | Depends on | Artifact SHA (branch) |
-|------:|-----|------|------------|---------------------|
-| 1 | **#7** role guard | privilege escalation | base schema | `20261205120000_profiles_role_guard.sql` |
-| 2 | **#3** notify-share idempotency | duplicate emails | #7 staging smoke | `20261205150000_notify_share_delivery_guard.sql` |
-| 3 | **#49** public marketing RLS | data exposure | #28 schema awareness | `security/public-marketing-featured-rls` @ `4c10ce1` |
-| 4 | **#34** infra / MCP docs | ops | — | docs package |
-| 5 | **#35** notify-share Edge JWT | auth bypass | #3 migration | Edge branch per PR |
-| 6 | **#36** signing/storage hardening | PDF/storage | optional pdf columns | draft signing status SQL |
-| 7 | **#37** tenant vault | documents | #36 if PDF metadata | vault PR package |
-| 8 | **#51** Hebrew PDF Edge | signing UX | **#36** only if `pdf_generation_*` columns deployed; else **independent** | `fix/signing-pdf-hebrew-crash` |
+| ישן | מודרני | תוכן |
+|-----|--------|------|
+| PR **#7** role guard | **#34** `security/pr7-profile-role-guard-ready` | `20261208150000_profiles_role_guard.sql` |
+| PR **#3** notify-share | **#35** `security/pr3-notify-share-ready` | Edge hardened + idempotency (לא לפרוס Edge legacy) |
+| PR **#5** signing public RPC | **#36** `security/pr5-signing-public-rpc-ready` | `20261208160000_rpc_signing_public_minimal.sql` |
+| PR **#6** tenant vault | **#37** `infra/pr6-tenant-documents-migration-ready` | `20261017130000_tenant_document_files.sql` |
 
-## READ-ONLY probes (prod)
+טיוטות `supabase/draft/sql/20261205120000_*` — **לא** לפרוס אם #34 כבר כולל guard חזק יותר.
 
-```sql
--- Signed without PDF URL
-SELECT count(*) FROM signing_links WHERE status = 'signed' AND (pdf_url IS NULL OR pdf_url = '');
+## סדר מומלץ (חומרה + תלות)
 
--- Mistaken public marketing (adjust names post-#49)
-SELECT count(*) FROM marketing_listings ml
-JOIN properties p ON p.id = ml.property_id
-WHERE ml.status = 'published' AND p.visibility IS DISTINCT FROM 'public';
+1. **#49** — `4c10ce1` — RLS שיווק / featured (P0 חשיפה ציבורית)
+2. **#34** — Role guard (P0 escalation)
+3. **#35** — notify-share Edge (+ DB בענף אם נדרש)
+4. **#28** / **#50** — מוצר (אחרי #49 לשיווק)
+5. **#36** — signing RPC מינימלי לציבור
+6. **#51** — Edge PDF עברית (עצמאי מ-#36/#37)
+7. **#37** — כספת מסמכים (+ פרונט)
+8. **#21 + #52** — חידוש אטומי + finance (staging בלבד)
 
-SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version DESC LIMIT 30;
-```
+## READ-ONLY + GO/NO-GO
 
-## Global NO-GO
+ראו **מדריך יחיד:** `docs/OWNER_RELEASE_RUNBOOK_DEC2026.md` (גיבוי, PITR, שאילתות, smoke, rollback).
 
-- Backup/PITR not confirmed
-- Project ref ≠ `ynpdtbgmbunntckqmcaf`
-- `db push` without per-PR review
-- Enabling `VITE_ENABLE_FINANCE_LEDGER` + `VITE_ENABLE_LEASE_RENEWAL` without atomic RPC
+## SHAs לאישור
 
-See also: `docs/SECURITY_DEPLOY_CHECKLIST_P49_P34_DEC2026.md`
+| PR | Branch / SHA |
+|----|----------------|
+| #49 | `4c10ce1` |
+| #34 | `3b00fb7` |
+| #35 | `7b79d5b9` |
+| #36 | `9c4e2ceb` |
+| #37 | `befe5f4f`+ |
+| #51 | `c802a8a` (קוד) |

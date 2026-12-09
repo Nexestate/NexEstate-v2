@@ -133,8 +133,8 @@ BEGIN
   WHERE lease_id = p_from_lease_id
   ON CONFLICT (lease_id, category) DO NOTHING;
 
-  INSERT INTO standing_orders (manager_id, tenant_id, lease_id, kind, amount, billing_day, instrument_id, notes, status)
-  SELECT v_mgr, v_tenant, p_to_lease_id, kind, amount, billing_day, instrument_id, notes, 'documented'
+  INSERT INTO standing_orders (manager_id, tenant_id, lease_id, kind, amount, billing_day, instrument_id, status)
+  SELECT v_mgr, v_tenant, p_to_lease_id, kind, amount, billing_day, instrument_id, 'documented'
   FROM standing_orders
   WHERE lease_id = p_from_lease_id AND status IN ('documented', 'paused');
 END;

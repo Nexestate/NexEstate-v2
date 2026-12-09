@@ -6,7 +6,7 @@
 |------|-------------|-----|--------|-------|----------------|
 | 2 — unit marketing (#28) | [#28](https://github.com/Nexestate/NexEstate-v2/pull/28) Draft | `cef5e9e` | **Ready for approval** | Playwright **6/6** (2026-12-09) | Migrations + Storage bucket |
 | 3 — messaging + tenant card share | [#50](https://github.com/Nexestate/NexEstate-v2/pull/50) Draft | `f3dd64a` | **Ready for approval** | SQL **20/20** + card **23/23** + Playwright **6/6** | Migrations + Edge `send-tenant-messages` |
-| #21 — lease renewal + signing | [#21](https://github.com/Nexestate/NexEstate-v2/pull/21) Draft | `9e5d65e` | **Local + tested** *(full E2E vault pending)* | SQL + Playwright 2/2 | Migration approval; renewal not one atomic TX with finance copy |
+| #21 — lease renewal + signing | [#21](https://github.com/Nexestate/NexEstate-v2/pull/21) Draft | `9e5d65e`+`33300` draft | **E2E 10/10** script | `local-renewal-integrated-e2e.mjs` + atomic RPC | Deploy with #52 draft `33300`; owner runbook |
 | **P0 Signing PDF** | [#51](https://github.com/Nexestate/NexEstate-v2/pull/51) · **`fix/signing-pdf-hebrew-crash`** | **`c802a8a`** | **Ready for Edge approval** | **`local-signing-pdf-hebrew.mjs` 13/13** @ 2026-12-09 local; sample `docs/samples/PR51_HEBREW_SIGNED_SAMPLE.pdf` | **Edge deploy only** — not deployed |
 | 4 — Finance Phase B | [#52](https://github.com/Nexestate/NexEstate-v2/pull/52) Draft | `b3f8277`+ | **Ready for approval** | migrations **8/8**, ledger **53/53**, meter **16/16**, PW **6/6**, Vitest **9/9** | renewal+finance blocked without atomic flag |
 | 5 — integrations hub | [#53](https://github.com/Nexestate/NexEstate-v2/pull/53) merged | `5905e42` | **Deployed** | Playwright `integrations-hub` 4/4 | Live |
