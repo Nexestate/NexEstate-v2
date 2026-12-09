@@ -2,6 +2,13 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md` (טיוטה — לא סיום).
 
+## Waves 2–5 (2026-12-09, ערב)
+
+- **main @** `5905e42` — **#53 MERGED + DEPLOYED** (Integrations hub; הסרת הזנת מפתחות API בדפדפן).
+- Draft (מקומי + נבדק, flags כבויים בפרוד): [#28](https://github.com/Nexestate/NexEstate-v2/pull/28) · [#50](https://github.com/Nexestate/NexEstate-v2/pull/50) Wave 3 · [#21](https://github.com/Nexestate/NexEstate-v2/pull/21) חידוש+חתימה · [#52](https://github.com/Nexestate/NexEstate-v2/pull/52) Finance Phase B.
+- **באג פרוד:** חתימה דיגיטלית — PDF קורס על עברית ([#51](https://github.com/Nexestate/NexEstate-v2/pull/51), דורש אישור Edge deploy).
+- דוח מלא ונקודת המשך: `docs/WAVES_STATUS_DEC2026.md`.
+
 ## Baseline (עדכון 2026-12-09 PM — המשך)
 
 - **main @** `5684b90` — **#47 MERGED** · Production GitHub Deployment **success** `2026-12-09T08:28:56Z` (ראה `docs/PRODUCTION_VERIFY_DEC2026.md`)
