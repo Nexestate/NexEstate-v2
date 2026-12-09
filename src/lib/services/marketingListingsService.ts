@@ -231,6 +231,69 @@ export async function setMarketingListingLifecycle(
 }
 
 /** Demo / isolated QA only — clears in-memory listings. */
+const MARKETING_IMAGES_BUCKET = 'property-images';
+
+export async function uploadMarketingListingCover(
+  listingId: string,
+  propertyId: string,
+  file: File,
+): Promise<MarketingListingRow> {
+  if (isDemoMode() || !isMarketingListingsDbEnabled()) {
+    throw new ServiceError('העלאת תמונה דורשת Supabase Local ו-VITE_MARKETING_LISTINGS_DB=true');
+  }
+  const client = requireSupabase();
+  const ext = file.name.split('.').pop() || 'jpg';
+  const path = `marketing/${propertyId}/${listingId}/cover-${Date.now()}.${ext}`;
+  const { error: upErr } = await client.storage
+    .from(MARKETING_IMAGES_BUCKET)
+    .upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
+  if (upErr) throw new ServiceError(upErr.message, 'MARKETING_IMAGE_UPLOAD');
+  const { data, error } = await client
+    .from('marketing_listings')
+    .update({ cover_image_path: path, updated_at: new Date().toISOString() })
+    .eq('id', listingId)
+    .select('*')
+    .single();
+  throwIfError(error);
+  return data as MarketingListingRow;
+}
+
+/** Public search — published listings only; no management fields. */
+export async function fetchPublishedMarketingListings(): Promise<MarketingListingRow[]> {
+  if (isDemoMode() || !isMarketingListingsDbEnabled()) {
+    return demoStore.filter((l) => l.lifecycle_status === 'published');
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('marketing_listings')
+    .select('*')
+    .eq('lifecycle_status', 'published')
+    .order('published_at', { ascending: false });
+  throwIfError(error);
+  return (data ?? []) as MarketingListingRow[];
+}
+
+/** QA synthetic lead — ties to listing, does not expose tenant/lease data. */
+export async function createSyntheticLeadFromListing(
+  listing: MarketingListingRow,
+  managerId: string,
+  contact: { name: string; phone: string },
+): Promise<void> {
+  if (isDemoMode() || !isMarketingListingsDbEnabled()) return;
+  const client = requireSupabase();
+  const notes = `[marketing_listing:${listing.id}] מודעה: ${listing.title}`;
+  const { error } = await client.from('leads').insert({
+    broker_id: managerId,
+    full_name: contact.name,
+    phone: contact.phone,
+    source: 'marketing_listing',
+    status: 'new',
+    notes,
+    property_id: listing.property_id,
+  });
+  throwIfError(error);
+}
+
 export function resetDemoMarketingListingsStore() {
   demoStore.length = 0;
 }

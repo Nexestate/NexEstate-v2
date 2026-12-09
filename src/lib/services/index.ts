@@ -29,11 +29,14 @@ export {
 } from './landingPagesService';
 export {
   createMarketingListingDraft,
+  createSyntheticLeadFromListing,
   fetchAllMarketingListings,
   fetchMarketingListingsForProperty,
+  fetchPublishedMarketingListings,
   publishMarketingListing,
   setMarketingListingLifecycle,
   updateMarketingListing,
+  uploadMarketingListingCover,
   unitAllowsMarketingPublish,
 } from './marketingListingsService';
 export type { MarketingListingInput, PublishBlockReason } from './marketingListingsService';

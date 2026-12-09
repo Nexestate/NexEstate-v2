@@ -12,7 +12,11 @@ import {
   type UnitListingDraft,
 } from '../../lib/marketingListingDraft';
 import { isMarketingListingsDbEnabled } from '../../lib/marketingListingsSchema';
-import { createMarketingListingDraft, updateMarketingListing } from '../../lib/services';
+import {
+  createMarketingListingDraft,
+  updateMarketingListing,
+  uploadMarketingListingCover,
+} from '../../lib/services';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 
@@ -28,6 +32,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
   const [draft, setDraft] = useState<UnitListingDraft>(() =>
     buildInitialUnitListingDraft(property, unit),
   );
+  const [coverFile, setCoverFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -58,6 +63,9 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
           askingPrice: draft.askPrice ? Number(draft.askPrice) : undefined,
           availableFrom: draft.availableFrom || undefined,
         });
+        if (coverFile && isMarketingListingsDbEnabled()) {
+          await uploadMarketingListingCover(row.id, draft.propertyId, coverFile);
+        }
         if (listingStatus === 'ready') {
           await updateMarketingListing(row.id, { lifecycleStatus: 'ready' });
         }
@@ -149,6 +157,17 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
               onChange={(e) => setDraft((d) => ({ ...d, availableFrom: e.target.value }))}
             />
           </label>
+          {isMarketingListingsDbEnabled() && !isDemoMode() ? (
+            <label className="space-y-1 text-sm sm:col-span-2">
+              <span className="text-muted-foreground">תמונת שער (Storage)</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="block w-full text-sm"
+                onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+          ) : null}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={onClose}>
