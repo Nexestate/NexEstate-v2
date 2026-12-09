@@ -119,7 +119,7 @@ export function TenantDetailWorkspace({
 
   const tabs = [
     { id: 'overview', label: 'סקירה' },
-    { id: 'leases', label: 'חוזים', count: enrichedLeases.length },
+    { id: 'leases', label: 'חוזים', count: leases.length },
     { id: 'payments', label: 'תשלומים', count: payments.length },
     ...(financeLedgerEnabled ? [{ id: 'finance', label: 'כספים' }] : []),
     { id: 'documents', label: 'מסמכים' },
@@ -270,12 +270,22 @@ export function TenantDetailWorkspace({
       )}
 
       {tab === 'leases' && (
-        <DetailSection title={`חוזים ויחידות (${enrichedLeases.length})`}>
-          {enrichedLeases.length === 0 ? (
-            <p className="text-meta text-sm">אין חוזים פעילים.</p>
+        <DetailSection title={`היסטוריית חוזים (${leases.length})`}>
+          {leases.length === 0 ? (
+            <p className="text-meta text-sm">אין חוזים רשומים.</p>
           ) : (
-            enrichedLeases.map((lease) => (
+            [...enrichedLeases]
+              .sort((a, b) => b.start_date.localeCompare(a.start_date))
+              .map((lease) => (
               <div key={lease.id} className="mb-3 rounded-xl border border-border/80 bg-card/50 p-3 last:mb-0">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <Badge variant={lease.is_active ? 'success' : 'outline'}>
+                    {lease.is_active ? 'פעיל' : 'נסגר / הוחלף'}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDate(lease.start_date)} — {formatDate(lease.end_date)}
+                  </span>
+                </div>
                 <DetailRow
                   label="נכס"
                   value={propertyLink(lease.property_id, lease.property_title ?? tenant.property_title)}
