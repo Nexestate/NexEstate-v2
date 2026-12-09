@@ -1,0 +1,96 @@
+# PR #51 / `fix/signing-pdf-reliability` — Edge deploy approval (complete-signing + generate-agreement-pdf)
+
+**Target (mandatory):** Supabase project `ynpdtbgmbunntckqmcaf` · NexEstate only · **no DB migration required for hotfix** (optional DRAFT `DRAFT_20261209130000_signing_pdf_status.sql` for pdf_generation_* columns — deploy separately if approved).
+
+## Problem (production)
+
+After the client signs, `complete-signing` updates `signing_links` to `signed` and stores `signature_data`. The next step builds a PDF with WinAnsi Helvetica. Hebrew in `client_name`, address, or terms throws inside pdf-lib → Edge returns 500. The UI may retry (400 already signed) and show **"שגיאה בשמירת החתימה"** although the signature **is saved** and `pdf_url` stays empty.
+
+## What this changes (Edge only)
+
+| Function | Change |
+|----------|--------|
+| `complete-signing` | Signature commit unchanged; PDF failure does not fail response; `signature_saved: true`, `pdf_status`, `can_regenerate_pdf`; idempotent 200 when already signed |
+| `generate-agreement-pdf` | Safe regenerate (`forceRegenerate`); never touches signature |
+| `_shared/agreement-pdf.ts` | Noto Sans Hebrew TTF + bidi-js RTL layout; immutable storage by default (no overwrite unless force) |
+
+**Frontend** (same PR branch): `SignPage` distinguishes signature saved vs PDF pending; regenerate button calls `generate-agreement-pdf`.
+
+## Branch / SHA
+
+- Branch: `fix/signing-pdf-reliability` (after cherry-pick of `770e78e`)
+- Deploy these paths only:
+  - `supabase/functions/complete-signing/`
+  - `supabase/functions/generate-agreement-pdf/`
+  - `supabase/functions/_shared/agreement-pdf.ts`
+  - `supabase/functions/_shared/hebrew-font-data.ts` (embedded Noto Sans Hebrew; source TTF kept under `_shared/fonts/` in repo)
+
+## Pre-deploy backup
+
+```bash
+# List current deployed versions in Dashboard → Edge Functions → complete-signing / generate-agreement-pdf
+# Or CLI (with project ref confirmed):
+supabase functions download complete-signing --project-ref ynpdtbgmbunntckqmcaf
+supabase functions download generate-agreement-pdf --project-ref ynpdtbgmbunntckqmcaf
+```
+
+Save downloaded folders outside the repo before deploy.
+
+## Deploy commands (owner runs after approval)
+
+```bash
+cd NexEstate-v2
+supabase link --project-ref ynpdtbgmbunntckqmcaf   # verify ref
+supabase functions deploy complete-signing --project-ref ynpdtbgmbunntckqmcaf
+supabase functions deploy generate-agreement-pdf --project-ref ynpdtbgmbunntckqmcaf
+```
+
+## Stop conditions (do not continue if)
+
+- Project ref ≠ `ynpdtbgmbunntckqmcaf`
+- Deploy would run `db push` or migrations without separate approval
+- `signed-contracts` bucket missing (PDF upload will fail — fix Storage first)
+
+## Post-deploy smoke (production, one test link only — no real PII)
+
+1. Open an existing **unsigned** test signing link (owner-provided).
+2. Sign with Hebrew name; expect success message **without** signing error.
+3. Response JSON includes `signature_saved: true`; `pdf_status` is `ready` or `failed` (not ambiguous).
+4. If `ready`, download PDF — Hebrew labels readable RTL.
+5. Call regenerate on a signed link without re-signing — PDF refreshes; `status` remains `signed`.
+
+## Rollback
+
+Redeploy previous Edge bundles from backup (step above). **Do not** delete `signing_links` or change `signature_data`. Signed rows without PDF can be recovered via `generate-agreement-pdf` after rollback-forward.
+
+## Prod read-only audit (when MCP/SQL available)
+
+```sql
+SELECT count(*) FILTER (WHERE status = 'signed') AS signed_total,
+       count(*) FILTER (WHERE status = 'signed' AND coalesce(pdf_url,'') = '') AS signed_no_pdf
+FROM signing_links;
+```
+
+Use results to prioritize regenerate outreach; **no automatic backfill** without owner approval.
+
+## Tests (local — run before deploy)
+
+```bash
+# Apply optional DRAFT locally:
+Get-Content supabase/migrations/DRAFT_20261209130000_signing_pdf_status.sql -Raw | docker exec -i supabase_db_nexestate-v2 psql -U postgres -d postgres
+
+# Edge serve (hot reload):
+npx supabase functions serve --no-verify-jwt
+
+node scripts/local-signing-pdf-hebrew.mjs
+```
+
+Expected: all checks PASS (Hebrew sign, pdf ready, duplicate 200, regenerate, signature unchanged).
+
+## Hotfix vs full Hebrew PDF
+
+| Layer | Solves |
+|-------|--------|
+| **Hotfix (already on branch)** | Wrong failure message when signature saved; PDF crash no longer fails signing |
+| **This PR (Hebrew)** | Readable Hebrew + RTL in PDF via embedded font + bidi |
+| **Future** | Official tax documents via accounting provider — out of scope |

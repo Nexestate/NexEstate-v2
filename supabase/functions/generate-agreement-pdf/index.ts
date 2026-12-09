@@ -5,6 +5,8 @@ import { createAdminClient } from '../_shared/supabase-admin.ts';
 interface PdfBody {
   signingLinkId?: string;
   token?: string;
+  /** When true, rebuild PDF from stored signing data only (signature unchanged). Overwrites storage object. */
+  forceRegenerate?: boolean;
 }
 
 Deno.serve(async (req: Request) => {
@@ -30,16 +32,31 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Agreement is not signed yet' }, 400);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(
-      supabase,
-      link as Record<string, unknown>,
-    );
-
-    if (!pdfUrl) {
-      return jsonResponse({ error: 'Failed to generate or upload PDF' }, 500);
+    const stored = link.signature_data as { image?: string } | null;
+    if (!stored?.image && !link.signature_data) {
+      return jsonResponse({ error: 'No signature on record' }, 400);
     }
 
-    return jsonResponse({ success: true, pdfUrl });
+    const result = await generateAndStoreAgreementPdf(
+      supabase,
+      link as Record<string, unknown>,
+      { forceRegenerate: body.forceRegenerate === true },
+    );
+
+    if (!result.pdfUrl) {
+      return jsonResponse({
+        success: false,
+        pdfStatus: result.status,
+        error: result.error || 'Failed to generate or upload PDF',
+      }, 500);
+    }
+
+    return jsonResponse({
+      success: true,
+      pdfUrl: result.pdfUrl,
+      pdfStatus: result.status,
+      created: result.created,
+    });
   } catch (err) {
     console.error(err);
     return jsonResponse({ error: 'Internal error' }, 500);
