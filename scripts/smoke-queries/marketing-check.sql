@@ -1,0 +1,1 @@
+SELECT to_regclass('public.marketing_listings') IS NOT NULL AS marketing_ok;

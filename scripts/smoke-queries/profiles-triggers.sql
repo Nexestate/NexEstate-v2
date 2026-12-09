@@ -1,0 +1,1 @@
+SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relname='profiles' AND NOT t.tgisinternal;
