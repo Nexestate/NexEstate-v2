@@ -32,10 +32,21 @@ npm run test:e2e
 - **144** בדיקות סה״כ (24×6 פרויקטים, PR #31) · Vitest **76**
 - צילומים: `screenshot: on` · כשלונות ב-`test-results/`
 
+## Supabase Local (אינטגרציה אמיתית)
+
+דרוש: `supabase start` (nexestate-v2), Docker.
+
+| סקריפט | PR / נושא | הערות |
+|--------|-----------|--------|
+| `node scripts/local-public-marketing-rls-v49.mjs` | #49 | החלת `20261209130000_public_properties_featured_rls.sql` מקומית לפני הרצה |
+| `node scripts/local-stack-integration.mjs` | #34–#37 | Auth, notify-share, signing RPC, storage |
+
+תוצאה אחרונה #49 (מקומי, 2026-12-09): כל הבדיקות `PASS`.
+
 ## מה לא נכלל
 
 - נתוני פרודקשן אמיתיים
-- כתיבה ל־DB
+- כתיבה ל־DB בפרוד
 - מע"מ מול נתונים אמיתיים (ניתן להרחיב בדיקות Vitest קיימות)
 
 ## צילומי מסך
