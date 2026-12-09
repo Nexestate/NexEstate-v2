@@ -37,6 +37,12 @@ import {
   type PropertyFormValues,
 } from '../property/PropertyFormModal';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
+import {
+  DUPLICATE_REASON_LABELS,
+  findTenantDuplicateCandidates,
+  type TenantDuplicateCandidate,
+} from '../../lib/tenantDuplicateCandidates';
+import { fetchTenants } from '../../lib/services';
 import { UnitOnboardingModal } from './UnitOnboardingModal';
 import { PaymentFormModal } from './PaymentFormModal';
 import { useToast } from '../../contexts/ToastContext';
@@ -519,11 +525,13 @@ interface TenantFormModalProps {
 }
 
 export function TenantFormModal({ open, onClose, initial, onSubmit, title = 'שוכר חדש' }: TenantFormModalProps) {
+  const { user } = useAuth();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [duplicateCandidates, setDuplicateCandidates] = useState<TenantDuplicateCandidate[]>([]);
 
   useEffect(() => {
     if (open) {
@@ -533,6 +541,23 @@ export function TenantFormModal({ open, onClose, initial, onSubmit, title = 'ש�
       setErrors({});
     }
   }, [open, initial]);
+
+  useEffect(() => {
+    if (!open || !user?.id) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits.length < 9 && !email.trim()) {
+      setDuplicateCandidates([]);
+      return;
+    }
+    void fetchTenants(user.id).then((all) => {
+      setDuplicateCandidates(
+        findTenantDuplicateCandidates(all, { phone, email: email.trim() || undefined }),
+      );
+    });
+  }, [open, user?.id, phone, email]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -565,12 +590,31 @@ export function TenantFormModal({ open, onClose, initial, onSubmit, title = 'ש�
     }
   };
 
+  const reasonLabel = (reasons: TenantDuplicateCandidate['reasons']) =>
+    reasons.map((r) => DUPLICATE_REASON_LABELS[r]).join(', ');
+
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="שם / חברה" value={fullName} onChange={(e) => setFullName(e.target.value)} error={errors.full_name} required />
         <Input label="טלפון" value={phone} onChange={(e) => setPhone(sanitizePhone(e.target.value))} error={errors.phone} />
         <Input label='דוא"ל' value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+        {duplicateCandidates.length > 0 && (
+          <div
+            className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
+            role="alert"
+          >
+            <p className="font-medium">ייתכן שוכר קיים במערכת</p>
+            <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
+              {duplicateCandidates.slice(0, 3).map((c) => (
+                <li key={c.tenantId}>
+                  {c.displayHint}
+                  {c.reasons.length ? ` — ${reasonLabel(c.reasons)}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>ביטול</Button>
           <Button type="submit" disabled={saving}>{saving ? 'שומר...' : initial?.full_name ? 'שמור' : 'הוסף שוכר'}</Button>

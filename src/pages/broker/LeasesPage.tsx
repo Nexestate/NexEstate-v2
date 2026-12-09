@@ -2,6 +2,7 @@ import { AlertTriangle, Calendar, Plus, RefreshCw, ScrollText } from 'lucide-rea
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
+import { ExpiredActiveLeaseBanner } from '../../components/broker/ExpiredActiveLeaseBanner';
 import { LeaseRenewalModal } from '../../components/broker/LeaseRenewalModal';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
@@ -139,6 +140,7 @@ export function LeasesPage() {
   return (
     <>
     <div className="space-y-4">
+    <ExpiredActiveLeaseBanner count={expiredActive.length} onFilterExpired={() => applyFilter('expired')} />
     <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
     <BrokerWorkspaceShell
       scope="global"
