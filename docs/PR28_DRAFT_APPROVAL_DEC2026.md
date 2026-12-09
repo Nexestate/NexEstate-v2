@@ -1,7 +1,7 @@
 # PR #28 Draft — שיווק יחידות
 
-**ענף:** `prep/marketing-local-integration`
-**סטטוס:** Draft · **LOCAL TESTED** · **לא לפרוד ללא אישור** (`ynpdtbgmbunntckqmcaf`)
+**ענף:** `prep/marketing-listings-schema-draft` @ **`cef5e9e`**
+**סטטוס:** Draft · **LOCAL TESTED 2026-12-09** · **לא לפרוד ללא אישור** (`ynpdtbgmbunntckqmcaf`)
 
 ## מיגרציות (סדר החלה)
 
