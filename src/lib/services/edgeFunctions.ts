@@ -118,12 +118,15 @@ export async function sendSigningLinkEmail(input: {
   }
 }
 
-export async function generateAgreementPdf(signingLinkId: string): Promise<string | null> {
+export async function generateAgreementPdf(
+  signingLinkId: string,
+  options?: { forceRegenerate?: boolean },
+): Promise<string | null> {
   if (isDemoMode()) return null;
   try {
     const data = await invokeEdgeFunction<{ success?: boolean; pdfUrl?: string }>(
       'generate-agreement-pdf',
-      { signingLinkId },
+      { signingLinkId, forceRegenerate: options?.forceRegenerate === true },
     );
     return data.pdfUrl ?? null;
   } catch (err) {

@@ -3,6 +3,16 @@ import type { SigningLink } from '../../types/domain';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
 import { generateAgreementPdf, invokeEdgeFunction } from './edgeFunctions';
 
+export type CompleteSigningResult = {
+  ok: boolean;
+  signatureSaved: boolean;
+  pdfUrl?: string | null;
+  pdfStatus?: 'ready' | 'failed' | 'pending';
+  pdfError?: string | null;
+  canRegeneratePdf?: boolean;
+  alreadySigned?: boolean;
+};
+
 function mapSigningRow(row: Record<string, unknown>): SigningLink {
   const prop = row.properties as { title?: string; address?: string } | null;
   return {
@@ -23,6 +33,30 @@ function mapSigningRow(row: Record<string, unknown>): SigningLink {
     signed_at: (row.signed_at as string | null) ?? undefined,
     expires_at: (row.expires_at as string | null) ?? undefined,
     pdf_url: (row.pdf_url as string | null) ?? undefined,
+  };
+}
+
+function parseEdgeComplete(data: {
+  success?: boolean;
+  signature_saved?: boolean;
+  already_signed?: boolean;
+  data?: {
+    pdf_url?: string | null;
+    pdf_status?: string;
+    pdf_error?: string | null;
+    can_regenerate_pdf?: boolean;
+  };
+}): CompleteSigningResult | null {
+  if (!data.success) return null;
+  const pdfStatus = data.data?.pdf_status === 'ready' ? 'ready' : 'failed';
+  return {
+    ok: true,
+    signatureSaved: data.signature_saved !== false,
+    pdfUrl: data.data?.pdf_url ?? null,
+    pdfStatus,
+    pdfError: data.data?.pdf_error ?? null,
+    canRegeneratePdf: data.data?.can_regenerate_pdf ?? true,
+    alreadySigned: data.already_signed === true,
   };
 }
 
@@ -69,26 +103,32 @@ export async function completeSigning(
     signer_company_name?: string;
     signer_address?: string;
   },
-): Promise<{ ok: boolean; pdfUrl?: string | null }> {
+): Promise<CompleteSigningResult> {
   if (isDemoMode()) {
     const link = getDemoSigningLink(token);
     if (link) {
       link.status = 'signed';
       link.signed_at = new Date().toISOString();
     }
-    return { ok: Boolean(link) };
+    return { ok: Boolean(link), signatureSaved: Boolean(link), pdfStatus: 'pending' };
   }
 
   try {
     const data = await invokeEdgeFunction<{
       success?: boolean;
-      data?: { pdf_url?: string };
+      signature_saved?: boolean;
+      already_signed?: boolean;
+      data?: {
+        pdf_url?: string | null;
+        pdf_status?: string;
+        pdf_error?: string | null;
+        can_regenerate_pdf?: boolean;
+      };
       error?: string;
     }>('complete-signing', { token, ...payload });
 
-    if (data.success) {
-      return { ok: true, pdfUrl: data.data?.pdf_url ?? null };
-    }
+    const parsed = parseEdgeComplete(data);
+    if (parsed) return parsed;
   } catch {
     // fallback to RPC + optional PDF
   }
@@ -107,13 +147,22 @@ export async function completeSigning(
   throwIfError(error);
 
   if (!data) {
-    // A previous attempt (e.g. the Edge call that failed after saving) may already have signed it.
     const { data: pub } = await client.rpc('get_signing_link_public_by_token', { p_token: token });
     const current = Array.isArray(pub) ? pub[0] : pub;
-    return { ok: current?.status === 'signed' };
+    if (current?.status === 'signed') {
+      const pdfUrl = await regenerateAgreementPdf({ token });
+      return {
+        ok: true,
+        signatureSaved: true,
+        alreadySigned: true,
+        pdfUrl: pdfUrl.pdfUrl,
+        pdfStatus: pdfUrl.pdfUrl ? 'ready' : 'failed',
+        canRegeneratePdf: true,
+      };
+    }
+    return { ok: false, signatureSaved: false, pdfStatus: 'failed' };
   }
 
-  // Try to generate PDF after RPC fallback
   const { data: row } = await client
     .from('signing_links')
     .select('id')
@@ -124,7 +173,36 @@ export async function completeSigning(
     pdfUrl = await generateAgreementPdf(row.id);
   }
 
-  return { ok: true, pdfUrl };
+  return {
+    ok: true,
+    signatureSaved: true,
+    pdfUrl,
+    pdfStatus: pdfUrl ? 'ready' : 'failed',
+    canRegeneratePdf: true,
+  };
+}
+
+/** Regenerate PDF from stored signature only (does not re-sign). */
+export async function regenerateAgreementPdf(input: {
+  signingLinkId?: string;
+  token?: string;
+  force?: boolean;
+}): Promise<{ pdfUrl: string | null; pdfStatus?: string }> {
+  if (isDemoMode()) return { pdfUrl: null };
+  try {
+    const data = await invokeEdgeFunction<{
+      success?: boolean;
+      pdfUrl?: string;
+      pdfStatus?: string;
+    }>('generate-agreement-pdf', {
+      signingLinkId: input.signingLinkId,
+      token: input.token,
+      forceRegenerate: input.force === true,
+    });
+    return { pdfUrl: data.pdfUrl ?? null, pdfStatus: data.pdfStatus };
+  } catch {
+    return { pdfUrl: null, pdfStatus: 'failed' };
+  }
 }
 
 export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[]> {

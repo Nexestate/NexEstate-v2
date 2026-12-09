@@ -46,7 +46,13 @@ export {
   fetchTenantById,
 } from './leasesService';
 export type { AttachTenantToUnitInput, CreateTenantWithLeaseInput } from './leasesService';
-export { fetchSigningLink, completeSigning, fetchSigningLinks } from './signingService';
+export {
+  fetchSigningLink,
+  completeSigning,
+  fetchSigningLinks,
+  regenerateAgreementPdf,
+} from './signingService';
+export type { CompleteSigningResult } from './signingService';
 export { fetchTasks, createTask, updateTask, updateTaskStatus } from './tasksService';
 export {
   fetchNotifications,
