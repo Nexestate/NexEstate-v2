@@ -379,7 +379,12 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             <h3 className="text-sm font-semibold">מסמכים</h3>
             <p className="text-meta text-xs">העלאה ומחיקה נשמרות מיד — אין צורך ללחוץ «שמור» רק בשביל קבצים.</p>
             <TenantDocumentsPanel
-              tenant={{ id: tenant.id, tenant_type: tenantType, document_files: documentFiles }}
+              tenant={{
+                id: tenant.id,
+                tenant_type: tenantType,
+                document_files: documentFiles,
+                property_id: propertyId,
+              }}
               managerId={managerId}
               editable
               onFilesChange={setDocumentFiles}

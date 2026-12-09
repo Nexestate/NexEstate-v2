@@ -11,7 +11,6 @@ import {
 } from '../../types/domain';
 import { TenantDocumentsChecklist } from '../property/TenantDocumentsChecklist';
 import { Badge } from '../ui/Badge';
-import { PageSection } from '../ui/PageSection';
 import { Button } from '../ui/Button';
 import { DetailRow, DetailSection } from '../ui/DetailPanel';
 import { Tabs } from '../ui/Tabs';
@@ -277,9 +276,12 @@ export function TenantDetailWorkspace({
       )}
 
       {tab === 'documents' && (
-        <PageSection title="כספת מסמכים" description="מסמכים נדרשים לפי סוג שוכר — לא משויכים לנכס עד העלאה בהקשר הנכס.">
+        <DetailSection title="כספת מסמכים">
+          <p className="text-meta mb-2 text-xs">
+            מסמכים נדרשים לפי סוג שוכר — לא משויכים לנכס עד העלאה בהקשר הנכס.
+          </p>
           <TenantDocumentsChecklist tenant={tenant} managerId={managerId} />
-        </PageSection>
+        </DetailSection>
       )}
 
       {tab === 'notes' && (

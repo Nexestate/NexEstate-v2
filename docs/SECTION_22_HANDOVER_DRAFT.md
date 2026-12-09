@@ -1,15 +1,26 @@
 # דוח מסירה — סעיף 22 (טיוטה, לא סיום)
 
-**עודכן:** 2026-12-08 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
+**עודכן:** 2026-12-09 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
 
 ## 1. Baseline פרודקשן
 
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `68c1164` (PR #31) · PR #32 security prep (branch) · PR #28 Draft `fa6ffa7`+ |
+| `main` (GitHub) | `9e00477` (PR #45 merged) · אבטחה #34–#36 על ענפים נפרדים — **לא בפרוד** |
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` |
+
+## 1א. חבילת פריסה ראשונה — PR #34
+
+מסמך מלא: **`docs/PR34_DEPLOY_APPROVAL_PACKAGE.md`** (SHA `3b00fb7`, מיגרציה בודדת, פקודות `db push`, אימות, rollback/PITR, **OAuth לא נבדק**). **אין להריץ migration לפני אישור נפרד.**
+
+## 1ב. סדר פריסה מאושר
+
+1. **#34** Role Guard (DB בלבד)  
+2. **#35** migration `20261205160000_notify_share_delivery_guard.sql` ואז Edge `notify-share`  
+3. **#36** RPC ציבורי — ללא חלון שבור מול Frontend signing  
+4. **#37** migration + frontend יחד
 
 ## 2. פרסומים לפרודקשן (ממוזגים)
 
@@ -36,8 +47,10 @@
 | #27 | Marketing `featured` intent + QA | `4557e73` |
 | #29 | Sidebar subtree, דוחות, KPI יחידות, טיוטת פרסום (QA) | `d2b7d72` |
 | #30 | KPI לחיצים — שוכרים, חוזים, תשלומים, משימות, מסמכים, הסכמים | `c515aba` |
-| #31 | השלמת KPI (לידים, משימות, תחזוקה), demo רב-נכס, Playwright מטריצה | (בתור) |
-| Draft | PR #28 `marketing_listings` + service + RLS | `fa6ffa7` — לא לפרוד |
+| #31 | השלמת KPI, Playwright מטריצה | `68c1164` |
+| #42–#45 | ביצועים, DS, docs readiness | `9e00477` |
+| #37 (פתוח) | כספת מסמכים + Storage — **LOCAL E2E PASS** | ענף `infra/pr6-…` |
+| Draft | PR #21 חידוש · PR #28 שיווק | לא לפרוד |
 
 ### פירוט PR #12
 

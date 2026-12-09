@@ -4,9 +4,21 @@
 
 ## Baseline
 
-- **main @** `68c1164` (PR #31 KPI + Playwright 144) · #30 `c515aba` · **בעבודה:** PR #32 אבטחה/דמו + PR #28 שיווק
+- **main @** `9e00477` (PR #45 docs production readiness) · קודם `0fa5d05` (#44)
 - **Production:** https://www.nexestate.co
+- **Supabase prod ref:** `ynpdtbgmbunntckqmcaf` (שינוי DB רק באישור)
 - **Vercel:** nexestate_v2 / nexus-d804
+
+## שער אבטחה (דצמבר 2026)
+
+| PR | ענף | SHA | סטטוס |
+|----|------|-----|--------|
+| #34 Role Guard | `security/pr7-profile-role-guard-ready` | `3b00fb7` | **READY** — `docs/PR34_DEPLOY_APPROVAL_PACKAGE.md` · **לא נפרס** |
+| #35 notify-share | `security/pr3-notify-share-ready` | `7b79d5b` | **READY** — DB אחרי #34, Edge אחרי DB · harness 503 על main (#43) |
+| #36 signing RPC | `security/pr5-signing-public-rpc-ready` | `9c4e2ce` | **READY** — תאם Frontend signing לפני פריסה |
+| #37 מסמכים | `infra/pr6-tenant-documents-migration-ready` | `35e8a9f` + E2E מקומי | **LOCAL E2E PASS** — `docs/PR37_E2E_LOCAL_RESULTS_DEC2026.md` |
+
+**Google OAuth E2E:** לא מאומת (מפורש בחבילת #34).
 
 ## פרסומים (ממוזגים)
 
@@ -106,7 +118,15 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 62 |
-| VAT subset | PASS 21 |
-| Build | PASS |
+| Vitest | PASS ~92 (main היסטורי) |
+| Playwright כספת (#37) `LOCAL_E2E_SUPABASE=1` | **PASS 5/5** |
+| notify-share harness (#35) | PASS 503 (main #43, ללא rerun אלא אם שינוי קוד) |
+| Build + preview local E2E | PASS (`build-local-e2e.mjs`) |
 | Production smoke דשבורד | **NOT TESTED** |
+
+## Draft עסקי (לא מוכן לפרוד)
+
+| PR | נושא | חסר עיקרי |
+|----|------|-----------|
+| #21 | חידוש חוזים | `activate_due_scheduled_leases` אמיתי, Playwright UI→DB מלא |
+| #28 | פרסום יחידות | דף ציבורי, גלריה, Playwright מלא, ללא demo path |
