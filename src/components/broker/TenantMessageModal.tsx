@@ -12,6 +12,7 @@ import {
   type TenantMessageRecipient,
 } from '../../lib/tenantMessaging';
 import { useToast } from '../../contexts/ToastContext';
+import { isTenantMessagingProductEnabled } from '../../lib/productCapabilities';
 
 type TenantMessageModalProps = {
   open: boolean;
@@ -29,6 +30,7 @@ export function TenantMessageModal({
   onSent,
 }: TenantMessageModalProps) {
   const { toast } = useToast();
+  const enabled = isTenantMessagingProductEnabled();
   const uniqueRecipients = useMemo(() => dedupeRecipients(recipients), [recipients]);
   const [kind, setKind] = useState<TenantMessageKind>('general');
   const [channel, setChannel] = useState<TenantMessageChannel>('in_app');
@@ -36,6 +38,10 @@ export function TenantMessageModal({
   const [body, setBody] = useState(TENANT_MESSAGE_TEMPLATES.general.body);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
+
+  if (!enabled) {
+    return null;
+  }
 
   const previewName = uniqueRecipients[0]?.tenantName ?? 'שוכר';
 
@@ -60,7 +66,7 @@ export function TenantMessageModal({
         body,
         recipientIds,
       });
-      toast({ variant: 'success', title: `נשלחה הודעה מדומה ל-${recipientIds.length} נמענים` });
+      toast({ variant: 'success', title: `[Demo] נרשמה הודעה ל-${recipientIds.length} נמענים (לא נשלחה בפועל)` });
       setConfirmOpen(false);
       onSent?.();
       onClose();
