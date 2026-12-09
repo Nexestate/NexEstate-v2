@@ -1,0 +1,447 @@
+import { AlertCircle, Banknote, CalendarClock, PiggyBank, Plus, Receipt, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CHARGE_CATEGORY_LABELS,
+  CHARGE_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  RECEIPT_STATUS_LABELS,
+  RECEIPT_TYPE_LABELS,
+  financeErrorMessage,
+  suggestFifoAllocations,
+  type FinanceCheckStatus,
+} from '../../lib/finance/ledger';
+import {
+  allocateReceipt,
+  createCheck,
+  fetchTenantLedger,
+  generateRentCharges,
+  recordReceipt,
+  updateCheckStatus,
+  voidReceipt,
+  type FinanceCharge,
+  type FinanceCheck,
+  type FinanceReceipt,
+  type FinanceTenantBalance,
+} from '../../lib/services/financeLedgerService';
+import { formatCurrency } from '../../lib/utils';
+import type { Lease } from '../../types/domain';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { DetailSection } from '../ui/DetailPanel';
+import { AddChargeModal } from './AddChargeModal';
+import { RecordReceiptModal } from './RecordReceiptModal';
+import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+
+type Props = {
+  tenantId: string;
+  managerId?: string;
+  leases: Lease[];
+};
+
+const CHECK_STATUS_LABELS: Record<FinanceCheckStatus, string> = {
+  received: 'התקבל',
+  deposited: 'הופקד',
+  cleared: 'נפרע',
+  bounced: 'חזר',
+  cancelled: 'בוטל',
+};
+
+const fmtDate = (d: string) => new Date(d).toLocaleDateString('he-IL');
+
+function StatCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/60 p-3">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}>{icon}</span>
+      <div className="min-w-0">
+        <p className="text-base font-bold">{value}</p>
+        <p className="text-meta text-xs">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
+  const [charges, setCharges] = useState<FinanceCharge[]>([]);
+  const [receipts, setReceipts] = useState<FinanceReceipt[]>([]);
+  const [checks, setChecks] = useState<FinanceCheck[]>([]);
+  const [balance, setBalance] = useState<FinanceTenantBalance | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [chargeOpen, setChargeOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [leaseId, setLeaseId] = useState(leases[0]?.id ?? '');
+  const year = new Date().getFullYear();
+  const [genFrom, setGenFrom] = useState(`${year}-01-01`);
+  const [genTo, setGenTo] = useState(`${year}-12-31`);
+  const [rentIncludesVat, setRentIncludesVat] = useState<'' | 'yes' | 'no'>('');
+  const [checkNumber, setCheckNumber] = useState('');
+  const [checkAmount, setCheckAmount] = useState('');
+  const [checkDue, setCheckDue] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const lease = leases.find((l) => l.id === leaseId) ?? leases[0];
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchTenantLedger(tenantId);
+      setCharges(data.charges);
+      setReceipts(data.receipts);
+      setChecks(data.checks);
+      setBalance(data.balance);
+    } catch (e) {
+      setError(financeErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [tenantId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openCharges = useMemo(() => charges.filter((c) => c.remaining_amount > 0 && c.status !== 'draft'), [charges]);
+
+  const run = async (fn: () => Promise<string | void>) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const msg = await fn();
+      if (msg) setNotice(msg);
+      await load();
+    } catch (e) {
+      setError(financeErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const generate = () =>
+    run(async () => {
+      if (!lease) return;
+      const vat = lease.include_vat ? (rentIncludesVat === '' ? null : rentIncludesVat === 'yes') : null;
+      const n = await generateRentCharges(lease.id, genFrom, genTo, vat);
+      return n > 0 ? `נוצרו ${n} חיובי שכירות` : 'כל חיובי השכירות לתקופה כבר קיימים';
+    });
+
+  const addCheck = () =>
+    run(async () => {
+      if (!managerId || !checkNumber.trim() || !(Number(checkAmount) > 0) || !checkDue) {
+        throw new Error('finance_invalid_amount');
+      }
+      await createCheck({
+        managerId,
+        tenantId,
+        leaseId: lease?.id,
+        checkNumber,
+        amount: Number(checkAmount),
+        dueDate: checkDue,
+      });
+      setCheckNumber('');
+      setCheckAmount('');
+      setCheckDue('');
+      return 'הצ׳ק נרשם כתשלום צפוי';
+    });
+
+  // A check becomes a receipt only when cleared; the key makes a repeated click a no-op.
+  const clearCheck = (c: FinanceCheck) =>
+    run(async () => {
+      await recordReceipt({
+        idempotencyKey: `check-cleared-${c.id}`,
+        tenantId,
+        leaseId: lease?.id,
+        method: 'check',
+        amount: c.amount,
+        receivedAt: new Date().toISOString(),
+        reference: `צ׳ק ${c.check_number}`,
+        receiptType: 'payment',
+        allocations: suggestFifoAllocations(openCharges, c.amount),
+      });
+      await updateCheckStatus(c.id, 'cleared');
+      return 'הצ׳ק נפרע ונרשם כתקבול';
+    });
+
+  const allocateCredit = (r: FinanceReceipt) =>
+    run(async () => {
+      const lines = suggestFifoAllocations(openCharges, r.unallocated_amount);
+      if (!lines.length) return 'אין חיובים פתוחים לשיוך';
+      await allocateReceipt(r.id, lines);
+      return 'הזיכוי שויך לחיובים';
+    });
+
+  const cancelReceipt = (r: FinanceReceipt) => {
+    const reason = window.prompt('סיבת ביטול התקבול');
+    if (!reason?.trim()) return;
+    void run(async () => {
+      await voidReceipt(r.id, reason);
+      return 'התקבול בוטל';
+    });
+  };
+
+  if (loading && !charges.length && !receipts.length) {
+    return <p className="text-meta text-sm">טוען נתוני כספים…</p>;
+  }
+
+  return (
+    <div className="space-y-4" data-testid="tenant-finance-panel">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <StatCard
+          icon={<AlertCircle className="h-4 w-4" />}
+          tone="bg-destructive/15 text-destructive"
+          label="חוב פתוח (לתשלום עד היום)"
+          value={formatCurrency(balance?.debt_amount ?? 0)}
+        />
+        <StatCard
+          icon={<CalendarClock className="h-4 w-4" />}
+          tone="bg-warning/15 text-warning"
+          label="חיובים עתידיים"
+          value={formatCurrency(balance?.upcoming_amount ?? 0)}
+        />
+        <StatCard
+          icon={<Wallet className="h-4 w-4" />}
+          tone="bg-success/15 text-success"
+          label="זיכוי לשוכר"
+          value={formatCurrency(balance?.credit_amount ?? 0)}
+        />
+        <StatCard
+          icon={<PiggyBank className="h-4 w-4" />}
+          tone="bg-primary/15 text-primary"
+          label="פיקדונות"
+          value={formatCurrency(balance?.deposits_held ?? 0)}
+        />
+      </div>
+      <div data-testid="tenant-finance-balance" className="sr-only">
+        {JSON.stringify(balance ?? {})}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={() => setReceiptOpen(true)} disabled={busy}>
+          <Receipt className="h-4 w-4" />
+          רישום תקבול
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setChargeOpen(true)} disabled={busy || !managerId}>
+          <Plus className="h-4 w-4" />
+          הוספת חיוב
+        </Button>
+      </div>
+      {notice ? <p className="text-sm text-success">{notice}</p> : null}
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {lease ? (
+        <DetailSection title="הפקת חיובי שכירות מהחוזה">
+          <div className="grid gap-2 sm:grid-cols-4">
+            {leases.length > 1 ? (
+              <select
+                aria-label="חוזה"
+                className={FINANCE_FIELD_CLASS}
+                value={lease.id}
+                onChange={(e) => setLeaseId(e.target.value)}
+              >
+                {leases.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {fmtDate(l.start_date)} – {fmtDate(l.end_date)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <input
+              aria-label="מתאריך"
+              name="rent-from"
+              type="date"
+              className={FINANCE_FIELD_CLASS}
+              value={genFrom}
+              onChange={(e) => setGenFrom(e.target.value)}
+            />
+            <input
+              aria-label="עד תאריך"
+              name="rent-to"
+              type="date"
+              className={FINANCE_FIELD_CLASS}
+              value={genTo}
+              onChange={(e) => setGenTo(e.target.value)}
+            />
+            {lease.include_vat ? (
+              <select
+                aria-label="שכ״ד בחוזה"
+                name="rent-includes-vat"
+                className={FINANCE_FIELD_CLASS}
+                value={rentIncludesVat}
+                onChange={(e) => setRentIncludesVat(e.target.value as '' | 'yes' | 'no')}
+              >
+                <option value="">שכ״ד בחוזה — כולל מע״מ?</option>
+                <option value="no">לפני מע״מ</option>
+                <option value="yes">כולל מע״מ</option>
+              </select>
+            ) : null}
+          </div>
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={generate} disabled={busy}>
+            הפקת חיובים
+          </Button>
+          <p className="text-meta mt-1 text-xs">לא משנה את החוזה. חודש שכבר חויב לא ייווצר שוב.</p>
+        </DetailSection>
+      ) : null}
+
+      <DetailSection title={`חיובים (${charges.length})`}>
+        {charges.length === 0 ? (
+          <p className="text-meta text-sm">אין חיובים.</p>
+        ) : (
+          <ul className="max-h-72 space-y-2 overflow-y-auto" data-testid="tenant-finance-charges">
+            {charges.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
+                <span>
+                  {fmtDate(c.due_date)} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="font-medium">{formatCurrency(c.amount)}</span>
+                  {c.remaining_amount > 0 && c.remaining_amount < c.amount ? (
+                    <span className="text-meta text-xs">יתרה {formatCurrency(c.remaining_amount)}</span>
+                  ) : null}
+                  <Badge variant={c.status === 'paid' ? 'success' : c.status === 'partially_paid' ? 'warning' : 'outline'}>
+                    {CHARGE_STATUS_LABELS[c.status]}
+                  </Badge>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
+
+      <DetailSection title={`תקבולים (${receipts.length})`}>
+        {receipts.length === 0 ? (
+          <p className="text-meta text-sm">לא נרשמו תקבולים.</p>
+        ) : (
+          <ul className="max-h-72 space-y-2 overflow-y-auto" data-testid="tenant-finance-receipts">
+            {receipts.map((r) => (
+              <li key={r.id} className="rounded-lg border border-border/60 px-3 py-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <Banknote className="h-4 w-4 text-success" />
+                    {fmtDate(r.received_at)} · {PAYMENT_METHOD_LABELS[r.method]} · {RECEIPT_TYPE_LABELS[r.receipt_type]}
+                    {r.reference ? <span className="text-meta">({r.reference})</span> : null}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className={r.status === 'void' ? 'font-medium line-through' : 'font-medium'}>{formatCurrency(r.amount)}</span>
+                    <Badge variant={r.status === 'void' ? 'destructive' : r.status === 'allocated' ? 'success' : 'outline'}>
+                      {RECEIPT_STATUS_LABELS[r.status]}
+                    </Badge>
+                  </span>
+                </div>
+                {r.status !== 'void' ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {r.receipt_type === 'payment' && r.unallocated_amount > 0 ? (
+                      <>
+                        <span className="text-meta text-xs">לא משויך {formatCurrency(r.unallocated_amount)}</span>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => allocateCredit(r)} disabled={busy}>
+                          שיוך זיכוי לחיובים
+                        </Button>
+                      </>
+                    ) : null}
+                    <Button type="button" size="sm" variant="ghost" onClick={() => cancelReceipt(r)} disabled={busy}>
+                      ביטול תקבול
+                    </Button>
+                  </div>
+                ) : r.void_reason ? (
+                  <p className="text-meta mt-1 text-xs">סיבת ביטול: {r.void_reason}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
+
+      <DetailSection title={`צ׳קים (${checks.length})`}>
+        <div className="grid gap-2 sm:grid-cols-4">
+          <input
+            aria-label="מס׳ צ׳ק"
+            name="check-number"
+            placeholder="מס׳ צ׳ק"
+            className={FINANCE_FIELD_CLASS}
+            value={checkNumber}
+            onChange={(e) => setCheckNumber(e.target.value)}
+          />
+          <input
+            aria-label="סכום צ׳ק"
+            name="check-amount"
+            type="number"
+            min="0"
+            placeholder="סכום"
+            className={FINANCE_FIELD_CLASS}
+            value={checkAmount}
+            onChange={(e) => setCheckAmount(e.target.value)}
+          />
+          <input
+            aria-label="תאריך פירעון"
+            name="check-due"
+            type="date"
+            className={FINANCE_FIELD_CLASS}
+            value={checkDue}
+            onChange={(e) => setCheckDue(e.target.value)}
+          />
+          <Button type="button" size="sm" variant="outline" onClick={addCheck} disabled={busy || !managerId}>
+            רישום צ׳ק
+          </Button>
+        </div>
+        {checks.length > 0 ? (
+          <ul className="mt-3 space-y-2" data-testid="tenant-finance-checks">
+            {checks.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
+                <span>
+                  צ׳ק {c.check_number} · פירעון {fmtDate(c.due_date)} · {formatCurrency(c.amount)}
+                </span>
+                <span className="flex items-center gap-2">
+                  <Badge variant={c.status === 'cleared' ? 'success' : c.status === 'bounced' ? 'destructive' : 'outline'}>
+                    {CHECK_STATUS_LABELS[c.status]}
+                  </Badge>
+                  {c.status === 'received' ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => run(async () => updateCheckStatus(c.id, 'deposited'))} disabled={busy}>
+                      הופקד
+                    </Button>
+                  ) : null}
+                  {c.status === 'received' || c.status === 'deposited' ? (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => clearCheck(c)} disabled={busy}>
+                        נפרע
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => run(async () => updateCheckStatus(c.id, 'bounced'))} disabled={busy}>
+                        חזר
+                      </Button>
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="text-meta mt-2 text-xs">צ׳ק דחוי הוא תשלום צפוי בלבד — נרשם כתקבול רק לאחר פירעון.</p>
+      </DetailSection>
+
+      <RecordReceiptModal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        onSaved={() => void load()}
+        tenantId={tenantId}
+        leaseId={lease?.id}
+        openCharges={openCharges}
+      />
+      {managerId ? (
+        <AddChargeModal
+          open={chargeOpen}
+          onClose={() => setChargeOpen(false)}
+          onSaved={() => void load()}
+          managerId={managerId}
+          tenantId={tenantId}
+          leaseId={lease?.id}
+          propertyId={lease?.property_id}
+          unitId={lease?.unit_id}
+        />
+      ) : null}
+    </div>
+  );
+}

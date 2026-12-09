@@ -55,12 +55,50 @@
 | Phase | תוכן | סטטוס |
 |-------|------|--------|
 | A | Audit, ארכיטקטורה, תאימות לאחור | **Done** (מיפוי + טיוטת SQL) |
-| B | אמצעי תשלום, צ׳קים, חיובים נלווים, התאמות | **In Development** (Draft SQL; UI הבא) |
-| C | Tenant Financial tab + מודול נכס | Not Started |
+| B | אמצעי תשלום, צ׳קים, חיובים נלווים, התאמות | **Developed locally + tested** (Draft SQL, לא בפרוד; flag כבוי) |
+| C | Tenant Financial tab + מודול נכס | **Partial** — טאב «כספים» בכרטיס שוכר (מקומי); מודול נכס Not Started |
 | D | מונים | Not Started |
 | E | Payment/Accounting abstractions + Mock | Not Started |
 | F | פריסה ואינטגרציות אמיתיות | Blocked (אישור) |
 
-## בדיקות מתוכננות (Phase B+)
+## Phase B — שירותים (Wave 4, Dec 2026)
 
-חלקי/מלא, כפל חיוב, צ׳ק שחזר, מע״מ היסטורי, webhook כפול — ראה מפרט QA פיננסי במאסטר.
+ענף `feat/finance-ledger-local`. טיוטת SQL: `supabase/draft/sql/20261209210000_finance_phase_b_services.sql` (אחרי `20261209160000_finance_phase_b_core.sql`). **לא הוחל על `ynpdtbgmbunntckqmcaf`.**
+
+פערים שנסגרו בטיוטת ה-core:
+
+- RLS: ל-5 טבלאות (catalog, instruments, checks, standing_orders, audit) היה RLS ללא Policy — נוספו policies בהיקף מנהל + אדמין (קריאה).
+- `payment_allocations`: ה-policy בדק רק את בעל התקבול → אפשר היה לשייך לחיוב של מנהל אחר. כתיבה ישירה בוטלה; שיוך רק דרך RPC עם נעילת חיוב, בדיקת יתרה ובדיקת שוכר.
+- Trigger `finance_assert_refs`: כל tenant/lease/property/unit/instrument חייב להיות של אותו מנהל; `manager_id` אינו ניתן לשינוי.
+- `payment_receipts`: כתיבה ישירה בוטלה (תקבולים רק דרך RPC, עם idempotency key ייחודי למנהל).
+- `financial_audit_log`: Trigger על חיובים/תקבולים/צ׳קים/הוראות קבע/אמצעים; קריאה בלבד ללקוח.
+
+כללי ספר החשבונות:
+
+| מונח | מימוש |
+|------|--------|
+| חיוב | `billing_charges.amount` = **סכום לתשלום (כולל מע״מ אם חל)**; `amount_basis` שומר איך הוזן |
+| תקבול בפועל | `payment_receipts` (`receipt_type='payment'`) |
+| תשלום צפוי | `checks` (עד פירעון), `standing_orders` (`documented` — ללא חיוב אמיתי) |
+| פיקדון | `receipt_type='security_deposit'` — לא משויך לחיובים, לא מקטין חוב |
+| תשלום ישיר לספק | `receipt_type='direct_to_vendor'` |
+| חוב | יתרת חיובים שמועדם עבר (`finance_tenant_balances.debt_amount`) |
+| זיכוי | יתרת תקבול לא משויכת (`credit_amount`) |
+| ביטול | `finance_void_receipt` (סיבה חובה) — החיובים נפתחים מחדש, ההיסטוריה ב-audit |
+
+RPCs: `finance_record_receipt`, `finance_allocate_receipt`, `finance_void_receipt`, `finance_generate_rent_charges(lease, from, to, rent_includes_vat)`.
+ל-`leases` אין שדה «שכ״ד כולל מע״מ», ולכן בחוזה עם מע״מ ה-RPC דורש תשובה מפורשת — אין ניחוש. חודש שכבר חויב לא נוצר שוב (unique index).
+
+UI: `src/components/finance/` — `TenantFinancePanel` (טאב «כספים» בכרטיס שוכר, `VITE_ENABLE_FINANCE_LEDGER`), `RecordReceiptModal` (כל אמצעי התשלום, שיוך אוטומטי ישן-קודם, ניתן לעריכה), `AddChargeModal` (קטגוריה, תדירות, מע״מ net/gross, לטובת). צ׳ק נרשם כתשלום צפוי והופך לתקבול רק ב«נפרע» (מפתח idempotency `check-cleared-<id>`).
+
+## בדיקות
+
+| סוג | קובץ | תוצאה |
+|-----|------|--------|
+| SQL/RLS (Supabase Local) | `scripts/local-finance-ledger.mjs` | 44/44 PASS |
+| Vitest | `src/lib/finance/ledger.test.ts` | 10/10 PASS (סוויטה מלאה 112/112) |
+| Playwright UI→DB | `e2e-localdb/finance-ledger.spec.ts` | 3/3 PASS |
+
+נבדק: חלקי/מלא, שיוך-יתר, שיוך מעל תקבול, rollback, כפל שמירה (double click), צ׳ק → הופקד → נפרע פעם אחת, retry לא יוצר תקבול שני, זיכוי ושיוך מאוחר, פיקדון, ביטול, בידוד מנהלים, anon, audit בלתי ניתן למחיקה, שכ״ד בחוזה לא משתנה.
+
+פתוח (נקודת המשך): ממשק הוראות קבע ואמצעי תשלום; קטלוג חיובים; חיובים ברמת נכס/יחידה ללא שוכר (DB תומך, UI לא); העתקת חיובים נלווים בחידוש חוזה (#21); מיגרציה מ-`lease_payments`; מע״מ היסטורי לפי תאריך.
