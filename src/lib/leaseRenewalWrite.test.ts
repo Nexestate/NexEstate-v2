@@ -30,3 +30,24 @@ describe('isLeaseRenewalWriteEnabled', () => {
     expect(isLeaseRenewalWriteEnabled()).toBe(true);
   });
 });
+
+describe('isRenewalFinanceCombinedAllowed', () => {
+  beforeEach(() => vi.resetModules());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('blocks finance+renewal unless atomic flag is set', async () => {
+    vi.stubEnv('VITE_ENABLE_FINANCE_LEDGER', 'true');
+    vi.stubEnv('VITE_ENABLE_LEASE_RENEWAL_ATOMIC', '');
+    vi.stubEnv('VITE_QA_DEMO', '');
+    const { isRenewalFinanceCombinedAllowed } = await import('./leaseRenewalWrite');
+    expect(isRenewalFinanceCombinedAllowed()).toBe(false);
+  });
+
+  it('allows when atomic flag is true', async () => {
+    vi.stubEnv('VITE_ENABLE_FINANCE_LEDGER', 'true');
+    vi.stubEnv('VITE_ENABLE_LEASE_RENEWAL_ATOMIC', 'true');
+    vi.stubEnv('VITE_QA_DEMO', '');
+    const { isRenewalFinanceCombinedAllowed } = await import('./leaseRenewalWrite');
+    expect(isRenewalFinanceCombinedAllowed()).toBe(true);
+  });
+});

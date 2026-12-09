@@ -2,7 +2,7 @@
 
 **Target:** Supabase `ynpdtbgmbunntckqmcaf` only · **NOT applied** · `VITE_ENABLE_FINANCE_LEDGER` remains **off** in prod until approved.
 
-**Branch / HEAD:** `feat/finance-ledger-local` @ **`82951b1`** (Final QA 2026-12-09).
+**Branch / HEAD:** `feat/finance-ledger-local` — update at merge (Final QA gate **2026-12-09 PM**).
 
 ## Draft migration order (valid timestamps)
 
@@ -26,10 +26,19 @@ Invalid hour `24:xx` ids must **not** be used in prod migrations.
 
 ## Local QA gates (required)
 
-- `node scripts/local-finance-ledger.mjs` — 53/53
-- `node scripts/local-finance-meter-qa.mjs` — shared 2/5/10
-- Playwright `finance-ledger`, `finance-phase-cd`, `finance-shared-meter` — UI→DB
-- Vitest `meterAllocation` — rounding / 100%
+- `node scripts/local-nexestate-db-bootstrap.mjs` then `node scripts/local-finance-migrations-verify.mjs` — **8/8** (six finance drafts, no `240000`/`241000` in history)
+- `node scripts/local-finance-ledger.mjs` — **53/53**
+- `node scripts/local-finance-meter-qa.mjs` — **16/16**
+- Playwright `finance-*` (localdb config) — **6/6**
+- Vitest `meterAllocation` + `leaseRenewalWrite` — **7/7**
+
+**Note:** `supabase db reset` alone fails until `schema.sql` is loaded (migrations reference `profiles` first). Use bootstrap script; never `db push` prod.
+
+## Renewal + finance combined path (GO/NO-GO)
+
+- App-layer `createRenewalLease` + `finance_copy_renewal_terms` is **not** one transaction.
+- **Blocked in UI/API** when `VITE_ENABLE_FINANCE_LEDGER=true` unless `VITE_ENABLE_LEASE_RENEWAL_ATOMIC=true` (staging/local only).
+- Prod deploy: keep ledger **or** renewal atomic RPC live — **not** both flags without atomic migration (#21).
 
 ## Rollback
 

@@ -6,7 +6,12 @@ import {
   renewalLeaseIsActive,
   validateRenewalDateRange,
 } from '../leaseRenewalPolicy';
-import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../leaseRenewalWrite';
+import {
+  isLeaseRenewalWriteEnabled,
+  isRenewalFinanceCombinedAllowed,
+  LEASE_RENEWAL_DISABLED_MESSAGE,
+  RENEWAL_FINANCE_COMBINED_BLOCKED_MESSAGE,
+} from '../leaseRenewalWrite';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
@@ -708,6 +713,9 @@ export type RenewalLeaseInput = {
 export async function createRenewalLease(managerId: string, input: RenewalLeaseInput): Promise<string> {
   if (!isLeaseRenewalWriteEnabled()) {
     throw new ServiceError(LEASE_RENEWAL_DISABLED_MESSAGE);
+  }
+  if (!isRenewalFinanceCombinedAllowed()) {
+    throw new ServiceError(RENEWAL_FINANCE_COMBINED_BLOCKED_MESSAGE);
   }
   const rangeError = validateRenewalDateRange(input.start_date, input.end_date);
   if (rangeError) throw new ServiceError(rangeError);
