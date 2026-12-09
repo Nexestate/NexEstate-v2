@@ -17,7 +17,28 @@
 1. בכרטיס **שיווק ופרסום** בנכס → **הסרה מהשיווק** (`featured: false`, `visibility: private`).
 2. אחרי פריסת hotfix — עריכת נכס מנוהל לא מפרסמת מחדש.
 
-## Hotfix (ענף `fix/p0-marketing-mobile-vat`)
+## הוראות לבעל המערכת — הסרת בניין מ«שיווק» (ללא מחיקת ניהול)
+
+1. התחברו לדשבורד → **נכסים מנוהלים** → בחרו את הבניין.
+2. בלשונית **סקירה** (או אזור «שיווק ופרסום») → **הסרה מהשיווק**.
+3. ודאו שהמודעה נעלמה מ-**נכסים לשיווק** (`/broker/marketing-listings`).
+4. אימות ציבורי (ללא MCP): חיפוש באתר הציבורי/קונים; גישה ישירה לפי מזהה נכס — עדיין אפשרית בפרוד אם RLS ישן (`visibility=public` בלבד). טיוטת תיקון: `supabase/draft/sql/20261209120000_public_properties_featured_rls.sql`.
+
+### שאילתת READ-ONLY (Supabase SQL Editor)
+
+```sql
+select id, title, featured, visibility, status, updated_at
+from properties
+where id = '<PROPERTY_UUID>'::uuid;
+```
+
+מודעה פעילה פנימית: `featured = true` ו-`status` ב-`for_rent`/`for_sale`. אחרי הסרה: `featured = false`, `visibility = private`.
+
+### מודעות לגיטימיות ישנות (ללא featured)
+
+חיפוש קונים מציג רק שורות עם `featured=true` (לאחר #47). אם יש מודעות ישנות לגיטימיות — אישור בעלים ל-`update properties set featured = true where ...` נקודתי, או פרסום מחדש דרך הממשק.
+
+## Hotfix (PR #47)
 
 - אישור מפורש לפני פרסום; אישור נוסף לבניין רב-יחידתי.
 - הסרה מהשיווק מהממשק.

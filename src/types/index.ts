@@ -31,16 +31,14 @@ export interface Profile {
   created_at?: string;
 }
 
+/** Production ENUM @ schema.sql — mixed_use/warehouse: see supabase/draft pending migration */
 export type PropertyKind =
   | 'apartment'
   | 'house'
   | 'office'
   | 'commercial'
   | 'industrial'
-  | 'warehouse'
-  | 'mixed_use'
-  | 'land'
-  | 'other';
+  | 'land';
 
 export type PropertyStatus = 'for_sale' | 'for_rent' | 'sold' | 'rented';
 export type PropertyVisibility = 'private' | 'public' | 'off_market' | 'auction';

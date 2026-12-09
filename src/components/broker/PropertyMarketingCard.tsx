@@ -86,6 +86,10 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
                 הנכס מופיע ב<strong className="text-foreground">נכסים לשיווק</strong> (פנימי). זה לא מחליף מודעת
                 יחידה נפרדת ב-PR #28.
               </p>
+              <p className="text-xs text-muted-foreground">
+                להסרה: לחצו «הסרה מהשיווק» כאן (בכרטיס «שיווק ופרסום» בסקירת הנכס). הפעולה מסירה חשיפה שיווקית בלבד — לא
+                מוחקת נכס, יחידות, שוכרים, חוזים או תשלומים.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Link to="/broker/marketing-listings" className="text-primary hover:underline">
                   צפייה במודעות

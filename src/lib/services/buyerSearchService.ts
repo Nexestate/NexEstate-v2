@@ -3,6 +3,7 @@ import { DEMO_PROPERTIES } from '../../data/demoData';
 import type { PropertyListing, PropertySearchParams } from '../../types/domain';
 import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../constants';
 import type { PropertyKind, PropertyStatus } from '../../types';
+import { rowMatchesPublicPropertySearch } from '../publicListingPolicy';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
 
 function mapListing(row: Record<string, unknown>): PropertyListing {
@@ -99,6 +100,8 @@ export async function searchPublicProperties(
   throwIfError(error);
 
   return (data ?? [])
-    .map((row) => mapListing(row as Record<string, unknown>))
+    .map((row) => row as Record<string, unknown>)
+    .filter((row) => rowMatchesPublicPropertySearch(row))
+    .map((row) => mapListing(row))
     .filter((item) => matchesQuery(item, params.query ?? ''));
 }

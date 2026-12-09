@@ -36,12 +36,14 @@ test.describe('Responsive shell', () => {
   test('mobile drawer fully hidden when closed', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/broker');
-    const sidebarLogout = page.locator('aside').getByRole('button', { name: 'התנתקות' });
-    await expect(sidebarLogout).not.toBeInViewport();
+    const drawerLogout = page
+      .locator('.fixed.inset-y-0.start-0.lg\\:hidden')
+      .getByRole('button', { name: 'התנתקות' });
+    await expect(drawerLogout).not.toBeInViewport();
     await page.getByRole('button', { name: 'תפריט' }).click();
-    await expect(sidebarLogout).toBeInViewport();
+    await expect(drawerLogout).toBeInViewport();
     await page.locator('button.overlay-blur').click();
-    await expect(sidebarLogout).not.toBeInViewport();
+    await expect(drawerLogout).not.toBeInViewport();
     await assertNoHorizontalOverflow(page);
   });
 });

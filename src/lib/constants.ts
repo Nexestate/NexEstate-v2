@@ -26,10 +26,13 @@ export const PROPERTY_KIND_LABELS: Record<PropertyKind, string> = {
   office: 'משרדים',
   commercial: 'מסחרי',
   industrial: 'תעשייה',
-  warehouse: 'מחסנים ולוגיסטיקה',
-  mixed_use: 'שימושים מעורבים',
   land: 'מגרש',
-  other: 'אחר',
+};
+
+/** Shown in forms until ENUM migration — not persisted */
+export const PROPERTY_KIND_LABELS_PLANNED: Record<string, string> = {
+  mixed_use: 'שימושים מעורבים (בקרוב)',
+  warehouse: 'מחסנים ולוגיסטיקה (בקרוב)',
 };
 
 export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
