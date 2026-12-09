@@ -1,11 +1,9 @@
 import type { PropertyUnit, PropertyWithUnits } from '../types/domain';
+import { isMarketingListingsDbEnabled } from './marketingListingsSchema';
 
-/** True when unit-listing draft UI is allowed (QA / explicit flag). No DB writes until PR #28. */
+/** Unit-listing UI: QA demo build, or `marketing_listings` DB enabled (PR #28, local until approved). */
 export function canDraftUnitListing(): boolean {
-  return (
-    import.meta.env.VITE_QA_DEMO === 'true' ||
-    import.meta.env.VITE_ENABLE_MARKETING_LISTING_DRAFT === 'true'
-  );
+  return import.meta.env.VITE_QA_DEMO === 'true' || isMarketingListingsDbEnabled();
 }
 
 export type UnitListingDraft = {

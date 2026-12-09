@@ -27,6 +27,30 @@ export {
   getPublicLandingPage,
   submitPublicLead,
 } from './landingPagesService';
+export {
+  createMarketingListingDraft,
+  deleteMarketingListingImage,
+  fetchAllMarketingListings,
+  fetchMarketingListingImages,
+  fetchMarketingListingsForProperty,
+  fetchPublicMarketingListing,
+  fetchPublicMarketingListings,
+  findOpenListingForUnit,
+  publishMarketingListing,
+  PUBLISH_BLOCK_MESSAGES,
+  setMarketingListingCover,
+  setMarketingListingLifecycle,
+  signMarketingImagePaths,
+  submitPublicListingLead,
+  updateMarketingListing,
+  uploadMarketingListingImage,
+  unitAllowsMarketingPublish,
+} from './marketingListingsService';
+export type {
+  MarketingListingInput,
+  PublicListingFilters,
+  PublishBlockReason,
+} from './marketingListingsService';
 export type { PropertyLandingPage, PublicLandingPage } from './landingPagesService';
 export {
   fetchLeases,
