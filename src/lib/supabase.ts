@@ -6,8 +6,12 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 /** Normalize URL — strip /rest/v1 if pasted from API docs */
 const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/i, '').replace(/\/$/, '') || '';
 
+/** Set only in local QA builds (`npm run build:qa`) — never in production CI/Vercel. */
+const qaDemoBuild = import.meta.env.VITE_QA_DEMO === 'true';
+
 export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
+  !qaDemoBuild &&
+    supabaseUrl &&
     supabaseAnonKey &&
     !supabaseUrl.includes('your_supabase') &&
     !supabaseUrl.includes('YOUR_PROJECT') &&

@@ -1,7 +1,16 @@
 {
   "mcpServers": {
     "supabase-nexestate": {
-      "url": "https://mcp.supabase.com/mcp?project_ref=ynpdtbgmbunntckqmcaf&read_only=true"
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--project-ref=ynpdtbgmbunntckqmcaf",
+        "--read-only"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "${env:NEXESTATE_SUPABASE_MCP_TOKEN}"
+      }
     }
   }
 }

@@ -4,7 +4,7 @@
 
 ## Baseline
 
-- **main @** `a3eaa26` (PR #19 nested sticky nav + lease renewal guards)
+- **main @** `68c1164` (PR #31 KPI + Playwright 144) · #30 `c515aba` · **בעבודה:** PR #32 אבטחה/דמו + PR #28 שיווק
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 / nexus-d804
 
@@ -21,7 +21,20 @@
 | #16 | מטריקות + UI QA | `0ece2db` | NOT TESTED |
 | #17 | Sticky nav + הדר קומפקטי | `366fa04` | NOT TESTED |
 | #18 | BrokerHome hero, חידוש חוזים, lazy routes | `f70a161` | NOT TESTED |
-| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED |
+| #19 | Nested sticky nav + tab active + renewal policy | `a3eaa26` | NOT TESTED (UX: כפילות sticky — מתוקן ב־#20) |
+| #20 | ניווט נכס: חוזים בלשונית ראשית; ביטול תפריט משני; sticky policy | `8445e27` | NOT TESTED |
+| #21 | Draft — RPC migration prep בלבד | `894f5ac` | N/A (לא לפרוד) |
+| #22 | Lazy broker routes + EntityDetailModal; DS sections | `0638366` | NOT TESTED |
+| #23 | IA ניווט — צד ללא כפילות; יחידות ב־property tab | `1476329` | prod PASS; דשבורד NOT TESTED |
+| #24 | BrokerWorkspaceShell + ManagedPaymentsSection + Playwright QA | `3b06ede` | Vercel PASS |
+| #25 | CRM shell (לידים/משימות) | `7fda9c2` | Vercel PASS |
+| #26 | Property-centric IA + marketing split | `4cdf2e5` | Vercel PASS; e2e 5→11 (ב-#27) |
+| #27 | Marketing intent (`featured`) + QA + DS touches | `4557e73` | Vercel PASS |
+| #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | `d2b7d72` | Vercel PASS · e2e 15 |
+| #30 | KPI drill-down בכל המודולים + `listFilterEngine` | `c515aba` | Vercel PASS · e2e 17 / vitest 74 |
+| #31 | לידים/משימות KPI, demo prop-3, Playwright רזולוציות | `68c1164` | Vercel PASS · vitest 76 · e2e 144 |
+| #32 | אבטחה Vitest, מיגרציות DRAFT, Demo banner, owner checklist | (branch) | vitest 91 |
+| #28 | **Draft** marketing_listings + service + RLS sketch | `fa6ffa7` | לא לפרוד |
 | — | `vitest/config` | `afafcbe` | — |
 
 פירוט smoke: `docs/PRODUCTION_SMOKE_PR11-14.md`
@@ -35,19 +48,31 @@
 
 | בדיקה | תוצאה |
 |--------|--------|
-| PR #18 Production deploy | **PASS** (`f70a161` / `c0ec948` GitHub Production) |
+| PR #23 merged → `main` @ `1476329` | **PASS** (GitHub main) |
+| PR #23 Production deploy (Vercel) | **PASS** (deployment completed) |
 | אתר ציבורי + login טעינה | PASS (ללא auth) |
+| Bundle ראשי אחרי שינויי #24 מקומי | ~808KB (gzip ~222KB) — ללא רגרסיה |
 | Lazy chunks ב-build | PASS (נפרדים ב-dist) |
-| דשבורד / sticky / theme / VAT ידני | **NOT TESTED** (אין גישה מחוברת בסבב) |
+| דשבורד / sticky / VAT ידני בפרוד | **NOT TESTED** (אין גישה מחוברת בסבב) |
+| QA מקומי Playwright | PASS — ניווט, theme, subnav, screenshot בסיס |
 
 ## חידוש חוזים
 
 - `createRenewalLease` + `leaseRenewalPolicy` — ללא סגירה מוקדמת בעתיד, `is_active:false` לטיוטה, בדיקת כפילות יחידה, rollback אם סגירה נכשלת.
-- **RPC אטומי בפרודקשן:** מומלץ לשלב הבא (לא הוחל ללא אישור migration/Edge).
+- **כתיבת חידוש בפרוד:** מושבתת כברירת מחדל (`leaseRenewalWrite` / `VITE_ENABLE_LEASE_RENEWAL`) עד RPC; UI אזהרה ב־`LeaseRenewalModal`.
+- **RPC prep:** Draft PR #21 (`prep/lease-renewal-rpc-migration`) — **לא בפריסת UI / לא הוחל בפרוד** ללא אישור.
+- **הפעלה אוטומטית ביום התחלה:** עדיין חסר (stub `activate_due_scheduled_leases`).
+
+## ניווט / IA (`docs/NAVIGATION_IA_AUDIT.md`)
+
+- נכס: `סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות` — subnav דביק יחיד.
+- צד: רשימת נכסים **בלי** תת-שוכרים/יחידות; `brokerGlobalNav` ל-active גלובלי.
+- יחידות בנכס: `?tab=units` + `ManagedUnitsSection` (לא `/units?property=`).
+- כותרת הדר: שם נכס + subtitle בהקשר נכס.
 
 ## בעבודה (הבא)
 
-- שדרוג ויזואלי: נכסים / יחידות / דוחות / תשלומים (אחידות DS)
+- שדרוג ויזואלי: workspace נכס, יחידות, דוחות, תשלומים, CRM, הגדרות (DS מלא)
 - Admin / Buyer dashboards
 - כספת מסמכים + CRM משימות — עומק פונקציונלי
 - אתר ציבורי
@@ -74,14 +99,14 @@
 | M מובייל | PARTIAL | bottom nav |
 | N אתר ציבורי | NOT_STARTED | |
 | O שגיאות | STARTED | ErrorBoundary |
-| P ביצועים | NOT_STARTED | |
+| P ביצועים | IN_PROGRESS | לפני: main ~963KB → אחרי split #22: main ~809KB (−154KB) |
 | Q QA | PARTIAL | Vitest 47; פרוד דשבורד NOT TESTED |
 
 ## QA אחרון (מקומי)
 
 | בדיקה | תוצאה |
 |--------|--------|
-| Vitest | PASS 58 |
+| Vitest | PASS 62 |
 | VAT subset | PASS 21 |
 | Build | PASS |
 | Production smoke דשבורד | **NOT TESTED** |

@@ -13,6 +13,16 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** Marketing price — avoids showing ₪0 when no price is set. */
+export function formatListingPrice(
+  price: number | null | undefined,
+  options?: { perMonth?: boolean },
+): string {
+  if (price == null || price <= 0) return 'מחיר לא הוגדר';
+  const formatted = formatCurrency(price);
+  return options?.perMonth ? `${formatted}/חודש` : formatted;
+}
+
 export function formatCompactCurrency(amount: number): string {
   if (amount >= 1_000_000) {
     return `₪${(amount / 1_000_000).toFixed(1)}M`;

@@ -1,8 +1,13 @@
-import { Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
+import { BarChart3, Building2, MapPin, Pencil, Plus, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
+import { ManagedUnitsSection } from '../../components/broker/ManagedUnitsSection';
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
+import { PropertyDocumentsSection } from '../../components/broker/PropertyDocumentsSection';
+import { PropertyTasksSection } from '../../components/broker/PropertyTasksSection';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
+import { PropertyMarketingCard } from '../../components/broker/PropertyMarketingCard';
 import { PropertySubNav } from '../../components/broker/PropertySubNav';
 import { WorkspaceBreadcrumb, WorkspaceStickyNavStack } from '../../components/ui/StickyWorkspaceNav';
 import { PropertyUnitCards } from '../../components/broker/PropertyUnitCards';
@@ -40,6 +45,7 @@ import {
 } from '../../lib/services';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { supabase } from '../../lib/supabase';
+import { propertyReportsHref } from '../../lib/workspaceFilterParams';
 import type { PropertyKind, PropertyStatus, PropertyVisibility } from '../../types';
 import type { PropertyUnit, Tenant } from '../../types/domain';
 
@@ -50,24 +56,74 @@ export function PropertyDetailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab =
-    tabParam === 'tenants'
-      ? 'tenants'
-      : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
-        ? (tabParam as WorkspaceTab)
-        : 'overview';
+  const listLegacy = searchParams.get('list');
+  type PropertyTab =
+    | WorkspaceTab
+    | 'overview'
+    | 'units'
+    | 'tenants'
+    | 'leases'
+    | 'payments'
+    | 'documents'
+    | 'tasks';
+
+  const tab: PropertyTab =
+    tabParam === 'tenants' && listLegacy === 'leases'
+      ? 'leases'
+      : tabParam === 'units'
+        ? 'units'
+        : tabParam === 'tenants'
+          ? 'tenants'
+          : tabParam === 'leases'
+            ? 'leases'
+            : tabParam === 'payments'
+              ? 'payments'
+              : tabParam === 'documents'
+                ? 'documents'
+                : tabParam === 'tasks'
+                  ? 'tasks'
+                  : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
+                    ? (tabParam as WorkspaceTab)
+                    : 'overview';
 
   useEffect(() => {
-    if (!id || !tabParam) return;
-    if (tabParam === 'documents') navigate(`/broker/properties/${id}?tab=tenants&attention=docs`, { replace: true });
-    if (tabParam === 'agreements') navigate(`/broker/agreements?property=${id}`, { replace: true });
-    if (tabParam === 'payments') navigate(`/broker/payments?property=${id}`, { replace: true });
-  }, [tabParam, id, navigate]);
+    if (!id) return;
+    if (tabParam === 'agreements') {
+      navigate(`/broker/agreements?property=${id}`, { replace: true });
+      return;
+    }
+    if (tabParam === 'tenants' && listLegacy === 'leases') {
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', 'leases');
+      next.delete('list');
+      navigate(`/broker/properties/${id}?${next.toString()}`, { replace: true });
+    }
+  }, [tabParam, listLegacy, id, navigate, searchParams]);
   const { user } = useAuth();
   const { toast } = useToast();
   const { property, tenants, leases, snapshot, actions, activity, loading, loadError, reload } =
     usePropertyWorkspace(id);
-  useSetPageHeader(property?.title);
+  const propertyHeaderSubtitle =
+    tab === 'overview'
+      ? undefined
+      : tab === 'units'
+        ? 'יחידות בנכס'
+        : tab === 'tenants'
+          ? 'שוכרים בנכס'
+          : tab === 'leases'
+            ? 'חוזים בנכס'
+            : tab === 'payments'
+              ? 'תשלומים בנכס'
+              : tab === 'documents'
+                ? 'מסמכים בנכס'
+                : tab === 'tasks'
+                  ? 'משימות בנכס'
+                  : tab === 'maintenance'
+                    ? 'תחזוקה'
+                    : tab === 'activity'
+                      ? 'פעילות'
+                      : undefined;
+  useSetPageHeader(property?.title, propertyHeaderSubtitle);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editInitial, setEditInitial] = useState<Partial<PropertyFormValues> | undefined>();
@@ -221,26 +277,34 @@ export function PropertyDetailPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <Building2 className="h-7 w-7" />
-          </span>
-          {!property.images?.[0] ? (
+      <div
+        className={
+          property.images?.[0]
+            ? 'flex flex-wrap items-center justify-end gap-2'
+            : 'flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between'
+        }
+      >
+        {!property.images?.[0] ? (
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <Building2 className="h-7 w-7" />
+            </span>
             <div>
-              <h2 className="text-display">{property.title}</h2>
+              <h1 className="text-display">{property.title}</h1>
               <p className="text-meta mt-1 flex items-center gap-1">
                 <MapPin className="h-4 w-4" />
                 {property.address}, {property.city}
               </p>
             </div>
-          ) : (
-            <p className="text-meta sr-only">
-              {property.title}, {property.address}, {property.city}
-            </p>
-          )}
-        </div>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
+          {tab === 'overview' && (
+            <Button variant="outline" onClick={() => navigate(propertyReportsHref(property.id))}>
+              <BarChart3 className="h-4 w-4" />
+              דוחות הנכס
+            </Button>
+          )}
           <Button variant="outline" onClick={() => void openEdit()}>
             <Pencil className="h-4 w-4" />
             עריכה
@@ -261,9 +325,10 @@ export function PropertyDetailPage() {
         <div className="space-y-8">
           <div className="dashboard-section space-y-6">
             <AttentionList actions={actions} propertyId={property.id} />
+            <PropertyMarketingCard property={property} onUpdated={reload} />
             <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
           </div>
-          <Card>
+          <Card className="dashboard-section border-border/80 elevation-card">
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>יחידות בנכס</CardTitle>
               <Button size="sm" onClick={() => { setEditingUnit(null); setUnitModalOpen(true); }}>
@@ -286,7 +351,14 @@ export function PropertyDetailPage() {
         </div>
       )}
 
-      {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} />}
+      {tab === 'units' && id && <ManagedUnitsSection propertyId={id} />}
+      {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
+      {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
+      {tab === 'payments' && id && <ManagedPaymentsSection propertyId={id} />}
+      {tab === 'documents' && id && <PropertyDocumentsSection propertyId={id} />}
+      {tab === 'tasks' && id && (
+        <PropertyTasksSection propertyId={id} propertyTitle={property.title} />
+      )}
 
       {tab === 'activity' && <ActivityPanel items={activity} />}
       {tab === 'maintenance' && (

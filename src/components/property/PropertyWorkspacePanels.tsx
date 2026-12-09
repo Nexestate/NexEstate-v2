@@ -1,5 +1,12 @@
 import { AlertTriangle, CheckCircle2, FileSignature, FileText, Wrench } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  agreementsFilterHref,
+  leasesFilterHref,
+  maintenanceUnitsHref,
+  propertyUnitsFilterHref,
+  tenantsFilterHref,
+} from '../../lib/workspaceFilterParams';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import {
@@ -101,7 +108,7 @@ export function OverviewFacts({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>סקירה כללית</CardTitle>
-          <Link to={`/broker/units?property=${property.id}`} className="text-sm text-primary hover:underline">
+          <Link to={`/broker/properties/${property.id}?tab=units`} className="text-sm text-primary hover:underline">
             כל היחידות ←
           </Link>
         </CardHeader>
@@ -114,12 +121,24 @@ export function OverviewFacts({
             <div>
               <dt className="text-meta">יחידות תפוסות</dt>
               <dd className="text-value text-2xl">
-                {property.occupiedUnits}/{property.totalUnits}
+                <Link
+                  to={propertyUnitsFilterHref(property.id, 'occupied')}
+                  className="hover:text-primary hover:underline"
+                >
+                  {property.occupiedUnits}/{property.totalUnits}
+                </Link>
               </dd>
             </div>
             <div>
               <dt className="text-meta">שוכרים עם חוזה פעיל</dt>
-              <dd className="text-lg font-semibold">{tenantMetric.withActiveLease}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={tenantsFilterHref({ propertyId: property.id, filter: 'active' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {tenantMetric.withActiveLease}
+                </Link>
+              </dd>
               {tenantMetric.mismatch ? (
                 <p className="text-meta mt-0.5 text-xs">
                   רשומות CRM פעילות: {tenantMetric.recordsActiveOrEnding} (ייתכן שוכר ללא חוזה פעיל)
@@ -128,7 +147,14 @@ export function OverviewFacts({
             </div>
             <div>
               <dt className="text-meta">חוזים פעילים</dt>
-              <dd className="text-lg font-semibold">{snapshot.activeLeases.length}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={leasesFilterHref({ propertyId: property.id, filter: 'active' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.activeLeases.length}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-meta">שכ&quot;ד חודשי ({modeLabel})</dt>
@@ -136,17 +162,33 @@ export function OverviewFacts({
             </div>
             <div>
               <dt className="text-meta">חוזים לטיפול (±90 יום, כולל פגי תוקף)</dt>
-              <dd className="text-lg font-semibold">{snapshot.leasesNeedingRenewal.length}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={leasesFilterHref({ propertyId: property.id, filter: 'renewal' })}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.leasesNeedingRenewal.length}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-meta">הסכמי חתימה</dt>
               <dd className="text-lg font-semibold">
-                {snapshot.signedAgreements.length} חתומים · {snapshot.unsignedAgreements.length} ממתינים
+                <Link to={agreementsFilterHref({ propertyId: property.id })} className="hover:text-primary hover:underline">
+                  {snapshot.signedAgreements.length} חתומים · {snapshot.unsignedAgreements.length} ממתינים
+                </Link>
               </dd>
             </div>
             <div>
               <dt className="text-meta">יחידות בתחזוקה</dt>
-              <dd className="text-lg font-semibold">{snapshot.maintenanceUnits}</dd>
+              <dd className="text-lg font-semibold">
+                <Link
+                  to={propertyUnitsFilterHref(property.id, 'maintenance')}
+                  className="hover:text-primary hover:underline"
+                >
+                  {snapshot.maintenanceUnits}
+                </Link>
+              </dd>
             </div>
           </dl>
           <p className="text-meta mt-4 border-t border-border/60 pt-4">
@@ -317,10 +359,10 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
         title="תחזוקה"
         description="יחידות במצב תחזוקה בנכס."
         action={
-          <Link to={`/broker/units?property=${propertyId}`}>
+          <Link to={maintenanceUnitsHref(propertyId)}>
             <Button size="sm" variant="outline">
               <Wrench className="h-4 w-4" />
-              יחידות
+              יחידות בתחזוקה
             </Button>
           </Link>
         }
@@ -328,10 +370,12 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
       {count === 0 ? (
         <EmptyState icon={Wrench} title="אין יחידות בתחזוקה" description="כל היחידות זמינות או תפוסות." />
       ) : (
-        <Card>
+        <Card className="transition-colors hover:border-primary/40">
           <CardContent className="py-6">
-            <p className="text-value">{count}</p>
-            <p className="text-meta">יחידות דורשות טיפול — עדכנו סטטוס ביחידות.</p>
+            <Link to={maintenanceUnitsHref(propertyId)} className="block hover:text-primary">
+              <p className="text-value">{count}</p>
+              <p className="text-meta">יחידות דורשות טיפול — לחצו לרשימה מסוננת.</p>
+            </Link>
           </CardContent>
         </Card>
       )}

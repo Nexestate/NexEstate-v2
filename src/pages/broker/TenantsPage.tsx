@@ -1,21 +1,37 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 /** Global tenants list. Property-scoped URLs redirect to property detail. */
 export function TenantsPage() {
+  useSetPageHeader('ניהול שוכרים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
 
   useEffect(() => {
-    if (!propertyFilter) return;
+    if (!propertyFilter) {
+      const list = searchParams.get('list');
+      const attention = searchParams.get('attention');
+      if (list === 'leases' || attention === 'renewal') {
+        const q = attention === 'renewal' ? '?filter=renewal' : '';
+        navigate(`/broker/leases${q}`, { replace: true });
+      }
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('property');
     const legacyTab = next.get('tab');
+    const legacyList = next.get('list');
     next.delete('tab');
-    next.set('tab', 'tenants');
-    if (legacyTab === 'leases') next.set('list', 'leases');
+    next.delete('list');
+    if (legacyTab === 'leases' || legacyList === 'leases' || next.get('attention') === 'renewal') {
+      next.set('tab', 'leases');
+    } else {
+      next.set('tab', 'tenants');
+    }
     navigate(`/broker/properties/${propertyFilter}?${next.toString()}`, { replace: true });
   }, [propertyFilter, searchParams, navigate]);
 
@@ -27,5 +43,10 @@ export function TenantsPage() {
     );
   }
 
-  return <PropertyTenantsSection />;
+  return (
+    <div className="space-y-4">
+      <GlobalPortfolioBanner moduleLabel="שוכרים" globalPath="/broker/tenants" />
+      <PropertyTenantsSection />
+    </div>
+  );
 }

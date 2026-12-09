@@ -8,6 +8,7 @@ import type {
 } from '../types/domain';
 
 export * from './demoData.stats';
+import { buildDemoManagedPropertyMetal34 } from './demoData.managedPortfolio';
 
 // ─── Properties & Units ───────────────────────────────────────────
 
@@ -42,6 +43,8 @@ export const DEMO_PROPERTIES: PropertyWithUnits[] = [
     city: 'תל אביב',
     kind: 'office',
     status: 'for_rent',
+    visibility: 'private',
+    featured: false,
     area_sqm: 4500,
     broker_id: 'demo-user-1',
     created_at: '2025-01-15T10:00:00Z',
@@ -57,6 +60,8 @@ export const DEMO_PROPERTIES: PropertyWithUnits[] = [
     city: 'רמת גן',
     kind: 'apartment',
     status: 'for_sale',
+    visibility: 'public',
+    featured: true,
     price: 2_150_000,
     rooms: 4,
     area_sqm: 120,
@@ -67,6 +72,7 @@ export const DEMO_PROPERTIES: PropertyWithUnits[] = [
     occupiedUnits: 0,
     monthlyIncome: 0,
   },
+  buildDemoManagedPropertyMetal34(),
 ];
 
 export function getDemoProperty(id: string): PropertyWithUnits | undefined {

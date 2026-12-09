@@ -2,14 +2,14 @@ import { AlertTriangle, Calendar, Plus, RefreshCw, ScrollText } from 'lucide-rea
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
+import { ExpiredActiveLeaseBanner } from '../../components/broker/ExpiredActiveLeaseBanner';
 import { LeaseRenewalModal } from '../../components/broker/LeaseRenewalModal';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { FilterBar } from '../../components/ui/FilterBar';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
-import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -18,13 +18,15 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import { filterLeasesByListFilter } from '../../lib/listFilterEngine';
+import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceFilterParams';
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import type { Lease } from '../../types/domain';
 
-type LeaseFilter = 'all' | 'active' | 'renewal' | 'ended';
+type LeaseFilter = LeaseListFilter;
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -51,7 +53,7 @@ function renewalBadge(lease: Lease) {
 }
 
 export function LeasesPage() {
-  useSetPageHeader('חוזי שכירות');
+  useSetPageHeader('ניהול חוזים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
@@ -61,9 +63,7 @@ export function LeasesPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<LeaseFilter>(
-    (searchParams.get('filter') as LeaseFilter) || 'all',
-  );
+  const [filter, setFilter] = useState<LeaseFilter>(() => parseLeaseListFilter(searchParams.get('filter')));
   const [renewLease, setRenewLease] = useState<Lease | null>(null);
   const openId = searchParams.get('open') ?? id;
 
@@ -83,8 +83,7 @@ export function LeasesPage() {
   useEntityCreated('lease', load);
 
   useEffect(() => {
-    const f = searchParams.get('filter') as LeaseFilter | null;
-    if (f && ['active', 'renewal', 'ended'].includes(f)) setFilter(f);
+    setFilter(parseLeaseListFilter(searchParams.get('filter')));
   }, [searchParams]);
 
   const applyFilter = (id: LeaseFilter) => {
@@ -105,6 +104,11 @@ export function LeasesPage() {
   const active = useMemo(() => leases.filter((l) => l.is_active), [leases]);
   const expiring = useMemo(() => leasesRequiringAttention(leases), [leases]);
   const ended = useMemo(() => leases.filter((l) => !l.is_active), [leases]);
+  const expiredActive = useMemo(
+    () => leases.filter((l) => l.is_active && daysUntilDate(l.end_date) < 0),
+    [leases],
+  );
+  const futureLeases = useMemo(() => filterLeasesByListFilter(leases, 'future'), [leases]);
 
   const filtered = useMemo(() => {
     let list = leases.filter((l) => {
@@ -114,9 +118,7 @@ export function LeasesPage() {
         (l.unit_number?.includes(search) ?? false);
       return q;
     });
-    if (filter === 'active') list = list.filter((l) => l.is_active);
-    if (filter === 'renewal') list = list.filter((l) => l.is_active && leaseNeedsAttention(l.end_date));
-    if (filter === 'ended') list = list.filter((l) => !l.is_active);
+    if (filter !== 'all') list = filterLeasesByListFilter(list, filter);
     return [...list].sort((a, b) => a.end_date.localeCompare(b.end_date));
   }, [leases, search, filter]);
 
@@ -135,48 +137,64 @@ export function LeasesPage() {
     onClick: () => applyFilter(id),
   }));
 
-  if (loading) return <PageLoader />;
-
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
+    <>
+    <div className="space-y-4">
+    <ExpiredActiveLeaseBanner count={expiredActive.length} onFilterExpired={() => applyFilter('expired')} />
+    <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
+    <BrokerWorkspaceShell
+      scope="global"
+      actions={
         <Button onClick={() => openQuickAdd('lease')}>
           <Plus className="h-4 w-4" />
           חוזה חדש
         </Button>
-      </div>
-
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" />
-        <StatCard
-          label="לחידוש (90 יום)"
-          value={expiring.length}
-          icon={RefreshCw}
-          color="#f59e0b"
-          to="/broker/leases?filter=renewal"
-        />
-        <StatCard
-          label="פג תוקף / דחוף"
-          value={expiring.filter((l) => daysUntilDate(l.end_date) < 0).length}
-          icon={AlertTriangle}
-          color="#ef4444"
-        />
-        <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" />
-      </StatCardGrid>
-
-      <div className="dashboard-section space-y-4">
-        <StickyWorkspaceNav items={filterNavItems} ariaLabel="סינון חוזים" />
-        <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש שוכר, נכס או יחידה..." />
-
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={ScrollText}
-            title="אין חוזים להצגה"
-            description="צרו חוזה חדש או שנו את הסינון"
-            actionLabel="חוזה חדש"
-            onAction={() => openQuickAdd('lease')}
+      }
+      kpis={
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+          <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" onClick={() => applyFilter('active')} />
+          <StatCard
+            label="לחידוש (±90 יום)"
+            value={expiring.length}
+            icon={RefreshCw}
+            color="#f59e0b"
+            onClick={() => applyFilter('renewal')}
           />
-        ) : (
+          <StatCard
+            label="פג תוקף (פעיל)"
+            value={expiredActive.length}
+            icon={AlertTriangle}
+            color="#ef4444"
+            onClick={() => applyFilter('expired')}
+          />
+          <StatCard
+            label="עתידיים"
+            value={futureLeases.length}
+            icon={Calendar}
+            color="#8b5cf6"
+            onClick={() => applyFilter('future')}
+          />
+          <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" onClick={() => applyFilter('ended')} />
+        </StatCardGrid>
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="חיפוש שוכר, נכס או יחידה..."
+      filters={<StickyWorkspaceNav sticky={false} items={filterNavItems} ariaLabel="סינון חוזים" className="w-full border-0 bg-transparent p-0 shadow-none" />}
+      loading={loading}
+      empty={
+        filtered.length === 0
+          ? {
+              icon: ScrollText,
+              title: 'אין חוזים להצגה',
+              description: 'צרו חוזה חדש או שנו את הסינון',
+              actionLabel: 'חוזה חדש',
+              onAction: () => openQuickAdd('lease'),
+            }
+          : null
+      }
+    >
+      {filtered.length > 0 ? (
           <>
             <div className="grid gap-4 lg:hidden">
               {filtered.map((lease) => (
@@ -242,7 +260,7 @@ export function LeasesPage() {
                       </TableCell>
                       <TableCell>
                         <Link
-                          to={`/broker/properties/${lease.property_id}?tab=tenants`}
+                          to={`/broker/properties/${lease.property_id}?tab=leases`}
                           className="text-primary hover:underline"
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -294,15 +312,16 @@ export function LeasesPage() {
               </Table>
             </div>
           </>
-        )}
-      </div>
-
-      <LeaseRenewalModal
-        lease={renewLease}
-        open={Boolean(renewLease)}
-        onClose={() => setRenewLease(null)}
-        onRenewed={load}
-      />
+      ) : null}
+    </BrokerWorkspaceShell>
     </div>
+
+    <LeaseRenewalModal
+      lease={renewLease}
+      open={Boolean(renewLease)}
+      onClose={() => setRenewLease(null)}
+      onRenewed={load}
+    />
+  </>
   );
 }

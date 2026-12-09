@@ -3,13 +3,17 @@ import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
+import { lazy, Suspense } from 'react';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
 import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
-import { EntityDetailModal } from '../broker/EntityDetailModal';
+const LazyEntityDetailModal = lazy(() =>
+  import('../broker/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
+);
 import { QuickAddModals } from '../broker/QuickAddModals';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { DemoModeBanner } from './DemoModeBanner';
 import { Header } from './Header';
 import { MobileBottomNav } from '../mobile/MobileBottomNav';
 import { Sidebar, SidebarOverlay, MobileSidebarDrawer } from './Sidebar';
@@ -90,6 +94,8 @@ export function DashboardLayout({
                 {header}
               </div>
 
+              <DemoModeBanner />
+
               <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <div className="p-4 pb-28 sm:p-5 lg:px-8 lg:pb-10 lg:pt-5 xl:max-w-[1600px] xl:mx-auto">
                   <ErrorBoundary fallbackTitle="שגיאה בטעינת העמוד">
@@ -103,7 +109,9 @@ export function DashboardLayout({
           </div>
         </div>
         <QuickAddModals />
-        <EntityDetailModal />
+        <Suspense fallback={null}>
+          <LazyEntityDetailModal />
+        </Suspense>
       </EntityDetailProvider>
       </PageHeaderProvider>
     </QuickAddProvider>

@@ -166,7 +166,7 @@ export function buildWorkspaceActions(
       id: 'lease-end',
       title,
       detail,
-      href: `/broker/properties/${propertyId}?tab=tenants&list=leases&attention=renewal`,
+      href: `/broker/properties/${propertyId}?tab=leases&attention=renewal`,
       tone: days <= 30 ? 'warning' : 'info',
     });
   }

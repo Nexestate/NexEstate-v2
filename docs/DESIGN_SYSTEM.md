@@ -42,7 +42,7 @@
 | רכיב | נתיב |
 |------|------|
 | Button, Card, Input, Badge | `src/components/ui/` |
-| StatCard | `src/components/dashboard/StatCard.tsx` |
+| StatCard | `src/components/dashboard/StatCard.tsx` — תומך `to` / `onClick`, affordance לחיץ (hover/focus/«לחץ לפרטים») |
 | BrokerDashboardHero / AttentionStrip | `src/components/dashboard/` |
 | ThemeToggle | `src/components/ui/ThemeToggle.tsx` — בהיר/כהה בהדר + הגדרות |
 | Table | `src/components/ui/Table.tsx` |
@@ -58,7 +58,9 @@
 - **וריאנטים:** `page` (ברירת מחדל, bleed לרוחב התוכן) · `embedded` (מודלים / `data-modal-scroll`).
 - **מובייל:** גלילה אופקית של הלשוניות בלבד (`overflow-x-auto`, הסתרת scrollbar).
 - **`Tabs`**: עוטף את `StickyWorkspaceNav` — כל מסך עם לשוניות מקבל התנהגות אחידה.
-- **רמות (`stickyTier`)**: `0` = ניווט ראשי (נכס); `1` = ניווט משני (שוכרים/חוזים) — נדבק מתחת לשורה 0 via `--workspace-sticky-nav-tier-1-top`.
+- **מדיניות דביקות:** רק ניווט ראשי של workspace (למשל `PropertySubNav`) — `sticky` ברירת מחדל. `Tabs` / סינונים — **לא** דביקים (`sticky=false`).
+- **`BrokerWorkspaceShell`:** שלד אחיד למסכי ניהול — KPI, חיפוש, סינון, כרטיס/טבלה, empty/loading/error. שימוש ב־`ManagedUnitsSection`, `PropertyTenantsSection`, `ManagedPaymentsSection`, `LeasesPage`.
+- **נכס מנוהל:** סקירה | יחידות | שוכרים | חוזים | תחזוקה | פעילות — ללא תפריט משני שוכרים/חוזים.
 - **לשונית פעילה בנכס**: `resolveActive` + `isPropertySubNavActive` (לא `NavLink` ברירת מחדל — מונע כמה לשוניות כחולות ב-`?tab=`).
 - **כותרת גלובלית:** `useSetPageHeader(title)` — ללא משפט קבוע מתחת; תת-כותרת רק אם מועברת במפורש.
 

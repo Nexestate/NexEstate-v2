@@ -285,7 +285,7 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
 
   return (
     <div className="space-y-6">
-      <StickyWorkspaceNav className="lg:hidden" items={navItems} ariaLabel="הגדרות" />
+      <StickyWorkspaceNav sticky={false} className="lg:hidden" items={navItems} ariaLabel="הגדרות" />
 
       <div className="flex flex-col gap-6 lg:flex-row">
         <nav className="hidden shrink-0 flex-col gap-1 lg:flex lg:w-48">

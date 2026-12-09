@@ -3,12 +3,25 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageLoader } from './components/ui/PageLoader';
 import {
   LazyAdminHome,
+  LazyAgreementsPage,
+  LazyAuctionsPage,
   LazyBrokerHome,
+  LazyBrokerNotificationsPage,
   LazyBuyerHome,
+  LazyDocumentsVaultPage,
   LazyLandingPage,
+  LazyLeadsPage,
   LazyLeasesPage,
+  LazyMyPropertiesPage,
+  LazyPaymentsPage,
+  LazyProfilePage,
+  LazyPropertiesPage,
   LazyPropertyDetailPage,
   LazyReportsPage,
+  LazySettingsPage,
+  LazyTasksPage,
+  LazyTenantsPage,
+  LazyUnitsPage,
 } from './App.lazy';
 
 import { OpenEntityRedirect } from './components/OpenEntityRedirect';
@@ -28,20 +41,7 @@ import { AdminRejectedPage } from './pages/admin/RejectedPage';
 import { AdminSharesPage } from './pages/admin/SharesPage';
 import { AdminSupportPage } from './pages/admin/SupportPage';
 import { AdminUsersPage } from './pages/admin/UsersPage';
-import { AgreementsPage } from './pages/broker/AgreementsPage';
-import { AuctionsPage } from './pages/broker/AuctionsPage';
 import { BrokerDashboard } from './pages/broker/Dashboard';
-import { LeadsPage } from './pages/broker/LeadsPage';
-import { DocumentsVaultPage } from './pages/broker/DocumentsVaultPage';
-import { TenantsPage } from './pages/broker/TenantsPage';
-import { MyPropertiesPage } from './pages/broker/MyPropertiesPage';
-import { NotificationsPage } from './pages/broker/NotificationsPage';
-import { PaymentsPage } from './pages/broker/PaymentsPage';
-import { ProfilePage } from './pages/broker/ProfilePage';
-import { PropertiesPage } from './pages/broker/PropertiesPage';
-import { SettingsPage } from './pages/broker/SettingsPage';
-import { TasksPage } from './pages/broker/TasksPage';
-import { UnitsPage } from './pages/broker/UnitsPage';
 import { BuyerDashboard } from './pages/buyer/Dashboard';
 import { FavoritesPage } from './pages/buyer/FavoritesPage';
 import { BuyerNotificationsPage } from './pages/buyer/NotificationsPage';
@@ -100,15 +100,82 @@ export function App() {
               </Suspense>
             }
           />
-          <Route path="my-properties" element={<MyPropertiesPage />} />
-          <Route path="auctions" element={<AuctionsPage />} />
-          <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="clients" element={<LeadsPage />} />
-          <Route path="leads" element={<LeadsPage />} />
-          <Route path="tasks" element={<TasksPage />} />
-          <Route path="agreements" element={<AgreementsPage />} />
-          <Route path="documents" element={<DocumentsVaultPage />} />
-          <Route path="properties" element={<PropertiesPage />} />
+          <Route
+            path="my-properties"
+            element={<Navigate to="/broker/marketing-listings" replace />}
+          />
+          <Route
+            path="marketing-listings"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyMyPropertiesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="auctions"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyAuctionsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="notifications"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyBrokerNotificationsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="clients"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyLeadsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="leads"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyLeadsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="tasks"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyTasksPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="agreements"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyAgreementsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="documents"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyDocumentsVaultPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="properties"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyPropertiesPage />
+              </Suspense>
+            }
+          />
           <Route
             path="properties/:id"
             element={
@@ -117,7 +184,14 @@ export function App() {
               </Suspense>
             }
           />
-          <Route path="units" element={<UnitsPage />} />
+          <Route
+            path="units"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyUnitsPage />
+              </Suspense>
+            }
+          />
           <Route path="units/:id" element={<OpenEntityRedirect listPath="/broker/units" />} />
           <Route
             path="reports"
@@ -127,9 +201,30 @@ export function App() {
               </Suspense>
             }
           />
-          <Route path="profile" element={<ProfilePage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="tenants" element={<TenantsPage />} />
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyProfilePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazySettingsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="tenants"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyTenantsPage />
+              </Suspense>
+            }
+          />
           <Route path="tenants/:id" element={<OpenEntityRedirect listPath="/broker/tenants" />} />
           <Route
             path="leases"
@@ -147,7 +242,14 @@ export function App() {
               </Suspense>
             }
           />
-          <Route path="payments" element={<PaymentsPage />} />
+          <Route
+            path="payments"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyPaymentsPage />
+              </Suspense>
+            }
+          />
           <Route path="payments/:id" element={<OpenEntityRedirect listPath="/broker/payments" />} />
           <Route path="*" element={<Navigate to="/broker" replace />} />
         </Route>
@@ -168,7 +270,14 @@ export function App() {
           <Route path="search" element={<BuyerSearchPage />} />
           <Route path="favorites" element={<FavoritesPage />} />
           <Route path="notifications" element={<BuyerNotificationsPage />} />
-          <Route path="settings" element={<SettingsPage variant="buyer" />} />
+          <Route
+            path="settings"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazySettingsPage variant="buyer" />
+              </Suspense>
+            }
+          />
         </Route>
       </Route>
 
@@ -190,8 +299,22 @@ export function App() {
           <Route path="pending" element={<AdminPendingPage />} />
           <Route path="approved" element={<AdminApprovedPage />} />
           <Route path="rejected" element={<AdminRejectedPage />} />
-          <Route path="settings" element={<SettingsPage variant="admin" />} />
-          <Route path="notifications" element={<NotificationsPage />} />
+          <Route
+            path="settings"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazySettingsPage variant="admin" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="notifications"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyBrokerNotificationsPage />
+              </Suspense>
+            }
+          />
         </Route>
       </Route>
 

@@ -12,6 +12,19 @@ describe('tenantDuplicateCandidates', () => {
     expect(findTenantDuplicateCandidates(tenants, { phone: '0501111111' })).toHaveLength(0);
   });
 
+  it('warns on shared phone but does not imply hard block (two distinct tenants)', () => {
+    const tenants = [
+      t('a', { full_name: 'דוד כהן', phone: '050-123-4567' }),
+      t('b', { full_name: 'שרה כהן', phone: '050-999-9999' }),
+    ];
+    const hits = findTenantDuplicateCandidates(tenants, { phone: '0501234567' });
+    expect(hits).toHaveLength(1);
+    expect(hits[0].tenantId).toBe('a');
+    expect(hits[0].confidence).toBe('high');
+    const spouseLine = findTenantDuplicateCandidates(tenants, { phone: '0501234567', email: 'office@family.test' });
+    expect(spouseLine.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('flags same phone as high confidence', () => {
     const tenants = [t('a', { phone: '050-123-4567' }), t('b', { phone: '0509999999' })];
     const hits = findTenantDuplicateCandidates(tenants, { phone: '0501234567' });

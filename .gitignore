@@ -2,6 +2,7 @@ node_modules
 dist
 .env
 .env.local
+.vercel
 *.local
 .DS_Store
 deploy-log.txt
@@ -10,3 +11,5 @@ push-check.txt
 *.log
 src/deploy-status.md
 .phase0-audit/
+test-results/
+playwright-report/

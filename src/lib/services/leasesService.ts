@@ -6,6 +6,7 @@ import {
   renewalLeaseIsActive,
   validateRenewalDateRange,
 } from '../leaseRenewalPolicy';
+import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../leaseRenewalWrite';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
@@ -705,6 +706,9 @@ export type RenewalLeaseInput = {
 
 /** Creates a new lease for renewal and optionally closes the previous one — no in-place overwrite. */
 export async function createRenewalLease(managerId: string, input: RenewalLeaseInput): Promise<string> {
+  if (!isLeaseRenewalWriteEnabled()) {
+    throw new ServiceError(LEASE_RENEWAL_DISABLED_MESSAGE);
+  }
   const rangeError = validateRenewalDateRange(input.start_date, input.end_date);
   if (rangeError) throw new ServiceError(rangeError);
 

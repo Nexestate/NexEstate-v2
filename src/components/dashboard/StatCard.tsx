@@ -10,17 +10,36 @@ interface StatCardProps {
   icon: LucideIcon;
   color: string;
   to?: string;
+  onClick?: () => void;
+  /** When true, card is keyboard-focusable and shows interactive affordance. */
+  interactive?: boolean;
 }
 
-export function StatCard({ label, value, subtitle, icon: Icon, color, to }: StatCardProps) {
+export function StatCard({
+  label,
+  value,
+  subtitle,
+  icon: Icon,
+  color,
+  to,
+  onClick,
+  interactive,
+}: StatCardProps) {
+  const isInteractive = Boolean(to || onClick || interactive);
   const content = (
-    <Card className="border-border/90 transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15">
+    <Card
+      className={cn(
+        'border-border/90 transition-all',
+        isInteractive &&
+          'cursor-pointer hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15 focus-within:ring-2 focus-within:ring-primary/40',
+      )}
+    >
       <CardContent className="flex items-center gap-4 py-5 lg:py-6">
         <span
           className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-white/10"
           style={{ backgroundColor: `${color}28`, color }}
         >
-          <Icon className="h-6 w-6" />
+          <Icon className="h-6 w-6" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div
@@ -31,6 +50,9 @@ export function StatCard({ label, value, subtitle, icon: Icon, color, to }: Stat
           </div>
           <div className="text-meta mt-0.5">{label}</div>
           {subtitle ? <p className="mt-1 text-xs leading-snug text-muted-foreground">{subtitle}</p> : null}
+          {isInteractive ? (
+            <p className="mt-1 text-[10px] font-medium text-primary/80">לחץ לפרטים</p>
+          ) : null}
         </div>
       </CardContent>
     </Card>
@@ -38,9 +60,22 @@ export function StatCard({ label, value, subtitle, icon: Icon, color, to }: Stat
 
   if (to) {
     return (
-      <Link to={to} className="block">
+      <Link to={to} className="block rounded-xl outline-none" aria-label={`${label}: ${value}`}>
         {content}
       </Link>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className="block w-full rounded-xl text-start outline-none"
+        onClick={onClick}
+        aria-label={`${label}: ${value}`}
+      >
+        {content}
+      </button>
     );
   }
 

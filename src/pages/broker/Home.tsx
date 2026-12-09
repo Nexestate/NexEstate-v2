@@ -40,9 +40,20 @@ import {
 } from '../../lib/brokerDashboardInsights';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import {
+  globalUnitsFilterHref,
+  leasesFilterHref,
+  paymentsFilterHref,
+  tasksFilterHref,
+  tenantsFilterHref,
+  agreementsFilterHref,
+  leadsFilterHref,
+} from '../../lib/workspaceFilterParams';
+import {
   fetchBrokerDashboardStats,
-  fetchLeases,
   fetchManagedPropertySidebar,
+} from '../../lib/services/brokerStatsService';
+import {
+  fetchLeases,
   fetchPayments,
   fetchProperty,
   fetchSigningLinks,
@@ -157,7 +168,7 @@ export function BrokerHome() {
         id: 'overdue',
         title: `${overdue.length} תשלומים באיחור`,
         detail: formatCurrency(sumPaymentAmounts(overdue)),
-        to: '/broker/payments',
+        to: paymentsFilterHref(undefined, 'overdue'),
       });
     }
     if (pendingAgreements.length > 0) {
@@ -165,7 +176,7 @@ export function BrokerHome() {
         id: 'agreements',
         title: `${pendingAgreements.length} הסכמים לחתימה`,
         detail: 'שלחו תזכורת',
-        to: '/broker/agreements',
+        to: agreementsFilterHref({ pendingOnly: true }),
       });
     }
     const openTasks = tasks.filter((t) => t.status !== 'done');
@@ -174,7 +185,7 @@ export function BrokerHome() {
         id: 'tasks',
         title: `${openTasks.length} משימות פתוחות`,
         detail: 'מעקב CRM',
-        to: '/broker/tasks',
+        to: tasksFilterHref({ status: 'not_done' }),
       });
     }
     if (stats.properties === 0 && !isSharedOnlyRole) {
@@ -269,6 +280,21 @@ export function BrokerHome() {
         }))}
       />
 
+      <Card className="dashboard-section border-border/80 elevation-card">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm">
+          <span className="text-muted-foreground">מרכזי עבודה:</span>
+          <Link to="/broker/properties" className="font-medium text-primary hover:underline">
+            נכסים מנוהלים
+          </Link>
+          <Link to="/broker/marketing-listings" className="font-medium text-primary hover:underline">
+            נכסים לשיווק
+          </Link>
+          <Link to="/broker/reports" className="font-medium text-primary hover:underline">
+            דוחות וניתוחים
+          </Link>
+        </CardContent>
+      </Card>
+
       <StatCardGrid>
         <StatCard
           label="נכסים מנוהלים"
@@ -284,30 +310,47 @@ export function BrokerHome() {
           subtitle={`${vacantUnits} פנויות`}
           icon={DoorOpen}
           color="#14b8a6"
-          to="/broker/units"
+          to={globalUnitsFilterHref(undefined, 'available')}
         />
         <StatCard
           label="שוכרים עם חוזה פעיל"
           value={stats.tenants}
           icon={Users}
           color="#f59e0b"
-          to="/broker/tenants"
+          to={tenantsFilterHref({ filter: 'active' })}
         />
         <StatCard
           label="חוזים פעילים"
           value={activeLeaseCount}
-          subtitle={`${expiringLeases.length} לטיפול (±90 יום)`}
           icon={LayoutList}
           color="#8b5cf6"
-          to="/broker/tenants?list=leases"
+          to={leasesFilterHref({ filter: 'active' })}
         />
-        <StatCard label="לידים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to="/broker/leads" />
+        <StatCard
+          label="חוזים לטיפול"
+          value={expiringLeases.length}
+          subtitle="±90 יום"
+          icon={LayoutList}
+          color="#f59e0b"
+          to={leasesFilterHref({ filter: 'renewal' })}
+        />
+        {paymentsTracked && overdue.length > 0 ? (
+          <StatCard
+            label="תשלומים באיחור"
+            value={overdue.length}
+            subtitle={formatCurrency(sumPaymentAmounts(overdue))}
+            icon={Banknote}
+            color="#ef4444"
+            to={paymentsFilterHref(undefined, 'overdue')}
+          />
+        ) : null}
+        <StatCard label="לידים פעילים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to={leadsFilterHref('active')} />
         <StatCard
           label="משימות פתוחות"
           value={tasks.filter((t) => t.status !== 'done').length}
           icon={ClipboardList}
           color="#f59e0b"
-          to="/broker/tasks"
+          to={tasksFilterHref({ status: 'not_done' })}
         />
       </StatCardGrid>
 

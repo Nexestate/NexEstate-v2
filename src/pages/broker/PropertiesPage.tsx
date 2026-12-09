@@ -1,9 +1,11 @@
-import { LayoutGrid, List, Plus } from 'lucide-react';
+import { Building2, DoorOpen, Layers, Link2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { ManagedPropertyCard } from '../../components/broker/ManagedPropertyCard';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { FilterBar } from '../../components/ui/FilterBar';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,13 +14,12 @@ import { useBrokerActiveLeases } from '../../hooks/useBrokerActiveLeases';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchProperties, fetchProperty } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
-import { ManagedPropertyCard } from '../../components/broker/ManagedPropertyCard';
 import { getOccupancyPercent } from '../../lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
-  useSetPageHeader('נכסים מנוהלים');
+  useSetPageHeader('נכסים מנוהלים', 'מרכז הניהול התפעולי — יחידות, שוכרים, חוזים ותשלומים בתוך כל נכס');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
@@ -78,123 +79,163 @@ export function PropertiesPage() {
     );
   }, [properties, search]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
-  }
+  const portfolio = useMemo(() => {
+    const totalUnits = properties.reduce((s, p) => s + p.totalUnits, 0);
+    const occupied = properties.reduce((s, p) => s + p.occupiedUnits, 0);
+    return {
+      totalUnits,
+      occupied,
+      occupancy: getOccupancyPercent(occupied, totalUnits),
+    };
+  }, [properties]);
+
+  const listContent =
+    properties.length > 0 ? (
+      <>
+        {view === 'cards' && (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((property) => (
+              <ManagedPropertyCard
+                key={property.id}
+                property={property}
+                leases={leases}
+                showIncludingVat={showIncludingVat}
+                modeLabel={modeLabel}
+                formatPropertyIncome={formatPropertyIncome}
+              />
+            ))}
+          </div>
+        )}
+
+        {view === 'table' && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>נכס</TableHead>
+                <TableHead>עיר</TableHead>
+                <TableHead>תפוסה</TableHead>
+                <TableHead>יחידות</TableHead>
+                <TableHead>הכנסה ({modeLabel})</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((property) => (
+                <TableRow
+                  key={property.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/broker/properties/${property.id}`)}
+                >
+                  <TableCell className="font-medium">
+                    <Link to={`/broker/properties/${property.id}`} className="text-primary hover:underline">
+                      {property.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{property.city}</TableCell>
+                  <TableCell>{getOccupancyPercent(property.occupiedUnits, property.totalUnits)}%</TableCell>
+                  <TableCell>
+                    {property.occupiedUnits}/{property.totalUnits}
+                  </TableCell>
+                  <TableCell>
+                    {formatPropertyIncome(
+                      leases,
+                      property.id,
+                      property.monthlyIncome,
+                      property.units,
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+
+        {filtered.length === 0 ? (
+          <p className="py-12 text-center text-muted-foreground">לא נמצאו נכסים התואמים לחיפוש</p>
+        ) : null}
+      </>
+    ) : null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold">{isSharedOnlyRole ? 'נכסים ששותפו' : 'נכסים מנוהלים'}</h2>
-          <p className="text-sm text-muted-foreground">
-            {isSharedOnlyRole
-              ? 'נכסים ששותפו איתך לצפייה וניהול'
-              : 'בחר נכס לצפייה ביחידות, שוכרים וחוזים'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <BrokerWorkspaceShell
+      scope="global"
+      loading={loading}
+      actions={
+        <>
           <Badge variant="primary">{properties.length} נכסים</Badge>
-          {!isSharedOnlyRole && (
+          {!isSharedOnlyRole ? (
             <Button onClick={() => openQuickAdd('property')}>
               <Plus className="h-4 w-4" />
               נכס חדש
             </Button>
-          )}
-        </div>
-      </div>
-
-      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש לפי שם נכס, עיר או כתובת...">
-        <div className="flex gap-1 rounded-xl bg-muted p-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={view === 'cards' ? 'default' : 'ghost'}
-            onClick={() => setView('cards')}
-            aria-label="תצוגת כרטיסים"
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={view === 'table' ? 'default' : 'ghost'}
-            onClick={() => setView('table')}
-            aria-label="תצוגת טבלה"
-          >
-            <List className="h-4 w-4" />
-          </Button>
-        </div>
-      </FilterBar>
-
-      {view === 'cards' && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((property) => (
-            <ManagedPropertyCard
-              key={property.id}
-              property={property}
-              leases={leases}
-              showIncludingVat={showIncludingVat}
-              modeLabel={modeLabel}
-              formatPropertyIncome={formatPropertyIncome}
+          ) : null}
+        </>
+      }
+      kpis={
+        !isSharedOnlyRole && properties.length > 0 ? (
+          <StatCardGrid className="sm:grid-cols-3">
+            <StatCard label="נכסים" value={properties.length} icon={Building2} color="#3b82f6" to="/broker/properties" />
+            <StatCard
+              label="תפוסה ממוצעת"
+              value={`${portfolio.occupancy}%`}
+              subtitle={`${portfolio.occupied}/${portfolio.totalUnits} יחידות`}
+              icon={DoorOpen}
+              color="#14b8a6"
+              to="/broker/units?unitStatus=occupied"
             />
-          ))}
-        </div>
-      )}
-
-      {view === 'table' && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>נכס</TableHead>
-              <TableHead>עיר</TableHead>
-              <TableHead>תפוסה</TableHead>
-              <TableHead>יחידות</TableHead>
-              <TableHead>הכנסה ({modeLabel})</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.map((property) => (
-              <TableRow
-                key={property.id}
-                className="cursor-pointer"
-                onClick={() => navigate(`/broker/properties/${property.id}`)}
-              >
-                <TableCell className="font-medium">
-                  <Link to={`/broker/properties/${property.id}`} className="text-primary hover:underline">
-                    {property.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{property.city}</TableCell>
-                <TableCell>{getOccupancyPercent(property.occupiedUnits, property.totalUnits)}%</TableCell>
-                <TableCell>
-                  {property.occupiedUnits}/{property.totalUnits}
-                </TableCell>
-                <TableCell>
-                  {formatPropertyIncome(
-                    leases,
-                    property.id,
-                    property.monthlyIncome,
-                    property.units,
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
-      {filtered.length === 0 && (
-        <p className="py-12 text-center text-muted-foreground">
-          {isSharedOnlyRole
-            ? 'אין נכסים משותפים עדיין. בקש מהמזמין לשלוח הזמנה מחדש, או התנתק והתחבר שוב לאחר אישור ההזמנה.'
-            : 'לא נמצאו נכסים התואמים לחיפוש'}
-        </p>
-      )}
-    </div>
+            <StatCard label="יחידות בתיק" value={portfolio.totalUnits} icon={Layers} color="#8b5cf6" to="/broker/units" />
+          </StatCardGrid>
+        ) : null
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="חיפוש לפי שם נכס, עיר או כתובת..."
+      showViewToggle={properties.length > 0}
+      viewMode={view}
+      onViewModeChange={setView}
+      footer={
+        properties.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              תצוגה מרוכזת:
+            </span>
+            <Link to="/broker/units" className="text-primary hover:underline">
+              יחידות
+            </Link>
+            <span>·</span>
+            <Link to="/broker/tenants" className="text-primary hover:underline">
+              שוכרים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/leases" className="text-primary hover:underline">
+              חוזים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/payments" className="text-primary hover:underline">
+              תשלומים
+            </Link>
+            <span>·</span>
+            <Link to="/broker/documents" className="text-primary hover:underline">
+              מסמכים
+            </Link>
+          </div>
+        ) : null
+      }
+      empty={
+        properties.length === 0
+          ? {
+              icon: Building2,
+              title: isSharedOnlyRole ? 'אין נכסים משותפים' : 'אין נכסים מנוהלים',
+              description: isSharedOnlyRole
+                ? 'בקש מהמזמין לשלוח הזמנה מחדש, או התנתק והתחבר שוב לאחר אישור ההזמנה.'
+                : 'הוסף נכס ראשון כדי להתחיל לנהל יחידות, שוכרים וחוזים.',
+              actionLabel: isSharedOnlyRole ? undefined : 'נכס חדש',
+              onAction: isSharedOnlyRole ? undefined : () => openQuickAdd('property'),
+            }
+          : null
+      }
+    >
+      {listContent}
+    </BrokerWorkspaceShell>
   );
 }

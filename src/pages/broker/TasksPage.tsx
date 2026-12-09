@@ -1,11 +1,14 @@
-import { Calendar } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Calendar, CheckCircle2, Circle, ListTodo } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { filterTasksByStatus } from '../../lib/listFilterEngine';
+import type { TaskStatusFilter } from '../../lib/workspaceFilterParams';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from '../../components/broker/CrmDetailModal';
+import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { KanbanBoard } from '../../components/ui/KanbanBoard';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
-import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
-import { FilterBar } from '../../components/ui/FilterBar';
 import { ViewToggle } from '../../components/ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useAuth } from '../../contexts/AuthContext';
@@ -22,19 +25,36 @@ import {
 const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
 
 export function TasksPage() {
-  useSetPageHeader('משימות');
+  useSetPageHeader('משימות', 'מעקב משימות לפי סטטוס ועדיפות');
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<'table' | 'kanban'>('kanban');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
   const [detailView, setDetailView] = useState<CrmDetailView | null>(null);
   const { data: tasks, loading, reload } = useAsyncData(() => fetchTasks(user?.id), [user?.id]);
 
   useEntityCreated('task', reload);
 
-  const filtered = useMemo(
-    () => tasks?.filter((t) => t.title.includes(search) || t.client_name?.includes(search)) ?? [],
-    [tasks, search],
-  );
+  useEffect(() => {
+    const raw = searchParams.get('taskStatus');
+    const allowed: TaskStatusFilter[] = ['open', 'in_progress', 'done', 'not_done'];
+    setStatusFilter(raw && allowed.includes(raw as TaskStatusFilter) ? (raw as TaskStatusFilter) : 'all');
+  }, [searchParams]);
+
+  const applyStatus = (status: TaskStatusFilter) => {
+    setStatusFilter(status);
+    const next = new URLSearchParams(searchParams);
+    if (status === 'all') next.delete('taskStatus');
+    else next.set('taskStatus', status);
+    setSearchParams(next, { replace: true });
+  };
+
+  const filtered = useMemo(() => {
+    const list = tasks ?? [];
+    const byStatus = filterTasksByStatus(list, statusFilter);
+    return byStatus.filter((t) => t.title.includes(search) || t.client_name?.includes(search));
+  }, [tasks, search, statusFilter]);
 
   const kanbanColumns = STATUSES.map((status) => ({
     id: status,
@@ -43,15 +63,22 @@ export function TasksPage() {
     items: filtered.filter((t) => t.status === status),
   }));
 
-  if (loading || !tasks) return <PageLoader />;
+  const counts = useMemo(() => {
+    const list = tasks ?? [];
+    const open = list.filter((t) => t.status === 'open').length;
+    const inProgress = list.filter((t) => t.status === 'in_progress').length;
+    const done = list.filter((t) => t.status === 'done').length;
+    return {
+      open,
+      inProgress,
+      done,
+      notDone: open + inProgress,
+    };
+  }, [tasks]);
 
-  return (
-    <div className="space-y-6">
-      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש משימה...">
-        <ViewToggle view={view} onChange={setView} />
-      </FilterBar>
-
-      {view === 'kanban' ? (
+  const listBody =
+    tasks && tasks.length > 0 ? (
+      view === 'kanban' ? (
         <KanbanBoard
           columns={kanbanColumns}
           onCardClick={(task) => setDetailView({ kind: 'task', data: task })}
@@ -80,7 +107,12 @@ export function TasksPage() {
                 <TableCell>{task.client_name ?? '—'}</TableCell>
                 <TableCell className="text-muted-foreground">{task.property_title ?? '—'}</TableCell>
                 <TableCell>
-                  <Badge style={{ backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`, color: TASK_PRIORITY_COLORS[task.priority] }}>
+                  <Badge
+                    style={{
+                      backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}1f`,
+                      color: TASK_PRIORITY_COLORS[task.priority],
+                    }}
+                  >
                     {TASK_PRIORITY_LABELS[task.priority]}
                   </Badge>
                 </TableCell>
@@ -90,14 +122,49 @@ export function TasksPage() {
             ))}
           </TableBody>
         </Table>
-      )}
+      )
+    ) : null;
 
-      <CrmDetailModal
-        view={detailView}
-        onClose={() => setDetailView(null)}
-        onUpdated={reload}
-      />
-    </div>
+  return (
+    <>
+      <BrokerWorkspaceShell
+        scope="global"
+        loading={loading || tasks === undefined}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="חיפוש משימה..."
+        filters={<ViewToggle view={view} onChange={setView} />}
+        kpis={
+          tasks && tasks.length > 0 ? (
+            <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                label="משימות פתוחות"
+                value={counts.notDone}
+                icon={ListTodo}
+                color="#6366f1"
+                onClick={() => applyStatus(statusFilter === 'not_done' ? 'all' : 'not_done')}
+              />
+              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" onClick={() => applyStatus(statusFilter === 'open' ? 'all' : 'open')} />
+              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" onClick={() => applyStatus(statusFilter === 'in_progress' ? 'all' : 'in_progress')} />
+              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" onClick={() => applyStatus(statusFilter === 'done' ? 'all' : 'done')} />
+            </StatCardGrid>
+          ) : null
+        }
+        empty={
+          tasks && tasks.length === 0
+            ? {
+                icon: ListTodo,
+                title: 'אין משימות',
+                description: 'צור משימה מהירה מהסיידבר או מכרטיס לקוח כדי להתחיל מעקב.',
+              }
+            : null
+        }
+      >
+        {listBody}
+      </BrokerWorkspaceShell>
+
+      <CrmDetailModal view={detailView} onClose={() => setDetailView(null)} onUpdated={reload} />
+    </>
   );
 }
 

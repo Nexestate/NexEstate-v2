@@ -21,6 +21,15 @@ export const DEMO_MANAGED_PROPERTIES: ManagedProperty[] = [
     occupiedUnits: 28,
     monthlyIncome: 105_633,
   },
+  {
+    id: 'prop-3',
+    title: 'מתכת 34',
+    address: 'רחוב מתכת 34',
+    city: 'חולון',
+    totalUnits: 8,
+    occupiedUnits: 4,
+    monthlyIncome: 20_300,
+  },
 ];
 
 export const DEMO_SHARED_PROPERTIES: SharedProperty[] = [
@@ -43,16 +52,18 @@ export const DEMO_SHARED_PROPERTIES: SharedProperty[] = [
 ];
 
 export function calculateDemoStats(): DemoStats {
-  const property = DEMO_MANAGED_PROPERTIES[0];
+  const units = DEMO_MANAGED_PROPERTIES.reduce((s, p) => s + p.totalUnits, 0);
+  const occupied = DEMO_MANAGED_PROPERTIES.reduce((s, p) => s + p.occupiedUnits, 0);
+  const monthlyIncome = DEMO_MANAGED_PROPERTIES.reduce((s, p) => s + p.monthlyIncome, 0);
   return {
     properties: DEMO_MANAGED_PROPERTIES.length,
-    units: property.totalUnits,
+    units,
     tenants: 24,
     clients: 4,
     leads: 6,
     tasks: 4,
-    monthlyIncome: property.monthlyIncome,
-    occupancyPercent: Math.round((property.occupiedUnits / property.totalUnits) * 100),
+    monthlyIncome,
+    occupancyPercent: units > 0 ? Math.round((occupied / units) * 100) : 0,
   };
 }
 

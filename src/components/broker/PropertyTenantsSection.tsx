@@ -1,10 +1,18 @@
-import { Building2, Calendar, Plus } from 'lucide-react';
+import { Building2, Calendar, Plus, ScrollText, UserMinus, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { StatCard, StatCardGrid } from '../dashboard/StatCard';
+import { countTenantRowsByFilter, filterLeasesByListFilter } from '../../lib/listFilterEngine';
+import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import {
+  parseLeaseListFilter,
+  parseTenantListFilter,
+  type LeaseListFilter,
+} from '../../lib/workspaceFilterParams';
 import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
-import { FilterBar } from '../ui/FilterBar';
-import { Tabs } from '../ui/Tabs';
+import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { Button } from '../ui/Button';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
@@ -12,9 +20,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
-import { leaseNeedsAttention, tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
+import { tenantsNeedingDocuments } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties, fetchTenantsForProperties } from '../../lib/services';
-import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { tenantMatchesProperty } from '../../lib/tenantListAggregation';
 import { TenantCrmTable } from './TenantCrmTable';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
@@ -39,23 +46,38 @@ function formatDate(date: string) {
 type PropertyTenantsSectionProps = {
   /** When set, list is scoped to this property (used on property detail). */
   propertyId?: string;
+  /** Property workspace: dedicated tab — no secondary שוכרים/חוזים nav. */
+  view?: 'tenants' | 'leases';
 };
 
-export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionProps) {
-  useSetPageHeader(propertyId ? undefined : 'שוכרים וחוזים');
+export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSectionProps) {
+  useSetPageHeader(
+    propertyId ? undefined : 'ניהול שוכרים',
+    propertyId ? undefined : 'כל השוכרים בנכסים המורשים',
+  );
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { openLease, openTenant, openLeaseById, openTenantById, openUnitById } = useEntityDetail();
   const { formatLeaseRent, modeLabel, showIncludingVat } = useRentDisplay();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>('all');
+  const [tenantFilter, setTenantFilter] = useState<TenantListFilterId>(() =>
+    parseTenantListFilter(searchParams.get('tenantFilter')),
+  );
+  const [leaseFilter, setLeaseFilter] = useState<LeaseListFilter>(() =>
+    parseLeaseListFilter(searchParams.get('filter')),
+  );
   const [tenantSort, setTenantSort] = useState<TenantSortKey>('name');
   const [tenantPage, setTenantPage] = useState(1);
   const openId = searchParams.get('open');
   const attentionFilter = searchParams.get('attention');
   const listParam = searchParams.get('list');
-  const section =
-    listParam === 'leases' || attentionFilter === 'renewal' ? 'leases' : 'tenants';
+  const section: 'tenants' | 'leases' = view
+    ? view
+    : propertyId
+      ? listParam === 'leases' || attentionFilter === 'renewal'
+        ? 'leases'
+        : 'tenants'
+      : 'tenants';
   const docsAttention = attentionFilter === 'docs';
   const [search, setSearch] = useState('');
   const [leases, setLeases] = useState<Lease[]>([]);
@@ -88,6 +110,60 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
 
   useEntityCreated(['lease', 'tenant'], load);
 
+  useEffect(() => {
+    setTenantFilter(parseTenantListFilter(searchParams.get('tenantFilter')));
+    setLeaseFilter(parseLeaseListFilter(searchParams.get('filter')));
+  }, [searchParams]);
+
+  const applyTenantFilter = (id: TenantListFilterId) => {
+    setTenantFilter(id);
+    const next = new URLSearchParams(searchParams);
+    if (id === 'all') next.delete('tenantFilter');
+    else next.set('tenantFilter', id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const applyLeaseFilter = (id: LeaseListFilter) => {
+    setLeaseFilter(id);
+    const next = new URLSearchParams(searchParams);
+    if (id === 'all') next.delete('filter');
+    else next.set('filter', id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const scopedTenants = useMemo(
+    () => tenants.filter((t) => tenantMatchesProperty(t, propertyId)),
+    [tenants, propertyId],
+  );
+
+  const tenantKpis = useMemo(
+    () => ({
+      all: countTenantRowsByFilter(scopedTenants, leases, 'all', showIncludingVat),
+      active: countTenantRowsByFilter(scopedTenants, leases, 'active', showIncludingVat),
+      ending: countTenantRowsByFilter(scopedTenants, leases, 'ending', showIncludingVat),
+      no_lease: countTenantRowsByFilter(scopedTenants, leases, 'no_lease', showIncludingVat),
+      ended: countTenantRowsByFilter(scopedTenants, leases, 'ended', showIncludingVat),
+    }),
+    [scopedTenants, leases, showIncludingVat],
+  );
+
+  const scopedLeases = useMemo(
+    () => leases.filter((l) => !propertyId || l.property_id === propertyId),
+    [leases, propertyId],
+  );
+
+  const leaseKpis = useMemo(() => {
+    const active = scopedLeases.filter((l) => l.is_active);
+    const renewal = leasesRequiringAttention(scopedLeases);
+    return {
+      active: active.length,
+      renewal: renewal.length,
+      expired: active.filter((l) => daysUntilDate(l.end_date) < 0).length,
+      ended: scopedLeases.filter((l) => !l.is_active).length,
+      future: filterLeasesByListFilter(scopedLeases, 'future').length,
+    };
+  }, [scopedLeases]);
+
   const filteredLeases = useMemo(() => {
     let list = leases.filter((l) => {
       const matchesSearch =
@@ -98,10 +174,12 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
       return matchesSearch && matchesProperty;
     });
     if (attentionFilter === 'renewal') {
-      list = list.filter((l) => l.is_active && leaseNeedsAttention(l.end_date));
+      list = filterLeasesByListFilter(list, 'renewal');
+    } else if (leaseFilter !== 'all') {
+      list = filterLeasesByListFilter(list, leaseFilter);
     }
     return list;
-  }, [leases, search, propertyId, attentionFilter]);
+  }, [leases, search, propertyId, attentionFilter, leaseFilter]);
 
   const tenantCrmRows = useMemo(() => {
     const scoped = tenants.filter((t) => tenantMatchesProperty(t, propertyId));
@@ -140,99 +218,86 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
     void openTenantById(openId).then(() => openLeaseById(openId));
   }, [openId, loading, leases, tenants, openLease, openTenant, openTenantById, openLeaseById]);
 
-  const setSection = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (id === 'leases') next.set('list', 'leases');
-    else next.delete('list');
-    setSearchParams(next, { replace: true });
-  };
-
-  const tenantMetric = activeTenantMetric(tenants, leases, propertyId);
-  const tenantCount = tenantMetric.withActiveLease;
-  const leaseCount = propertyId
-    ? leases.filter((l) => l.property_id === propertyId).length
-    : leases.length;
-
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+  const tenantFilters =
+    section === 'tenants' ? (
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(TENANT_LIST_FILTER_LABELS) as TenantListFilterId[]).map((id) => (
+          <Button
+            key={id}
+            type="button"
+            size="sm"
+            variant={tenantFilter === id ? 'default' : 'outline'}
+            onClick={() => applyTenantFilter(id)}
+          >
+            {TENANT_LIST_FILTER_LABELS[id]}
+          </Button>
+        ))}
       </div>
-    );
-  }
+    ) : undefined;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          {!propertyId && (
-            <>
-              <h2 className="text-xl font-bold">שוכרים וחוזים</h2>
-              <p className="text-sm text-muted-foreground">ניהול שוכרים וחוזי שכירות — כל הנכסים</p>
-            </>
-          )}
-          {propertyId && (
-            <p className="text-sm text-muted-foreground">
-              שוכרים וחוזים בנכס זה. לרשימה על כל הנכסים — «שוכרים» בתפריט הראשי.
-            </p>
-          )}
-        </div>
-        {section === 'tenants' && (
-          <Button
-            size="sm"
-            onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}
-          >
-            <Plus className="h-4 w-4" />
-            הוסף שוכר
-          </Button>
-        )}
-      </div>
-
+  <>
       {attentionFilter === 'renewal' && propertyId && (
-        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+        <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           מציג חוזים שפגו או מסתיימים בתוך 90 יום — בחרו חוזה מהרשימה לפרטים ולעריכה.
         </div>
       )}
 
       {docsAttention && propertyId && (
-        <div className="rounded-xl border border-primary/35 bg-primary/10 px-4 py-3 text-sm">
+        <div className="mb-4 rounded-xl border border-primary/35 bg-primary/10 px-4 py-3 text-sm">
           מציג שוכרים פעילים שחסרים להם מסמכים — לחצו על שורה לפתיחת כרטיס השוכר והשלמת הרשימה.
         </div>
       )}
 
-      <Tabs
-        tabs={[
-          { id: 'tenants', label: 'שוכרים', count: tenantCount },
-          { id: 'leases', label: 'חוזים', count: leaseCount },
-        ]}
-        active={section}
-        onChange={setSection}
-        stickyTier={propertyId ? 1 : 0}
-      />
+    <BrokerWorkspaceShell
+      scope={propertyId ? 'property' : 'global'}
+      scopeDescription={
+        propertyId
+          ? section === 'leases'
+            ? 'חוזים בנכס זה בלבד'
+            : 'שוכרים בנכס זה בלבד'
+          : undefined
+      }
+      actions={
+        section === 'tenants' ? (
+          <Button size="sm" onClick={() => openQuickAdd('tenant', propertyId ? { propertyId } : undefined)}>
+            <Plus className="h-4 w-4" />
+            הוסף שוכר
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}>
+            <Plus className="h-4 w-4" />
+            חוזה חדש
+          </Button>
+        )
+      }
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
+      filters={tenantFilters}
+      loading={loading}
+      kpis={
+        section === 'tenants' ? (
+          <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label='סה"כ שורות' value={tenantKpis.all} icon={Users} color="#8b5cf6" onClick={() => applyTenantFilter('all')} />
+            <StatCard label="עם חוזה פעיל" value={tenantKpis.active} icon={UserPlus} color="#10b981" onClick={() => applyTenantFilter('active')} />
+            <StatCard label="לקראת סיום" value={tenantKpis.ending} icon={Calendar} color="#f59e0b" onClick={() => applyTenantFilter('ending')} />
+            <StatCard label="ללא חוזה פעיל" value={tenantKpis.no_lease} icon={UserMinus} color="#3b82f6" onClick={() => applyTenantFilter('no_lease')} />
+            <StatCard label="לשעבר" value={tenantKpis.ended} icon={Users} color="#64748b" onClick={() => applyTenantFilter('ended')} />
+          </StatCardGrid>
+        ) : section === 'leases' ? (
+          <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label="פעילים" value={leaseKpis.active} icon={ScrollText} color="#3b82f6" onClick={() => applyLeaseFilter('active')} />
+            <StatCard label="לטיפול (±90)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" onClick={() => applyLeaseFilter('renewal')} />
+            <StatCard label="פג תוקף" value={leaseKpis.expired} icon={ScrollText} color="#ef4444" onClick={() => applyLeaseFilter('expired')} />
+            <StatCard label="עתידיים" value={leaseKpis.future} icon={Calendar} color="#8b5cf6" onClick={() => applyLeaseFilter('future')} />
+            <StatCard label="הסתיימו" value={leaseKpis.ended} icon={ScrollText} color="#64748b" onClick={() => applyLeaseFilter('ended')} />
+          </StatCardGrid>
+        ) : null
+      }
+    >
 
-      <FilterBar
-        search={search}
-        onSearchChange={setSearch}
-        placeholder={section === 'leases' ? 'חיפוש חוזה...' : 'חיפוש שוכר, נכס, יחידה, טלפון...'}
-      >
-        {section === 'tenants' && (
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(TENANT_LIST_FILTER_LABELS) as TenantListFilterId[]).map((id) => (
-              <Button
-                key={id}
-                type="button"
-                size="sm"
-                variant={tenantFilter === id ? 'default' : 'outline'}
-                onClick={() => setTenantFilter(id)}
-              >
-                {TENANT_LIST_FILTER_LABELS[id]}
-              </Button>
-            ))}
-          </div>
-        )}
-      </FilterBar>
-
-      {section === 'leases' && (
+      {section === 'leases' && (propertyId || view === 'leases') && (
         <>
           <div className="space-y-3 md:hidden">
             {filteredLeases.map((lease) => (
@@ -240,7 +305,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                 key={lease.id}
                 role="button"
                 tabIndex={0}
-                className="cursor-pointer rounded-xl border border-border bg-card p-4"
+                className="elevation-card cursor-pointer rounded-2xl border border-border/90 bg-card/95 p-4"
                 onClick={() => openLease(lease)}
               >
                 <div className="mb-2 flex items-start justify-between">
@@ -297,7 +362,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
                     {!propertyId && (
                       <TableCell>
                         <Link
-                          to={`/broker/properties/${lease.property_id}?tab=tenants`}
+                          to={`/broker/properties/${lease.property_id}?tab=leases`}
                           className="text-primary hover:underline"
                         >
                           {lease.property_title}
@@ -354,6 +419,7 @@ export function PropertyTenantsSection({ propertyId }: PropertyTenantsSectionPro
           onOpenUnit={(pid, uid) => void openUnitById(pid, uid)}
         />
       )}
-    </div>
+    </BrokerWorkspaceShell>
+  </>
   );
 }

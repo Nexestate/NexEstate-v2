@@ -15,7 +15,7 @@ const BROKER_PUBLISH_ROLES: UserRole[] = [
 export function getPublishAdPath(user: Profile | null): string {
   if (!user) return REGISTER_PUBLISH_PATH;
   if (BROKER_PUBLISH_ROLES.includes(user.role)) {
-    return '/broker/my-properties';
+    return '/broker/marketing-listings';
   }
   return getDashboardPath(user.role);
 }

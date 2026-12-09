@@ -1,5 +1,5 @@
 export function unitDetailUrl(propertyId: string, unitId: string): string {
-  return `/broker/units?property=${propertyId}&open=${unitId}`;
+  return `/broker/properties/${propertyId}?tab=units&open=${unitId}`;
 }
 
 export function tenantPaymentsHref(tenantId: string, propertyId?: string): string {
@@ -12,10 +12,18 @@ export const unitDetailHref = unitDetailUrl;
 
 export function propertyTenantsHref(
   propertyId: string,
-  options?: { list?: 'leases'; attention?: 'renewal' | 'docs' },
+  options?: { attention?: 'docs' },
 ): string {
   const params = new URLSearchParams({ tab: 'tenants' });
-  if (options?.list === 'leases') params.set('list', 'leases');
+  if (options?.attention) params.set('attention', options.attention);
+  return `/broker/properties/${propertyId}?${params.toString()}`;
+}
+
+export function propertyLeasesHref(
+  propertyId: string,
+  options?: { attention?: 'renewal' },
+): string {
+  const params = new URLSearchParams({ tab: 'leases' });
   if (options?.attention) params.set('attention', options.attention);
   return `/broker/properties/${propertyId}?${params.toString()}`;
 }
@@ -26,16 +34,18 @@ export function tenantsPageUrl(options?: {
   attention?: 'renewal' | 'docs';
 }): string {
   if (options?.property) {
+    if (options.tab === 'leases' || options.attention === 'renewal') {
+      return propertyLeasesHref(options.property, { attention: options.attention === 'renewal' ? 'renewal' : undefined });
+    }
     return propertyTenantsHref(options.property, {
-      list: options.tab === 'leases' ? 'leases' : undefined,
-      attention: options.attention,
+      attention: options.attention === 'docs' ? 'docs' : undefined,
     });
   }
   return '/broker/tenants';
 }
 
 export function propertyLeasesAttentionHref(propertyId: string): string {
-  return propertyTenantsHref(propertyId, { list: 'leases', attention: 'renewal' });
+  return propertyLeasesHref(propertyId, { attention: 'renewal' });
 }
 
 export function crmSigningAgreementsHref(propertyId?: string): string {
@@ -46,15 +56,23 @@ export type PropertySubNavSection =
   | 'overview'
   | 'units'
   | 'tenants'
+  | 'leases'
+  | 'payments'
+  | 'documents'
+  | 'tasks'
   | 'activity'
   | 'maintenance';
 
-const WORKSPACE_TABS = new Set(['activity', 'maintenance']);
+const SECONDARY_SECTIONS = new Set<PropertySubNavSection>(['activity', 'maintenance', 'tasks']);
 
 export function propertySubNavUrl(section: PropertySubNavSection, propertyId: string): string {
   if (section === 'overview') return `/broker/properties/${propertyId}`;
-  if (section === 'units') return `/broker/units?property=${propertyId}`;
+  if (section === 'units') return `/broker/properties/${propertyId}?tab=units`;
   if (section === 'tenants') return `/broker/properties/${propertyId}?tab=tenants`;
+  if (section === 'leases') return `/broker/properties/${propertyId}?tab=leases`;
+  if (section === 'payments') return `/broker/properties/${propertyId}?tab=payments`;
+  if (section === 'documents') return `/broker/properties/${propertyId}?tab=documents`;
+  if (section === 'tasks') return `/broker/properties/${propertyId}?tab=tasks`;
   return `/broker/properties/${propertyId}?tab=${section}`;
 }
 
@@ -73,11 +91,27 @@ export function isPropertySubNavActive(
   const currentParams = new URLSearchParams(search);
   const itemTab = itemParams.get('tab');
 
-  if (itemTab === 'tenants') {
-    return pathname === itemPath && currentParams.get('tab') === 'tenants';
+  if (itemTab === 'units') {
+    return pathname === itemPath && currentParams.get('tab') === 'units';
   }
 
-  if (WORKSPACE_TABS.has(itemTab ?? '')) {
+  if (itemTab === 'tenants') {
+    return pathname === itemPath && currentParams.get('tab') === 'tenants' && !currentParams.get('list');
+  }
+
+  if (itemTab === 'leases') {
+    return (
+      pathname === itemPath &&
+      (currentParams.get('tab') === 'leases' ||
+        (currentParams.get('tab') === 'tenants' && currentParams.get('list') === 'leases'))
+    );
+  }
+
+  if (itemTab === 'payments' || itemTab === 'documents' || itemTab === 'tasks') {
+    return pathname === itemPath && currentParams.get('tab') === itemTab;
+  }
+
+  if (itemTab && SECONDARY_SECTIONS.has(itemTab as PropertySubNavSection)) {
     return pathname === itemPath && currentParams.get('tab') === itemTab;
   }
 
@@ -85,10 +119,17 @@ export function isPropertySubNavActive(
     return pathname === itemPath && !currentParams.get('tab');
   }
 
-  if (itemSearch) {
+  if (itemPath === '/broker/units' && itemParams.get('property')) {
     const property = itemParams.get('property');
     const currentProperty = currentParams.get('property');
     return pathname === itemPath && property === currentProperty;
+  }
+
+  if (itemSearch && !itemParams.get('property')) {
+    const expected = new URLSearchParams(itemSearch);
+    if (expected.get('tab')) {
+      return pathname === itemPath && currentParams.get('tab') === expected.get('tab');
+    }
   }
 
   if (end) return pathname === itemPath;
@@ -96,3 +137,14 @@ export function isPropertySubNavActive(
 }
 
 export const isPropertyNavActive = isPropertySubNavActive;
+
+export const PROPERTY_PRIMARY_SUBNAV: PropertySubNavSection[] = [
+  'overview',
+  'units',
+  'tenants',
+  'leases',
+  'payments',
+  'documents',
+];
+
+export const PROPERTY_MORE_SUBNAV: PropertySubNavSection[] = ['maintenance', 'activity', 'tasks'];
