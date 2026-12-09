@@ -11,7 +11,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
 interface TenantDocumentsPanelProps {
-  tenant: Pick<Tenant, 'id' | 'tenant_type' | 'document_files'>;
+  tenant: Pick<Tenant, 'id' | 'tenant_type' | 'document_files' | 'property_id'>;
   managerId: string;
   editable?: boolean;
   className?: string;
@@ -51,6 +51,7 @@ export function TenantDocumentsPanel({
       const next = await uploadTenantDocument({
         managerId,
         tenantId: tenant.id,
+        propertyId: tenant.property_id,
         tenantType: tenant.tenant_type,
         requirementId,
         file,

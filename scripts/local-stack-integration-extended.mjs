@@ -162,12 +162,29 @@ async function main() {
     shared_by: brokerId,
     permission_level: 'edit',
   });
+  const { data: unitRow } = await admin
+    .from('property_units')
+    .insert({ property_id: prop.id, unit_number: `ST-${suffix}`, unit_status: 'available' })
+    .select('id')
+    .single();
   const { data: tenantRow } = await admin
     .from('tenants')
     .insert({ manager_id: brokerId, broker_id: brokerId, full_name: 'Storage Roles', phone: `050${suffix.slice(0, 7)}` })
     .select('id')
     .single();
-  const storagePath = `${brokerId}/${tenantRow.id}/id-doc/role-test.png`;
+  if (unitRow?.id && tenantRow?.id) {
+    await admin.from('leases').insert({
+      manager_id: brokerId,
+      property_id: prop.id,
+      unit_id: unitRow.id,
+      tenant_id: tenantRow.id,
+      start_date: '2025-01-01',
+      end_date: '2026-12-31',
+      monthly_rent: 1000,
+      is_active: true,
+    });
+  }
+  const storagePath = `${brokerId}/${prop.id}/${tenantRow.id}/id-doc/role-test.png`;
   const png = new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/png' });
 
   const adminStorage = createClient(API_URL, ANON, { auth: { persistSession: false } });
@@ -178,9 +195,47 @@ async function main() {
   const partnerStorage = createClient(API_URL, ANON, { auth: { persistSession: false } });
   await partnerStorage.auth.signInWithPassword({ email: partnerEmail, password: pw });
   const partnerDl = await partnerStorage.storage.from('tenant-documents').download(storagePath);
-  results.pr37_storage_partner_with_share = partnerDl.error ?
-    `GAP:${partnerDl.error.message} (share-holder storage path — extend RLS before prod)`
-  : 'PASS:download';
+  results.pr37_storage_partner_edit_download = partnerDl.error ? `FAIL:${partnerDl.error.message}` : 'PASS';
+
+  const viewPartnerEmail = `ext-view-${suffix}@test.local`;
+  await createClient(API_URL, ANON).auth.signUp({
+    email: viewPartnerEmail,
+    password: pw,
+    options: { data: { role: 'partner', full_name: 'View Partner' } },
+  });
+  const viewSi = await createClient(API_URL, ANON).auth.signInWithPassword({ email: viewPartnerEmail, password: pw });
+  const viewId = viewSi.data.user?.id;
+  await admin.from('property_shares').insert({
+    property_id: prop.id,
+    shared_with: viewId,
+    shared_by: brokerId,
+    permission_level: 'view',
+  });
+  const viewClient = createClient(API_URL, ANON, { auth: { persistSession: false } });
+  await viewClient.auth.signInWithPassword({ email: viewPartnerEmail, password: pw });
+  const viewDl = await viewClient.storage.from('tenant-documents').download(storagePath);
+  const viewUp = await viewClient.storage.from('tenant-documents').upload(`${brokerId}/${prop.id}/${tenantRow.id}/id-doc/view-try.png`, png, { upsert: true });
+  results.pr37_storage_partner_view_read = viewDl.error ? `FAIL:${viewDl.error.message}` : 'PASS';
+  results.pr37_storage_partner_view_no_upload = viewUp.error ? 'PASS' : 'FAIL:uploaded';
+
+  await admin.from('property_shares').delete().eq('property_id', prop.id).eq('shared_with', partnerId);
+  const partnerDlAfter = await partnerStorage.storage.from('tenant-documents').download(storagePath);
+  results.pr37_storage_revoked_share_denied = partnerDlAfter.error ? 'PASS' : 'FAIL:still_readable';
+
+  const otherProp = await brokerAuth
+    .from('properties')
+    .insert({ title: 'Other', address: 'x', city: 'y', broker_id: brokerId, owner_id: brokerId, price: 1 })
+    .select('id')
+    .single();
+  await admin.from('property_shares').insert({
+    property_id: otherProp.data.id,
+    shared_with: partnerId,
+    shared_by: brokerId,
+    permission_level: 'edit',
+  });
+  await partnerStorage.auth.signInWithPassword({ email: partnerEmail, password: pw });
+  const crossDl = await partnerStorage.storage.from('tenant-documents').download(storagePath);
+  results.pr37_storage_other_property_denied = crossDl.error ? 'PASS' : 'FAIL:cross_property';
 
   // --- PR #36 signing expiry + replay ---
   const expiredTok = `exp-${suffix}`;

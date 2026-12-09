@@ -55,8 +55,48 @@ export function embedDocsInNotes(humanNotes: string, files: TenantDocumentFile[]
   return base ? `${base}${payload}` : payload.trimStart();
 }
 
-function tenantDocPath(managerId: string, tenantId: string, requirementId: string, fileName: string): string {
-  return `${managerId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
+function tenantDocPath(
+  managerId: string,
+  propertyId: string,
+  tenantId: string,
+  requirementId: string,
+  fileName: string,
+): string {
+  return `${managerId}/${propertyId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
+}
+
+async function resolveTenantPropertyId(tenantId: string, explicitPropertyId?: string): Promise<string> {
+  const client = requireSupabase();
+  const { data: rows, error } = await client
+    .from('leases')
+    .select('property_id')
+    .eq('tenant_id', tenantId)
+    .eq('is_active', true)
+    .not('property_id', 'is', null);
+  throwIfError(error);
+
+  const propertyIds = [...new Set((rows ?? []).map((r) => r.property_id as string).filter(Boolean))];
+
+  if (explicitPropertyId) {
+    if (!propertyIds.includes(explicitPropertyId)) {
+      throw new ServiceError(
+        'אין חוזה פעיל לשוכר בנכס שנבחר — לא ניתן לשייך מסמך לנכס זה',
+        'TENANT_DOC_PROPERTY_MISMATCH',
+      );
+    }
+    return explicitPropertyId;
+  }
+
+  if (propertyIds.length === 0) {
+    throw new ServiceError('לא נמצא חוזה פעיל עם נכס לשוכר — לא ניתן לשמור מסמך בכספת', 'TENANT_DOC_NO_PROPERTY');
+  }
+  if (propertyIds.length > 1) {
+    throw new ServiceError(
+      'לשוכר מספר חוזים פעילים בנכסים שונים — יש לבחור נכס בהקשר השוכר לפני העלאת מסמך',
+      'TENANT_DOC_AMBIGUOUS_PROPERTY',
+    );
+  }
+  return propertyIds[0]!;
 }
 
 async function resolveStorageOwnerId(tenantId: string, fallbackManagerId: string): Promise<string> {
@@ -145,14 +185,17 @@ function storageErrorMessage(err: unknown): string {
 export async function uploadTenantDocument(input: {
   managerId: string;
   tenantId: string;
+  /** Required when tenant has more than one active lease on different properties. */
+  propertyId?: string;
   tenantType?: TenantType;
   requirementId: string;
   file: File;
 }): Promise<TenantDocumentFile[]> {
-  const { managerId, tenantId, requirementId, file } = input;
+  const { managerId, tenantId, propertyId: propertyIdInput, requirementId, file } = input;
   const existing = await fetchTenantDocumentFiles(tenantId);
   const ownerId = await resolveStorageOwnerId(tenantId, managerId);
-  const path = tenantDocPath(ownerId, tenantId, requirementId, file.name);
+  const propertyId = await resolveTenantPropertyId(tenantId, propertyIdInput);
+  const path = tenantDocPath(ownerId, propertyId, tenantId, requirementId, file.name);
 
   if (!isDemoMode()) {
     const client = requireSupabase();
