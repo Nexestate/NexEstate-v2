@@ -24,6 +24,10 @@ export default defineConfig({
     { name: 'mobile-430', use: { ...devices['Pixel 5'], viewport: { width: 430, height: 932 } } },
     { name: 'mobile-390', use: { viewport: { width: 390, height: 844 } } },
     { name: 'mobile-360', use: { viewport: { width: 360, height: 740 } } },
+    {
+      name: 'mobile-390-webkit',
+      use: { ...devices['iPhone 12'], browserName: 'webkit' },
+    },
   ],
   webServer: {
     command: 'npm run build:qa && npm run preview -- --host localhost --port 4173',

@@ -123,3 +123,22 @@
 
 - פריסת אבטחה #3–#7, מיגרציה #28/#21 בפרוד ללא אישור מפורש
 - Design System מלא, CRM/Admin/Buyer נתונים אמיתיים, chart code-split
+
+## 9. סבב 2026-12-09 — בעל מערכת (8 נקודות)
+
+| # | נושא | ממצא | שורש | פתרון בקוד | בדיקות | PR / פריסה | חסר |
+|---|------|------|------|------------|--------|------------|-----|
+| 1 | הודעות לשוכרים | לא מומש | אין מודול | — | — | PR עתידי | תבניות, ערוצים, RLS |
+| 2 | שיתוף כרטיס שוכר | לא מומש | אין שיתוף מבוקר | — | — | PR עתידי | PDF / קישור מאובטח |
+| 3 | חידוש הסכם דיגיטלי | חלקי | #21 RPC/local PASS | המשך חתימות+כספת | Playwright local | `prep/lease-renewal-ui-rpc` Draft | E2E חתימה מלא |
+| 4 | תפריט צד מובייל | רצועה גלויה | רוחב 16rem ≠ 17.5rem + transform | drawer 17.5rem, opacity | Playwright mobile-390 **PASS** | `fix/p0-…` ממתין | WebKit CI |
+| 5 | כותרות מובייל | נחתכות | `truncate` בהדר | `line-clamp-2` | ידני/Playwright | אותו PR | צילומי before/after |
+| 6 | מע״מ לפי הקשר | בכל עמוד | `showRentVatToggle` גלובלי | `PageHeaderContext.showRentVat` | vitest/build PASS | אותו PR | מסכי buyer/admin |
+| 7 | סוגי נכס / נראות | חסר mixed-use | ENUM חלקי ב-UI | labels + טופס מנוהל | build PASS | אותו PR | מיגרציה ENUM אם נדרש |
+| 8 | פרסום בניין בטעות | מופיע בשיווק | `featured` על נכס שלם | guard + אישור + הסרה; חיפוש ציבורי | vitest marketingGuard | אותו PR + **#46 מוזג** `a7ba28a` | #28 יחידות; audit DB |
+
+**PR #46:** מוזג ל-`main` @ `a7ba28a` · Vercel PASS · Vitest/Playwright מקומי לפני מיזוג.
+
+**#34–#37:** ללא שינוי מסבב קודם — #34 GO מבוקר בלבד; #37 ממתין אחרי #46; לא נפרס תשתית.
+
+**פעולות לבעלים:** אימות גיבוי לפני מיגרציה #34; SQL read-only למודעות `featured` בפרוד; אישור מיזוג/פריסת PR hotfix P0.

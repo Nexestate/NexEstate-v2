@@ -77,7 +77,7 @@ type AttentionItem = {
 };
 
 export function BrokerHome() {
-  useSetPageHeader('לוח בקרה');
+  useSetPageHeader('לוח בקרה', undefined, { showRentVat: true });
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { showIncludingVat, modeLabel, formatPropertyIncome } = useRentDisplay();

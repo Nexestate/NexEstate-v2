@@ -1,4 +1,4 @@
-import { CreditCard, MessageCircle, NotebookPen, Pencil, Phone } from 'lucide-react';
+import { CreditCard, MessageCircle, NotebookPen, Pencil, Phone, Send, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { enrichLeasesWithUnitMonthlyRent, leaseRentDisplayAmount } from '../../lib/leaseRentDisplay';
@@ -15,6 +15,10 @@ import { Button } from '../ui/Button';
 import { DetailRow, DetailSection } from '../ui/DetailPanel';
 import { Tabs } from '../ui/Tabs';
 import { NavLinkButton } from './NavLinkButton';
+import { TenantMessageModal } from './TenantMessageModal';
+import { TenantShareCardModal } from './TenantShareCardModal';
+import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
+import { useToast } from '../../contexts/ToastContext';
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -52,6 +56,8 @@ type TenantDetailWorkspaceProps = {
   propertyLink: (propertyId: string, label?: string) => React.ReactNode;
   paymentsListHref: string;
   onNavigatePayments: () => void;
+  propertyId?: string;
+  propertyTitles?: Record<string, string>;
 };
 
 export function TenantDetailWorkspace({
@@ -67,10 +73,24 @@ export function TenantDetailWorkspace({
   propertyLink,
   paymentsListHref,
   onNavigatePayments,
+  propertyId,
+  propertyTitles = {},
 }: TenantDetailWorkspaceProps) {
+  const { toast } = useToast();
   const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
   const [tab, setTab] = useState('overview');
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const wa = whatsAppHref(tenant.phone);
+
+  const messageRecipients: TenantMessageRecipient[] = [
+    {
+      tenantId: tenant.id,
+      tenantName: tenantPrimaryName(tenant),
+      email: tenant.email,
+      phone: tenant.phone,
+    },
+  ];
 
   const enrichedLeases = useMemo(() => {
     const units = leases
@@ -130,12 +150,38 @@ export function TenantDetailWorkspace({
               WhatsApp
             </a>
           )}
+          <Button type="button" size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
+            <Send className="h-4 w-4" />
+            הודעה
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setShareOpen(true)}>
+            <Share2 className="h-4 w-4" />
+            שיתוף כרטיס
+          </Button>
           <Button type="button" size="sm" variant="outline" onClick={onEdit}>
             <Pencil className="h-4 w-4" />
             עריכה
           </Button>
         </div>
       </div>
+
+      <TenantMessageModal
+        open={messageOpen}
+        onClose={() => setMessageOpen(false)}
+        propertyId={propertyId}
+        recipients={messageRecipients}
+      />
+      <TenantShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        tenant={tenant}
+        leases={enrichedLeases}
+        propertyTitles={propertyTitles}
+        onInternalShare={() => {
+          toast({ variant: 'success', title: 'שיתוף פנימי נרשם (מדומה)' });
+          setShareOpen(false);
+        }}
+      />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
@@ -7,7 +7,6 @@ import { lazy, Suspense } from 'react';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
-import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 const LazyEntityDetailModal = lazy(() =>
   import('../broker/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
 );
@@ -25,8 +24,6 @@ interface DashboardLayoutProps {
   sharedProperties?: Array<{ id: string; title: string; permissionLevel: PermissionLevel }>;
   mobileNav?: 'broker' | 'buyer' | 'admin' | 'partner';
   notificationsPath?: string;
-  /** Show global «כולל מע״מ» toggle (broker managed rent). */
-  showRentVatToggle?: boolean;
 }
 
 export function DashboardLayout({
@@ -35,10 +32,10 @@ export function DashboardLayout({
   sharedProperties,
   mobileNav = 'broker',
   notificationsPath,
-  showRentVatToggle = false,
 }: DashboardLayoutProps) {
   const bottomNav = mobileNav === 'partner' ? 'broker' : mobileNav;
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
   const { user } = useAuth();
   useRealtimeNotifications(user?.id);
 
@@ -53,11 +50,14 @@ export function DashboardLayout({
     return () => document.body.classList.remove('mobile-menu-open');
   }, [sidebarOpen]);
 
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname, location.search]);
+
   const header = (
     <Header
       onMenuClick={() => setSidebarOpen(true)}
       notificationsPath={notificationsPath}
-      showRentVatToggle={showRentVatToggle}
       className="pb-0"
     />
   );
@@ -117,8 +117,5 @@ export function DashboardLayout({
     </QuickAddProvider>
   );
 
-  if (showRentVatToggle) {
-    return <RentDisplayProvider userId={user?.id}>{shell}</RentDisplayProvider>;
-  }
   return shell;
 }

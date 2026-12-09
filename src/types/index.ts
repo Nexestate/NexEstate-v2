@@ -31,6 +31,7 @@ export interface Profile {
   created_at?: string;
 }
 
+/** Production ENUM @ schema.sql — mixed_use/warehouse: see supabase/draft pending migration */
 export type PropertyKind =
   | 'apartment'
   | 'house'

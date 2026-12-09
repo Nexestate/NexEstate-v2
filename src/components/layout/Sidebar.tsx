@@ -271,12 +271,15 @@ export function MobileSidebarDrawer({
   return (
     <div
       className={cn(
-        'fixed inset-y-0 start-0 z-50 w-[min(100vw-3rem,16rem)] transform transition-transform duration-200 lg:hidden',
-        open ? 'pointer-events-auto translate-x-0' : 'pointer-events-none translate-x-full',
+        'fixed inset-y-0 start-0 z-50 overflow-hidden transition-[width,transform] duration-200 ease-out lg:hidden',
+        open
+          ? 'w-[17.5rem] max-w-[calc(100vw-0.75rem)] translate-x-0'
+          : 'w-0 max-w-0 translate-x-full pointer-events-none',
       )}
       aria-hidden={!open}
+      tabIndex={open ? undefined : -1}
     >
-      {children}
+      <div className="h-full w-[17.5rem] shrink-0">{children}</div>
       {open && (
         <button
           type="button"
