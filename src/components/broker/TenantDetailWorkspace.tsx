@@ -18,7 +18,10 @@ import { NavLinkButton } from './NavLinkButton';
 import { TenantMessageModal } from './TenantMessageModal';
 import { TenantShareCardModal } from './TenantShareCardModal';
 import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
+import { TenantMessageHistory } from './TenantMessageHistory';
+import { TenantTasksPanel } from './TenantTasksPanel';
 import {
+  isTenantMessagingDbEnabled,
   isTenantMessagingProductEnabled,
   isTenantSharePrintEnabled,
 } from '../../lib/productCapabilities';
@@ -80,7 +83,9 @@ export function TenantDetailWorkspace({
   propertyTitles = {},
 }: TenantDetailWorkspaceProps) {
   const messagingEnabled = isTenantMessagingProductEnabled();
+  const messagingDb = isTenantMessagingDbEnabled();
   const sharePrintEnabled = isTenantSharePrintEnabled();
+  const [messagesRefresh, setMessagesRefresh] = useState(0);
   const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
   const [tab, setTab] = useState('overview');
   const [messageOpen, setMessageOpen] = useState(false);
@@ -114,7 +119,9 @@ export function TenantDetailWorkspace({
     { id: 'leases', label: 'חוזים', count: enrichedLeases.length },
     { id: 'payments', label: 'תשלומים', count: payments.length },
     { id: 'documents', label: 'מסמכים' },
+    { id: 'tasks', label: 'משימות' },
     { id: 'notes', label: 'הערות' },
+    ...(messagingDb ? [{ id: 'messages', label: 'הודעות' }] : []),
   ];
 
   return (
@@ -157,7 +164,7 @@ export function TenantDetailWorkspace({
           {messagingEnabled ? (
             <Button type="button" size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
               <Send className="h-4 w-4" />
-              הודעה (Demo)
+              {messagingDb ? 'שליחת הודעה' : 'הודעה (Demo)'}
             </Button>
           ) : null}
           {sharePrintEnabled ? (
@@ -179,9 +186,17 @@ export function TenantDetailWorkspace({
           onClose={() => setMessageOpen(false)}
           propertyId={propertyId}
           recipients={messageRecipients}
+          onSent={() => setMessagesRefresh((n) => n + 1)}
         />
       ) : null}
-      <TenantShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} tenant={tenant} leases={enrichedLeases} propertyTitles={propertyTitles} />
+      <TenantShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        tenant={tenant}
+        leases={enrichedLeases}
+        payments={payments}
+        propertyTitles={propertyTitles}
+      />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 
@@ -323,6 +338,17 @@ export function TenantDetailWorkspace({
 
       {tab === 'documents' && (
         <TenantDocumentsChecklist tenant={tenant} managerId={managerId} />
+      )}
+
+      {tab === 'tasks' && (
+        <TenantTasksPanel
+          propertyIds={[...new Set(enrichedLeases.map((l) => l.property_id).concat(propertyId ? [propertyId] : []))]}
+          onNavigate={onNavigatePayments}
+        />
+      )}
+
+      {tab === 'messages' && messagingDb && (
+        <TenantMessageHistory tenantId={tenant.id} refreshKey={messagesRefresh} />
       )}
 
       {tab === 'notes' && (

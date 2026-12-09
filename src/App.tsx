@@ -57,6 +57,7 @@ import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
 import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
 import { SignPage } from './pages/sign/SignPage';
+import { SharedTenantCardPage } from './pages/share/SharedTenantCardPage';
 
 export function App() {
   return (
@@ -79,6 +80,7 @@ export function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/sign/:token" element={<SignPage />} />
+      <Route path="/share/tenant/:token" element={<SharedTenantCardPage />} />
 
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
