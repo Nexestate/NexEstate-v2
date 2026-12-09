@@ -6,7 +6,11 @@ import {
   renewalLeaseIsActive,
   validateRenewalDateRange,
 } from '../leaseRenewalPolicy';
-import { isLeaseRenewalWriteEnabled, LEASE_RENEWAL_DISABLED_MESSAGE } from '../leaseRenewalWrite';
+import {
+  isLeaseRenewalWriteEnabled,
+  isRenewLeaseRpcEnabled,
+  LEASE_RENEWAL_DISABLED_MESSAGE,
+} from '../leaseRenewalWrite';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
@@ -750,6 +754,25 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
   const client = requireSupabase();
   const previous = await fetchLeaseById(input.previous_lease_id);
   if (!previous) throw new ServiceError('החוזה הקודם לא נמצא');
+
+  if (isRenewLeaseRpcEnabled()) {
+    const { data: rpcId, error: rpcErr } = await client.rpc('renew_lease_atomic', {
+      p_previous_lease_id: input.previous_lease_id,
+      p_start_date: input.start_date,
+      p_end_date: input.end_date,
+      p_monthly_rent: input.monthly_rent,
+      p_close_previous: closePrevious,
+    });
+    if (rpcErr) throw new ServiceError(rpcErr.message);
+    if (!rpcId) throw new ServiceError('renew_lease_atomic returned no id');
+    if (input.include_vat !== undefined || input.vat_rate !== undefined) {
+      await updateLease(rpcId as string, {
+        include_vat: input.include_vat === true,
+        vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      });
+    }
+    return rpcId as string;
+  }
 
   let activeOnUnit: Pick<Lease, 'id' | 'unit_id' | 'is_active'>[] = [];
   if (input.unit_id) {
