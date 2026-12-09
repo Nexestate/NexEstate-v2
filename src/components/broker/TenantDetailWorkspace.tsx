@@ -19,6 +19,7 @@ import { TenantMessageModal } from './TenantMessageModal';
 import { TenantShareCardModal } from './TenantShareCardModal';
 import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
 import { TenantMessageHistory } from './TenantMessageHistory';
+import { TenantTasksPanel } from './TenantTasksPanel';
 import {
   isTenantMessagingDbEnabled,
   isTenantMessagingProductEnabled,
@@ -118,6 +119,7 @@ export function TenantDetailWorkspace({
     { id: 'leases', label: 'חוזים', count: enrichedLeases.length },
     { id: 'payments', label: 'תשלומים', count: payments.length },
     { id: 'documents', label: 'מסמכים' },
+    { id: 'tasks', label: 'משימות' },
     { id: 'notes', label: 'הערות' },
     ...(messagingDb ? [{ id: 'messages', label: 'הודעות' }] : []),
   ];
@@ -187,7 +189,14 @@ export function TenantDetailWorkspace({
           onSent={() => setMessagesRefresh((n) => n + 1)}
         />
       ) : null}
-      <TenantShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} tenant={tenant} leases={enrichedLeases} propertyTitles={propertyTitles} />
+      <TenantShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        tenant={tenant}
+        leases={enrichedLeases}
+        payments={payments}
+        propertyTitles={propertyTitles}
+      />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 
@@ -329,6 +338,13 @@ export function TenantDetailWorkspace({
 
       {tab === 'documents' && (
         <TenantDocumentsChecklist tenant={tenant} managerId={managerId} />
+      )}
+
+      {tab === 'tasks' && (
+        <TenantTasksPanel
+          propertyIds={[...new Set(enrichedLeases.map((l) => l.property_id).concat(propertyId ? [propertyId] : []))]}
+          onNavigate={onNavigatePayments}
+        />
       )}
 
       {tab === 'messages' && messagingDb && (

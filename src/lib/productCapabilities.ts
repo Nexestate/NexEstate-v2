@@ -9,9 +9,9 @@ export function isTenantMessagingProductEnabled(): boolean {
   return isDemoMode() || isTenantMessagingDbEnabled();
 }
 
-/** Internal secure share links — not implemented; never imply success in production. */
+/** Secure expiring tenant card links (`create_tenant_card_share`) — off until migration is applied. */
 export function isTenantSecureShareEnabled(): boolean {
-  return false;
+  return !isDemoMode() && import.meta.env.VITE_ENABLE_TENANT_CARD_SHARE === 'true';
 }
 
 /** PDF/print export from browser — allowed in production when user initiates locally. */

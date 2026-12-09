@@ -22,6 +22,31 @@ export async function fetchTasks(userId?: string): Promise<Task[]> {
   }));
 }
 
+/** Open tasks linked to any of the given properties (tasks have no tenant link). */
+export async function fetchOpenTasksForProperties(propertyIds: string[]): Promise<Task[]> {
+  if (!propertyIds.length) return [];
+  if (isDemoMode()) return [];
+
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('tasks')
+    .select('id, title, status, priority, due_date, created_at')
+    .in('property_id', propertyIds)
+    .neq('status', 'done')
+    .order('due_date', { ascending: true, nullsFirst: false })
+    .limit(50);
+  throwIfError(error);
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    due_date: row.due_date ?? undefined,
+    created_at: row.created_at,
+  }));
+}
+
 export async function createTask(
   userId: string,
   payload: { title: string; priority: TaskPriority; due_date?: string },
