@@ -17,6 +17,20 @@
 | signing completed replay | #36 | PASS | completed token |
 | renew_lease_atomic | #21 | PASS | draft SQL local |
 | marketing vitest | #28 | PASS | `marketingListings.test.ts` exists |
+| marketing DB local | #28 | PASS | `local-marketing-listings-integration.mjs` (draft branch) |
+| partner storage suite | #37 | PASS | read/write/revoke/cross-property (PR #37 branch `d608424`) |
+| NOTIFY_SHARE_DISABLED | #35 | LOCAL | set env + `functions serve` (503 when hardened code + flag) |
+| Kong gateway JWT | #35 | STAGING/PROD | local `functions serve` often skips Kong; app JWT matrix 6/6 |
+
+## Requires cloud Staging (not replaceable locally)
+
+| Item | Why |
+|------|-----|
+| Google OAuth E2E | separate OAuth client + redirect URL |
+| Resend real email | provider keys + deliverability |
+| Kong `verify_jwt` proof for Edge | hosted Supabase/Vercel preview alignment |
+| Full prod-like signing PDF flow | storage + edge secrets in cloud |
+| Cross-browser OAuth register/invite | external IdP |
 
 ---
 

@@ -4,9 +4,12 @@
 
 ## Baseline
 
-- **main @** `68c1164` (PR #31 KPI + Playwright 144) · #30 `c515aba` · **בעבודה:** PR #32 אבטחה/דמו + PR #28 שיווק
+- **main @** `ee73df3` (PR #39 — אזהרות כפילות שוכר + אינטגרציה מקומית) · Vitest **92** · Playwright **144**
+- **Production DEPLOYED (GitHub):** `ee73df3` · 2026-12-09 — smoke `/login` 200
 - **Production:** https://www.nexestate.co
-- **Vercel:** nexestate_v2 / nexus-d804
+- **Vercel:** nexestate_v2 (CLI חסום ל-nexus-d804 — ראה `docs/VERCEL_CLI_NEXESTATE.md`)
+- **Staging בענן:** לא — `docs/NO_CLOUD_STAGING_POLICY.md`
+- **אישור תשתיות:** `docs/INFRASTRUCTURE_APPROVAL_DEC2026.md`
 
 ## פרסומים (ממוזגים)
 
@@ -33,6 +36,7 @@
 | #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | `d2b7d72` | Vercel PASS · e2e 15 |
 | #30 | KPI drill-down בכל המודולים + `listFilterEngine` | `c515aba` | Vercel PASS · e2e 17 / vitest 74 |
 | #31 | לידים/משימות KPI, demo prop-3, Playwright רזולוציות | `68c1164` | Vercel PASS · vitest 76 · e2e 144 |
+| #39 | אזהרות כפילות שוכר (ללא חסימה), סקריפטי אינטגרציה מקומית | `ee73df3` | **DEPLOYED** GitHub Production |
 | #32 | אבטחה Vitest, מיגרציות DRAFT, Demo banner, owner checklist | (branch) | vitest 91 |
 | #28 | **Draft** marketing_listings + service + RLS sketch | `fa6ffa7` | לא לפרוד |
 | — | `vitest/config` | `afafcbe` | — |

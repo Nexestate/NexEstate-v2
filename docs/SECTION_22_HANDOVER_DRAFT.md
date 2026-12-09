@@ -1,15 +1,17 @@
 # דוח מסירה — סעיף 22 (טיוטה, לא סיום)
 
-**עודכן:** 2026-12-08 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
+**עודכן:** 2026-12-09 · **סטטוס:** Master Task **בביצוע** — לא לסמן כהושלם.
 
 ## 1. Baseline פרודקשן
 
 | שדה | ערך |
 |-----|-----|
 | Repo | Nexestate/NexEstate-v2 |
-| `main` (GitHub) | `68c1164` (PR #31) · PR #32 security prep (branch) · PR #28 Draft `fa6ffa7`+ |
+| `main` (GitHub) | `ee73df3` (PR #39 merged) · אבטחה #34–#37 בענפים · Draft #21/#28 |
+| Production DEPLOYED | GitHub env `Production` @ `ee73df3` (2026-12-09T06:39:06Z) |
 | Production | https://www.nexestate.co |
-| Supabase ref | `ynpdtbgmbunntckqmcaf` |
+| Supabase ref | `ynpdtbgmbunntckqmcaf` (MCP קריאה בלבד) |
+| Staging בענן | **לא מאושר** — פיתוח: Local Stack + Preview |
 
 ## 2. פרסומים לפרודקשן (ממוזגים)
 
