@@ -29,12 +29,25 @@ export async function buildAgreementPdfBytes(
   const { width, height } = page.getSize();
   let y = height - 50;
 
+  // Standard fonts are WinAnsi-only; Hebrew values would throw. Until a Hebrew font is embedded,
+  // such values are replaced so the PDF (signature image + reference) is still produced.
+  const encodable = (text: string, f: typeof font) => {
+    try {
+      f.encodeText(text);
+      return text;
+    } catch {
+      const ascii = text.replace(/[^\x20-\x7E]+/g, ' ').replace(/\s+/g, ' ').trim();
+      return `${ascii} [Hebrew - see online record]`.trim();
+    }
+  };
+
   const draw = (text: string, size = 11, bold = false) => {
-    page.drawText(text, {
+    const f = bold ? fontBold : font;
+    page.drawText(encodable(text, f), {
       x: 50,
       y,
       size,
-      font: bold ? fontBold : font,
+      font: f,
       color: rgb(0.15, 0.15, 0.2),
       maxWidth: width - 100,
     });
@@ -80,7 +93,7 @@ export async function buildAgreementPdfBytes(
   ];
 
   for (const [label, value] of rows) {
-    draw(`${label}: ${value}`, 11);
+    draw(`${label}: ${encodable(value, font)}`, 11);
   }
 
   const sig = link.signature_data as { image?: string } | string | null;
