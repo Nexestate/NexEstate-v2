@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { Lease, Tenant } from '../../types/domain';
+import { isTenantSecureShareEnabled, isTenantSharePrintEnabled } from '../../lib/productCapabilities';
 
 export type TenantShareSection =
   | 'profile'
@@ -41,6 +42,8 @@ export function TenantShareCardModal({
   propertyTitles,
   onInternalShare,
 }: TenantShareCardModalProps) {
+  const secureShare = isTenantSecureShareEnabled();
+  const printEnabled = isTenantSharePrintEnabled();
   const [sections, setSections] = useState<TenantShareSection[]>(['profile', 'contact', 'units']);
   const [internalEmail, setInternalEmail] = useState('');
 
@@ -108,28 +111,36 @@ export function TenantShareCardModal({
         <div className="rounded-xl border border-border bg-muted/20 p-3">
           <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-xs">{previewText}</pre>
         </div>
-        <div className="space-y-2">
-          <label className="font-medium">שיתוף פנימי (דוא״ל משתמש מורשה)</label>
-          <input
-            className="flex h-10 w-full rounded-xl border border-border px-3"
-            placeholder="user@example.com"
-            value={internalEmail}
-            onChange={(e) => setInternalEmail(e.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!internalEmail.trim() || !sections.length}
-            onClick={() => onInternalShare?.({ sections, previewText })}
-          >
-            רישום שיתוף פנימי (מדומה)
-          </Button>
-        </div>
+        {secureShare ? (
+          <div className="space-y-2">
+            <label className="font-medium">שיתוף פנימי (דוא״ל משתמש מורשה)</label>
+            <input
+              className="flex h-10 w-full rounded-xl border border-border px-3"
+              placeholder="user@example.com"
+              value={internalEmail}
+              onChange={(e) => setInternalEmail(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!internalEmail.trim() || !sections.length}
+              onClick={() => onInternalShare?.({ sections, previewText })}
+            >
+              שיתוף פנימי
+            </Button>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            שיתוף פנימי עם קישור מאובטח יופעל לאחר פריסת תשתית — בינתיים ניתן להפיק PDF מקומי בלבד.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={printPdf} disabled={!sections.length}>
-            הפקת PDF (הדפסה)
-          </Button>
+          {printEnabled ? (
+            <Button type="button" onClick={printPdf} disabled={!sections.length}>
+              הפקת PDF (הדפסה מקומית)
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" onClick={onClose}>
             סגירה
           </Button>

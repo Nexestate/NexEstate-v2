@@ -18,7 +18,10 @@ import { NavLinkButton } from './NavLinkButton';
 import { TenantMessageModal } from './TenantMessageModal';
 import { TenantShareCardModal } from './TenantShareCardModal';
 import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
-import { useToast } from '../../contexts/ToastContext';
+import {
+  isTenantMessagingProductEnabled,
+  isTenantSharePrintEnabled,
+} from '../../lib/productCapabilities';
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -76,7 +79,8 @@ export function TenantDetailWorkspace({
   propertyId,
   propertyTitles = {},
 }: TenantDetailWorkspaceProps) {
-  const { toast } = useToast();
+  const messagingEnabled = isTenantMessagingProductEnabled();
+  const sharePrintEnabled = isTenantSharePrintEnabled();
   const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
   const [tab, setTab] = useState('overview');
   const [messageOpen, setMessageOpen] = useState(false);
@@ -150,14 +154,18 @@ export function TenantDetailWorkspace({
               WhatsApp
             </a>
           )}
-          <Button type="button" size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
-            <Send className="h-4 w-4" />
-            הודעה
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setShareOpen(true)}>
-            <Share2 className="h-4 w-4" />
-            שיתוף כרטיס
-          </Button>
+          {messagingEnabled ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
+              <Send className="h-4 w-4" />
+              הודעה (Demo)
+            </Button>
+          ) : null}
+          {sharePrintEnabled ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => setShareOpen(true)}>
+              <Share2 className="h-4 w-4" />
+              שיתוף / PDF
+            </Button>
+          ) : null}
           <Button type="button" size="sm" variant="outline" onClick={onEdit}>
             <Pencil className="h-4 w-4" />
             עריכה
@@ -165,23 +173,15 @@ export function TenantDetailWorkspace({
         </div>
       </div>
 
-      <TenantMessageModal
-        open={messageOpen}
-        onClose={() => setMessageOpen(false)}
-        propertyId={propertyId}
-        recipients={messageRecipients}
-      />
-      <TenantShareCardModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        tenant={tenant}
-        leases={enrichedLeases}
-        propertyTitles={propertyTitles}
-        onInternalShare={() => {
-          toast({ variant: 'success', title: 'שיתוף פנימי נרשם (מדומה)' });
-          setShareOpen(false);
-        }}
-      />
+      {messagingEnabled ? (
+        <TenantMessageModal
+          open={messageOpen}
+          onClose={() => setMessageOpen(false)}
+          propertyId={propertyId}
+          recipients={messageRecipients}
+        />
+      ) : null}
+      <TenantShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} tenant={tenant} leases={enrichedLeases} propertyTitles={propertyTitles} />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 
