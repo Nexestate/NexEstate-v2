@@ -9,7 +9,8 @@
 - **Production:** https://www.nexestate.co
 - **Vercel:** nexestate_v2 (CLI חסום ל-nexus-d804 — ראה `docs/VERCEL_CLI_NEXESTATE.md`)
 - **Staging בענן:** לא — `docs/NO_CLOUD_STAGING_POLICY.md`
-- **אישור תשתיות:** `docs/INFRASTRUCTURE_APPROVAL_DEC2026.md`
+- **אישור תשתיות:** `docs/INFRASTRUCTURE_APPROVAL_DEC2026.md` · חבילות פריסה: `docs/DEPLOY_APPROVAL_PACKAGES_DEC2026.md` (ענף #37)
+- **PR #40 merged (docs):** `84b460a`
 
 ## פרסומים (ממוזגים)
 

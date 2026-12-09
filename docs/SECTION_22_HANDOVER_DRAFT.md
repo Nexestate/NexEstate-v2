@@ -12,6 +12,7 @@
 | Production | https://www.nexestate.co |
 | Supabase ref | `ynpdtbgmbunntckqmcaf` (MCP קריאה בלבד) |
 | Staging בענן | **לא מאושר** — פיתוח: Local Stack + Preview |
+| אינטגרציה | PR #35 **503 PASS** (env-file) · #37 storage full-flow PASS · #21 RPC E2E PASS (ענף prep) |
 
 ## 2. פרסומים לפרודקשן (ממוזגים)
 
