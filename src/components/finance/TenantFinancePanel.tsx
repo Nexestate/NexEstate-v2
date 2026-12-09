@@ -15,6 +15,7 @@ import {
   createCheck,
   fetchTenantLedger,
   generateRentCharges,
+  updateLeaseRentAmountBasis,
   recordReceipt,
   updateCheckStatus,
   voidReceipt,
@@ -74,13 +75,18 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const year = new Date().getFullYear();
   const [genFrom, setGenFrom] = useState(`${year}-01-01`);
   const [genTo, setGenTo] = useState(`${year}-12-31`);
-  const [rentIncludesVat, setRentIncludesVat] = useState<'' | 'yes' | 'no'>('');
+  const [rentBasis, setRentBasis] = useState<'net' | 'gross' | 'unknown'>('unknown');
   const [checkNumber, setCheckNumber] = useState('');
   const [checkAmount, setCheckAmount] = useState('');
   const [checkDue, setCheckDue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
   const lease = leases.find((l) => l.id === leaseId) ?? leases[0];
+
+  useEffect(() => {
+    const b = (lease as { monthly_rent_amount_basis?: string } | undefined)?.monthly_rent_amount_basis;
+    if (b === 'net' || b === 'gross' || b === 'unknown') setRentBasis(b);
+  }, [lease?.id, lease]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -122,8 +128,13 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const generate = () =>
     run(async () => {
       if (!lease) return;
-      const vat = lease.include_vat ? (rentIncludesVat === '' ? null : rentIncludesVat === 'yes') : null;
-      const n = await generateRentCharges(lease.id, genFrom, genTo, vat);
+      if (lease.include_vat && rentBasis === 'unknown') {
+        throw new Error('finance_rent_vat_basis_required');
+      }
+      if (lease.include_vat && rentBasis !== 'unknown') {
+        await updateLeaseRentAmountBasis(lease.id, rentBasis);
+      }
+      const n = await generateRentCharges(lease.id, genFrom, genTo);
       return n > 0 ? `נוצרו ${n} חיובי שכירות` : 'כל חיובי השכירות לתקופה כבר קיימים';
     });
 
@@ -269,15 +280,15 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             />
             {lease.include_vat ? (
               <select
-                aria-label="שכ״ד בחוזה"
-                name="rent-includes-vat"
+                aria-label="בסיס סכום שכירות"
+                name="rent-amount-basis"
                 className={FINANCE_FIELD_CLASS}
-                value={rentIncludesVat}
-                onChange={(e) => setRentIncludesVat(e.target.value as '' | 'yes' | 'no')}
+                value={rentBasis}
+                onChange={(e) => setRentBasis(e.target.value as 'net' | 'gross' | 'unknown')}
               >
-                <option value="">שכ״ד בחוזה — כולל מע״מ?</option>
-                <option value="no">לפני מע״מ</option>
-                <option value="yes">כולל מע״מ</option>
+                <option value="unknown">בחרו פעם אחת — שכ״ד בחוזה כולל מע״מ?</option>
+                <option value="net">לפני מע״מ (נטו)</option>
+                <option value="gross">כולל מע״מ (ברוטו)</option>
               </select>
             ) : null}
           </div>

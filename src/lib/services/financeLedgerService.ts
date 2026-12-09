@@ -208,18 +208,22 @@ export async function voidReceipt(receiptId: string, reason: string): Promise<vo
   throwIfError(error);
 }
 
-/** rentIncludesVat is required for VAT leases (leases do not record whether monthly_rent includes VAT). */
-export async function generateRentCharges(
+export async function updateLeaseRentAmountBasis(
   leaseId: string,
-  from: string,
-  to: string,
-  rentIncludesVat: boolean | null = null,
-): Promise<number> {
+  basis: 'net' | 'gross' | 'unknown',
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('leases')
+    .update({ monthly_rent_amount_basis: basis })
+    .eq('id', leaseId);
+  throwIfError(error);
+}
+
+export async function generateRentCharges(leaseId: string, from: string, to: string): Promise<number> {
   const { data, error } = await requireSupabase().rpc('finance_generate_rent_charges', {
     p_lease_id: leaseId,
     p_from: from,
     p_to: to,
-    p_rent_includes_vat: rentIncludesVat,
   });
   throwIfError(error);
   return Number(data ?? 0);

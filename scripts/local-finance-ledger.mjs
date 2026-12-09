@@ -114,12 +114,8 @@ async function run() {
   const vatFrom = `${year + 1}-01-01`;
   const vatGuess = await a.client.rpc('finance_generate_rent_charges', { p_lease_id: vatLease.id, p_from: vatFrom, p_to: vatFrom });
   check('vat_lease_requires_explicit_basis', errIs(vatGuess, 'finance_rent_vat_basis_required'), vatGuess.error?.message);
-  const vatNet = await a.client.rpc('finance_generate_rent_charges', {
-    p_lease_id: vatLease.id,
-    p_from: vatFrom,
-    p_to: vatFrom,
-    p_rent_includes_vat: false,
-  });
+  await admin.from('leases').update({ monthly_rent_amount_basis: 'net' }).eq('id', vatLease.id);
+  const vatNet = await a.client.rpc('finance_generate_rent_charges', { p_lease_id: vatLease.id, p_from: vatFrom, p_to: vatFrom });
   const { data: vatCharge } = await admin.from('billing_charges').select('amount, amount_basis').eq('lease_id', vatLease.id).single();
   check('vat_lease_net_rent_payable_gross', vatNet.data === 1 && Number(vatCharge?.amount) === 1180 && vatCharge?.amount_basis === 'net', JSON.stringify(vatCharge));
   await admin.from('billing_charges').delete().eq('lease_id', vatLease.id);
