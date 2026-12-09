@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 /**
- * NOTIFY_SHARE_DISABLED=true → HTTP 503 (PR #35 hardened index required).
- * Prereq: stop other edge servers; sync PR #35 notify-share; then:
- *   PowerShell: $env:NOTIFY_SHARE_DISABLED='true'; npx supabase functions serve notify-share
+ * HTTP check only — assumes PR #35 notify-share + NOTIFY_SHARE_DISABLED=true already running.
  */
 import { LOCAL_ANON_KEY, LOCAL_API_URL } from './integration-env.mjs';
 
 const url = `${LOCAL_API_URL}/functions/v1/notify-share`;
 
-async function main() {
+export async function runNotifyShareDisabledTest() {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -20,8 +18,19 @@ async function main() {
   });
   const body = await res.text();
   const pass = res.status === 503;
-  console.log(JSON.stringify({ test: 'NOTIFY_SHARE_DISABLED', status: res.status, pass, body: body.slice(0, 120) }, null, 2));
-  process.exitCode = pass ? 0 : 1;
+  const disabledPayload =
+    body.includes('temporarily disabled') || body.includes('Share notifications') || body.includes('disabled');
+  return {
+    test: 'NOTIFY_SHARE_DISABLED',
+    status: res.status,
+    pass,
+    disabledPayload,
+    body: body.slice(0, 200),
+  };
 }
 
-main();
+const result = await runNotifyShareDisabledTest();
+if (process.argv[1]?.includes('test-notify-share-disabled')) {
+  console.log(JSON.stringify(result, null, 2));
+  process.exitCode = result.pass ? 0 : 1;
+}
