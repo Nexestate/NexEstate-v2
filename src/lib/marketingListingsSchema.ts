@@ -29,7 +29,36 @@ export type MarketingListingRow = {
   contact_profile_id: string | null;
   cover_image_path: string | null;
   published_at: string | null;
+  paused_at?: string | null;
+  removed_at?: string | null;
+  updated_at?: string | null;
 };
+
+export type MarketingListingImageRow = {
+  id: string;
+  listing_id: string;
+  storage_path: string;
+  sort_order: number;
+};
+
+/** Row shape of `public_marketing_listings` view — no property/owner/management linkage. */
+export type PublicMarketingListingRow = {
+  id: string;
+  listing_type: MarketingListingType;
+  title: string;
+  description: string | null;
+  city: string | null;
+  address: string | null;
+  area_sqm: number | null;
+  floor: number | null;
+  asking_price: number | null;
+  vat_mode: 'including' | 'excluding' | 'exempt' | null;
+  available_from: string | null;
+  cover_image_path: string | null;
+  published_at: string | null;
+};
+
+export const MARKETING_LISTING_IMAGES_BUCKET = 'marketing-listing-images';
 
 /** False in production until migration is applied and feature flag enabled. */
 export function isMarketingListingsDbEnabled(): boolean {

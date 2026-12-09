@@ -1,4 +1,4 @@
-import { Building2, Bookmark, Layers, LayoutGrid, Pencil, Plus, Wrench } from 'lucide-react';
+import { Building2, Bookmark, Layers, LayoutGrid, Megaphone, Pencil, Plus, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { UnitListingDraftModal } from './UnitListingDraftModal';
@@ -502,18 +502,34 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                       {unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label="עריכת יחידה"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingUnit(unit);
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        {listingDraftEnabled && unit.unit_status === 'available' ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`פרסום להשכרה יחידה ${unit.unit_number}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              publishRentForUnit(unit);
+                            }}
+                          >
+                            <Megaphone className="h-4 w-4" />
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label="עריכת יחידה"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingUnit(unit);
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -550,6 +566,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
           onClose={() => setListingDraftUnit(null)}
           property={listingDraftProperty}
           unit={listingDraftUnit}
+          onChanged={load}
         />
       ) : null}
 

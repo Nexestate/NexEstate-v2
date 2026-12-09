@@ -29,17 +29,28 @@ export {
 } from './landingPagesService';
 export {
   createMarketingListingDraft,
-  createSyntheticLeadFromListing,
+  deleteMarketingListingImage,
   fetchAllMarketingListings,
+  fetchMarketingListingImages,
   fetchMarketingListingsForProperty,
-  fetchPublishedMarketingListings,
+  fetchPublicMarketingListing,
+  fetchPublicMarketingListings,
+  findOpenListingForUnit,
   publishMarketingListing,
+  PUBLISH_BLOCK_MESSAGES,
+  setMarketingListingCover,
   setMarketingListingLifecycle,
+  signMarketingImagePaths,
+  submitPublicListingLead,
   updateMarketingListing,
-  uploadMarketingListingCover,
+  uploadMarketingListingImage,
   unitAllowsMarketingPublish,
 } from './marketingListingsService';
-export type { MarketingListingInput, PublishBlockReason } from './marketingListingsService';
+export type {
+  MarketingListingInput,
+  PublicListingFilters,
+  PublishBlockReason,
+} from './marketingListingsService';
 export type { PropertyLandingPage, PublicLandingPage } from './landingPagesService';
 export {
   fetchLeases,

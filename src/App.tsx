@@ -57,6 +57,8 @@ import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
 import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
 import { SignPage } from './pages/sign/SignPage';
+import { PublicListingDetailPage } from './pages/listings/PublicListingDetailPage';
+import { PublicListingsPage } from './pages/listings/PublicListingsPage';
 
 export function App() {
   return (
@@ -70,6 +72,8 @@ export function App() {
         }
       />
       <Route path="/market" element={<MarketPage />} />
+      <Route path="/listings" element={<PublicListingsPage />} />
+      <Route path="/listings/:listingId" element={<PublicListingDetailPage />} />
       <Route path="/auctions" element={<AuctionsPublicPage />} />
       <Route path="/deals" element={<DealsPage />} />
       <Route path="/players" element={<PlayersPage />} />

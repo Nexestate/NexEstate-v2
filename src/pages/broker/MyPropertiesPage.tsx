@@ -13,12 +13,15 @@ import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constants';
 import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
 import { MarketingListingsTable } from '../../components/broker/MarketingListingsTable';
+import { UnitListingDraftModal } from '../../components/broker/UnitListingDraftModal';
+import { useToast } from '../../contexts/ToastContext';
 import {
   fetchAllMarketingListings,
   fetchLeads,
   fetchMarketingListingsForProperty,
   fetchProperties,
   publishMarketingListing,
+  PUBLISH_BLOCK_MESSAGES,
   setMarketingListingLifecycle,
 } from '../../lib/services';
 import type { MarketingListingRow } from '../../lib/marketingListingsSchema';
@@ -43,6 +46,8 @@ export function MyPropertiesPage() {
   const [search, setSearch] = useState('');
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
   const [marketingRows, setMarketingRows] = useState<MarketingListingRow[]>([]);
+  const [editingListing, setEditingListing] = useState<MarketingListingRow | null>(null);
+  const { toast } = useToast();
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -87,27 +92,57 @@ export function MyPropertiesPage() {
     [properties],
   );
 
-  const handlePublishListing = async (listingId: string) => {
-    const row = marketingRows.find((r) => r.id === listingId);
-    if (!row?.unit_id) return;
-    const property = properties.find((p) => p.id === row.property_id);
-    const unit = property?.units?.find((u) => u.id === row.unit_id);
-    if (!unit) return;
-    const scoped = await fetchMarketingListingsForProperty(row.property_id);
-    const result = await publishMarketingListing(listingId, unit, scoped);
-    if (!('row' in result)) return;
+  const unitLabelById = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const p of properties) for (const u of p.units ?? []) out[u.id] = `יח׳ ${u.unit_number}`;
+    return out;
+  }, [properties]);
+
+  const editTarget = useMemo(() => {
+    if (!editingListing?.unit_id) return null;
+    const property = properties.find((p) => p.id === editingListing.property_id);
+    const unit = property?.units?.find((u) => u.id === editingListing.unit_id);
+    return property && unit ? { property, unit } : null;
+  }, [editingListing, properties]);
+
+  const runListingAction = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (err) {
+      toast({
+        title: 'שגיאה',
+        description: err instanceof ServiceError ? err.message : 'הפעולה נכשלה.',
+        variant: 'error',
+      });
+    }
     await load();
   };
 
-  const handlePauseListing = async (id: string) => {
-    await setMarketingListingLifecycle(id, 'paused');
-    await load();
-  };
+  const handlePublishListing = (listingId: string) =>
+    runListingAction(async () => {
+      const row = marketingRows.find((r) => r.id === listingId);
+      if (!row?.unit_id) return;
+      const property = properties.find((p) => p.id === row.property_id);
+      const unit = property?.units?.find((u) => u.id === row.unit_id);
+      if (!unit) return;
+      const scoped = await fetchMarketingListingsForProperty(row.property_id);
+      const result = await publishMarketingListing(listingId, unit, scoped);
+      if ('blocked' in result) {
+        toast({ title: 'לא פורסם', description: PUBLISH_BLOCK_MESSAGES[result.blocked], variant: 'warning' });
+      } else {
+        toast({ title: 'המודעה פורסמה', description: 'הנכס המנוהל לא שונה.', variant: 'success' });
+      }
+    });
 
-  const handleRemoveListing = async (id: string) => {
-    await setMarketingListingLifecycle(id, 'removed');
-    await load();
-  };
+  const handlePauseListing = (id: string) =>
+    runListingAction(async () => {
+      await setMarketingListingLifecycle(id, 'paused');
+    });
+
+  const handleRemoveListing = (id: string) =>
+    runListingAction(async () => {
+      await setMarketingListingLifecycle(id, 'removed');
+    });
 
   const filtered = useMemo(() => {
     const q = search.trim();
@@ -245,6 +280,8 @@ export function MyPropertiesPage() {
       <MarketingListingsTable
         listings={marketingRows}
         propertyTitles={propertyTitleById}
+        unitLabels={unitLabelById}
+        onEdit={setEditingListing}
         onPublish={handlePublishListing}
         onPause={handlePauseListing}
         onRemove={handleRemoveListing}
@@ -259,6 +296,16 @@ export function MyPropertiesPage() {
         </div>
       ) : null}
     </BrokerWorkspaceShell>
+
+    {editTarget ? (
+      <UnitListingDraftModal
+        open
+        onClose={() => setEditingListing(null)}
+        property={editTarget.property}
+        unit={editTarget.unit}
+        onChanged={load}
+      />
+    ) : null}
 
     {shareTarget && (
       <SharePropertyModal
