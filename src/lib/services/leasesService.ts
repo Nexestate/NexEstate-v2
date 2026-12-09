@@ -762,15 +762,11 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
       p_end_date: input.end_date,
       p_monthly_rent: input.monthly_rent,
       p_close_previous: closePrevious,
+      p_include_vat: input.include_vat === true,
+      p_vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
     });
     if (rpcErr) throw new ServiceError(rpcErr.message);
     if (!rpcId) throw new ServiceError('renew_lease_atomic returned no id');
-    if (input.include_vat !== undefined || input.vat_rate !== undefined) {
-      await updateLease(rpcId as string, {
-        include_vat: input.include_vat === true,
-        vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
-      });
-    }
     return rpcId as string;
   }
 
