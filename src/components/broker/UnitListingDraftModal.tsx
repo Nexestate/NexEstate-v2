@@ -86,8 +86,8 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
   return (
     <Modal open={open} onClose={onClose} title="פרסום להשכרה (טיוטה)" size="lg">
       <p className="text-meta mb-4 text-sm">
-        מודעת שיווק נפרדת מנתוני הניהול. שינוי מחיר מבקש כאן אינו משנה שכ״ד חוזי או יחידה. פרסום אמיתי
-        יופעל לאחר סכימת marketing_listings (PR #28).
+        מודעת שיווק נפרדת מנתוני הניהול. שינוי מחיר מבקש כאן אינו משנה שכ״ד חוזי או יחידה. כשהסכימה המקומית
+        פעילה (`VITE_MARKETING_LISTINGS_DB`), הטיוטה נשמרת ב-`marketing_listings` — לא ב-localStorage.
       </p>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
