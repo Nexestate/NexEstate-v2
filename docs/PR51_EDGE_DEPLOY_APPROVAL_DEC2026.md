@@ -102,8 +102,11 @@ Expected: all checks PASS (Hebrew sign, pdf ready, duplicate 200, regenerate, si
 
 | פריט | ערך |
 |------|-----|
-| ענף | `fix/signing-pdf-reliability` |
-| HEAD (אישור) | `cff9cf57860662a144ac9348fd40f666290dbcad` (`fix/signing-pdf-hebrew-crash`, כולל cherry-pick RTL + מסמך) |
+| ענף | `fix/signing-pdf-hebrew-crash` (PR #51) |
+| SHA קוד שנבדק (13/13) | `c802a8a` |
+| SHA חבילה (דוגמת PDF + doc) | `bf7a0d7` — deploy **קוד** מ-`c802a8a` או מאוחר יותר על אותו ענף, לא מ-`feat/finance-ledger-local` |
+| Edge bundle (מקור repo, לפני Deno resolve) | ~**95 KB** — `hebrew-font-data.ts` (~36 KB) + `agreement-pdf.ts` + שתי פונקציות; בזמן ריצה מתווספים `pdf-lib` + `fontkit` + `bidi-js` (גודל סופי ב-Dashboard אחרי deploy) |
+| תלות #36 / #37 | **אין חובה** לפריסת Edge — חתימה + PDF עובדים על סכימה קיימת. עמודות `pdf_generation_*` (#36) משפרות UX בלבד. כספת שוכר (#37) נפרדת. |
 | פרויקט יעד | `ynpdtbgmbunntckqmcaf` בלבד |
 | סטטוס פריסה | **לא בוצעה** — ממתין לאישור מפורש |
 
