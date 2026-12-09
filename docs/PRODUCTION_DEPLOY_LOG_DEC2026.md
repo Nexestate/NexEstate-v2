@@ -3,6 +3,25 @@
 **Site:** https://www.nexestate.co · **Vercel:** `nexestate_v2`  
 **Started:** 2026-12-09 (owner blanket approval)
 
+## Preflight re-run (2026-12-09 PM — after account switch)
+
+| Check | Result |
+|-------|--------|
+| GitHub repo | **PASS** — `Nexestate/NexEstate-v2`; CLI switched to account **Nexestate** (was **Adwrks365** active) |
+| Supabase project | **PASS** — linked `ynpdtbgmbunntckqmcaf`, org `vibfmfmvkhypcwxfxulx` |
+| Supabase CLI identity | `SUPABASE_ACCESS_TOKEN` in env (length **44**) — still **read-scoped** |
+| `database_write` | **FAIL 403** — migrations / DB inspect |
+| `edge_functions_write` | **FAIL 403** — deploy `complete-signing` |
+| `organizations_read` | **FAIL 403** — `orgs list` |
+| Edge read | **PASS** — `functions list` |
+| MCP | **SKIP** — auth declined |
+| Vercel CLI | `npx vercel whoami` → `info-88828003` (verify team owns `nexestate_v2`) |
+| Backup/PITR | **NOT VERIFIED** — needs Dashboard or token with project read |
+
+**פריסת Production לא התחילה** — חסימת כתיבה ב-Supabase CLI נשארה.
+
+**תיקון מומלץ (ללא מפתח חדש):** הריצו `npx supabase login` בטרמינל מקומי עם אותו PAT שכולל `database_write` + `edge_functions_write` לפרויקט NexEstate, או עדכנו `SUPABASE_ACCESS_TOKEN` בסביבת Cursor ל-PAT מלא (לא מפתח anon).
+
 ## Preflight results (automated)
 
 | Check | Result |
