@@ -2,7 +2,7 @@
 
 **Target:** Supabase `ynpdtbgmbunntckqmcaf` only · **NOT applied** · `VITE_ENABLE_FINANCE_LEDGER` remains **off** in prod until approved.
 
-**Branch / HEAD:** `feat/finance-ledger-local` — update SHA at merge time (last QA: `0d2e155`+).
+**Branch / HEAD:** `feat/finance-ledger-local` @ **`82951b1`** (Final QA 2026-12-09).
 
 ## Draft migration order (valid timestamps)
 
