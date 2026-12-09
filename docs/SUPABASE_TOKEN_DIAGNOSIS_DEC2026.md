@@ -34,6 +34,10 @@
 - לא לשים PAT כתיבה ב-`SUPABASE_ACCESS_TOKEN` גלובלי ל-Windows (ישפיע על כל הכלים).
 - לא לגעת בטוקנים של ADWRKS / Insytix.
 
+## פתרון לסוכן Cursor (מאובטח, מקומי)
+
+ראו **`docs/DEPLOY_CLI_SETUP_DEC2026.md`**: קובץ `supabase/.env.deploy.local` (מוחרג מ-Git) נטען רק דרך `scripts/invoke-supabase-deploy.mjs`. אסימון MCP **לא** משמש לפריסה.
+
 ## פעולה נדרשת מבעל המערכת (מפתח קיים עם הרשאות כתיבה)
 
 אם כבר קיים **PAT שני** (או באותו חשבון עם scopes מלאים) ל-deploy:

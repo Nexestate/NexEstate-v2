@@ -1,74 +1,54 @@
 # Production deploy log — NexEstate (`ynpdtbgmbunntckqmcaf`)
 
-**Site:** https://www.nexestate.co · **Vercel:** `nexestate_v2`  
-**Started:** 2026-12-09 (owner blanket approval)
+**Site:** https://www.nexestate.co · **Vercel:** `nexestate_v2` (CLI team link still pending)
 
-## Preflight re-run (2026-12-09 PM — after account switch)
-
-| Check | Result |
-|-------|--------|
-| GitHub repo | **PASS** — `Nexestate/NexEstate-v2`; CLI switched to account **Nexestate** (was **Adwrks365** active) |
-| Supabase project | **PASS** — linked `ynpdtbgmbunntckqmcaf`, org `vibfmfmvkhypcwxfxulx` |
-| Supabase CLI identity | `SUPABASE_ACCESS_TOKEN` in env (length **44**) — still **read-scoped** |
-| `database_write` | **FAIL 403** — migrations / DB inspect |
-| `edge_functions_write` | **FAIL 403** — deploy `complete-signing` |
-| `organizations_read` | **FAIL 403** — `orgs list` |
-| Edge read | **PASS** — `functions list` |
-| MCP | **SKIP** — auth declined |
-| Vercel CLI | `npx vercel whoami` → `info-88828003` (verify team owns `nexestate_v2`) |
-| Backup/PITR | **NOT VERIFIED** — needs Dashboard or token with project read |
-
-**פריסת Production לא התחילה** — חסימת כתיבה ב-Supabase CLI נשארה.
-
-**תיקון מומלץ (ללא מפתח חדש):** הריצו `npx supabase login` בטרמינל מקומי עם אותו PAT שכולל `database_write` + `edge_functions_write` לפרויקט NexEstate, או עדכנו `SUPABASE_ACCESS_TOKEN` בסביבת Cursor ל-PAT מלא (לא מפתח anon).
-
-## Preflight results (automated)
+## CLI access (2026-12-09)
 
 | Check | Result |
 |-------|--------|
-| Project ref linked | **PASS** — `ynpdtbgmbunntckqmcaf`, ACTIVE_HEALTHY, PG 17 |
-| MCP Supabase SQL | **SKIP** — user skipped MCP auth |
-| `migration list --linked` | **BLOCKED** — `403` missing `database_write` |
-| Edge `functions list` | **PASS** — prod has `notify-share` v2, `admin-import-deals` v7; **no** `complete-signing` / `generate-agreement-pdf` |
-| Edge deploy (#51) | **BLOCKED** — `403` missing `edge_functions_write` (bundle built ~3.7 MB) |
-| Backup / PITR | **NOT VERIFIED** — requires Dashboard (see runbook) |
+| Deploy env file | `supabase/.env.deploy.local` (gitignored) via `scripts/invoke-supabase-deploy.mjs` |
+| `verify-supabase-deploy-access.mjs` | **PASS** — `functions list --remote=ynpdtbgmbunntckqmcaf` |
+| MCP | **Not used** for deploy |
 
-## Owner action required (unblock automation)
+## Backup
 
-1. **Supabase Dashboard → Account → Access Tokens:** create scoped token with **`database_write`** and **`edge_functions_write`** for org `vibfmfmvkhypcwxfxulx`, project `ynpdtbgmbunntckqmcaf` only.  
-2. `npx supabase login` with that token (or set `SUPABASE_ACCESS_TOKEN`).  
-3. **Database → Backups:** confirm snapshot < 24h before any migration.  
-4. Re-run agent wave **A** or execute SQL manually from paths below.
+| Run | Path | Status |
+|-----|------|--------|
+| Pre-migrations | `%USERPROFILE%\NexEstate-prod-backups\2026-12-09T14-58-47` | Schema/data OK; migration metadata via list |
+| Post-waves | `%USERPROFILE%\NexEstate-prod-backups\2026-12-09T15-03-49` | **PASS** `verify-backup-artifacts.mjs` |
 
-**Do not** use `supabase db push` without migration files in `supabase/migrations/` and per-step smoke.
+Storage objects: manual export per `storage-note.txt` in backup folder.
 
-## Waves — planned vs applied
+## Waves applied (owner approval)
 
-| Wave | PR | DB / Edge / Vercel | Applied prod |
-|------|-----|-------------------|--------------|
-| A | #49 RLS | `20261209130000_public_properties_featured_rls.sql` on branch `security/public-marketing-featured-rls` | **No** |
-| A | #34 | `20261208150000_profiles_role_guard.sql` on `security/pr7-profile-role-guard-ready` | **No** |
-| A | #35 | Edge `notify-share` + migration if any on `security/pr3-notify-share-ready` | **No** |
-| B | #28 | marketing migrations ×3 + bucket | **No** |
-| C | #50 | messaging migrations ×2 + `send-tenant-messages` | **No** |
-| D | #36 | signing public RPC migration | **No** |
-| D | #51 | `complete-signing`, `generate-agreement-pdf` @ `c802a8a` | **No** |
-| E | #37 | tenant documents (repo migration exists) | **No** |
-| F | #52 | finance drafts `160000`→`33300` | **No** |
-| G | #21 | `33300` renew atomic (with F) | **No** |
+| # | Module | DB | Edge | Notes |
+|---|--------|----|------|-------|
+| #49 | Public marketing RLS | `20261209130000` | — | Applied |
+| #34 | Role guard | `20261208150000` | — | Applied |
+| #35 | notify-share | `20261205160000` | `notify-share` v3 | Applied |
+| #28 | Marketing listings | `20261207120000`, `08120000`, `09170000` | — | RLS uses `shared_with` |
+| #50 | Tenant messaging | `20261209180000`, `09190000` | `send-tenant-messages` | Applied |
+| #36 | Signing RPC | `20261208160000` | — | Applied |
+| #51 | PDF/signing | — | `complete-signing`, `generate-agreement-pdf` | Applied |
+| #37 | Document vault | `20261017130000` | — | Applied |
+| #52 | Finance ledger | `20261209160000` → `09233300` (drafts promoted) | — | Applied |
+| #21 | Renew atomic | `20261209233300` (+ prep SQL executed) | — | Applied |
 
-## Feature flags (prod)
+Also: `20261010120000` support/import (idempotent).
 
-All module flags remain **off** until corresponding wave applied and smoke PASS.
+**Note:** `20261207120000_lease_renewal_rpc_prep.sql` SQL was executed on prod; history tracks `20261207120000` from marketing migration file — reconcile in a follow-up migration rename if needed.
 
-## Merges to `main`
+## Feature flags (Vercel prod)
 
-**None** in this session (deploy blocked; no direct push to main).
+`VITE_ENABLE_FINANCE_LEDGER`, `VITE_ENABLE_LEASE_RENEWAL_ATOMIC`, marketing/messaging flags remain **off** until explicit UX smoke + owner toggle.
 
-## Next agent run (after token fix)
+## Smoke / follow-up
 
-1. Dashboard backup confirmation logged in this file.  
-2. Apply Wave A migrations one file at a time + READ-ONLY queries from `OWNER_RELEASE_RUNBOOK_DEC2026.md`.  
-3. Deploy `notify-share` (#35), then Edge #51 with `--yes`.  
-4. Vercel promote + env flags per wave.  
-5. Smoke + update this log with SHA per step.
+- [ ] Vercel: link `nexestate_v2` under NexEstate team (CLI still on `adwrks`)
+- [ ] Signing Hebrew test link on prod (no mass email)
+- [ ] `notify-share` unauthenticated → 401
+- [ ] Finance UI: enable flags on staging first
+
+## Preflight SQL
+
+Run via: `node scripts/invoke-supabase-deploy.mjs db query --remote=ynpdtbgmbunntckqmcaf --read-only -f scripts/production-dashboard-preflight.sql`
