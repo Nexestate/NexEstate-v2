@@ -28,7 +28,7 @@
 | | |
 |--|--|
 | **SHA** | `7b79d5b9d4c1e7926c7e62e361c919801cc31231` (`security/pr3-notify-share-ready`) |
-| **מיגרציה** | (אם קיימת בענף — delivery/idempotency tables; בדוק ענף) |
+| **מיגרציה** | `supabase/migrations/20261205160000_notify_share_delivery_guard.sql` |
 | **Edge** | `supabase/functions/notify-share/**` |
 | **תלות** | מומלץ אחרי #34 |
 | **בדיקות מקומיות** | JWT matrix 6/6; **503 PASS** — `node scripts/run-notify-share-disabled-harness.mjs` (serve מבודד, env-file, teardown מבוקר; **exit code = תוצאת בדיקה בלבד**) |
@@ -63,7 +63,7 @@
 
 | | |
 |--|--|
-| **SHA** | `befe5f4f4fad4d90c9966e673232abfbdda9a9a3`+ (כולל property-scope; commit נוסף על הענף עם resolve מפורש) |
+| **SHA** | **`92da6ad`** (`infra/pr6-tenant-documents-migration-ready`) |
 | **מיגרציה** | `supabase/migrations/20261017130000_tenant_document_files.sql` (v2 paths + RLS) |
 | **Frontend** | `tenantDocumentsService.ts`, `TenantDocumentsPanel` — `propertyId` מפורש; פריסה **יחד** עם migration |
 | **תלות** | אין #34–#36; אחרי buckets בפרוד |

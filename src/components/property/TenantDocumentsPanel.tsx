@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
 import {
   deleteTenantDocument,
@@ -29,6 +30,7 @@ export function TenantDocumentsPanel({
   const [files, setFiles] = useState<TenantDocumentFile[]>(() => documentsForTenant(tenant));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
 
   useEffect(() => {
     setFiles(documentsForTenant(tenant));
@@ -79,9 +81,17 @@ export function TenantDocumentsPanel({
     }
   };
 
-  const openFile = async (file: TenantDocumentFile) => {
+  const isImageFile = (file: TenantDocumentFile) =>
+    /\.(png|jpe?g|webp|gif)$/i.test(file.file_name) ||
+    (file.content_type?.startsWith('image/') ?? false);
+
+  const openFile = async (file: TenantDocumentFile, mode: 'preview' | 'download') => {
     try {
       const url = await getTenantDocumentDownloadUrl(file.storage_path);
+      if (mode === 'preview' && isImageFile(file)) {
+        setPreview({ url, name: file.file_name });
+        return;
+      }
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch (e) {
       console.error('[TenantDocumentsPanel] download failed', e);
@@ -112,10 +122,20 @@ export function TenantDocumentsPanel({
                     <button
                       type="button"
                       className="max-w-[180px] truncate text-primary hover:underline"
-                      onClick={() => void openFile(uploaded)}
+                      onClick={() => void openFile(uploaded, isImageFile(uploaded) ? 'preview' : 'download')}
                     >
                       {uploaded.file_name}
                     </button>
+                    {isImageFile(uploaded) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void openFile(uploaded, 'preview')}
+                      >
+                        תצוגה מקדימה
+                      </Button>
+                    )}
                     <Badge variant="success">הועלה</Badge>
                     {editable && (
                       <Button
@@ -155,6 +175,11 @@ export function TenantDocumentsPanel({
           );
         })}
       </ul>
+      <Modal open={!!preview} onClose={() => setPreview(null)} title={preview?.name ?? 'תצוגה מקדימה'} size="lg">
+        {preview ? (
+          <img src={preview.url} alt={preview.name} className="max-h-[70vh] w-full rounded-lg object-contain" />
+        ) : null}
+      </Modal>
     </div>
   );
 }
