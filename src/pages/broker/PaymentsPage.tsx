@@ -3,7 +3,7 @@ import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsS
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 export function PaymentsPage() {
-  useSetPageHeader('תשלומים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
+  useSetPageHeader('תשלומים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל', { showRentVat: true });
   return (
     <div className="space-y-4">
       <GlobalPortfolioBanner moduleLabel="תשלומים" globalPath="/broker/payments" />

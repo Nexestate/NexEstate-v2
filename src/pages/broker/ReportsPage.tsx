@@ -43,7 +43,7 @@ import {
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 
 export function ReportsPage() {
-  useSetPageHeader('דוחות וניתוח');
+  useSetPageHeader('דוחות וניתוח', undefined, { showRentVat: true });
   const { user } = useAuth();
   const { showIncludingVat, modeLabel } = useRentDisplay();
   const [searchParams, setSearchParams] = useSearchParams();

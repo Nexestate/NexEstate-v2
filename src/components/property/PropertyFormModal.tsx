@@ -65,6 +65,8 @@ interface PropertyFormModalProps {
   initial?: Partial<PropertyFormValues>;
   onSubmit: (values: PropertyFormValues) => Promise<void>;
   title?: string;
+  /** טופס מתוך ניהול תפעולי — בלי סטטוס שיווק או featured */
+  managedProperty?: boolean;
 }
 
 export function PropertyFormModal({
@@ -73,6 +75,7 @@ export function PropertyFormModal({
   initial,
   onSubmit,
   title = 'נכס חדש',
+  managedProperty = false,
 }: PropertyFormModalProps) {
   const [form, setForm] = useState<PropertyFormValues>({ ...EMPTY, ...initial });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -147,34 +150,41 @@ export function PropertyFormModal({
               ))}
             </select>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">סטטוס</label>
-            <select
-              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
-              value={form.status}
-              onChange={(e) => set('status', e.target.value)}
-            >
-              {Object.entries(PROPERTY_STATUS_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!managedProperty ? (
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">סטטוס</label>
+              <select
+                className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
+                value={form.status}
+                onChange={(e) => set('status', e.target.value)}
+              >
+                {Object.entries(PROPERTY_STATUS_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">נראות</label>
+          <label className="text-sm font-medium">הרשאות גישה לנכס</label>
           <select
             className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
             value={form.visibility}
             onChange={(e) => set('visibility', e.target.value)}
           >
-            {Object.entries(VISIBILITY_LABELS).map(([k, v]) => (
+            {(Object.entries(VISIBILITY_LABELS) as [PropertyVisibility, string][]).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
+          {managedProperty ? (
+            <p className="text-xs text-muted-foreground">
+              נראות ציבורית אינה מפרסמת מודעה. פרסום שיווקי מתבצע בכרטיס «שיווק ופרסום» או במודול המודעות.
+            </p>
+          ) : null}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
@@ -253,15 +263,17 @@ export function PropertyFormModal({
             onChange={(e) => set('description', e.target.value)}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.featured}
-            onChange={(e) => set('featured', e.target.checked)}
-            className="rounded border-border"
-          />
-          נכס מובלט (featured)
-        </label>
+        {!managedProperty ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.featured}
+              onChange={(e) => set('featured', e.target.checked)}
+              className="rounded border-border"
+            />
+            נכס מובלט (featured)
+          </label>
+        ) : null}
         {errors.form && <p className="text-sm text-destructive">{errors.form}</p>}
         <Button type="submit" className="w-full" disabled={saving}>
           {saving ? 'שומר...' : 'שמור נכס'}

@@ -2,11 +2,23 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md` (טיוטה — לא סיום).
 
-## Baseline
+## Baseline (עדכון 2026-12-09 PM — המשך)
 
-- **main @** `68c1164` (PR #31 KPI + Playwright 144) · #30 `c515aba` · **בעבודה:** PR #32 אבטחה/דמו + PR #28 שיווק
+- **main @** `5684b90` — **#47 MERGED** · Production GitHub Deployment **success** `2026-12-09T08:28:56Z` (ראה `docs/PRODUCTION_VERIFY_DEC2026.md`)
+- **PRs פתוחים:** [#48](https://github.com/Nexestate/NexEstate-v2/pull/48) הסתרת mock שוכרים בפרוד · [#49](https://github.com/Nexestate/NexEstate-v2/pull/49) RLS draft featured+visibility
+- **#28 קוד מתקדם:** `prep/marketing-local-integration` @ `40503b6` · **#21 UI:** `prep/lease-renewal-ui-rpc` @ `13c85d2` (מול PR #21 @ `894f5ac`)
+- **Finance Phase A:** `docs/FINANCE_MODULE_ARCHITECTURE.md`
+- **תיעוד P0:** `docs/P0_MARKETING_AUDIT_DEC2026.md`
+
+## Baseline (היסטורי)
+
+- **main @** `0fa5d05` (PR #44) · #43 harness 503 · #42 lazy chart · #39 `ee73df3`
+- **Production DEPLOYED (GitHub):** `0fa5d05` · 2026-12-09 — smoke `/login` 200
 - **Production:** https://www.nexestate.co
-- **Vercel:** nexestate_v2 / nexus-d804
+- **Vercel:** nexestate_v2 (CLI חסום ל-nexus-d804 — ראה `docs/VERCEL_CLI_NEXESTATE.md`)
+- **Staging בענן:** לא — `docs/NO_CLOUD_STAGING_POLICY.md`
+- **אישור תשתיות:** `SECURITY_INFRA_APPROVAL_FINAL_DEC2026.md` · `DEPLOY_APPROVAL_PACKAGES_DEC2026.md` · #37 @ `35e8a9f`
+- **PR #40 merged (docs):** `84b460a`
 
 ## פרסומים (ממוזגים)
 
@@ -33,6 +45,7 @@
 | #29 | Sidebar property subtree, הסכמים בתפריט, דוחות מסוננים, KPI לחיצים, טיוטת פרסום יחידה (QA) | `d2b7d72` | Vercel PASS · e2e 15 |
 | #30 | KPI drill-down בכל המודולים + `listFilterEngine` | `c515aba` | Vercel PASS · e2e 17 / vitest 74 |
 | #31 | לידים/משימות KPI, demo prop-3, Playwright רזולוציות | `68c1164` | Vercel PASS · vitest 76 · e2e 144 |
+| #39 | אזהרות כפילות שוכר (ללא חסימה), סקריפטי אינטגרציה מקומית | `ee73df3` | **DEPLOYED** GitHub Production |
 | #32 | אבטחה Vitest, מיגרציות DRAFT, Demo banner, owner checklist | (branch) | vitest 91 |
 | #28 | **Draft** marketing_listings + service + RLS sketch | `fa6ffa7` | לא לפרוד |
 | — | `vitest/config` | `afafcbe` | — |

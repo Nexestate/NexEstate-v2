@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-type PageHeaderMeta = {
+export type PageHeaderMeta = {
   title?: string;
   subtitle?: string;
+  /** הצגת בורר מע״מ בהדר — רק במסכים עם סכומי שכירות/תשלומים רלוונטיים */
+  showRentVat?: boolean;
 };
 
 type PageHeaderContextValue = {
@@ -24,15 +26,21 @@ export function usePageHeaderMeta() {
   return ctx;
 }
 
+export type SetPageHeaderOptions = {
+  showRentVat?: boolean;
+};
+
 /** קבע כותרת עמוד בסרגל העליון (מוחלף בין מסכים). */
-export function useSetPageHeader(title?: string, subtitle?: string) {
+export function useSetPageHeader(title?: string, subtitle?: string, options?: SetPageHeaderOptions) {
   const { setMeta } = usePageHeaderMeta();
+  const showRentVat = options?.showRentVat ?? false;
+
   useEffect(() => {
     if (!title) {
       setMeta({});
       return;
     }
-    setMeta({ title, subtitle });
+    setMeta({ title, subtitle, showRentVat });
     return () => setMeta({});
-  }, [title, subtitle, setMeta]);
+  }, [title, subtitle, showRentVat, setMeta]);
 }

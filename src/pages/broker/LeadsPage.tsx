@@ -29,7 +29,7 @@ function formatDate(iso: string) {
 }
 
 export function LeadsPage() {
-  useSetPageHeader('לידים ולקוחות');
+  useSetPageHeader('לידים ולקוחות', 'משפך מכירות וניהול קשרי לקוחות');
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -32,4 +32,18 @@ test.describe('Responsive shell', () => {
   test('multi-property sidebar trees', async ({ page }) => {
     await expectManagedPropertyCount(page, 2);
   });
+
+  test('mobile drawer fully hidden when closed', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/broker');
+    const drawerLogout = page
+      .locator('.fixed.inset-y-0.start-0.lg\\:hidden')
+      .getByRole('button', { name: 'התנתקות' });
+    await expect(drawerLogout).not.toBeInViewport();
+    await page.getByRole('button', { name: 'תפריט' }).click();
+    await expect(drawerLogout).toBeInViewport();
+    await page.locator('button.overlay-blur').click();
+    await expect(drawerLogout).not.toBeInViewport();
+    await assertNoHorizontalOverflow(page);
+  });
 });

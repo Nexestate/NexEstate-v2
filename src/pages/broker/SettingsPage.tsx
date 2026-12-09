@@ -50,7 +50,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
-  useSetPageHeader('הגדרות');
+  useSetPageHeader('הגדרות', 'פרופיל, אבטחה והעדפות תצוגה');
   const { user, updateProfile, updatePassword } = useAuth();
   const { theme, setTheme } = useTheme();
   const [active, setActive] = useState('profile');

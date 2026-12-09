@@ -292,6 +292,12 @@ export function EntityDetailModal() {
               propertyAddress={propertyAddress}
               unitNames={unitNames}
               managerId={user?.id}
+              propertyId={view.data.property_id ?? tenantLeases[0]?.property_id}
+              propertyTitles={Object.fromEntries(
+                tenantLeases
+                  .filter((l) => l.property_id && l.property_title)
+                  .map((l) => [l.property_id!, l.property_title!]),
+              )}
               onEdit={() => setEditKind('tenant')}
               onOpenUnit={(propertyId, unitId) => void openUnitById(propertyId, unitId)}
               onOpenPayment={openPayment}

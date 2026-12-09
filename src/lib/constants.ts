@@ -21,12 +21,18 @@ export const AGREEMENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export const PROPERTY_KIND_LABELS: Record<PropertyKind, string> = {
-  apartment: 'דירה',
-  house: 'בית',
-  office: 'משרד',
+  apartment: 'מגורים (דירה)',
+  house: 'מגורים (בית)',
+  office: 'משרדים',
   commercial: 'מסחרי',
   industrial: 'תעשייה',
   land: 'מגרש',
+};
+
+/** Shown in forms until ENUM migration — not persisted */
+export const PROPERTY_KIND_LABELS_PLANNED: Record<string, string> = {
+  mixed_use: 'שימושים מעורבים (בקרוב)',
+  warehouse: 'מחסנים ולוגיסטיקה (בקרוב)',
 };
 
 export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {

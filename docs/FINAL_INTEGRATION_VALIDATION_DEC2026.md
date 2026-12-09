@@ -9,14 +9,28 @@
 | Key | PR | Result | Notes |
 |-----|-----|--------|--------|
 | claim_pending_invites | #34 | PASS | signup invitee → `property_shares` |
-| notify_disabled | #35 | SKIP | set `NOTIFY_SHARE_DISABLED=true` + restart edge |
+| notify_disabled | #35 | **PASS (503)** | PR #35 code + `supabase functions serve --env-file supabase/.env.local` (`NOTIFY_SHARE_DISABLED=true`); no email path |
 | gateway verify_jwt config | #35 | PASS | `config.toml` |
 | storage admin | #37 | PASS | admin upload |
-| storage partner + share | #37 | GAP | RLS: share-holder not on path rule yet |
+| storage partner + share | #37 | PASS | v2 paths + property-scoped RLS (`c1035ef`) |
 | signing expired | #36 | PASS | public RPC empty |
 | signing completed replay | #36 | PASS | completed token |
 | renew_lease_atomic | #21 | PASS | draft SQL local |
 | marketing vitest | #28 | PASS | `marketingListings.test.ts` exists |
+| marketing DB local | #28 | PASS | `local-marketing-listings-integration.mjs` (draft branch) |
+| partner storage suite | #37 | PASS | read/write/revoke/cross-property (PR #37 branch `d608424`) |
+| NOTIFY_SHARE_DISABLED | #35 | **PASS** | 2026-12-09; stop duplicate edge container first if conflict |
+| Kong gateway JWT | #35 | PARTIAL | local: no-Auth → 401 (in-function); **Kong PASS** אחרי פריסה מבוקרת |
+
+## Requires cloud Staging (not replaceable locally)
+
+| Item | Why |
+|------|-----|
+| Google OAuth E2E | separate OAuth client + redirect URL |
+| Resend real email | provider keys + deliverability |
+| Kong `verify_jwt` proof for Edge | hosted Supabase/Vercel preview alignment |
+| Full prod-like signing PDF flow | storage + edge secrets in cloud |
+| Cross-browser OAuth register/invite | external IdP |
 
 ---
 
