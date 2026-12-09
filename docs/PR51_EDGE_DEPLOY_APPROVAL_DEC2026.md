@@ -100,7 +100,7 @@ Expected: all checks PASS (Hebrew sign, pdf ready, duplicate 200, regenerate, si
 | פריט | ערך |
 |------|-----|
 | ענף | `fix/signing-pdf-reliability` |
-| HEAD (אישור) | `a9ce1b91e2e5051736219b2f2665b68c8633ad68` |
+| HEAD (אישור) | `cff9cf57860662a144ac9348fd40f666290dbcad` (`fix/signing-pdf-hebrew-crash`, כולל cherry-pick RTL + מסמך) |
 | פרויקט יעד | `ynpdtbgmbunntckqmcaf` בלבד |
 | סטטוס פריסה | **לא בוצעה** — ממתין לאישור מפורש |
 
