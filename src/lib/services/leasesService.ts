@@ -803,11 +803,7 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
   const { isFinanceLedgerEnabled } = await import('../productCapabilities');
   if (isFinanceLedgerEnabled()) {
     const { copyRenewalFinanceTerms } = await import('./financeLedgerService');
-    try {
-      await copyRenewalFinanceTerms(managerId, input.previous_lease_id, newId);
-    } catch (copyErr) {
-      console.warn('copyRenewalFinanceTerms failed (non-fatal)', copyErr);
-    }
+    await copyRenewalFinanceTerms(managerId, input.previous_lease_id, newId);
   }
 
   return newId;

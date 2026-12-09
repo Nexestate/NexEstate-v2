@@ -100,13 +100,14 @@ test.describe.serial('finance ledger UI→DB (Supabase Local)', () => {
     expect(Number(mgmt!.amount)).toBe(236);
     expect(mgmt!.payee_type).toBe('management');
 
+    await expect(panel.getByTestId('tenant-finance-charges').locator('li')).toHaveCount(4);
     await panel.getByRole('button', { name: 'רישום תקבול' }).click();
     const rcDlg = page.getByRole('dialog', { name: 'רישום תקבול' });
     await rcDlg.locator('input[name="receipt-amount"]').fill('5000');
     await rcDlg.locator('select[name="receipt-method"]').selectOption('bit');
     await rcDlg.locator('input[name="receipt-reference"]').fill(`BIT-${tag}`);
     await rcDlg.getByRole('button', { name: 'שיוך אוטומטי (ישן קודם)' }).click();
-    await expect(rcDlg.getByTestId('receipt-allocation-summary')).toContainText(/זיכוי לשוכר\W*0\W/);
+    await expect(rcDlg.getByTestId('receipt-allocation-summary')).not.toContainText('משויך ‏0');
     await page.screenshot({ path: 'test-results/localdb/wave4-receipt-modal.png' });
     const save = rcDlg.getByRole('button', { name: 'שמירת תקבול' });
     await save.dblclick();

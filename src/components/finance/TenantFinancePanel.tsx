@@ -1,6 +1,6 @@
 import { AlertCircle, Banknote, CalendarClock, PiggyBank, Plus, Receipt, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { chargesToCsv, downloadCsv, receiptsToCsv } from '../../lib/finance/exportLedgerCsv';
+import { chargesToCsv, downloadCsv, receiptsToCsv, tenantLedgerToCsv } from '../../lib/finance/exportLedgerCsv';
 import {
   CHARGE_CATEGORY_LABELS,
   CHARGE_STATUS_LABELS,
@@ -82,8 +82,41 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [checkAmount, setCheckAmount] = useState('');
   const [checkDue, setCheckDue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [filterFrom, setFilterFrom] = useState('');
+  const [filterTo, setFilterTo] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [propertyFilter, setPropertyFilter] = useState('');
 
   const lease = leases.find((l) => l.id === leaseId) ?? leases[0];
+
+  const propertyOptions = useMemo(() => {
+    const ids = new Map<string, string>();
+    for (const l of leases) {
+      if (l.property_id) ids.set(l.property_id, l.property_title ?? l.property_id);
+    }
+    return [...ids.entries()];
+  }, [leases]);
+
+  const filteredCharges = useMemo(() => {
+    return charges.filter((c) => {
+      if (filterFrom && c.due_date < filterFrom) return false;
+      if (filterTo && c.due_date > filterTo) return false;
+      if (categoryFilter && c.category !== categoryFilter) return false;
+      if (statusFilter && c.status !== statusFilter) return false;
+      if (propertyFilter && c.property_id !== propertyFilter) return false;
+      return true;
+    });
+  }, [charges, filterFrom, filterTo, categoryFilter, statusFilter, propertyFilter]);
+
+  const filteredReceipts = useMemo(() => {
+    return receipts.filter((r) => {
+      const d = r.received_at.slice(0, 10);
+      if (filterFrom && d < filterFrom) return false;
+      if (filterTo && d > filterTo) return false;
+      return true;
+    });
+  }, [receipts, filterFrom, filterTo]);
 
   useEffect(() => {
     const b = (lease as { monthly_rent_amount_basis?: string } | undefined)?.monthly_rent_amount_basis;
@@ -239,12 +272,51 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           <Plus className="h-4 w-4" />
           הוספת חיוב
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-charges-${tenantId}.csv`, chargesToCsv(charges))}>
+        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-charges-${tenantId}.csv`, chargesToCsv(filteredCharges))}>
           ייצוא חיובים
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-receipts-${tenantId}.csv`, receiptsToCsv(receipts))}>
+        <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-receipts-${tenantId}.csv`, receiptsToCsv(filteredReceipts))}>
           ייצוא תקבולים
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => downloadCsv(`tenant-ledger-${tenantId}.csv`, tenantLedgerToCsv(filteredCharges, filteredReceipts))}
+        >
+          ייצוא כרטסת
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2" data-testid="tenant-finance-filters">
+        <input type="date" className={FINANCE_FIELD_CLASS} value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)} aria-label="מתאריך" />
+        <input type="date" className={FINANCE_FIELD_CLASS} value={filterTo} onChange={(e) => setFilterTo(e.target.value)} aria-label="עד תאריך" />
+        <select className={FINANCE_FIELD_CLASS} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="סוג חיוב">
+          <option value="">כל סוגי החיוב</option>
+          {(Object.keys(CHARGE_CATEGORY_LABELS) as (keyof typeof CHARGE_CATEGORY_LABELS)[]).map((k) => (
+            <option key={k} value={k}>
+              {CHARGE_CATEGORY_LABELS[k]}
+            </option>
+          ))}
+        </select>
+        <select className={FINANCE_FIELD_CLASS} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="סטטוס חיוב">
+          <option value="">כל הסטטוסים</option>
+          {(Object.keys(CHARGE_STATUS_LABELS) as (keyof typeof CHARGE_STATUS_LABELS)[]).map((k) => (
+            <option key={k} value={k}>
+              {CHARGE_STATUS_LABELS[k]}
+            </option>
+          ))}
+        </select>
+        {propertyOptions.length > 1 ? (
+          <select className={FINANCE_FIELD_CLASS} value={propertyFilter} onChange={(e) => setPropertyFilter(e.target.value)} aria-label="נכס">
+            <option value="">כל הנכסים</option>
+            {propertyOptions.map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
       {error ? (
@@ -307,15 +379,20 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         </DetailSection>
       ) : null}
 
-      <DetailSection title={`חיובים (${charges.length})`}>
-        {charges.length === 0 ? (
+      <DetailSection title={`חיובים (${filteredCharges.length})`}>
+        {filteredCharges.length === 0 ? (
           <p className="text-meta text-sm">אין חיובים.</p>
         ) : (
           <ul className="max-h-72 space-y-2 overflow-y-auto" data-testid="tenant-finance-charges">
-            {charges.map((c) => (
+            {filteredCharges.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
                 <span>
                   {fmtDate(c.due_date)} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
+                  {c.metadata && (c.metadata as { source?: string }).source === 'meter' ? (
+                    <Badge variant="primary" className="ms-1">
+                      מונה
+                    </Badge>
+                  ) : null}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="font-medium">{formatCurrency(c.amount)}</span>

@@ -30,6 +30,7 @@ export type FinanceCharge = {
   status: FinanceChargeStatus;
   paid_amount: number;
   remaining_amount: number;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type FinanceReceipt = {
@@ -68,7 +69,7 @@ export type FinanceCheck = {
 };
 
 const CHARGE_COLS =
-  'id, tenant_id, lease_id, property_id, unit_id, category, description, amount, frequency, due_date, period_start, vat_applicable, vat_rate, amount_basis, payee_type, status, paid_amount, remaining_amount';
+  'id, tenant_id, lease_id, property_id, unit_id, category, description, amount, frequency, due_date, period_start, vat_applicable, vat_rate, amount_basis, payee_type, status, paid_amount, remaining_amount, metadata';
 const RECEIPT_COLS =
   'id, tenant_id, lease_id, method, amount, received_at, reference, notes, receipt_type, status, void_reason, allocated_amount, unallocated_amount';
 
@@ -765,9 +766,17 @@ export async function subscribeLeaseCatalog(input: {
   throwIfError(error);
 }
 
-/** Renewal draft: copy ancillary subscriptions + payment prefs + documented standing orders — not receipts/checks/history. */
-export async function copyRenewalFinanceTerms(managerId: string, fromLeaseId: string, toLeaseId: string): Promise<void> {
+/** Atomic renewal copy via RPC when draft 20261209241000 is applied; falls back to multi-step client inserts. */
+export async function copyRenewalFinanceTerms(_managerId: string, fromLeaseId: string, toLeaseId: string): Promise<void> {
   const client = requireSupabase();
+  const rpc = await client.rpc('finance_copy_renewal_terms', {
+    p_from_lease_id: fromLeaseId,
+    p_to_lease_id: toLeaseId,
+  });
+  if (!rpc.error) return;
+  if (!String(rpc.error.message).includes('does not exist') && !String(rpc.error.message).includes('42883')) {
+    throwIfError(rpc.error);
+  }
   const { data: subs, error: sErr } = await client
     .from('lease_ancillary_subscriptions')
     .select('catalog_item_id, custom_amount, billing_day')
@@ -775,32 +784,31 @@ export async function copyRenewalFinanceTerms(managerId: string, fromLeaseId: st
     .eq('is_active', true);
   throwIfError(sErr);
   if (subs?.length) {
-    const { error } = await client.from('lease_ancillary_subscriptions').insert(
+    const { error } = await client.from('lease_ancillary_subscriptions').upsert(
       subs.map((s) => ({
-        manager_id: managerId,
+        manager_id: _managerId,
         lease_id: toLeaseId,
         catalog_item_id: s.catalog_item_id,
         custom_amount: s.custom_amount,
         billing_day: s.billing_day,
         is_active: true,
       })),
+      { onConflict: 'lease_id,catalog_item_id' },
     );
     throwIfError(error);
   }
-  const { data: prefs, error: pErr } = await client
-    .from('lease_charge_payment_prefs')
-    .select('category, instrument_id, method')
-    .eq('lease_id', fromLeaseId);
+  const { data: prefs, error: pErr } = await client.from('lease_charge_payment_prefs').select('category, instrument_id, method').eq('lease_id', fromLeaseId);
   throwIfError(pErr);
   if (prefs?.length) {
-    const { error } = await client.from('lease_charge_payment_prefs').insert(
+    const { error } = await client.from('lease_charge_payment_prefs').upsert(
       prefs.map((p) => ({
-        manager_id: managerId,
+        manager_id: _managerId,
         lease_id: toLeaseId,
         category: p.category,
         instrument_id: p.instrument_id,
         method: p.method,
       })),
+      { onConflict: 'lease_id,category' },
     );
     throwIfError(error);
   }
@@ -815,7 +823,7 @@ export async function copyRenewalFinanceTerms(managerId: string, fromLeaseId: st
     throwIfError(lErr);
     const { error } = await client.from('standing_orders').insert(
       orders.map((o) => ({
-        manager_id: managerId,
+        manager_id: _managerId,
         tenant_id: lease!.tenant_id,
         lease_id: toLeaseId,
         kind: o.kind,
@@ -823,9 +831,95 @@ export async function copyRenewalFinanceTerms(managerId: string, fromLeaseId: st
         billing_day: o.billing_day,
         instrument_id: o.instrument_id,
         notes: o.notes,
-        status: 'documented',
+        status: 'documented' as const,
       })),
     );
     throwIfError(error);
   }
+}
+
+export type MeterTariff = {
+  id: string;
+  meter_id: string;
+  effective_from: string;
+  tariff_per_unit: number;
+  notes: string | null;
+};
+
+export async function fetchMeterTariffs(meterId: string): Promise<MeterTariff[]> {
+  const { data, error } = await requireSupabase()
+    .from('meter_tariffs')
+    .select('id, meter_id, effective_from, tariff_per_unit, notes')
+    .eq('meter_id', meterId)
+    .order('effective_from', { ascending: false });
+  throwIfError(error);
+  return (data ?? []).map((r) => ({ ...r, tariff_per_unit: num(r.tariff_per_unit) })) as MeterTariff[];
+}
+
+export type MeterReadingAllocation = {
+  id: string;
+  tenant_id: string;
+  lease_id: string | null;
+  unit_id: string | null;
+  share_percent: number;
+  unit_number: string;
+  area_sqm: number | null;
+};
+
+export async function fetchPropertyMeterAllocationTargets(propertyId: string) {
+  const client = requireSupabase();
+  const { data: units, error: uErr } = await client
+    .from('property_units')
+    .select('id, unit_number, area_sqm')
+    .eq('property_id', propertyId)
+    .order('unit_number');
+  throwIfError(uErr);
+  const { data: leases, error: lErr } = await client
+    .from('leases')
+    .select('id, unit_id, tenant_id, tenants(full_name)')
+    .eq('property_id', propertyId)
+    .eq('is_active', true);
+  throwIfError(lErr);
+  const leaseByUnit = new Map((leases ?? []).map((l) => [l.unit_id as string, l]));
+  return (units ?? [])
+    .map((u) => {
+      const lease = leaseByUnit.get(u.id);
+      if (!lease?.tenant_id) return null;
+      return {
+        unitId: u.id,
+        unitNumber: u.unit_number,
+        areaSqm: u.area_sqm != null ? num(u.area_sqm) : null,
+        tenantId: lease.tenant_id as string,
+        leaseId: lease.id as string,
+      };
+    })
+    .filter(Boolean) as Omit<import('../finance/meterAllocation').UnitAllocationRow, 'sharePercent'>[];
+}
+
+export async function fetchMeterReadingAllocations(readingId: string): Promise<MeterReadingAllocation[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('meter_reading_allocations')
+    .select('id, tenant_id, lease_id, unit_id, share_percent')
+    .eq('reading_id', readingId);
+  throwIfError(error);
+  const unitIds = [...new Set((data ?? []).map((r) => r.unit_id).filter(Boolean))] as string[];
+  const units = new Map<string, { unit_number: string; area_sqm: number | null }>();
+  if (unitIds.length) {
+    const { data: rows, error: uErr } = await client.from('property_units').select('id, unit_number, area_sqm').in('id', unitIds);
+    throwIfError(uErr);
+    for (const u of rows ?? []) units.set(u.id, { unit_number: u.unit_number, area_sqm: u.area_sqm != null ? num(u.area_sqm) : null });
+  }
+  return (data ?? []).map((r) => {
+    const pu = r.unit_id ? units.get(r.unit_id) : undefined;
+    return {
+      id: r.id,
+      tenant_id: r.tenant_id,
+      lease_id: r.lease_id,
+      unit_id: r.unit_id,
+      share_percent: num(r.share_percent),
+      unit_number: pu?.unit_number ?? '—',
+      area_sqm: pu?.area_sqm ?? null,
+    };
+  });
 }

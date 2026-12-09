@@ -19,6 +19,8 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { DetailSection } from '../ui/DetailPanel';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+import { MeterSharedAllocationPanel } from './MeterSharedAllocationPanel';
+import { MeterTariffsPanel } from './MeterTariffsPanel';
 
 const READING_STATUS: Record<MeterReading['status'], string> = {
   draft: 'טיוטה',
@@ -162,7 +164,9 @@ export function PropertyMetersSection({ propertyId }: Props) {
                   <p className="font-medium">
                     {meterKindLabel(m.kind)} · {m.meter_number}
                     {m.label ? ` — ${m.label}` : ''}
+                    {m.is_shared ? ' · משותף' : ''}
                   </p>
+                  <MeterTariffsPanel managerId={managerId} meterId={m.id} />
                   {last ? (
                     <p className="text-meta text-xs">
                       אחרון: {last.reading_date} · צריכה {last.consumption}
@@ -219,6 +223,13 @@ export function PropertyMetersSection({ propertyId }: Props) {
                         </Button>
                       ) : null}
                       {r.status === 'charged' ? <Badge variant="success">חויב</Badge> : null}
+                      {m.is_shared && r.status !== 'charged' ? (
+                        <MeterSharedAllocationPanel
+                          managerId={managerId}
+                          propertyId={propertyId}
+                          readingId={r.id}
+                        />
+                      ) : null}
                     </li>
                   ))}
                 </ul>

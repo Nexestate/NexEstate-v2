@@ -37,6 +37,12 @@ export function receiptsToCsv(rows: FinanceReceipt[]) {
   return '\ufeff' + [header.join(','), ...lines].join('\n');
 }
 
+export function tenantLedgerToCsv(charges: FinanceCharge[], receipts: FinanceReceipt[]) {
+  const a = chargesToCsv(charges).split('\n').slice(1);
+  const b = receiptsToCsv(receipts).split('\n').slice(1);
+  return '\ufeff' + ['[חיובים]', ...a, '', '[תקבולים]', ...b].join('\n');
+}
+
 export function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
