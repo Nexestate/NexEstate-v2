@@ -94,3 +94,60 @@ Expected: all checks PASS (Hebrew sign, pdf ready, duplicate 200, regenerate, si
 | **Hotfix (already on branch)** | Wrong failure message when signature saved; PDF crash no longer fails signing |
 | **This PR (Hebrew)** | Readable Hebrew + RTL in PDF via embedded font + bidi |
 | **Future** | Official tax documents via accounting provider — out of scope |
+
+## חבילת אישור סופית (מקומי — ללא פריסה)
+
+| פריט | ערך |
+|------|-----|
+| ענף | `fix/signing-pdf-reliability` |
+| HEAD (אישור) | `a9ce1b91e2e5051736219b2f2665b68c8633ad68` |
+| פרויקט יעד | `ynpdtbgmbunntckqmcaf` בלבד |
+| סטטוס פריסה | **לא בוצעה** — ממתין לאישור מפורש |
+
+### תחום פריסה (Edge בלבד)
+
+- `complete-signing`
+- `generate-agreement-pdf`
+- תלויות משותפות: `supabase/functions/_shared/agreement-pdf.ts`, `hebrew-font-data.ts`, `fonts/NotoSansHebrew-Regular.ttf`
+
+### מיגרציית DB
+
+אופציונלי — `DRAFT_20261209130000_signing_pdf_status.sql`. **לא חובה** ל-hotfix; לפרוס בנפרד רק אם מאושר.
+
+### בדיקות מקומיות (חובה לפני פריסה)
+
+1. `npx supabase functions serve --no-verify-jwt` (טרמינל נפרד — לא לחכות לסיום).
+2. `node scripts/local-signing-pdf-hebrew.mjs` — **13/13 PASS**.
+3. חתימה חוזרת → 200 + `already_signed`, חתימה ללא שינוי.
+4. כשל PDF → `signature_saved: true`, `pdf_status: failed`.
+
+### פקודות פריסה (רק לאחר אישור)
+
+```bash
+npx supabase functions deploy complete-signing --project-ref ynpdtbgmbunntckqmcaf
+npx supabase functions deploy generate-agreement-pdf --project-ref ynpdtbgmbunntckqmcaf
+```
+
+### PR
+
+[#51](https://github.com/Nexestate/NexEstate-v2/pull/51) — לעדכן בסיס ל-`fix/signing-pdf-reliability` @ `a9ce1b9` לפני merge/פריסה.
+
+### Edge bundle (משוער, לאחר שילוב הגופן)
+
+| רכיב | גודל |
+|------|------|
+| `hebrew-font-data.ts` (Noto Sans Hebrew מוטמע) | ~36 KB מקור (שורה אחת base64) |
+| `agreement-pdf.ts` + `fontkit` + `bidi-js` | תלוי rollup בפריסה; בדוק ב-Dashboard אחרי deploy |
+| `complete-signing` / `generate-agreement-pdf` entry | פונקציות קיימות + shared |
+
+**בדיקה מקומית:** `node scripts/local-signing-pdf-hebrew.mjs` + פתיחת PDF מ-`test-results/` / Storage מקומי — עברית קריאה, RTL בכותרות ושמות.
+
+### חתימה כפולה / חסר PDF
+
+- חתימה חוזרת: `already_signed` + HTTP 200, `signature_data` ללא שינוי.
+- חתום ללא PDF: `pdf_status: failed` או `ready` לאחר regenerate; שחזור דרך `generate-agreement-pdf` (לא משנה חתימה).
+
+### תלויות משיקול
+
+- [#36](https://github.com/Nexestate/NexEstate-v2/pull/36) — Auth מחמיר (אין שינוי Auth בפריסה זו).
+- [#37](https://github.com/Nexestate/NexEstate-v2/pull/37) — כספת מסמכים / שמירת PDF חתום (מומלץ לשלב לפני הפניה ללקוחות לקישורי חתימה בקנה מידה).
