@@ -44,6 +44,8 @@ Flag: `VITE_ENABLE_MARKETING_LISTINGS_DB=true` (כבוי בפרוד — המסכ
 
 גם: `scripts/local-marketing-listings-integration.mjs`, `scripts/local-marketing-full-flow.mjs` — PASS.
 
+מדריך בעלים (גיבוי, סדר פריסה, שאילתות): `docs/OWNER_RELEASE_RUNBOOK_DEC2026.md` על ענף `feat/finance-ledger-local`.
+
 ## GO / NO-GO לפרוד
 
 - [ ] אישור בעלים למיגרציות 1→3 בלבד (לא `db push` גורף)
