@@ -43,8 +43,9 @@
 | **סדר פריסה** | 1) DB migration (אם יש) → 2) Edge `notify-share` |
 | **Rollback** | redeploy Edge קודם **רק** אם קודם כבר harden; אחרת forward-fix |
 | **תנאי עצירה** | 503 לא עובד בפרוד כש-disabled; 401 לא מ-Kong אחרי enable JWT |
-| **מוכן לאישור?** | **READY FOR PRODUCTION APPROVAL** לאחר הרצה מקומית של `scripts/test-notify-share-disabled.mjs` עם PR #35 בלבד (ראה למטה) |
-| **אימות DISABLED** | עצור edge runtime כפול → checkout PR #35 `supabase/functions/notify-share` → `$env:NOTIFY_SHARE_DISABLED='true'; npx supabase functions serve notify-share` → `node scripts/test-notify-share-disabled.mjs` (מצפה 503, ללא מייל) |
+| **מוכן לאישור?** | **READY FOR PRODUCTION APPROVAL** — `node scripts/run-notify-share-disabled-harness.mjs` (**503 PASS**; exit = בדיקה בלבד) |
+| **אימות DISABLED** | Harness: serve מבודד + `supabase/.env.notify-disabled-test` + teardown; ללא שליחת מייל (`deliveryLogged: false`) |
+| **Gateway** | **מגבלה מקומית:** אין Kong מלא; אימות מבוקר בפרוד — POST ללא JWT → **401** |
 
 ---
 

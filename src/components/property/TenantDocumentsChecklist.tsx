@@ -2,7 +2,7 @@ import type { Tenant } from '../../types/domain';
 import { TenantDocumentsPanel } from './TenantDocumentsPanel';
 
 interface TenantDocumentsChecklistProps {
-  tenant: Pick<Tenant, 'id' | 'tenant_type' | 'document_files'>;
+  tenant: Pick<Tenant, 'id' | 'tenant_type' | 'document_files' | 'property_id'>;
   managerId?: string;
   className?: string;
 }

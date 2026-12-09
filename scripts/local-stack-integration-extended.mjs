@@ -7,7 +7,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -120,20 +120,35 @@ async function main() {
       : `FAIL:share=${!!shareRow},invite=${invAfter?.status}`;
   }
 
-  // --- PR #35 NOTIFY_SHARE_DISABLED (503 when env set — manual env test documented) ---
-  const disabledResp = await fetch(`${API_URL}/functions/v1/notify-share`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: ANON,
-      'X-Test-Notify-Disabled': 'simulate',
-    },
-    body: JSON.stringify({}),
-  });
-  if (process.env.NOTIFY_SHARE_DISABLED === 'true') {
-    results.pr35_notify_disabled = disabledResp.status === 503 ? 'PASS' : `FAIL:${disabledResp.status}`;
+  // --- PR #35 NOTIFY_SHARE_DISABLED (isolated harness — not tied to global edge serve exit code) ---
+  if (process.env.SKIP_NOTIFY_DISABLED_HARNESS === '1') {
+    results.pr35_notify_disabled = 'SKIP:harness';
   } else {
-    results.pr35_notify_disabled = 'SKIP:restart edge with NOTIFY_SHARE_DISABLED=true';
+    try {
+      const harnessOut = execSync('node scripts/run-notify-share-disabled-harness.mjs', {
+        cwd: join(__dir, '..'),
+        encoding: 'utf8',
+        timeout: 120_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const line = harnessOut.trim().split('\n').pop();
+      const parsed = JSON.parse(line);
+      results.pr35_notify_disabled = parsed.pass ? 'PASS' : `FAIL:${parsed.http503 ? 'not_503' : 'harness'}`;
+    } catch (e) {
+      const stderr = e.stderr?.toString() || '';
+      const stdout = e.stdout?.toString() || '';
+      const line = (stdout || stderr).trim().split('\n').filter((l) => l.startsWith('{')).pop();
+      if (line) {
+        try {
+          const parsed = JSON.parse(line);
+          results.pr35_notify_disabled = parsed.pass ? 'PASS' : 'FAIL:harness';
+        } catch {
+          results.pr35_notify_disabled = 'FAIL:harness';
+        }
+      } else {
+        results.pr35_notify_disabled = 'FAIL:harness';
+      }
+    }
   }
 
   // --- Gateway verify_jwt (prod config.toml true; local matrix in notify-share-jwt-matrix.mjs) ---

@@ -31,8 +31,8 @@
 | **מיגרציה** | (אם קיימת בענף — delivery/idempotency tables; בדוק ענף) |
 | **Edge** | `supabase/functions/notify-share/**` |
 | **תלות** | מומלץ אחרי #34 |
-| **בדיקות מקומיות** | JWT matrix 6/6; **NOTIFY_SHARE_DISABLED** → **503 PASS** עם `--env-file supabase/.env.local` (`NOTIFY_SHARE_DISABLED=true`); מצב רגיל 6/6 אחרי `false` |
-| **Gateway JWT** | `functions serve --no-verify-jwt` מדלג Kong; probe ללא Authorization → **401** (אימות בפונקציה). **פרוד:** Kong `verify_jwt=true` — smoke מבוקר |
+| **בדיקות מקומיות** | JWT matrix 6/6; **503 PASS** — `node scripts/run-notify-share-disabled-harness.mjs` (serve מבודד, env-file, teardown מבוקר; **exit code = תוצאת בדיקה בלבד**) |
+| **Gateway JWT** | **לא PASS מקומי מלא** — `functions serve --no-verify-jwt` מדלג Kong. אימות פונקציה: 401 ללא Authorization. **אחרי פריסה מאושרת:** POST ללא JWT → 401 מ-Kong; `verify_jwt` ב-`config.toml` |
 | **גיבוי** | Edge revision קודמת ב-Vercel/Supabase |
 | **סדר** | 1) DB (אם יש) 2) `supabase functions deploy notify-share` |
 | **עצירה** | 503 לא עובד כש-disabled; מייל נשלח בלי JWT תקף |
