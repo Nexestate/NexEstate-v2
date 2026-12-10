@@ -25,7 +25,13 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
 } from '../../types/domain';
-import type { ScoredMatch, MatchProperty } from '../../lib/matching';
+import type { ClientListingMatchExplanation } from '../../lib/clientMatchExplain';
+import type { ClientListingOfferRow } from '../../lib/services/clientListingOfferService';
+import {
+  dismissClientListingOffer,
+  fetchClientListingOffers,
+  recordClientListingOffer,
+} from '../../lib/services/clientListingOfferService';
 import { isDemandClientType } from './ClientFormModal';
 import { PropertyMatchList, MatchBadge } from './MatchResultsList';
 import { Badge } from '../ui/Badge';
@@ -88,7 +94,8 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
   const { user } = useAuth();
   const [editOpen, setEditOpen] = useState(false);
   const [localView, setLocalView] = useState(view);
-  const [clientMatches, setClientMatches] = useState<ScoredMatch<MatchProperty>[]>([]);
+  const [clientMatches, setClientMatches] = useState<ClientListingMatchExplanation[]>([]);
+  const [clientOffers, setClientOffers] = useState<ClientListingOfferRow[]>([]);
   const [leadMatches, setLeadMatches] = useState<LeadMatchResult | null>(null);
   const [clientMatchesLoading, setClientMatchesLoading] = useState(false);
   const [leadMatchesLoading, setLeadMatchesLoading] = useState(false);
@@ -129,12 +136,8 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
     }
   }, [crmPanel, localView, user?.id]);
 
-  useEffect(() => {
-    if (localView?.kind !== 'client' || !user?.id) {
-      setClientMatches([]);
-      return;
-    }
-    if (!isDemandClientType(localView.data.type)) {
+  const reloadClientMatches = () => {
+    if (localView?.kind !== 'client' || !user?.id || !isDemandClientType(localView.data.type)) {
       setClientMatches([]);
       return;
     }
@@ -143,7 +146,38 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
       setClientMatches(rows);
       setClientMatchesLoading(false);
     });
+  };
+
+  useEffect(() => {
+    if (localView?.kind !== 'client' || !user?.id) {
+      setClientMatches([]);
+      setClientOffers([]);
+      return;
+    }
+    if (!isDemandClientType(localView.data.type)) {
+      setClientMatches([]);
+      return;
+    }
+    reloadClientMatches();
+    void fetchClientListingOffers(localView.data.id).then(setClientOffers);
   }, [localView, user?.id]);
+
+  const handleMarkListingOffered = async (listingId: string) => {
+    if (localView?.kind !== 'client' || !user?.id) return;
+    await recordClientListingOffer({
+      clientId: localView.data.id,
+      listingId,
+      brokerId: user.id,
+    });
+    setClientOffers(await fetchClientListingOffers(localView.data.id));
+  };
+
+  const handleDismissOffer = async (offerId: string) => {
+    if (localView?.kind !== 'client') return;
+    await dismissClientListingOffer(offerId);
+    setClientOffers(await fetchClientListingOffers(localView.data.id));
+    reloadClientMatches();
+  };
 
   useEffect(() => {
     if (localView?.kind !== 'lead' || !user?.id) {
@@ -378,6 +412,10 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
             userId={user.id}
             clientMatches={clientMatches}
             clientMatchesLoading={clientMatchesLoading}
+            clientOffers={clientOffers}
+            onRefreshMatches={reloadClientMatches}
+            onMarkListingOffered={(id) => void handleMarkListingOffered(id)}
+            onDismissOffer={(id) => void handleDismissOffer(id)}
             onEdit={() => setEditOpen(true)}
             onAddTask={() => setTaskAddOpen(true)}
             onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}

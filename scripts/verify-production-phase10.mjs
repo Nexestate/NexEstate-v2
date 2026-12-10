@@ -9,10 +9,11 @@ import { buildSupabaseDeployEnv } from './lib/load-supabase-deploy-env.mjs';
 import { NEXESTATE_PROJECT_REF } from './lib/nexestate-project.mjs';
 
 const SCHEMA_SQL = resolve('scripts/sql/verify-marketing-listing-attributes-columns.sql');
+const WAVE_C_SQL = resolve('scripts/sql/verify-client-matching-wave-c.sql');
 
 const SITE = 'https://www.nexestate.co';
 const EXPECTED_MAIN_PREFIX = (process.env.EXPECTED_SHA ?? 'b58a6fd').slice(0, 7);
-const REQUIRED_MIGRATIONS = ['20261220140000', '20261220141000'];
+const REQUIRED_MIGRATIONS = ['20261220140000', '20261220141000', '20261220160000'];
 
 let fail = 0;
 const pass = (l) => console.log(`PASS ${l}`);
@@ -85,7 +86,7 @@ function prodMigrationList() {
   return { ok: true, text: r.stdout || '' };
 }
 
-function prodSchemaProbe() {
+function prodSchemaProbeSql(sqlFile) {
   let env;
   let repoRoot;
   try {
@@ -96,7 +97,7 @@ function prodSchemaProbe() {
   const remote = `--remote=${NEXESTATE_PROJECT_REF}`;
   const r = spawnSync(
     'npx',
-    ['supabase', 'db', 'query', remote, '--yes', '--read-only', '-f', SCHEMA_SQL],
+    ['supabase', 'db', 'query', remote, '--yes', '--read-only', '-f', sqlFile],
     {
       cwd: repoRoot,
       env: { ...env, SUPABASE_YES: '1' },
@@ -110,6 +111,10 @@ function prodSchemaProbe() {
     return { ok: false, error: (r.stderr || r.stdout || '').trim().slice(0, 600) };
   }
   return { ok: true, text: r.stdout || '' };
+}
+
+function prodSchemaProbe() {
+  return prodSchemaProbeSql(SCHEMA_SQL);
 }
 
 async function main() {
@@ -172,6 +177,15 @@ async function main() {
       if (schema.text.includes(c)) pass(`column ${c} exists`);
       else failLine(`column ${c} exists`);
     }
+  }
+
+  const waveC = prodSchemaProbeSql(WAVE_C_SQL);
+  if (!waveC.ok) failLine('wave C schema (matching_preferences + offers)', waveC.error);
+  else {
+    if (waveC.text.includes('matching_preferences')) pass('clients.matching_preferences exists');
+    else failLine('clients.matching_preferences exists');
+    if (waveC.text.includes('client_listing_offers')) pass('client_listing_offers table exists');
+    else failLine('client_listing_offers table exists');
   }
 
   console.log(fail ? `\n${fail} check(s) failed` : '\nAll Phase 10 production checks passed');

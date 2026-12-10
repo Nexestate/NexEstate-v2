@@ -63,6 +63,7 @@ function mapClientRow(row: Record<string, unknown>): Client {
     preferred_kinds: (row.preferred_kinds as PropertyKind[] | null) ?? undefined,
     min_rooms: (row.min_rooms as number | null) ?? undefined,
     min_area: (row.min_area as number | null) ?? undefined,
+    matching_preferences: (row.matching_preferences as Record<string, unknown> | null) ?? undefined,
     linked_property_id: (row.linked_property_id as string | null) ?? undefined,
     notes: (row.notes as string | null) ?? undefined,
     source: (row.source as string | null) ?? undefined,
@@ -81,6 +82,7 @@ export type ClientPayload = {
   preferred_kinds?: PropertyKind[];
   min_rooms?: number;
   min_area?: number;
+  matching_preferences?: Record<string, unknown>;
   linked_property_id?: string;
   notes?: string;
   source?: string;
@@ -196,6 +198,7 @@ export async function createClient(brokerId: string, payload: ClientPayload): Pr
       preferred_kinds: payload.preferred_kinds ?? [],
       min_rooms: payload.min_rooms ?? null,
       min_area: payload.min_area ?? null,
+      matching_preferences: payload.matching_preferences ?? {},
       linked_property_id: payload.linked_property_id ?? null,
       notes: payload.notes ?? null,
       source: payload.source ?? null,

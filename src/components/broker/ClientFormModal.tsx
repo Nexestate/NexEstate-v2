@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
+import {
+  emptyClientMatchingPreferences,
+  parseClientMatchingPreferences,
+  serializeMatchingPreferences,
+  type ClientDealPreference,
+} from '../../lib/clientMatchingPreferences';
+import { AMENITY_LABELS, type AmenityKey } from '../../lib/marketingListingAttributes';
 import type { ClientPayload } from '../../lib/services';
 import type { ClientType, PropertyKind } from '../../types/domain';
 import { CLIENT_TYPE_LABELS } from '../../types/domain';
@@ -64,6 +71,10 @@ export function ClientFormModal({
   const [linkedPropertyId, setLinkedPropertyId] = useState('');
   const [notes, setNotes] = useState('');
   const [source, setSource] = useState('');
+  const [dealType, setDealType] = useState<ClientDealPreference>('any');
+  const [regionsRaw, setRegionsRaw] = useState('');
+  const [neighborhoodsRaw, setNeighborhoodsRaw] = useState('');
+  const [requiredAmenities, setRequiredAmenities] = useState<AmenityKey[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -84,6 +95,11 @@ export function ClientFormModal({
     setLinkedPropertyId(initial?.linked_property_id ?? '');
     setNotes(initial?.notes ?? '');
     setSource(initial?.source ?? '');
+    const prefs = parseClientMatchingPreferences(initial?.matching_preferences);
+    setDealType(prefs.dealType ?? 'any');
+    setRegionsRaw(prefs.regions?.join(', ') ?? '');
+    setNeighborhoodsRaw(prefs.neighborhoods?.join(', ') ?? '');
+    setRequiredAmenities(prefs.requiredAmenities ?? []);
     setErrors({});
   }, [open, initial]);
 
@@ -96,21 +112,34 @@ export function ClientFormModal({
     setType(side === 'demand' ? 'buyer' : 'seller');
   };
 
-  const buildPayload = (): ClientFormValues => ({
-    full_name: fullName.trim(),
-    type,
-    phone: phone.trim() || undefined,
-    email: email.trim() || undefined,
-    budget_min: budgetMin ? Number(budgetMin) : undefined,
-    budget_max: budgetMax ? Number(budgetMax) : undefined,
-    preferred_cities: parseCities(citiesRaw),
-    preferred_kinds: kinds.length ? kinds : undefined,
-    min_rooms: minRooms ? Number(minRooms) : undefined,
-    min_area: minArea ? Number(minArea) : undefined,
-    linked_property_id: linkedPropertyId || undefined,
-    notes: notes.trim() || undefined,
-    source: source.trim() || undefined,
-  });
+  const buildPayload = (): ClientFormValues => {
+    const matching_preferences =
+      clientSide === 'demand'
+        ? serializeMatchingPreferences({
+            ...emptyClientMatchingPreferences(),
+            dealType: dealType === 'any' ? undefined : dealType,
+            regions: parseCities(regionsRaw),
+            neighborhoods: parseCities(neighborhoodsRaw),
+            requiredAmenities: requiredAmenities.length ? requiredAmenities : undefined,
+          })
+        : undefined;
+    return {
+      full_name: fullName.trim(),
+      type,
+      phone: phone.trim() || undefined,
+      email: email.trim() || undefined,
+      budget_min: budgetMin ? Number(budgetMin) : undefined,
+      budget_max: budgetMax ? Number(budgetMax) : undefined,
+      preferred_cities: parseCities(citiesRaw),
+      preferred_kinds: kinds.length ? kinds : undefined,
+      min_rooms: minRooms ? Number(minRooms) : undefined,
+      min_area: minArea ? Number(minArea) : undefined,
+      matching_preferences,
+      linked_property_id: linkedPropertyId || undefined,
+      notes: notes.trim() || undefined,
+      source: source.trim() || undefined,
+    };
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,6 +279,50 @@ export function ClientFormModal({
                     </button>
                   ),
                 )}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">סוג עסקה מבוקש</label>
+                <select
+                  className={SELECT_CLASS}
+                  value={dealType}
+                  onChange={(e) => setDealType(e.target.value as ClientDealPreference)}
+                >
+                  <option value="any">לפי סוג הלקוח</option>
+                  <option value="sale">מכירה</option>
+                  <option value="rent">השכרה</option>
+                </select>
+              </div>
+              <Input label="אזורים" value={regionsRaw} onChange={(e) => setRegionsRaw(e.target.value)} placeholder="מרכז, השרון" />
+            </div>
+            <Input
+              label="שכונות מועדפות"
+              value={neighborhoodsRaw}
+              onChange={(e) => setNeighborhoodsRaw(e.target.value)}
+              placeholder="רמת אביב, נווה שאנן"
+            />
+            <div className="space-y-2">
+              <label className="text-sm font-medium">מאפייני חובה</label>
+              <div className="flex flex-wrap gap-2">
+                {(['parking', 'elevator', 'mamad', 'balcony'] as AmenityKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setRequiredAmenities((prev) =>
+                        prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+                      )
+                    }
+                    className={`rounded-lg border px-3 py-1.5 text-xs ${
+                      requiredAmenities.includes(key)
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-muted-foreground'
+                    }`}
+                  >
+                    {AMENITY_LABELS[key]}
+                  </button>
+                ))}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
