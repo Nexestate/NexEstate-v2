@@ -9,7 +9,7 @@ import {
   clearMarketingListingFields,
   marketingListingSummary,
 } from '../../lib/marketingGuard';
-import { updateProperty } from '../../lib/services';
+import { revokePublishedListingMedia, updateProperty } from '../../lib/services';
 import type { PropertyStatus } from '../../types';
 import type { PropertyWithUnits } from '../../types/domain';
 import { Button } from '../ui/Button';
@@ -64,7 +64,12 @@ export function PropertyMarketingCard({ property, onUpdated }: PropertyMarketing
     setSaving(true);
     try {
       await updateProperty(property.id, clearMarketingListingFields());
-      toast({ variant: 'success', title: 'המודעה הוסרה מהשיווק' });
+      await revokePublishedListingMedia(property.id);
+      toast({
+        variant: 'success',
+        title: 'המודעה הוסרה מהשיווק',
+        description: 'תמונות שפורסמו ציבורית הוסרו ממכסה המודעה.',
+      });
       onUpdated();
     } catch {
       toast({ variant: 'error', title: 'לא הצלחנו להסיר את המודעה' });

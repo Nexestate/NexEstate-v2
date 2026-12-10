@@ -17,7 +17,8 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **PR #70** | `28e5151` — Phase 9 Wave A: wizards, images, auctions |
 | **PR #71** | `4f022d1` — P0 private media, auction consent, auctions KPI |
 | **PR #72** | `e34b5ca` — auctions wizard, bidding gate, payment adapters, workspaces |
-| **Vercel Production** | מאומת ≥ `e34b5ca` אחרי #72 |
+| **PR #73** | _(pending)_ — Phase 9 closure: partial upload, unpublish media, verify scripts |
+| **Vercel Production** | מאומת `a266ef6` — `verify-production-phase9.mjs` PASS |
 | **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Migrations (Phase 9)** | `20261210400000`–`20261210420000` |

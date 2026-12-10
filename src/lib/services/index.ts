@@ -154,6 +154,7 @@ export {
   getSignedContractUrl,
   uploadPropertyImage,
   uploadPropertyGallery,
+  revokePublishedListingMedia,
   setPropertyImages,
   deletePropertyImage,
   uploadSignedContract,

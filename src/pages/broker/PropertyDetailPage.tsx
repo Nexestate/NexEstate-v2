@@ -168,7 +168,14 @@ export function PropertyDetailPage() {
     const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(media.urlFallback);
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(id, files, media.gallery.primaryIndex, 'private', extraUrls);
+      const { failures } = await uploadPropertyGallery(id, files, media.gallery.primaryIndex, 'private', extraUrls);
+      if (failures.length) {
+        toast({
+          variant: 'warning',
+          title: 'הנכס עודכן',
+          description: `${failures.length} תמונות לא הועלו — נסו שוב מהכרטיס.`,
+        });
+      }
     }
     reload();
   };

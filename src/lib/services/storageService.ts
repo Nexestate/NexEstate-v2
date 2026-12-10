@@ -115,24 +115,68 @@ export async function setPropertyImages(propertyId: string, imageRefs: string[])
   throwIfError(error);
 }
 
+export type PropertyGalleryUploadResult = {
+  refs: string[];
+  failures: Array<{ fileName: string; message: string }>;
+};
+
 export async function uploadPropertyGallery(
   propertyId: string,
   files: File[],
   primaryIndex: number,
   access: PropertyImageAccess,
   extraUrls: string[] = [],
-): Promise<string[]> {
-  const urls: string[] = [];
+): Promise<PropertyGalleryUploadResult> {
+  const uploaded: string[] = [];
+  const failures: PropertyGalleryUploadResult['failures'] = [];
   for (const file of files) {
-    urls.push(await uploadPropertyImageToStorage(propertyId, file, access));
+    try {
+      uploaded.push(await uploadPropertyImageToStorage(propertyId, file, access));
+    } catch (err) {
+      failures.push({
+        fileName: file.name,
+        message: err instanceof ServiceError ? err.message : (err as Error).message,
+      });
+    }
   }
+  let urls = [...uploaded];
   if (primaryIndex > 0 && primaryIndex < urls.length) {
     const [cover] = urls.splice(primaryIndex, 1);
-    urls.unshift(cover);
+    urls = [cover, ...urls];
   }
-  const all = [...urls, ...extraUrls];
+  const all = [...urls, ...extraUrls.filter(Boolean)];
   if (all.length) await setPropertyImages(propertyId, all);
-  return all;
+  return { refs: all, failures };
+}
+
+const PUBLISHED_PREFIX = (propertyId: string) => `published/${propertyId}/`;
+
+/** הסרת תמונות מודעה מ-bucket ציבורי לאחר הסרה מפרסום (לא נוגע ב-private). */
+export async function revokePublishedListingMedia(propertyId: string): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const folder = PUBLISHED_PREFIX(propertyId);
+  const { data: listed, error: listError } = await client.storage
+    .from(STORAGE_BUCKETS.propertyImages)
+    .list(`published/${propertyId}`, { limit: 200 });
+  throwIfError(listError);
+  const paths = (listed ?? []).map((o) => `${folder}${o.name}`);
+  if (paths.length) {
+    const { error: rmError } = await client.storage.from(STORAGE_BUCKETS.propertyImages).remove(paths);
+    throwIfError(rmError);
+  }
+  const { data: row, error } = await client.from('properties').select('images').eq('id', propertyId).single();
+  throwIfError(error);
+  const current = (row?.images as string[] | null) ?? [];
+  const next = current.filter((ref) => {
+    if (ref.includes('nexestate-private:')) return true;
+    if (ref.includes(`/published/${propertyId}/`)) return false;
+    if (ref.startsWith('published/') && ref.includes(propertyId)) return false;
+    return true;
+  });
+  if (next.length !== current.length) {
+    await setPropertyImages(propertyId, next);
+  }
 }
 
 /** @deprecated השתמשו ב-uploadPropertyGallery; נשמר לתאימות. */
