@@ -205,7 +205,10 @@ export function ReportsPage() {
       fetchBrokerDashboardStats(user.id),
       fetchManagedPropertySidebar(user.id),
       fetchLeases(user.id),
-      fetchPayments(),
+      fetchPayments().catch((err) => {
+        console.warn('[ReportsPage] payments load failed', err);
+        return [] as Awaited<ReturnType<typeof fetchPayments>>;
+      }),
     ]).then(([s, { properties: props }, leaseRows, paymentRows]) => {
       setLeases(leaseRows);
       setPayments(paymentRows);

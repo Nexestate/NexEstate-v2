@@ -121,8 +121,7 @@ export async function fetchPayments(propertyIds?: string[]): Promise<Payment[]> 
       .select('id')
       .in('property_id', propertyIds);
     if (leaseError) {
-      console.warn('[fetchPayments] leases lookup failed', leaseError.message);
-      return [];
+      throwIfError(leaseError);
     }
     const leaseIds = (leaseRows ?? []).map((r) => r.id as string).filter(Boolean);
     if (leaseIds.length === 0) return [];
@@ -130,10 +129,7 @@ export async function fetchPayments(propertyIds?: string[]): Promise<Payment[]> 
   }
 
   const { data, error } = await query;
-  if (error) {
-    console.warn('[fetchPayments]', error.message);
-    return [];
-  }
+  throwIfError(error);
 
   return (data ?? []).map((row) => {
     const lease = row.leases as Parameters<typeof mapPaymentRow>[1];

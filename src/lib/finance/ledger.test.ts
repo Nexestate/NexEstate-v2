@@ -61,6 +61,11 @@ describe('vatBreakdown', () => {
 describe('financeErrorMessage', () => {
   it('maps server codes to Hebrew and hides unknown errors', () => {
     expect(financeErrorMessage(new Error('finance_over_allocation'))).toBe('השיוך גבוה מיתרת החיוב');
-    expect(financeErrorMessage(new Error('duplicate key value violates ...'))).toBe('הפעולה נכשלה. נסו שוב.');
+    expect(financeErrorMessage(new Error('duplicate key value violates ...'))).toBe(
+      'לא ניתן לטעון נתוני כספים כעת. נסו שוב.',
+    );
+    expect(financeErrorMessage({ message: 'permission denied for table billing_charges', code: '42501' })).toContain(
+      'אין הרשאה',
+    );
   });
 });

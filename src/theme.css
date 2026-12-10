@@ -200,6 +200,11 @@ html.dashboard-shell #root {
     --workspace-sticky-nav-tier-1-top: 3.25rem;
   }
 
+  .workspace-sticky-nav-stack .workspace-tab-content {
+    scroll-margin-top: 6.75rem;
+    padding-bottom: max(5.5rem, env(safe-area-inset-bottom, 0px));
+  }
+
   .dashboard-hero {
     background: linear-gradient(
       135deg,

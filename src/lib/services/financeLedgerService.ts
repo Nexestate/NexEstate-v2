@@ -9,7 +9,16 @@ import type {
   FinanceReceiptStatus,
   FinanceReceiptType,
 } from '../finance/ledger';
-import { requireSupabase, throwIfError } from './serviceHelpers';
+import { requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
+
+export type FinanceLedgerPart = 'charges' | 'receipts' | 'balance' | 'checks';
+
+export type FinancePartError = { part: FinanceLedgerPart; message: string; code?: string };
+
+function partError(part: FinanceLedgerPart, error: { message: string; code?: string } | null): FinancePartError | null {
+  if (!error) return null;
+  return { part, message: error.message, code: error.code };
+}
 
 export type FinanceCharge = {
   id: string;
@@ -75,12 +84,15 @@ const RECEIPT_COLS =
 
 const num = (v: unknown) => Number(v ?? 0);
 
-export async function fetchTenantLedger(tenantId: string): Promise<{
+export type TenantLedgerResult = {
   charges: FinanceCharge[];
   receipts: FinanceReceipt[];
   balance: FinanceTenantBalance | null;
   checks: FinanceCheck[];
-}> {
+  errors: FinancePartError[];
+};
+
+export async function fetchTenantLedger(tenantId: string): Promise<TenantLedgerResult> {
   const client = requireSupabase();
   const [ch, rc, bal, chk] = await Promise.all([
     client.from('finance_charge_balances').select(CHARGE_COLS).eq('tenant_id', tenantId).neq('status', 'void').order('due_date'),
@@ -92,30 +104,49 @@ export async function fetchTenantLedger(tenantId: string): Promise<{
       .eq('tenant_id', tenantId)
       .order('due_date'),
   ]);
-  throwIfError(ch.error);
-  throwIfError(rc.error);
-  throwIfError(bal.error);
-  throwIfError(chk.error);
+  const errors = [
+    partError('charges', ch.error),
+    partError('receipts', rc.error),
+    partError('balance', bal.error),
+    partError('checks', chk.error),
+  ].filter((e): e is FinancePartError => e !== null);
+
+  if (errors.length === 4) {
+    const first = errors[0]!;
+    throw new ServiceError(first.message, first.code ?? 'FINANCE_LEDGER_ALL_FAILED');
+  }
+
   return {
-    charges: (ch.data ?? []).map((c) => ({ ...c, amount: num(c.amount), paid_amount: num(c.paid_amount), remaining_amount: num(c.remaining_amount) })) as FinanceCharge[],
-    receipts: (rc.data ?? []).map((r) => ({
-      ...r,
-      amount: num(r.amount),
-      allocated_amount: num(r.allocated_amount),
-      unallocated_amount: num(r.unallocated_amount),
-    })) as FinanceReceipt[],
-    balance: bal.data
-      ? {
-          tenant_id: bal.data.tenant_id,
-          charged_due: num(bal.data.charged_due),
-          debt_amount: num(bal.data.debt_amount),
-          upcoming_amount: num(bal.data.upcoming_amount),
-          credit_amount: num(bal.data.credit_amount),
-          deposits_held: num(bal.data.deposits_held),
-          open_charges: num(bal.data.open_charges),
-        }
-      : null,
-    checks: (chk.data ?? []).map((c) => ({ ...c, amount: num(c.amount) })) as FinanceCheck[],
+    charges: ch.error
+      ? []
+      : ((ch.data ?? []).map((c) => ({
+          ...c,
+          amount: num(c.amount),
+          paid_amount: num(c.paid_amount),
+          remaining_amount: num(c.remaining_amount),
+        })) as FinanceCharge[]),
+    receipts: rc.error
+      ? []
+      : ((rc.data ?? []).map((r) => ({
+          ...r,
+          amount: num(r.amount),
+          allocated_amount: num(r.allocated_amount),
+          unallocated_amount: num(r.unallocated_amount),
+        })) as FinanceReceipt[]),
+    balance:
+      bal.error || !bal.data
+        ? null
+        : {
+            tenant_id: bal.data.tenant_id,
+            charged_due: num(bal.data.charged_due),
+            debt_amount: num(bal.data.debt_amount),
+            upcoming_amount: num(bal.data.upcoming_amount),
+            credit_amount: num(bal.data.credit_amount),
+            deposits_held: num(bal.data.deposits_held),
+            open_charges: num(bal.data.open_charges),
+          },
+    checks: chk.error ? [] : ((chk.data ?? []).map((c) => ({ ...c, amount: num(c.amount) })) as FinanceCheck[]),
+    errors,
   };
 }
 

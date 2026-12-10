@@ -169,8 +169,40 @@ const FINANCE_ERRORS: Record<string, string> = {
   finance_charge_has_allocations: 'לא ניתן לבטל או להקטין חיוב ששולם — בטלו קודם את התקבול',
 };
 
+function financeErrorRaw(err: unknown): { message: string; code?: string } {
+  if (err && typeof err === 'object' && 'message' in err) {
+    const e = err as { message: string; code?: string };
+    return { message: e.message ?? '', code: e.code };
+  }
+  const message = String(err ?? '');
+  return { message };
+}
+
 export function financeErrorMessage(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  const code = Object.keys(FINANCE_ERRORS).find((k) => msg.includes(k));
-  return code ? FINANCE_ERRORS[code] : 'הפעולה נכשלה. נסו שוב.';
+  const { message: msg, code } = financeErrorRaw(err);
+  const financeKey = Object.keys(FINANCE_ERRORS).find((k) => msg.includes(k));
+  if (financeKey) return FINANCE_ERRORS[financeKey];
+  if (code === '42501' || /permission denied/i.test(msg)) {
+    return 'אין הרשאה לטעון נתוני כספים. פנו למנהל המערכת.';
+  }
+  if (code === '42P01' || /relation.*does not exist/i.test(msg)) {
+    return 'מודול הכספים לא מעודכן בשרת. פנו למנהל המערכת.';
+  }
+  return 'לא ניתן לטעון נתוני כספים כעת. נסו שוב.';
+}
+
+/** Admin-only technical detail (no secrets). */
+export function financeErrorDiagnostics(err: unknown, action: string): string {
+  const { message: msg, code } = financeErrorRaw(err);
+  const at = new Date().toISOString();
+  const req = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().slice(0, 8) : 'local';
+  return [
+    `פעולה: ${action}`,
+    `זמן: ${at}`,
+    `מזהה: ${req}`,
+    code ? `קוד: ${code}` : null,
+    `מקור: ${msg.slice(0, 280)}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
