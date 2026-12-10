@@ -10,7 +10,7 @@ test('marketing wizard + public listing screenshots', async ({ page }) => {
   await page.screenshot({ path: 'docs/screenshots/phase10/marketing-wizard-step1.png', fullPage: true });
   await page.getByLabel(/כותרת המודעה/).fill(`צילום ${tag}`);
   await page.getByRole('button', { name: 'המשך' }).click();
-  await page.getByLabel(/^עיר/).fill('תל אביב');
+  await page.getByLabel('עיר / יישוב *').fill('תל אביב');
   await page.getByRole('button', { name: 'המשך' }).click();
   await page.screenshot({ path: 'docs/screenshots/phase10/marketing-wizard-location.png', fullPage: true });
   await page.getByRole('button', { name: 'המשך' }).click();
