@@ -5,6 +5,8 @@ import {
   parseClientMatchingPreferences,
   serializeMatchingPreferences,
   type ClientDealPreference,
+  CLIENT_LISTING_SEARCH_SCOPE_LABELS,
+  type ClientListingSearchScope,
 } from '../../lib/clientMatchingPreferences';
 import { AMENITY_LABELS, type AmenityKey } from '../../lib/marketingListingAttributes';
 import type { ClientPayload } from '../../lib/services';
@@ -75,6 +77,7 @@ export function ClientFormModal({
   const [regionsRaw, setRegionsRaw] = useState('');
   const [neighborhoodsRaw, setNeighborhoodsRaw] = useState('');
   const [requiredAmenities, setRequiredAmenities] = useState<AmenityKey[]>([]);
+  const [listingSearchScope, setListingSearchScope] = useState<ClientListingSearchScope>('mine');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -100,6 +103,7 @@ export function ClientFormModal({
     setRegionsRaw(prefs.regions?.join(', ') ?? '');
     setNeighborhoodsRaw(prefs.neighborhoods?.join(', ') ?? '');
     setRequiredAmenities(prefs.requiredAmenities ?? []);
+    setListingSearchScope(prefs.listingSearchScope ?? 'mine');
     setErrors({});
   }, [open, initial]);
 
@@ -121,6 +125,7 @@ export function ClientFormModal({
             regions: parseCities(regionsRaw),
             neighborhoods: parseCities(neighborhoodsRaw),
             requiredAmenities: requiredAmenities.length ? requiredAmenities : undefined,
+            listingSearchScope,
           })
         : undefined;
     return {
@@ -302,6 +307,22 @@ export function ClientFormModal({
               onChange={(e) => setNeighborhoodsRaw(e.target.value)}
               placeholder="רמת אביב, נווה שאנן"
             />
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">היקף חיפוש התאמות</label>
+              <select
+                className={SELECT_CLASS}
+                value={listingSearchScope}
+                onChange={(e) => setListingSearchScope(e.target.value as ClientListingSearchScope)}
+              >
+                {(Object.entries(CLIENT_LISTING_SEARCH_SCOPE_LABELS) as [ClientListingSearchScope, string][]).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">מאפייני חובה</label>
               <div className="flex flex-wrap gap-2">

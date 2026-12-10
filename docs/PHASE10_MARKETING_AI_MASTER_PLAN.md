@@ -49,7 +49,8 @@
 | `clientMatchExplain` | `fitLevel` + met/gaps/unknown — **ללא אחוזים** |
 | `client_listing_offers` | היסטוריית הצעות, UNIQUE (client, listing), RLS לפי `broker_id` |
 | CRM UI | העדפות, חיפוש מחדש, מודעה/סרטון, קישור, WhatsApp ידני, סימון כהוצע |
-| QA | Vitest `clientMatchExplain.test.ts` · Playwright `phase10-crm-matching.spec.ts` |
+| QA | Vitest **4/4** · Playwright `phase10-crm-matching.spec.ts` **8/8** (local-db) |
+| היקף חיפוש | `mine` · `marketplace` · `office` (משרד — רק מתווכים בהסכמה, נתוני מרקטפלייס) |
 
 חיפוש חכם/AI ציבורי (Phase 10 discovery) נשאר ב-Wave F; אין חשיפת נכסים מנוהלים.
 
@@ -112,7 +113,8 @@
 | Migration `20261220160000` | **בפרוד** (`matching_preferences`, `client_listing_offers` + RLS) |
 | `clientMatchExplain` + `matchingService` | מימוש + Vitest **4/4 PASS** |
 | CRM UI | `ClientFormModal`, `CrmClientWorkspacePanel`, `ClientPropertyMatchList` |
-| `phase10-crm-matching.spec.ts` | **1/1 PASS** — UI→DB הצעה + בידוד מתווך (local-db) |
+| `phase10/crm-matching-plus` | היקף חיפוש + הרחבת E2E (PR TBD) |
+| `phase10-crm-matching.spec.ts` | **8/8 PASS** local-db (PR #84 baseline + plus) |
 | Migration `20261220160500` | `min_rooms` / `min_area` על `clients` (bootstrap + prod) |
 | verify script | כולל בדיקת סכמת Wave C בפרוד |
 

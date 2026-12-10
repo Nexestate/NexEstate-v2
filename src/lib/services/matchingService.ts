@@ -1,11 +1,16 @@
 import { DEMO_CLIENTS, DEMO_PROPERTIES } from '../../data/demoData';
 import type { Client, Lead } from '../../types/domain';
 import type { ClientListingMatchExplanation } from '../clientMatchExplain';
+import type { ClientListingSearchScope } from '../clientMatchingPreferences';
 import {
   explainListingForClient,
   rankClientListingMatches,
   type BrokerListingForMatch,
 } from '../clientMatchExplain';
+import {
+  fetchListingsForClientMatchScope,
+  scopeFromClientPrefs,
+} from '../clientListingMatchScope';
 import { coerceMarketingAttributes } from '../marketingListingAttributes';
 import {
   demandFromSourceProperty,
@@ -24,7 +29,10 @@ export type LeadMatchResult = {
 
 const DEMAND_TYPES = new Set(['buyer', 'renter', 'investor']);
 
-async function fetchBrokerListingsForClientMatch(brokerId: string): Promise<BrokerListingForMatch[]> {
+async function fetchBrokerListingsForClientMatch(
+  brokerId: string,
+  scope: ClientListingSearchScope = 'mine',
+): Promise<BrokerListingForMatch[]> {
   if (isDemoMode()) {
     return DEMO_PROPERTIES.slice(0, 8).map((p) => ({
       id: p.id,
@@ -35,32 +43,14 @@ async function fetchBrokerListingsForClientMatch(brokerId: string): Promise<Brok
       neighborhood: null,
       askingPrice: p.price ?? null,
       areaSqm: p.area_sqm ?? null,
-      attributes: coerceMarketingAttributes({ schemaVersion: 1, subtype: 'apartment', rooms: p.rooms ?? undefined }),
+      attributes: coerceMarketingAttributes({
+        schemaVersion: 1,
+        subtype: 'apartment',
+        rooms: p.rooms ?? undefined,
+      }),
     }));
   }
-  const client = requireSupabase();
-  const { data, error } = await client
-    .from('marketing_listings')
-    .select(
-      'id, title, listing_type, marketing_city, marketing_region, marketing_neighborhood, asking_price, marketing_area_sqm, attributes',
-    )
-    .eq('created_by', brokerId)
-    .eq('lifecycle_status', 'published');
-  throwIfError(error);
-  return (data ?? []).map((row) => {
-    const r = row as Record<string, unknown>;
-    return {
-      id: r.id as string,
-      title: r.title as string,
-      listingType: r.listing_type as 'sale' | 'rent',
-      city: (r.marketing_city as string | null) ?? null,
-      region: (r.marketing_region as string | null) ?? null,
-      neighborhood: (r.marketing_neighborhood as string | null) ?? null,
-      askingPrice: (r.asking_price as number | null) ?? null,
-      areaSqm: (r.marketing_area_sqm as number | null) ?? null,
-      attributes: coerceMarketingAttributes(r.attributes),
-    };
-  });
+  return fetchListingsForClientMatchScope(scope, brokerId);
 }
 
 async function fetchBrokerProperties(brokerId: string): Promise<MatchProperty[]> {
@@ -149,13 +139,19 @@ function mapClientRow(row: Record<string, unknown>): MatchClient {
   };
 }
 
+export type FindMatchesForClientOptions = {
+  scope?: ClientListingSearchScope;
+};
+
 export async function findMatchesForClient(
   client: Client,
   brokerId: string,
+  options?: FindMatchesForClientOptions,
 ): Promise<ClientListingMatchExplanation[]> {
   if (!DEMAND_TYPES.has(client.type)) return [];
 
-  const listings = await fetchBrokerListingsForClientMatch(brokerId);
+  const scope = scopeFromClientPrefs(client.matching_preferences, options?.scope);
+  const listings = await fetchBrokerListingsForClientMatch(brokerId, scope);
   const explained = listings
     .map((listing) =>
       explainListingForClient(

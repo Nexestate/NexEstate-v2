@@ -4,6 +4,15 @@ export const CLIENT_MATCHING_PREFS_SCHEMA = 1 as const;
 
 export type ClientDealPreference = 'sale' | 'rent' | 'any';
 
+/** Where to search listings for CRM client match (public scopes use marketplace-safe fields only). */
+export type ClientListingSearchScope = 'mine' | 'marketplace' | 'office';
+
+export const CLIENT_LISTING_SEARCH_SCOPE_LABELS: Record<ClientListingSearchScope, string> = {
+  mine: 'הנכסים שלי (מודעות שפורסמו)',
+  marketplace: 'כל המודעות הציבוריות במרקטפלייס',
+  office: 'נכסי המשרד (מתווכים משויכים בהסכמה)',
+};
+
 export type ClientCommercialRequirements = {
   minRetailAreaSqm?: number;
   truckAccessRequired?: boolean;
@@ -21,6 +30,7 @@ export type ClientMatchingPreferences = {
   preferredAmenities?: AmenityKey[];
   maxAreaSqm?: number;
   commercial?: ClientCommercialRequirements;
+  listingSearchScope?: ClientListingSearchScope;
 };
 
 export function emptyClientMatchingPreferences(): ClientMatchingPreferences {
@@ -57,7 +67,17 @@ export function parseClientMatchingPreferences(raw: unknown): ClientMatchingPref
           minWorkRooms: commercial.minWorkRooms,
         }
       : undefined,
+    listingSearchScope:
+      o.listingSearchScope === 'mine' ||
+      o.listingSearchScope === 'marketplace' ||
+      o.listingSearchScope === 'office'
+        ? o.listingSearchScope
+        : undefined,
   };
+}
+
+export function resolveListingSearchScope(prefs: ClientMatchingPreferences): ClientListingSearchScope {
+  return prefs.listingSearchScope ?? 'mine';
 }
 
 /** Infer deal preference from CRM client type when not set explicitly. */

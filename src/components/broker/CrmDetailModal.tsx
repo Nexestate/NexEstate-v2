@@ -26,6 +26,12 @@ import {
   TASK_STATUS_LABELS,
 } from '../../types/domain';
 import type { ClientListingMatchExplanation } from '../../lib/clientMatchExplain';
+import {
+  parseClientMatchingPreferences,
+  resolveListingSearchScope,
+  serializeMatchingPreferences,
+  type ClientListingSearchScope,
+} from '../../lib/clientMatchingPreferences';
 import type { ClientListingOfferRow } from '../../lib/services/clientListingOfferService';
 import {
   dismissClientListingOffer,
@@ -98,6 +104,7 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
   const [clientOffers, setClientOffers] = useState<ClientListingOfferRow[]>([]);
   const [leadMatches, setLeadMatches] = useState<LeadMatchResult | null>(null);
   const [clientMatchesLoading, setClientMatchesLoading] = useState(false);
+  const [matchScope, setMatchScope] = useState<ClientListingSearchScope>('mine');
   const [leadMatchesLoading, setLeadMatchesLoading] = useState(false);
   const [clientProperties, setClientProperties] = useState<Array<{ id: string; title: string }>>([]);
   const [taskAddOpen, setTaskAddOpen] = useState(false);
@@ -136,16 +143,30 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
     }
   }, [crmPanel, localView, user?.id]);
 
-  const reloadClientMatches = () => {
+  const reloadClientMatches = (scopeOverride?: ClientListingSearchScope) => {
     if (localView?.kind !== 'client' || !user?.id || !isDemandClientType(localView.data.type)) {
       setClientMatches([]);
       return;
     }
+    const scope = scopeOverride ?? matchScope;
     setClientMatchesLoading(true);
-    void findMatchesForClient(localView.data, user.id).then((rows) => {
+    void findMatchesForClient(localView.data, user.id, { scope }).then((rows) => {
       setClientMatches(rows);
       setClientMatchesLoading(false);
     });
+  };
+
+  const handleMatchScopeChange = async (scope: ClientListingSearchScope) => {
+    if (localView?.kind !== 'client' || !user?.id) return;
+    setMatchScope(scope);
+    const prefs = parseClientMatchingPreferences(localView.data.matching_preferences);
+    const matching_preferences = serializeMatchingPreferences({ ...prefs, listingSearchScope: scope });
+    await updateClient(localView.data.id, { matching_preferences });
+    setLocalView({
+      kind: 'client',
+      data: { ...localView.data, matching_preferences },
+    });
+    reloadClientMatches(scope);
   };
 
   useEffect(() => {
@@ -158,7 +179,10 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
       setClientMatches([]);
       return;
     }
-    reloadClientMatches();
+    setMatchScope(resolveListingSearchScope(parseClientMatchingPreferences(localView.data.matching_preferences)));
+    reloadClientMatches(
+      resolveListingSearchScope(parseClientMatchingPreferences(localView.data.matching_preferences)),
+    );
     void fetchClientListingOffers(localView.data.id).then(setClientOffers);
   }, [localView, user?.id]);
 
@@ -413,7 +437,9 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
             clientMatches={clientMatches}
             clientMatchesLoading={clientMatchesLoading}
             clientOffers={clientOffers}
-            onRefreshMatches={reloadClientMatches}
+            matchScope={matchScope}
+            onMatchScopeChange={(s) => void handleMatchScopeChange(s)}
+            onRefreshMatches={() => reloadClientMatches()}
             onMarkListingOffered={(id) => void handleMarkListingOffered(id)}
             onDismissOffer={(id) => void handleDismissOffer(id)}
             onEdit={() => setEditOpen(true)}
