@@ -6,7 +6,7 @@
 |-----|-----|-----|---------|
 | Wave A (ראשון) | [#66](https://github.com/Nexestate/NexEstate-v2/pull/66) | `ee90ed8` | הוחלף |
 | שחרור ליבה | [#67](https://github.com/Nexestate/NexEstate-v2/pull/67) | **`7b6ffa4`** | **פעיל** ✓ |
-| השלמה (בטיפול) | #68 TBD | branch `feat/phase8-final-completion` | לא |
+| השלמה | [#68](https://github.com/Nexestate/NexEstate-v2/pull/68) | **`6fa26ab`** | **פעיל** ✓ |
 
 **מיגרציות פרוד (הוחלו idempotent):** `20261210300000`, `20261210310000`, `20261210320000`
 

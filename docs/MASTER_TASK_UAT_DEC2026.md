@@ -12,7 +12,8 @@ _Last updated: Phase 8 release — Dec 10 2026_
 | **PR #65** | `a31d031` — אינטגרציות, CRM, design tokens |
 | **PR #66** | `ee90ed8` — Wave A KPI, lead convert modal, visual specs |
 | **PR #67** | `7b6ffa4` — RPC convert, CRM workspace, visual artifacts |
-| **Vercel Production** | **אומת** deployment SHA `7b6ffa4` (Dec 10 2026, success) |
+| **PR #68** | `6fa26ab` — Light QA, RTL, CRM agreements, brokerage UI E2E, iCount/SUMIT UI |
+| **Vercel Production** | **אומת** לאחר #68 — ראה דוח Phase 8 |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Edge (Dec 10)** | `generate-agreement-pdf` (preview/signed), `save-integration-connection` |
 

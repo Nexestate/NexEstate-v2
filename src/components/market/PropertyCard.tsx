@@ -1,6 +1,7 @@
 import { Building2, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../ui/Badge';
+import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { Card, CardContent } from '../ui/Card';
 import type { MarketListing } from '../../data/marketDemo';
 import { formatCurrency } from '../../lib/utils';
@@ -39,9 +40,8 @@ export function PropertyCard({ listing }: PropertyCardProps) {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{listing.area_sqm} מ&quot;ר</p>
-        <Link to="/login" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-          צפייה בפרטים
-          <span aria-hidden>←</span>
+        <Link to="/login" className="inline-flex text-sm text-primary hover:underline">
+          <ForwardLinkText>צפייה בפרטים</ForwardLinkText>
         </Link>
       </CardContent>
     </Card>

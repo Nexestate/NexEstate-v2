@@ -1,5 +1,6 @@
 import { Bell, Check, Heart, Share2, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -126,7 +127,13 @@ export function BuyerNotificationsPage() {
                     <p className="text-sm text-muted-foreground">{n.message}</p>
                     {link && (
                       <Link to={link} className="mt-2 inline-flex text-sm text-primary hover:underline">
-                        {n.type === 'share' ? 'צפייה בנכסים ששותפו' : n.type === 'price' ? 'צפייה במועדפים' : 'חיפוש נכסים'} ←
+                        <ForwardLinkText>
+                          {n.type === 'share'
+                            ? 'צפייה בנכסים ששותפו'
+                            : n.type === 'price'
+                              ? 'צפייה במועדפים'
+                              : 'חיפוש נכסים'}
+                        </ForwardLinkText>
                       </Link>
                     )}
                   </div>
