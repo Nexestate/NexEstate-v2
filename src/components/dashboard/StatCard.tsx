@@ -100,6 +100,7 @@ interface StatCardGridProps {
   className?: string;
 }
 
+/** @alias KpiGrid — shared responsive KPI layout */
 export function StatCardGrid({ children, className }: StatCardGridProps) {
   return (
     <div
@@ -112,3 +113,5 @@ export function StatCardGrid({ children, className }: StatCardGridProps) {
     </div>
   );
 }
+
+export const KpiGrid = StatCardGrid;

@@ -12,6 +12,7 @@ import {
   createLease,
   createPayment,
   createProperty,
+  grantPropertyAccess,
   createTask,
   createTenantWithLease,
   saveUnitOnboarding,
@@ -32,10 +33,10 @@ import {
 } from '../../lib/validation';
 import { CreateSigningLinkModal, type SigningLinkFormValues } from '../property/CreateSigningLinkModal';
 import {
-  PropertyFormModal,
-  propertyFormToPayload,
-  type PropertyFormValues,
-} from '../property/PropertyFormModal';
+  ManagedPropertyCreateWizard,
+  managedWizardToInsert,
+  type ManagedPropertyWizardValues,
+} from '../property/ManagedPropertyCreateWizard';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
 import {
   DUPLICATE_REASON_LABELS,
@@ -96,10 +97,22 @@ export function QuickAddModals() {
     };
   };
 
-  const handlePropertyCreate = async (values: PropertyFormValues) => {
+  const handleManagedPropertyCreate = async (values: ManagedPropertyWizardValues) => {
     if (!user) throw new Error('not auth');
-    await createProperty(propertyFormToPayload(values, user.id));
-    closeAfterSuccess('property', closeQuickAdd);
+    const propertyId = await createProperty(managedWizardToInsert(values, user.id));
+    for (const row of values.accessRows) {
+      if (!row.email.trim()) continue;
+      await grantPropertyAccess({
+        propertyId,
+        email: row.email,
+        permissionLevel: row.permission,
+        sharedBy: user.id,
+        intendedRole: row.intendedRole,
+        skipNotify: true,
+      });
+    }
+    notifyEntityCreated('property');
+    return propertyId;
   };
 
   return (
@@ -120,10 +133,10 @@ export function QuickAddModals() {
         }
       />
 
-      <PropertyFormModal
+      <ManagedPropertyCreateWizard
         open={state.type === 'property'}
         onClose={closeQuickAdd}
-        onSubmit={handlePropertyCreate}
+        onSubmit={handleManagedPropertyCreate}
       />
 
       <LeadFormModal

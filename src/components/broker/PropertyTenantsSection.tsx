@@ -36,6 +36,8 @@ import {
 } from '../../lib/tenantListViewModel';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Tenant } from '../../types/domain';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../dashboard/KpiActiveFilterBar';
 
 const TENANT_PAGE_SIZE = 25;
 
@@ -116,19 +118,23 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
   }, [searchParams]);
 
   const applyTenantFilter = (id: TenantListFilterId) => {
-    setTenantFilter(id);
-    const next = new URLSearchParams(searchParams);
-    if (id === 'all') next.delete('tenantFilter');
-    else next.set('tenantFilter', id);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      setTenantFilter(id);
+      const next = new URLSearchParams(searchParams);
+      if (id === 'all') next.delete('tenantFilter');
+      else next.set('tenantFilter', id);
+      setSearchParams(next, { replace: true });
+    });
   };
 
   const applyLeaseFilter = (id: LeaseListFilter) => {
-    setLeaseFilter(id);
-    const next = new URLSearchParams(searchParams);
-    if (id === 'all') next.delete('filter');
-    else next.set('filter', id);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      setLeaseFilter(id);
+      const next = new URLSearchParams(searchParams);
+      if (id === 'all') next.delete('filter');
+      else next.set('filter', id);
+      setSearchParams(next, { replace: true });
+    });
   };
 
   const scopedTenants = useMemo(
@@ -279,23 +285,47 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
       kpis={
         section === 'tenants' ? (
           <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
-            <StatCard label='סה"כ שורות' value={tenantKpis.all} icon={Users} color="#8b5cf6" onClick={() => applyTenantFilter('all')} />
-            <StatCard label="עם חוזה פעיל" value={tenantKpis.active} icon={UserPlus} color="#10b981" onClick={() => applyTenantFilter('active')} />
-            <StatCard label="לקראת סיום" value={tenantKpis.ending} icon={Calendar} color="#f59e0b" onClick={() => applyTenantFilter('ending')} />
-            <StatCard label="ללא חוזה פעיל" value={tenantKpis.no_lease} icon={UserMinus} color="#3b82f6" onClick={() => applyTenantFilter('no_lease')} />
-            <StatCard label="לשעבר" value={tenantKpis.ended} icon={Users} color="#64748b" onClick={() => applyTenantFilter('ended')} />
+            <StatCard label='סה"כ שורות' value={tenantKpis.all} icon={Users} color="#8b5cf6" loading={loading} active={tenantFilter === 'all'} onClick={() => applyTenantFilter('all')} />
+            <StatCard label="עם חוזה פעיל" value={tenantKpis.active} icon={UserPlus} color="#10b981" loading={loading} active={tenantFilter === 'active'} onClick={() => toggleKpiFilter(tenantFilter, 'active', 'all', applyTenantFilter)} />
+            <StatCard label="לקראת סיום" value={tenantKpis.ending} icon={Calendar} color="#f59e0b" loading={loading} active={tenantFilter === 'ending'} onClick={() => toggleKpiFilter(tenantFilter, 'ending', 'all', applyTenantFilter)} />
+            <StatCard label="ללא חוזה פעיל" value={tenantKpis.no_lease} icon={UserMinus} color="#3b82f6" loading={loading} active={tenantFilter === 'no_lease'} onClick={() => toggleKpiFilter(tenantFilter, 'no_lease', 'all', applyTenantFilter)} />
+            <StatCard label="לשעבר" value={tenantKpis.ended} icon={Users} color="#64748b" loading={loading} active={tenantFilter === 'ended'} onClick={() => toggleKpiFilter(tenantFilter, 'ended', 'all', applyTenantFilter)} />
           </StatCardGrid>
         ) : section === 'leases' ? (
           <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
-            <StatCard label="פעילים" value={leaseKpis.active} icon={ScrollText} color="#3b82f6" onClick={() => applyLeaseFilter('active')} />
-            <StatCard label="לטיפול (±90)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" onClick={() => applyLeaseFilter('renewal')} />
-            <StatCard label="פג תוקף" value={leaseKpis.expired} icon={ScrollText} color="#ef4444" onClick={() => applyLeaseFilter('expired')} />
-            <StatCard label="עתידיים" value={leaseKpis.future} icon={Calendar} color="#8b5cf6" onClick={() => applyLeaseFilter('future')} />
-            <StatCard label="הסתיימו" value={leaseKpis.ended} icon={ScrollText} color="#64748b" onClick={() => applyLeaseFilter('ended')} />
+            <StatCard label="פעילים" value={leaseKpis.active} icon={ScrollText} color="#3b82f6" loading={loading} active={leaseFilter === 'active'} onClick={() => toggleKpiFilter(leaseFilter, 'active', 'all', applyLeaseFilter)} />
+            <StatCard label="לטיפול (±90)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" loading={loading} active={leaseFilter === 'renewal'} onClick={() => toggleKpiFilter(leaseFilter, 'renewal', 'all', applyLeaseFilter)} />
+            <StatCard label="פג תוקף" value={leaseKpis.expired} icon={ScrollText} color="#ef4444" loading={loading} active={leaseFilter === 'expired'} onClick={() => toggleKpiFilter(leaseFilter, 'expired', 'all', applyLeaseFilter)} />
+            <StatCard label="עתידיים" value={leaseKpis.future} icon={Calendar} color="#8b5cf6" loading={loading} active={leaseFilter === 'future'} onClick={() => toggleKpiFilter(leaseFilter, 'future', 'all', applyLeaseFilter)} />
+            <StatCard label="הסתיימו" value={leaseKpis.ended} icon={ScrollText} color="#64748b" loading={loading} active={leaseFilter === 'ended'} onClick={() => toggleKpiFilter(leaseFilter, 'ended', 'all', applyLeaseFilter)} />
           </StatCardGrid>
         ) : null
       }
     >
+      {section === 'tenants' && tenantFilter !== 'all' ? (
+        <KpiActiveFilterBar
+          label={TENANT_LIST_FILTER_LABELS[tenantFilter]}
+          onClear={() => applyTenantFilter('all')}
+          className="mb-2"
+        />
+      ) : null}
+      {section === 'leases' && leaseFilter !== 'all' ? (
+        <KpiActiveFilterBar
+          label={
+            leaseFilter === 'active'
+              ? 'חוזים פעילים'
+              : leaseFilter === 'renewal'
+                ? 'חוזים לטיפול'
+                : leaseFilter === 'expired'
+                  ? 'חוזים שפג תוקף'
+                  : leaseFilter === 'future'
+                    ? 'חוזים עתידיים'
+                    : 'חוזים שהסתיימו'
+          }
+          onClear={() => applyLeaseFilter('all')}
+          className="mb-2"
+        />
+      ) : null}
 
       {section === 'leases' && (propertyId || view === 'leases') && (
         <>

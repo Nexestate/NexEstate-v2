@@ -16,7 +16,8 @@ import { useSigningLinks } from '../../hooks/useSigningLinks';
 import type { SigningLink } from '../../types/domain';
 import { SIGNING_STATUS_LABELS } from '../../types/domain';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
-import { applyKpiFilter } from '../../lib/kpiDrillDown';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 
 const STATUS_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'outline'> = {
   pending: 'outline',
@@ -48,6 +49,12 @@ export function AgreementsPage() {
     if (signedOnly) return signedLinks;
     return scopedLinks;
   }, [pendingOnly, signedOnly, pendingLinks, signedLinks, scopedLinks]);
+
+  const agreementStatusKpi: 'all' | 'pending' | 'signed' = pendingOnly
+    ? 'pending'
+    : signedOnly
+      ? 'signed'
+      : 'all';
 
   const setAgreementStatusFilter = (status: 'all' | 'pending' | 'signed') => {
     applyKpiFilter(() => {
@@ -101,7 +108,7 @@ export function AgreementsPage() {
             color="#f59e0b"
             loading={loading}
             active={pendingOnly}
-            onClick={() => setAgreementStatusFilter(pendingOnly ? 'all' : 'pending')}
+            onClick={() => toggleKpiFilter(agreementStatusKpi, 'pending', 'all', setAgreementStatusFilter)}
           />
           <StatCard
             label="חתומים"
@@ -110,9 +117,15 @@ export function AgreementsPage() {
             color="#10b981"
             loading={loading}
             active={signedOnly}
-            onClick={() => setAgreementStatusFilter(signedOnly ? 'all' : 'signed')}
+            onClick={() => toggleKpiFilter(agreementStatusKpi, 'signed', 'all', setAgreementStatusFilter)}
           />
         </StatCardGrid>
+      ) : null}
+
+      {pendingOnly ? (
+        <KpiActiveFilterBar label="ממתינים לחתימה" onClear={() => setAgreementStatusFilter('all')} />
+      ) : signedOnly ? (
+        <KpiActiveFilterBar label="הסכמים חתומים" onClear={() => setAgreementStatusFilter('all')} />
       ) : null}
 
       <PageHeader

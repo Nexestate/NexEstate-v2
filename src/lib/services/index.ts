@@ -6,6 +6,7 @@ export {
   isSharedOnlyRole,
 } from './accessiblePropertiesService';
 export { fetchProperties, fetchProperty, createProperty, updateProperty } from './propertiesService';
+export { grantPropertyAccess } from './propertyShareService';
 export { createUnit, updateUnit, releaseUnitOccupancy } from './unitsService';
 export { saveUnitOnboarding } from './unitOnboardingService';
 export type { UnitOnboardingSubmit, UnitOccupancyMode } from './unitOnboardingService';

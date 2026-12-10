@@ -21,6 +21,8 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
 } from '../../types/domain';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 
 const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
 
@@ -43,12 +45,33 @@ export function TasksPage() {
   }, [searchParams]);
 
   const applyStatus = (status: TaskStatusFilter) => {
-    setStatusFilter(status);
-    const next = new URLSearchParams(searchParams);
-    if (status === 'all') next.delete('taskStatus');
-    else next.set('taskStatus', status);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      setStatusFilter(status);
+      const next = new URLSearchParams(searchParams);
+      if (status === 'all') next.delete('taskStatus');
+      else next.set('taskStatus', status);
+      setSearchParams(next, { replace: true });
+    });
   };
+
+  const toggleStatus = (target: TaskStatusFilter) => {
+    if (target === 'all') {
+      applyStatus('all');
+      return;
+    }
+    toggleKpiFilter(statusFilter, target, 'all', applyStatus);
+  };
+
+  const statusBanner =
+    statusFilter === 'open'
+      ? 'משימות פתוחות'
+      : statusFilter === 'in_progress'
+        ? 'משימות בתהליך'
+        : statusFilter === 'done'
+          ? 'משימות שהושלמו'
+          : statusFilter === 'not_done'
+            ? 'משימות פתוחות (סה״כ)'
+            : null;
 
   const filtered = useMemo(() => {
     const list = tasks ?? [];
@@ -142,11 +165,37 @@ export function TasksPage() {
                 value={counts.notDone}
                 icon={ListTodo}
                 color="#6366f1"
-                onClick={() => applyStatus(statusFilter === 'not_done' ? 'all' : 'not_done')}
+                loading={loading}
+                active={statusFilter === 'not_done'}
+                onClick={() => toggleStatus('not_done')}
               />
-              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" onClick={() => applyStatus(statusFilter === 'open' ? 'all' : 'open')} />
-              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" onClick={() => applyStatus(statusFilter === 'in_progress' ? 'all' : 'in_progress')} />
-              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" onClick={() => applyStatus(statusFilter === 'done' ? 'all' : 'done')} />
+              <StatCard
+                label="פתוחות"
+                value={counts.open}
+                icon={Circle}
+                color="#3b82f6"
+                loading={loading}
+                active={statusFilter === 'open'}
+                onClick={() => toggleStatus('open')}
+              />
+              <StatCard
+                label="בתהליך"
+                value={counts.inProgress}
+                icon={ListTodo}
+                color="#f59e0b"
+                loading={loading}
+                active={statusFilter === 'in_progress'}
+                onClick={() => toggleStatus('in_progress')}
+              />
+              <StatCard
+                label="הושלמו"
+                value={counts.done}
+                icon={CheckCircle2}
+                color="#10b981"
+                loading={loading}
+                active={statusFilter === 'done'}
+                onClick={() => toggleStatus('done')}
+              />
             </StatCardGrid>
           ) : null
         }
@@ -160,6 +209,9 @@ export function TasksPage() {
             : null
         }
       >
+        {statusBanner ? (
+          <KpiActiveFilterBar label={statusBanner} onClear={() => applyStatus('all')} className="mb-2" />
+        ) : null}
         {listBody}
       </BrokerWorkspaceShell>
 

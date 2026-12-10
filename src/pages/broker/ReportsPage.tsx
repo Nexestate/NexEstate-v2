@@ -321,6 +321,7 @@ export function ReportsPage() {
           subtitle={periodPreset !== 'snapshot' ? 'מצב נוכחי — לא מסונן לפי תקופה' : undefined}
           icon={TrendingUp}
           color="#10b981"
+          loading={loading}
           to={drillHref(
             propertyFilter ? leasesFilterHref({ propertyId: propertyFilter, filter: 'active' }) : leasesFilterHref({ filter: 'active' }),
           )}
@@ -332,6 +333,7 @@ export function ReportsPage() {
             subtitle={`${collectedInPeriod.length} תשלומים`}
             icon={TrendingUp}
             color="#059669"
+            loading={loading}
             to={drillHref(paymentsFilterHref(propertyFilter || undefined))}
           />
         ) : null}
@@ -340,6 +342,7 @@ export function ReportsPage() {
           value={`${occupancyPercent}%`}
           icon={Building2}
           color="#3b82f6"
+          loading={loading}
           to={drillHref(
             propertyFilter
               ? globalUnitsFilterHref(propertyFilter)
@@ -351,6 +354,7 @@ export function ReportsPage() {
           value={scopedProperties.reduce((s, p) => s + (p.totalUnits ?? 0), 0)}
           icon={BarChart3}
           color="#8b5cf6"
+          loading={loading}
           to={drillHref(globalUnitsFilterHref(propertyFilter || undefined))}
         />
         <StatCard
@@ -358,6 +362,7 @@ export function ReportsPage() {
           value={stats.tenants}
           icon={Users}
           color="#f59e0b"
+          loading={loading}
           to={drillHref(tenantsFilterHref({ propertyId: propertyFilter || undefined, filter: 'active' }))}
         />
         <StatCard
@@ -366,6 +371,7 @@ export function ReportsPage() {
           subtitle={`${overdue.length} פריטים · מצב נוכחי`}
           icon={AlertCircle}
           color="#ef4444"
+          loading={loading}
           to={drillHref(paymentsFilterHref(propertyFilter || undefined, 'overdue'))}
         />
         <StatCard
@@ -374,6 +380,7 @@ export function ReportsPage() {
           subtitle="מעקב מהיר"
           icon={ScrollText}
           color="#3b82f6"
+          loading={loading}
           to={drillHref(leasesFilterHref({ propertyId: propertyFilter || undefined, filter: 'renewal' }))}
         />
       </StatCardGrid>

@@ -36,7 +36,7 @@ export default defineConfig({
       ...process.env,
       VITE_SUPABASE_URL: LOCAL_URL,
       VITE_SUPABASE_ANON_KEY: LOCAL_ANON,
-      VITE_ENABLE_MARKETING_LISTINGS_DB: 'true',
+      VITE_ENABLE_MARKETING_LISTING_DRAFT: 'true',
       VITE_ENABLE_FINANCE_LEDGER: 'true',
       VITE_APP_URL: 'http://localhost:4174',
       VITE_QA_DEMO: '',

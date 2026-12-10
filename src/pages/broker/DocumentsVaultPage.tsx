@@ -6,6 +6,8 @@ import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShe
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
+import { applyKpiFilter } from '../../lib/kpiDrillDown';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
@@ -26,6 +28,15 @@ export function DocumentsVaultPage() {
   const [search, setSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const onlyMissing = searchParams.get('onlyMissing') === '1';
+
+  const setOnlyMissing = (missing: boolean) => {
+    applyKpiFilter(() => {
+      const next = new URLSearchParams(searchParams);
+      if (missing) next.set('onlyMissing', '1');
+      else next.delete('onlyMissing');
+      setSearchParams(next, { replace: true });
+    });
+  };
 
   const load = useCallback(() => {
     if (!user?.id) return;
@@ -127,30 +138,26 @@ export function DocumentsVaultPage() {
       scope="global"
       loading={loading}
       kpis={
-        tenants.length > 0 ? (
+        !loading ? (
           <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard label="שוכרים במעקב" value={tenants.length} icon={FolderOpen} color="#3b82f6" to={documentsFilterHref({})} />
+            <StatCard label="שוכרים במעקב" value={tenants.length} icon={FolderOpen} color="#3b82f6" loading={loading} to={documentsFilterHref({})} />
             <StatCard
               label="תיק מלא"
               value={completeCount}
               icon={FileCheck}
               color="#10b981"
-              onClick={() => {
-                const next = new URLSearchParams(searchParams);
-                next.delete('onlyMissing');
-                setSearchParams(next, { replace: true });
-              }}
+              loading={loading}
+              active={!onlyMissing}
+              onClick={() => setOnlyMissing(false)}
             />
             <StatCard
               label="חסרים מסמכים"
               value={needing.size}
               icon={FileWarning}
               color="#f59e0b"
-              onClick={() => {
-                const next = new URLSearchParams(searchParams);
-                next.set('onlyMissing', '1');
-                setSearchParams(next, { replace: true });
-              }}
+              loading={loading}
+              active={onlyMissing}
+              onClick={() => setOnlyMissing(!onlyMissing)}
             />
           </StatCardGrid>
         ) : null
@@ -182,6 +189,9 @@ export function DocumentsVaultPage() {
           : null
       }
     >
+      {onlyMissing ? (
+        <KpiActiveFilterBar label="רק שוכרים עם מסמכים חסרים" onClear={() => setOnlyMissing(false)} className="mb-2" />
+      ) : null}
       {table}
     </BrokerWorkspaceShell>
     </div>
