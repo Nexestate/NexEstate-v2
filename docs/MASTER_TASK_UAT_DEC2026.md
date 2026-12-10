@@ -1,0 +1,57 @@
+# Master Task — Production UAT (Dec 2026)
+
+_Last updated: after PR #58 merge prep_
+
+## Release #58 (`e6b861c` → merge SHA TBD)
+
+### 1. שליחת הסכם במייל
+
+| | |
+|---|---|
+| **שורש** | `send-email` לא deployed; Frontend קרא ל-endpoint חסר → `Failed to fetch`. |
+| **פתרון** | `send-signing-link` (JWT, broker, `sent_at` rate limit 60s, עדכון status, Resend errors בעברית). **לא** נדרש `send-email` לזרימת תיווך אחרי המעבר. |
+| **Edge deployed** | `send-signing-link`, `get-signing-link` על `ynpdtbgmbunntckqmcaf` (דרך `scripts/invoke-supabase-deploy.mjs`). |
+| **Secrets** | `RESEND_API_KEY` + `RESEND_FROM_EMAIL` — **קיימים** (נבדק ב-`scripts/check-resend-secrets.mjs`, ללא חשיפת ערכים). |
+| **Frontend** | ממוזג עם PR #58; Vercel Production אחרי merge. |
+| **QA מייל** | אין שליחה ללקוחות אמיתיים; WhatsApp + העתקה נשארים. |
+
+### 2. שיווק יחידות
+
+| | |
+|---|---|
+| **Production DB** | `marketing_listings` + RLS; שמירה ב-`marketingListingService` + מודל. |
+| **UI→DB local** | `scripts/e2e-marketing-listings-local.mjs` — **4/4 PASS**. |
+| **Playwright** | דמו QA (localStorage); מובייל: כרטיס שיווק + פרטי יחידה; טבלה רחבה skipped במובייל. |
+| **חסר** | Playwright מחובר ל-Supabase local ב-CI; פרסום/ליד ציבורי ב-E2E. |
+
+### 3. Finance + Renewal GO
+
+ראה `docs/FINANCE_RENEWAL_GO_DEC2026.md` — **17/17** — המלצה להפעיל שני דגלי Vercel יחד + redeploy.
+
+### 4. הסכמי תיווך
+
+| מימוש | טיוטה localStorage באשף; שלבים + CRM + עמלה + מע״מ; WhatsApp. |
+| **חסר** | היסטוריה/PDF status columns ב-UI; התאמת PDF לכל סוג עסקה. |
+
+### 5. KPI
+
+| מימוש | `StatCard` אחיד; יחידות + הסכמים + לידים (חלקי) + `kpiDrillDown`. |
+| **חסר** | אודיט מלא: תשלומים, Admin, דוחות, שוכרים, חוזים. |
+
+### 6. נכס מנוהל מתקדם
+
+**לא הושלם** — `PropertyFormModal` בסיסי; אשף 6 שלבים בסבב הבא.
+
+## בדיקות לפני/אחרי merge
+
+- Vitest: **129/129**
+- Build: OK
+- Playwright: desktop + mobile-430 (KPI + marketing)
+- Deploy CLI: `verify-supabase-deploy-access.mjs` PASS
+
+## פריסה מומלצת
+
+1. **Edge** (בוצע): `send-signing-link`, `get-signing-link`
+2. **Merge PR #58** → Vercel frontend
+3. **UAT חי**: שליחת הסכם (מייל QA פנימי), שמירת מודעת יחידה ב-DB
+4. **Finance flags** על Vercel לפי GO doc

@@ -1,12 +1,14 @@
-import { Check, Copy, Mail } from 'lucide-react';
+import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
 import { SIGNING_STATUS_LABELS, type SigningLink } from '../../types/domain';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
-import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import { useAuth } from '../../contexts/AuthContext';
+import { isAdminRole } from '../../lib/edgeFunctionErrors';
+import { fetchClients } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { BrokerageAgreementSteps, brokerageExtraDefaults } from './BrokerageAgreementSteps';
 import {
-  sanitizePhone,
-  sanitizePrice,
   validateEmail,
   validateName,
   validatePercent,
@@ -14,7 +16,6 @@ import {
   validatePositiveNumber,
   validateRequired,
 } from '../../lib/validation';
-import { AGREEMENT_TYPE_LABELS, DEAL_TYPE_LABELS } from '../../lib/constants';
 
 export interface SigningLinkFormValues {
   client_name: string;
@@ -33,6 +34,8 @@ export interface SigningLinkFormValues {
   valid_days: string;
   payment_days: string;
 }
+
+const DRAFT_STORAGE_KEY = 'nexestate.brokerageAgreementDraft.v1';
 
 const DEFAULTS: SigningLinkFormValues = {
   client_name: '',
@@ -64,27 +67,62 @@ interface CreateSigningLinkModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (values: SigningLinkFormValues) => Promise<SigningLinkCreateResult | void>;
-  onSendEmail?: (ctx: SigningLinkCreateResult) => Promise<{ sent: boolean; error?: string }>;
+  onSendEmail?: (ctx: SigningLinkCreateResult) => Promise<{ sent: boolean; error?: string; providerDetail?: string }>;
 }
 
 export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }: CreateSigningLinkModalProps) {
+  const { user } = useAuth();
   const [form, setForm] = useState(DEFAULTS);
+  const [extra, setExtra] = useState(brokerageExtraDefaults);
+  const [wizardStep, setWizardStep] = useState(0);
+  const [clients, setClients] = useState<Awaited<ReturnType<typeof fetchClients>>>([]);
+  const [clientQuery, setClientQuery] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<SigningLinkCreateResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailAdminDetail, setEmailAdminDetail] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setForm(DEFAULTS);
+      setExtra(brokerageExtraDefaults);
+      setWizardStep(0);
+      setClientQuery('');
       setErrors({});
       setCreated(null);
       setCopied(false);
       setEmailError(null);
+      setEmailAdminDetail(null);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { form?: SigningLinkFormValues; extra?: typeof brokerageExtraDefaults; step?: number };
+        if (parsed.form) setForm({ ...DEFAULTS, ...parsed.form });
+        if (parsed.extra) setExtra({ ...brokerageExtraDefaults, ...parsed.extra });
+        if (typeof parsed.step === 'number') setWizardStep(parsed.step);
+      }
+    } catch {
+      /* ignore */
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || created) return;
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ form, extra, step: wizardStep, updatedAt: new Date().toISOString() }),
+    );
+  }, [open, created, form, extra, wizardStep]);
+
+  useEffect(() => {
+    if (!open || !user?.id) return;
+  void fetchClients(user.id).then(setClients).catch(() => setClients([]));
+  }, [open, user?.id]);
 
   const set = (key: keyof SigningLinkFormValues, value: string | boolean) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -99,37 +137,65 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const whatsappShare = () => {
+    if (!created) return;
+    const phone = form.client_phone.replace(/\D/g, '');
+    const text = encodeURIComponent(
+      `שלום ${created.clientName}, מצורף קישור לחתימה דיגיטלית על הסכם התיווך: ${signingUrl}`,
+    );
+    const waPhone = phone.startsWith('0') ? `972${phone.slice(1)}` : phone;
+    window.open(`https://wa.me/${waPhone}?text=${text}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const validateStep = (forStep?: number): boolean => {
     const next: Record<string, string> = {};
-    const name = validateName(form.client_name);
-    if (!name.isValid) next.client_name = name.error!;
-    const phone = validatePhone(form.client_phone);
-    if (!phone.isValid) next.client_phone = phone.error!;
-    const email = validateEmail(form.client_email, true);
-    if (!email.isValid) next.client_email = email.error!;
-    const pct = validatePercent(form.commission_percent);
-    if (!pct.isValid) next.commission_percent = pct.error!;
-    const vd = validatePositiveNumber(form.valid_days, true);
-    if (!vd.isValid) next.valid_days = vd.error!;
-    const pd = validatePositiveNumber(form.payment_days, true);
-    if (!pd.isValid) next.payment_days = pd.error!;
-    const desc = validateRequired(form.property_description, 'תיאור נכס');
-    if (!desc.isValid) next.property_description = desc.error!;
-    const addr = validateRequired(form.exact_address, 'כתובת מדויקת');
-    if (!addr.isValid) next.exact_address = addr.error!;
-    if (form.price) {
-      const pr = validatePositiveNumber(form.price);
-      if (!pr.isValid) next.price = pr.error!;
+    const step = forStep ?? wizardStep;
+    if (step >= 1) {
+      const name = validateName(form.client_name);
+      if (!name.isValid) next.client_name = name.error!;
+      const phone = validatePhone(form.client_phone);
+      if (!phone.isValid) next.client_phone = phone.error!;
+      const email = validateEmail(form.client_email, true);
+      if (!email.isValid) next.client_email = email.error!;
+    }
+    if (step >= 2) {
+      const desc = validateRequired(form.property_description, 'תיאור נכס');
+      if (!desc.isValid) next.property_description = desc.error!;
+      const addr = validateRequired(form.exact_address, 'כתובת מדויקת');
+      if (!addr.isValid) next.exact_address = addr.error!;
+    }
+    if (step >= 5) {
+      const pct = validatePercent(form.commission_percent);
+      if (!pct.isValid) next.commission_percent = pct.error!;
+      const vd = validatePositiveNumber(form.valid_days, true);
+      if (!vd.isValid) next.valid_days = vd.error!;
+      const pd = validatePositiveNumber(form.payment_days, true);
+      if (!pd.isValid) next.payment_days = pd.error!;
+      if (form.price) {
+        const pr = validatePositiveNumber(form.price);
+        if (!pr.isValid) next.price = pr.error!;
+      }
     }
     setErrors(next);
-    if (Object.keys(next).length) return;
+    return Object.keys(next).length === 0;
+  };
 
+  const submitAgreement = async () => {
+    if (!validateStep(5)) return;
     setSaving(true);
     setErrors({});
     try {
-      const result = await onSubmit(form);
+      const payload: SigningLinkFormValues = {
+        ...form,
+        hidden_details: JSON.stringify({
+          vat_mode: extra.vat_mode,
+          commission_rent_months: extra.commission_rent_months,
+          wizard_version: 2,
+        }),
+      };
+      const result = await onSubmit(payload);
       if (result?.token) {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
         setCreated(result);
       } else {
         onClose();
@@ -141,14 +207,28 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
     }
   };
 
+  const goNext = () => {
+    if (wizardStep < 5) {
+      if (wizardStep === 1 && !validateStep(1)) return;
+      if (wizardStep === 2 && !validateStep(2)) return;
+      setWizardStep((s) => s + 1);
+      return;
+    }
+    void submitAgreement();
+  };
+
   const sendEmailToClient = async () => {
     if (!created || !onSendEmail) return;
     setEmailSending(true);
     setEmailError(null);
+    setEmailAdminDetail(null);
     const result = await onSendEmail(created);
     setEmailSending(false);
     if (!result.sent) {
       setEmailError(result.error ?? 'שליחת המייל נכשלה');
+      if (isAdminRole(user?.role) && result.providerDetail) {
+        setEmailAdminDetail(result.providerDetail);
+      }
       return;
     }
     setCreated((c) => (c ? { ...c, status: c.status === 'pending' ? 'sent' : c.status } : c));
@@ -173,7 +253,17 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
             <p className="mb-2 text-xs font-medium text-muted-foreground">קישור לחתימה</p>
             <p className="break-all text-sm font-mono">{signingUrl}</p>
           </div>
-          {emailError && <p className="text-sm text-destructive">{emailError}</p>}
+          {emailError ? <p className="text-sm text-destructive">{emailError}</p> : null}
+          {emailAdminDetail ? (
+            <p className="rounded-lg border border-border bg-muted/40 p-2 font-mono text-xs text-muted-foreground">
+              פרטי ספק (מנהל): {emailAdminDetail}
+            </p>
+          ) : null}
+          {!isDemoMode() ? (
+            <p className="text-xs text-muted-foreground">
+              אם שליחת המייל אינה זמינה, השתמשו בהעתקת הקישור או ב-WhatsApp — לא יסומן כנשלח עד שהמייל אומת.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {onSendEmail && created.clientEmail && (
               <Button
@@ -186,6 +276,12 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
                 {emailSending ? 'שולח...' : 'שלח במייל ללקוח'}
               </Button>
             )}
+            {form.client_phone ? (
+              <Button type="button" variant="outline" onClick={whatsappShare} className="flex-1 sm:flex-none">
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp
+              </Button>
+            ) : null}
             <Button type="button" onClick={copyUrl} variant={onSendEmail ? 'outline' : 'default'} className="flex-1 sm:flex-none">
               <Copy className="h-4 w-4" />
               {copied ? 'הועתק!' : 'העתק קישור'}
@@ -200,123 +296,35 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="קישור חתימה חדש" size="lg">
-      <form onSubmit={handleSubmit} className="max-h-[70vh] space-y-3 overflow-y-auto pe-1">
-        <Input
-          label="שם לקוח"
-          value={form.client_name}
-          onChange={(e) => set('client_name', e.target.value)}
-          required
-          error={errors.client_name}
+    <Modal open={open} onClose={onClose} title="הסכם עמלת תיווך — קישור לחתימה" size="lg">
+      <div className="max-h-[70vh] overflow-y-auto pe-1">
+        <BrokerageAgreementSteps
+          step={wizardStep}
+          form={form}
+          extra={extra}
+          errors={errors}
+          clients={clients}
+          clientQuery={clientQuery}
+          onClientQuery={setClientQuery}
+          onPickClient={(c) => {
+            setForm((f) => ({
+              ...f,
+              client_name: c.full_name,
+              client_phone: c.phone ?? f.client_phone,
+              client_email: c.email ?? f.client_email,
+            }));
+          }}
+          setField={set}
+          setExtra={(p) => setExtra((e) => ({ ...e, ...p }))}
+          onBack={() => setWizardStep((s) => Math.max(0, s - 1))}
+          onNext={() => {
+            if (saving) return;
+            goNext();
+          }}
         />
-        <Input
-          label="טלפון"
-          value={form.client_phone}
-          onChange={(e) => set('client_phone', sanitizePhone(e.target.value))}
-          required
-          error={errors.client_phone}
-        />
-        <Input
-          label="אימייל"
-          type="email"
-          value={form.client_email}
-          onChange={(e) => set('client_email', e.target.value)}
-          required
-          error={errors.client_email}
-        />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">סוג עסקה</label>
-            <select
-              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
-              value={form.deal_type}
-              onChange={(e) => set('deal_type', e.target.value)}
-            >
-              {Object.entries(DEAL_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">סוג הסכם</label>
-            <select
-              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
-              value={form.agreement_type}
-              onChange={(e) => set('agreement_type', e.target.value)}
-            >
-              {Object.entries(AGREEMENT_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">
-            תיאור נכס <span className="text-destructive">*</span>
-          </label>
-          <textarea
-            className="min-h-20 w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm"
-            value={form.property_description}
-            onChange={(e) => set('property_description', e.target.value)}
-            required
-          />
-          {errors.property_description && (
-            <p className="text-sm text-destructive">{errors.property_description}</p>
-          )}
-        </div>
-        <Input
-          label="כתובת מדויקת"
-          value={form.exact_address}
-          onChange={(e) => set('exact_address', e.target.value)}
-          required
-          error={errors.exact_address}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.show_address_before_signing}
-            onChange={(e) => set('show_address_before_signing', e.target.checked)}
-          />
-          הצג כתובת לפני חתימה
-        </label>
-        <Input
-          label="מחיר"
-          value={form.price}
-          onChange={(e) => set('price', sanitizePrice(e.target.value))}
-          error={errors.price}
-        />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Input
-            label="% עמלה"
-            value={form.commission_percent}
-            onChange={(e) => set('commission_percent', e.target.value)}
-            required
-            error={errors.commission_percent}
-          />
-          <Input
-            label="ימי תוקף"
-            value={form.valid_days}
-            onChange={(e) => set('valid_days', e.target.value)}
-            required
-            error={errors.valid_days}
-          />
-          <Input
-            label="ימי תשלום"
-            value={form.payment_days}
-            onChange={(e) => set('payment_days', e.target.value)}
-            required
-            error={errors.payment_days}
-          />
-        </div>
-        {errors.form && <p className="text-sm text-destructive">{errors.form}</p>}
-        <Button type="submit" className="w-full" disabled={saving}>
-          {saving ? 'יוצר...' : 'צור קישור'}
-        </Button>
-      </form>
+        {errors.form ? <p className="mt-2 text-sm text-destructive">{errors.form}</p> : null}
+        {saving ? <p className="mt-2 text-sm text-muted-foreground">יוצר קישור…</p> : null}
+      </div>
     </Modal>
   );
 }

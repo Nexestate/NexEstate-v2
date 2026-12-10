@@ -16,6 +16,7 @@ import { useSigningLinks } from '../../hooks/useSigningLinks';
 import type { SigningLink } from '../../types/domain';
 import { SIGNING_STATUS_LABELS } from '../../types/domain';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
+import { applyKpiFilter } from '../../lib/kpiDrillDown';
 
 const STATUS_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'outline'> = {
   pending: 'outline',
@@ -49,10 +50,12 @@ export function AgreementsPage() {
   }, [pendingOnly, signedOnly, pendingLinks, signedLinks, scopedLinks]);
 
   const setAgreementStatusFilter = (status: 'all' | 'pending' | 'signed') => {
-    const next = new URLSearchParams(searchParams);
-    if (status === 'all') next.delete('status');
-    else next.set('status', status);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      const next = new URLSearchParams(searchParams);
+      if (status === 'all') next.delete('status');
+      else next.set('status', status);
+      setSearchParams(next, { replace: true });
+    });
   };
   const [copied, setCopied] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
@@ -87,6 +90,8 @@ export function AgreementsPage() {
             value={scopedLinks.length}
             icon={FileSignature}
             color="#8b5cf6"
+            loading={loading}
+            active={!pendingOnly && !signedOnly}
             onClick={() => setAgreementStatusFilter('all')}
           />
           <StatCard
@@ -94,6 +99,8 @@ export function AgreementsPage() {
             value={pendingLinks.length}
             icon={Timer}
             color="#f59e0b"
+            loading={loading}
+            active={pendingOnly}
             onClick={() => setAgreementStatusFilter(pendingOnly ? 'all' : 'pending')}
           />
           <StatCard
@@ -101,6 +108,8 @@ export function AgreementsPage() {
             value={signedLinks.length}
             icon={FileCheck}
             color="#10b981"
+            loading={loading}
+            active={signedOnly}
             onClick={() => setAgreementStatusFilter(signedOnly ? 'all' : 'signed')}
           />
         </StatCardGrid>

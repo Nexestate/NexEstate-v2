@@ -5,6 +5,8 @@ import {
   loadUnitListingDraftForUnit,
   unitListingMarketingUi,
 } from '../../lib/marketingListingDraft';
+import { marketingListingUi } from '../../lib/services/marketingListingService';
+import { useUnitMarketingListing } from '../../hooks/useUnitMarketingListing';
 import { useUnitListingDraft } from '../../contexts/UnitListingDraftContext';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 import { Badge } from '../ui/Badge';
@@ -30,13 +32,18 @@ export function UnitMarketingButton({
   stopPropagation = true,
 }: Props) {
   const { openUnitListingDraft } = useUnitListingDraft();
+  const { row, useLocalFallback } = useUnitMarketingListing(property.id, unit.id);
 
   if (!canDraftUnitListing() || !isUnitAvailableForMarketing(unit)) {
     return null;
   }
 
-  const ui = unitListingMarketingUi(property.id, unit.id);
-  const draft = loadUnitListingDraftForUnit(property.id, unit.id);
+  const ui = row
+    ? marketingListingUi(row)
+    : useLocalFallback
+      ? unitListingMarketingUi(property.id, unit.id)
+      : unitListingMarketingUi(property.id, unit.id);
+  const draft = useLocalFallback ? loadUnitListingDraftForUnit(property.id, unit.id) : null;
 
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 ${className ?? ''}`}>

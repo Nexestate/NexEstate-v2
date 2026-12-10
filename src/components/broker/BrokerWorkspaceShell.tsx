@@ -134,7 +134,9 @@ export function BrokerWorkspaceShell({
             onAction={empty.onAction}
           />
         ) : (
-          children
+          <div data-workspace-results className="min-h-0">
+            {children}
+          </div>
         )}
 
         {footer}

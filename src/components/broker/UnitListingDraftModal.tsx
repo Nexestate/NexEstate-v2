@@ -11,6 +11,12 @@ import {
   saveUnitListingDraft,
   type UnitListingDraft,
 } from '../../lib/marketingListingDraft';
+import {
+  setMarketingListingLifecycle,
+  upsertUnitMarketingListing,
+  uploadMarketingListingImage,
+} from '../../lib/services/marketingListingService';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 
 type Props = {
@@ -25,27 +31,122 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
   const [draft, setDraft] = useState<UnitListingDraft>(() =>
     buildInitialUnitListingDraft(property, unit),
   );
+  const [listingId, setListingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [publishConfirm, setPublishConfirm] = useState(false);
   const [galleryInput, setGalleryInput] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const key = draftKey(property.id, unit.id, 'for_rent');
-    const existing = loadUnitListingDraft(key);
-    const base = existing ?? buildInitialUnitListingDraft(property, unit);
+    const local = loadUnitListingDraft(key);
+    const base = local ?? buildInitialUnitListingDraft(property, unit);
     setDraft(base);
     setGalleryInput((base.imageUrls ?? []).join('\n'));
     setPublishConfirm(false);
+    setListingId(null);
+    if (!isDemoMode()) {
+      void (async () => {
+        try {
+          const { fetchUnitMarketingListing } = await import('../../lib/services/marketingListingService');
+          const row = await fetchUnitMarketingListing(property.id, unit.id);
+          if (!row) return;
+          setListingId(row.id);
+          setDraft({
+            ...base,
+            title: row.title,
+            description: row.description ?? '',
+            city: row.marketing_city ?? base.city,
+            address: row.marketing_address ?? base.address,
+            areaSqm: row.marketing_area_sqm != null ? String(row.marketing_area_sqm) : base.areaSqm,
+            floor: row.marketing_floor != null ? String(row.marketing_floor) : base.floor,
+            askPrice: row.asking_price != null ? String(row.asking_price) : '',
+            availableFrom: row.available_from ?? base.availableFrom,
+            listingStatus:
+              row.lifecycle_status === 'published'
+                ? 'published'
+                : row.lifecycle_status === 'paused'
+                  ? 'paused'
+                  : row.lifecycle_status === 'ready'
+                    ? 'ready'
+                    : 'draft',
+          });
+        } catch {
+          /* local fallback only in demo / schema gap */
+        }
+      })();
+    }
   }, [open, property, unit]);
 
-  const persist = (next: UnitListingDraft, toastTitle: string) => {
-    saveUnitListingDraft(next);
+  const askPriceNumber = (): number | null => {
+    const n = Number(draft.askPrice.replace(/,/g, ''));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  const persistRemote = async (
+    lifecycle: UnitListingDraft['listingStatus'],
+    toastTitle: string,
+  ): Promise<string | null> => {
+    const row = await upsertUnitMarketingListing({
+      property,
+      unit,
+      title: draft.title,
+      description: draft.description,
+      askPrice: askPriceNumber(),
+      availableFrom: draft.availableFrom || null,
+      lifecycleStatus:
+        lifecycle === 'published'
+          ? 'published'
+          : lifecycle === 'paused'
+            ? 'paused'
+            : lifecycle === 'ready'
+              ? 'ready'
+              : 'draft',
+    });
+    if (imageFile) {
+      await uploadMarketingListingImage(row.id, imageFile);
+      setImageFile(null);
+    }
+    setListingId(row.id);
+    const next: UnitListingDraft = {
+      ...draft,
+      listingStatus: lifecycle,
+      updatedAt: new Date().toISOString(),
+    };
     setDraft(next);
     toast({
       title: toastTitle,
-      description: 'נשמר מקומית — לא משנה שכ״ד ניהולי ולא מפרסם את הבניין כולו.',
+      description: 'נשמר ב-Supabase — שכ״ד ניהולי ופרטי הבניין לא השתנו.',
       variant: 'success',
     });
+    return row.id;
+  };
+
+  const persist = async (next: UnitListingDraft, toastTitle: string) => {
+    if (isDemoMode()) {
+      saveUnitListingDraft(next);
+      setDraft(next);
+      toast({
+        title: toastTitle,
+        description: 'נשמר מקומית (דמו) — לא משנה שכ״ד ניהולי.',
+        variant: 'success',
+      });
+      return;
+    }
+    setSaving(true);
+    try {
+      setDraft(next);
+      await persistRemote(next.listingStatus, toastTitle);
+    } catch (err) {
+      toast({
+        title: 'שמירה נכשלה',
+        description: (err as Error).message,
+        variant: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const syncGallery = (): string[] =>
@@ -55,45 +156,74 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
       .filter(Boolean);
 
   const saveDraft = () => {
-    persist(
+    void persist(
       { ...draft, imageUrls: syncGallery(), listingStatus: 'draft', updatedAt: new Date().toISOString() },
       'טיוטה נשמרה',
     );
   };
 
   const markReady = () => {
-    persist(
+    void persist(
       { ...draft, imageUrls: syncGallery(), listingStatus: 'ready', updatedAt: new Date().toISOString() },
       'מודעה מוכנה — ממתינה לאישור פרסום מפורש',
     );
   };
 
-  const pauseListing = () => {
-    persist(
-      { ...draft, imageUrls: syncGallery(), listingStatus: 'paused', updatedAt: new Date().toISOString() },
-      'הפרסום הושהה',
-    );
-    onClose();
+  const pauseListing = async () => {
+    if (isDemoMode()) {
+      await persist(
+        { ...draft, imageUrls: syncGallery(), listingStatus: 'paused', updatedAt: new Date().toISOString() },
+        'הפרסום הושהה',
+      );
+      onClose();
+      return;
+    }
+    setSaving(true);
+    try {
+      const id = listingId ?? (await persistRemote('paused', 'הפרסום הושהה'));
+      if (id) await setMarketingListingLifecycle(id, 'paused');
+      onClose();
+    } catch (err) {
+      toast({ title: 'השהיה נכשלה', description: (err as Error).message, variant: 'error' });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const removeListing = () => {
-    removeUnitListingDraft(property.id, unit.id);
-    toast({ title: 'הוסרה מהשיווק', variant: 'success' });
-    onClose();
+  const removeListing = async () => {
+    if (isDemoMode()) {
+      removeUnitListingDraft(property.id, unit.id);
+      toast({ title: 'הוסרה מהשיווק', variant: 'success' });
+      onClose();
+      return;
+    }
+    setSaving(true);
+    try {
+      const id = listingId ?? (await persistRemote('draft', 'מעדכן…'));
+      if (id) await setMarketingListingLifecycle(id, 'removed');
+      removeUnitListingDraft(property.id, unit.id);
+      toast({ title: 'הוסרה מהשיווק', variant: 'success' });
+      onClose();
+    } catch (err) {
+      toast({ title: 'הסרה נכשלה', description: (err as Error).message, variant: 'error' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const confirmPublish = () => {
-    persist(
+    void persist(
       {
         ...draft,
         imageUrls: syncGallery(),
         listingStatus: 'published',
         updatedAt: new Date().toISOString(),
       },
-      'פרסום אושר (שמירה מקומית ל-QA)',
-    );
-    setPublishConfirm(false);
-    onClose();
+      'המודעה פורסמה (יחידה בלבד)',
+    ).then(() => {
+      setPublishConfirm(false);
+      onClose();
+    });
   };
 
   const rentHint =
@@ -171,6 +301,15 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
               />
             </label>
             <label className="space-y-1 text-sm sm:col-span-2">
+              <span className="text-muted-foreground">העלאת תמונה לגלריה</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="block w-full text-sm"
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <label className="space-y-1 text-sm sm:col-span-2">
               <span className="text-muted-foreground">גלריה (קישורי תמונה, שורה לכל תמונה)</span>
               <textarea
                 className="min-h-[64px] w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm"
@@ -193,7 +332,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
               <Button type="button" variant="outline" onClick={onClose}>
                 ביטול
               </Button>
-              <Button type="button" variant="outline" onClick={saveDraft}>
+              <Button type="button" variant="outline" onClick={() => void saveDraft()} disabled={saving}>
                 שמור טיוטה
               </Button>
               <Button type="button" variant="outline" onClick={markReady}>

@@ -274,18 +274,25 @@ export function useSigningLinks() {
 
   const emailSigningLink = async (
     link: Pick<SigningLink, 'id' | 'token' | 'client_email' | 'client_name' | 'broker_name' | 'status'>,
-  ): Promise<{ sent: boolean; error?: string }> => {
+  ): Promise<{ sent: boolean; error?: string; providerDetail?: string }> => {
     const email = link.client_email?.trim();
     if (!email) return { sent: false, error: 'חסר אימייל ללקוח' };
 
     const signingUrl = `${window.location.origin}/sign/${link.token}`;
     const result = await sendSigningLinkEmail({
+      signingLinkId: link.id,
       recipientEmail: email,
       recipientName: link.client_name,
       signingUrl,
       brokerName: link.broker_name ?? user?.full_name,
     });
-    if (!result.sent) return result;
+    if (!result.sent) {
+      return {
+        sent: false,
+        error: result.error,
+        providerDetail: result.providerDetail,
+      };
+    }
 
     if (link.status === 'pending') {
       await updateLink(link.id, { status: 'sent' });

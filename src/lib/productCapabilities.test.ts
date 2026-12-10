@@ -5,6 +5,9 @@ describe('productCapabilities flags', () => {
 
   it('enables tenant modules only on literal true', async () => {
     vi.resetModules();
+    vi.stubEnv('VITE_QA_DEMO', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://ynpdtbgmbunntckqmcaf.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJ-test-anon-not-demo-key');
     vi.stubEnv('VITE_ENABLE_TENANT_MESSAGING', 'true');
     vi.stubEnv('VITE_ENABLE_TENANT_CARD_SHARE', 'TRUE');
     vi.stubEnv('VITE_ENABLE_TENANT_DOCUMENTS', '1');
