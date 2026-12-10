@@ -145,6 +145,7 @@ export interface Client {
   preferred_kinds?: PropertyKind[];
   min_rooms?: number;
   min_area?: number;
+  matching_preferences?: Record<string, unknown>;
   linked_property_id?: string;
   notes?: string;
   source?: string;

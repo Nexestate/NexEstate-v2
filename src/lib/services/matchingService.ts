@@ -1,9 +1,15 @@
 import { DEMO_CLIENTS, DEMO_PROPERTIES } from '../../data/demoData';
 import type { Client, Lead } from '../../types/domain';
+import type { ClientListingMatchExplanation } from '../clientMatchExplain';
+import {
+  explainListingForClient,
+  rankClientListingMatches,
+  type BrokerListingForMatch,
+} from '../clientMatchExplain';
+import { coerceMarketingAttributes } from '../marketingListingAttributes';
 import {
   demandFromSourceProperty,
   matchClientsForProperty,
-  matchPropertiesForClient,
   type MatchClient,
   type MatchProperty,
   type ScoredMatch,
@@ -18,22 +24,43 @@ export type LeadMatchResult = {
 
 const DEMAND_TYPES = new Set(['buyer', 'renter', 'investor']);
 
-async function fetchBrokerMarketingMatches(_brokerId: string): Promise<MatchProperty[]> {
-  const { searchPublishedMarketingListings } = await import('../marketingListingSearch');
-  const hits = await searchPublishedMarketingListings({});
-  return hits
-    .filter(() => true)
-    .map((h) => ({
-      id: h.id,
-      title: h.title,
-      city: h.city ?? '',
-      kind: h.subtype ?? 'apartment',
-      price: h.asking_price ?? undefined,
-      rooms: h.rooms ?? undefined,
-      area_sqm: h.area_sqm ?? undefined,
-      address: h.neighborhood ?? undefined,
-      status: h.listing_type === 'rent' ? 'for_rent' : 'for_sale',
+async function fetchBrokerListingsForClientMatch(brokerId: string): Promise<BrokerListingForMatch[]> {
+  if (isDemoMode()) {
+    return DEMO_PROPERTIES.slice(0, 8).map((p) => ({
+      id: p.id,
+      title: p.title,
+      listingType: (p.status === 'for_rent' ? 'rent' : 'sale') as 'sale' | 'rent',
+      city: p.city,
+      region: null,
+      neighborhood: null,
+      askingPrice: p.price ?? null,
+      areaSqm: p.area_sqm ?? null,
+      attributes: coerceMarketingAttributes({ schemaVersion: 1, subtype: 'apartment', rooms: p.rooms ?? undefined }),
     }));
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('marketing_listings')
+    .select(
+      'id, title, listing_type, marketing_city, marketing_region, marketing_neighborhood, asking_price, marketing_area_sqm, attributes',
+    )
+    .eq('created_by', brokerId)
+    .eq('lifecycle_status', 'published');
+  throwIfError(error);
+  return (data ?? []).map((row) => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: r.id as string,
+      title: r.title as string,
+      listingType: r.listing_type as 'sale' | 'rent',
+      city: (r.marketing_city as string | null) ?? null,
+      region: (r.marketing_region as string | null) ?? null,
+      neighborhood: (r.marketing_neighborhood as string | null) ?? null,
+      askingPrice: (r.asking_price as number | null) ?? null,
+      areaSqm: (r.marketing_area_sqm as number | null) ?? null,
+      attributes: coerceMarketingAttributes(r.attributes),
+    };
+  });
 }
 
 async function fetchBrokerProperties(brokerId: string): Promise<MatchProperty[]> {
@@ -51,31 +78,18 @@ async function fetchBrokerProperties(brokerId: string): Promise<MatchProperty[]>
     }));
   }
 
-  try {
-    return await fetchBrokerMarketingMatches(brokerId);
-  } catch {
-    const supabase = requireSupabase();
-    const { data, error } = await supabase
-      .from('public_marketing_listings')
-      .select('id, title, city, neighborhood, listing_type, asking_price, attributes, area_sqm')
-      .eq('broker_user_id', brokerId);
-    throwIfError(error);
-    return (data ?? []).map((row) => {
-      const r = row as Record<string, unknown>;
-      const attrs = r.attributes as { rooms?: number; subtype?: string } | null;
-      return {
-        id: r.id as string,
-        title: r.title as string,
-        city: (r.city as string) ?? '',
-        kind: (attrs?.subtype as string) ?? 'apartment',
-        price: (r.asking_price as number) ?? undefined,
-        rooms: attrs?.rooms ?? undefined,
-        area_sqm: (r.area_sqm as number) ?? undefined,
-        address: (r.neighborhood as string) ?? undefined,
-        status: r.listing_type === 'rent' ? 'for_rent' : 'for_sale',
-      };
-    });
-  }
+  const listings = await fetchBrokerListingsForClientMatch(brokerId);
+  return listings.map((l) => ({
+    id: l.id,
+    title: l.title,
+    city: l.city ?? '',
+    kind: l.attributes?.subtype ?? 'apartment',
+    price: l.askingPrice ?? undefined,
+    rooms: l.attributes?.rooms ?? undefined,
+    area_sqm: l.areaSqm ?? undefined,
+    address: l.neighborhood ?? undefined,
+    status: l.listingType === 'rent' ? 'for_rent' : 'for_sale',
+  }));
 }
 
 async function fetchPropertyById(propertyId: string): Promise<MatchProperty | null> {
@@ -138,19 +152,28 @@ function mapClientRow(row: Record<string, unknown>): MatchClient {
 export async function findMatchesForClient(
   client: Client,
   brokerId: string,
-): Promise<ScoredMatch<MatchProperty>[]> {
+): Promise<ClientListingMatchExplanation[]> {
   if (!DEMAND_TYPES.has(client.type)) return [];
 
-  const demand = {
-    budget_max: client.budget_max,
-    preferred_cities: client.preferred_cities,
-    preferred_kinds: client.preferred_kinds,
-    min_rooms: client.min_rooms,
-    min_area: client.min_area,
-  };
-
-  const properties = await fetchBrokerProperties(brokerId);
-  return matchPropertiesForClient(properties, demand);
+  const listings = await fetchBrokerListingsForClientMatch(brokerId);
+  const explained = listings
+    .map((listing) =>
+      explainListingForClient(
+        {
+          type: client.type,
+          budget_min: client.budget_min,
+          budget_max: client.budget_max,
+          preferred_cities: client.preferred_cities,
+          preferred_kinds: client.preferred_kinds,
+          min_rooms: client.min_rooms,
+          min_area: client.min_area,
+          matching_preferences: client.matching_preferences,
+        },
+        listing,
+      ),
+    )
+    .filter((row): row is ClientListingMatchExplanation => row != null);
+  return rankClientListingMatches(explained);
 }
 
 export async function findMatchesForLead(lead: Lead, brokerId: string): Promise<LeadMatchResult> {
@@ -165,6 +188,7 @@ export async function findMatchesForLead(lead: Lead, brokerId: string): Promise<
 
   const demand = demandFromSourceProperty(source);
   const allProperties = await fetchBrokerProperties(brokerId);
+  const { matchPropertiesForClient } = await import('../matching');
   const scored = matchPropertiesForClient(allProperties, demand);
   const additionalMatches = scored.filter((m) => m.item.id !== lead.property_id);
 

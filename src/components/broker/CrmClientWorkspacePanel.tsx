@@ -9,9 +9,11 @@ import { MoneyText } from '../ui/MoneyText';
 import { PageSection } from '../ui/PageSection';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
 import { CrmActivityTimeline } from './CrmActivityTimeline';
-import { PropertyMatchList } from './MatchResultsList';
+import { ClientPropertyMatchList } from './ClientPropertyMatchList';
 import type { CrmActivityItem } from '../../lib/services/crmActivityService';
-import type { ScoredMatch, MatchProperty } from '../../lib/matching';
+import type { ClientListingMatchExplanation } from '../../lib/clientMatchExplain';
+import type { ClientListingOfferRow } from '../../lib/services/clientListingOfferService';
+import { parseClientMatchingPreferences } from '../../lib/clientMatchingPreferences';
 import { Button } from '../ui/Button';
 import { Pencil } from 'lucide-react';
 
@@ -20,8 +22,12 @@ type Panel = 'overview' | 'preferences' | 'offers' | 'agreements' | 'links' | 'a
 type Props = {
   client: Client;
   userId: string;
-  clientMatches: ScoredMatch<MatchProperty>[];
+  clientMatches: ClientListingMatchExplanation[];
   clientMatchesLoading: boolean;
+  clientOffers: ClientListingOfferRow[];
+  onRefreshMatches: () => void;
+  onMarkListingOffered: (listingId: string) => void;
+  onDismissOffer: (offerId: string) => void;
   onEdit: () => void;
   onAddTask: () => void;
   onOpenTask: (task: import('../../types/domain').Task) => void;
@@ -70,6 +76,10 @@ export function CrmClientWorkspacePanel({
   userId,
   clientMatches,
   clientMatchesLoading,
+  clientOffers,
+  onRefreshMatches,
+  onMarkListingOffered,
+  onDismissOffer,
   onEdit,
   onAddTask,
   onOpenTask,
@@ -162,6 +172,27 @@ export function CrmClientWorkspacePanel({
 
       {panel === 'preferences' ? (
         <PageSection variant="plain" title="העדפות חיפוש">
+          {(() => {
+            const prefs = parseClientMatchingPreferences(client.matching_preferences);
+            return (
+              <>
+                <DetailRow
+                  label="סוג עסקה"
+                  value={
+                    prefs.dealType === 'sale'
+                      ? 'מכירה'
+                      : prefs.dealType === 'rent'
+                        ? 'השכרה'
+                        : prefs.dealType === 'any'
+                          ? 'כל סוג'
+                          : '—'
+                  }
+                />
+                <DetailRow label="אזורים" value={prefs.regions?.join(', ')} />
+                <DetailRow label="שכונות" value={prefs.neighborhoods?.join(', ')} />
+              </>
+            );
+          })()}
           <DetailRow
             label="תקציב"
             value={
@@ -187,17 +218,31 @@ export function CrmClientWorkspacePanel({
           />
           <DetailRow label="חדרים מינימום" value={client.min_rooms ?? '—'} />
           <DetailRow label={'שטח מינימום (מ"ר)'} value={client.min_area ?? '—'} />
+          <div className="pt-3">
+            <Button type="button" size="sm" variant="outline" onClick={onRefreshMatches}>
+              חיפוש מחדש לפי העדפות
+            </Button>
+          </div>
         </PageSection>
       ) : null}
 
       {panel === 'offers' ? (
         <PageSection variant="plain" title="נכסים שהוצעו / מתאימים">
+          {clientOffers.filter((o) => o.status === 'offered').length > 0 ? (
+            <p className="text-meta mb-3 text-xs text-muted-foreground">
+              {clientOffers.filter((o) => o.status === 'offered').length} נכסים סומנו כהוצעו ללקוח
+            </p>
+          ) : null}
           {clientMatchesLoading ? (
             <p className="text-sm text-muted-foreground">טוען התאמות…</p>
-          ) : clientMatches.length === 0 ? (
-            <p className="text-sm text-muted-foreground">אין התאמות לפי העדפות הלקוח. עדכנו תקציב ואזורים בעריכת הלקוח.</p>
           ) : (
-            <PropertyMatchList matches={clientMatches} />
+            <ClientPropertyMatchList
+              matches={clientMatches}
+              offers={clientOffers}
+              clientName={client.full_name}
+              onMarkOffered={onMarkListingOffered}
+              onDismissOffer={onDismissOffer}
+            />
           )}
         </PageSection>
       ) : null}

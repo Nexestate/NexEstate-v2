@@ -1,6 +1,6 @@
 # Phase 10 — Marketing & AI Platform (Master Plan)
 
-**Baseline:** Production `b776382` (PR #81 merge) · אימות `scripts/verify-production-phase10.mjs` PASS.  
+**Baseline:** Production **`157e32c`** (PR #83 merge) · אימות `scripts/verify-production-phase10.mjs` PASS.  
 **Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
 
 ## Principles
@@ -39,9 +39,18 @@
 
 - `/broker/:slug`, משרד תיווך, טופס ליד → CRM, opt-in בלבד.
 
-### Wave C — Intelligent discovery
+### Wave C — CRM client ↔ marketing listing match
 
-- חיפוש מובנה + optional AI (אחרי אישור); אין חשיפת נכסים פרטיים.
+| Deliverable | Acceptance |
+|-------------|------------|
+| `matching_preferences` על `clients` | סוג עסקה, אזור, שכונה, חובה/מועדף, מסחרי (schema v1) |
+| `matchingService.findMatchesForClient` | מודעות **published** של המתווך בלבד |
+| `clientMatchExplain` | `fitLevel` + met/gaps/unknown — **ללא אחוזים** |
+| `client_listing_offers` | היסטוריית הצעות, UNIQUE (client, listing), RLS לפי `broker_id` |
+| CRM UI | העדפות, חיפוש מחדש, מודעה/סרטון, קישור, WhatsApp ידני, סימון כהוצע |
+| QA | Vitest `clientMatchExplain.test.ts` · Playwright `phase10-crm-matching.spec.ts` |
+
+חיפוש חכם/AI ציבורי (Phase 10 discovery) נשאר ב-Wave F; אין חשיפת נכסים מנוהלים.
 
 ### Wave D — Marketing analytics dashboard
 
@@ -72,11 +81,17 @@
 
 ## Execution log (Dec 2026)
 
+### Production verify (PR #83)
+| בדיקה | תוצאה |
+|-------|--------|
+| `node scripts/verify-production-phase10.mjs` | **PASS** — GitHub Production **`157e32c`** ≡ `origin/main` |
+| Bundle | `index-D9z1j-5H.js` — markers #80/#81 + מדיה lifecycle |
+
 ### Production verify (PR #82)
 | בדיקה | תוצאה |
 |-------|--------|
-| `node scripts/verify-production-phase10.mjs` | **PASS** — GitHub Production **`f02a74b`** ≡ `origin/main` |
-| Bundle | `index-Ci41RXnW.js` — markers #80/#81 |
+| GitHub Production | **`f02a74b`** — מטריצת אשף + playback |
+| Bundle | `index-Ci41RXnW.js` |
 
 ### QA אשף שיווק — מטריצה ויזואלית + E2E (PR **#82** · merge SHA **`f02a74b`**)
 
@@ -89,10 +104,18 @@
 | `marketing-wizard-video-playback.spec.ts` | Chromium + WebKit: העלאה באשף → פרסום → `currentTime` בציבורי → Reels — **PASS** |
 | בדיקות Playwright — ספירה | **13** (`marketing-property-wizard`) + **1** (`marketing-draft-isolation`) + **4** (`phase10-marketing-video`) + **1** (novideo מלא) + **1** (playback×2 דפדפנים) — לא לערבב עם ספירת 17 בקובץ משולב ישן |
 
-### חסימות / המשך
+### Wave C — CRM matching (PR TBD · ענף `phase10/crm-matching`)
 
-- Wave C (CRM matching), B+ (משרדים), D/E/F — בעבודה רציפה בענפים נפרדים.
-### E2E מדיה ו-lifecycle (PR TBD · ענף `phase10/marketing-media-e2e`)
+| פריט | סטטוס |
+|------|--------|
+| Migration `20261220160000` | **בפרוד** (`matching_preferences`, `client_listing_offers` + RLS) |
+| `clientMatchExplain` + `matchingService` | מימוש + Vitest **4/4 PASS** |
+| CRM UI | `ClientFormModal`, `CrmClientWorkspacePanel`, `ClientPropertyMatchList` |
+| `phase10-crm-matching.spec.ts` | **1/1 PASS** — UI→DB הצעה + בידוד מתווך (local-db) |
+| Migration `20261220160500` | `min_rooms` / `min_area` על `clients` (bootstrap + prod) |
+| verify script | כולל בדיקת סכמת Wave C בפרוד |
+
+### E2E מדיה ו-lifecycle (PR **#83** · merge **`157e32c`**)
 | בדיקה | תוצאה |
 |-------|--------|
 | `phase10-marketing-media-e2e.spec.ts` | **3/3 PASS** — השהיה/פרסום מחדש ב-UI, מחיקת וידאו+אחסון, בידוד RLS בין מתווכים |
@@ -100,4 +123,8 @@
 | UI | כפתורי «השהיית פרסום» / «פרסום מחדש» ב-`MyPropertiesPage` |
 | מטריצה ויזואלית | פרויקטים נוספים + מסחרי WebKit desktop; עריכה ב-desktop-light (שני דפדפנים) |
 
-- נותרו לספרינט: retry אחסון, החלפת סרטון, כשל חלקי מרובה קבצים, `removed` + revoke.
+- נותרו לספרינט (PR נפרד): retry אחסון, החלפת סרטון, כשל חלקי מרובה קבצים, `removed` + revoke, כפילויות, מקביליות.
+
+### המשך
+
+- Wave B+ (משרדי תיווך), D (אנליטיקה), E (Video Studio), F (SEO/Marketplace) — לפי `FUTURE_MARKETING_AI_ROADMAP.md`.

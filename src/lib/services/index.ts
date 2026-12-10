@@ -40,6 +40,12 @@ export {
   notifyReverseMatches,
   notifyLeadPropertyMatches,
 } from './matchingService';
+export {
+  fetchClientListingOffers,
+  recordClientListingOffer,
+  dismissClientListingOffer,
+} from './clientListingOfferService';
+export type { ClientListingOfferRow } from './clientListingOfferService';
 export type { LeadMatchResult } from './matchingService';
 export {
   createLandingPage,
