@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     const { data: link, error: linkErr } = await admin
       .from('signing_links')
       .select(
-        'id, broker_id, client_name, client_email, recipient_email, token, status, broker_name, document_title',
+        'id, broker_id, client_name, client_email, recipient_email, token, status, broker_name, document_title, sent_at',
       )
       .eq('id', body.signingLinkId)
       .maybeSingle();
@@ -76,6 +76,19 @@ Deno.serve(async (req: Request) => {
 
     if (link.status === 'signed') {
       return jsonResponse({ success: false, error: 'ההסכם כבר נחתם — לא ניתן לשלוח קישור חדש', code: 'SIGNED' }, 409);
+    }
+
+    const sentAt = link.sent_at ? new Date(String(link.sent_at)).getTime() : 0;
+    const minGapMs = 60_000;
+    if (sentAt && Date.now() - sentAt < minGapMs) {
+      return jsonResponse(
+        {
+          success: false,
+          error: 'נשלח מייל לאחרונה. המתינו דקה לפני שליחה חוזרת, או השתמשו ב-WhatsApp / העתקת קישור.',
+          code: 'RATE_LIMIT',
+        },
+        429,
+      );
     }
 
     const email = recipientEmail(link as Record<string, unknown>);
@@ -116,6 +129,14 @@ Deno.serve(async (req: Request) => {
         502,
       );
     }
+
+    await admin
+      .from('signing_links')
+      .update({
+        sent_at: new Date().toISOString(),
+        status: link.status === 'pending' ? 'sent' : link.status,
+      })
+      .eq('id', body.signingLinkId);
 
     return jsonResponse({ success: true, emailId: result.id });
   } catch (err) {

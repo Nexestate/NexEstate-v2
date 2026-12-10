@@ -15,6 +15,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
+import { applyKpiFilter } from '../../lib/kpiDrillDown';
 import type { Client, Lead, LeadStatus } from '../../types/domain';
 import {
   CLIENT_TYPE_LABELS,
@@ -60,10 +61,12 @@ export function LeadsPage() {
   useEntityCreated(['lead', 'client'], load);
 
   const applyLeadFilter = (filter: LeadListFilter) => {
-    const next = new URLSearchParams(searchParams);
-    if (filter === 'all') next.delete('leadStatus');
-    else next.set('leadStatus', filter);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      const next = new URLSearchParams(searchParams);
+      if (filter === 'all') next.delete('leadStatus');
+      else next.set('leadStatus', filter);
+      setSearchParams(next, { replace: true });
+    });
   };
 
   const filteredLeads = useMemo(() => {

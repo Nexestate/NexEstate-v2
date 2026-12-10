@@ -1,48 +1,57 @@
 # Master Task — Production UAT (Dec 2026)
 
-## 1. שליחת הסכם במייל — שורש תקלה
+_Last updated: after PR #58 merge prep_
+
+## Release #58 (`e6b861c` → merge SHA TBD)
+
+### 1. שליחת הסכם במייל
 
 | | |
 |---|---|
-| **לפני** | Frontend קרא ל-`send-email`; בפרודקשן הפונקציה **לא הייתה deployed** (רשימת Edge: אין `send-email` / `get-signing-link`). התוצאה בדפדפן: `Failed to fetch`. |
-| **תיקון** | Edge Function חדש `send-signing-link` (JWT + בדיקת `broker_id` + Resend + הודעות בעברית). `invokeEdgeFunction` משופר (URL אחיד, `success:false`, fallback fetch). UI: WhatsApp, העתקה, פירוט ל-admin בלבד. |
-| **פריסה** | נדרש: `supabase functions deploy send-signing-link send-email get-signing-link --project-ref ynpdtbgmbunntckqmcaf` (הסוכן נחסם על `edge_functions_write` — להריץ מ-CI/חשבון עם הרשאה). |
-| **אימות חי** | ממתין לפריסת Edge + `RESEND_API_KEY` / `RESEND_FROM_EMAIL` מאומתים ב-Supabase secrets. |
+| **שורש** | `send-email` לא deployed; Frontend קרא ל-endpoint חסר → `Failed to fetch`. |
+| **פתרון** | `send-signing-link` (JWT, broker, `sent_at` rate limit 60s, עדכון status, Resend errors בעברית). **לא** נדרש `send-email` לזרימת תיווך אחרי המעבר. |
+| **Edge deployed** | `send-signing-link`, `get-signing-link` על `ynpdtbgmbunntckqmcaf` (דרך `scripts/invoke-supabase-deploy.mjs`). |
+| **Secrets** | `RESEND_API_KEY` + `RESEND_FROM_EMAIL` — **קיימים** (נבדק ב-`scripts/check-resend-secrets.mjs`, ללא חשיפת ערכים). |
+| **Frontend** | ממוזג עם PR #58; Vercel Production אחרי merge. |
+| **QA מייל** | אין שליחה ללקוחות אמיתיים; WhatsApp + העתקה נשארים. |
 
-## 2. שיווק יחידות → Supabase
-
-| | |
-|---|---|
-| **לפני** | טיוטות ב-`localStorage` בלבד (PR #57). |
-| **מימוש** | `marketingListingService.ts`, טעינה/שמירה ב-`UnitListingDraftModal`, סטטוס ב-`UnitMarketingButton` + `useUnitMarketingListing`. טבלה קיימת בפרודקשן (anon → 42501). |
-| **בדיקות** | Playwright דמו: `unit-marketing-draft.spec.ts` 3/3. UI→DB מלא דורש משתמש אימות + נתוני QA סינתטיים (לא בוצע שליחה לפרסום אמיתי). |
-
-## 3. Finance + Renewal
+### 2. שיווק יחידות
 
 | | |
 |---|---|
-| **סטטוס** | דגלים ב-Vercel עדיין FALSE. E2E משולב: להריץ `scripts/local-renewal-integrated-e2e.mjs` על קוד עדכני לפני GO. |
-| **GO** | רק אחרי 17/17 + Edge חתימה עברית בפרוד + הפעלת **שני** הדגלים יחד + redeploy. |
+| **Production DB** | `marketing_listings` + RLS; שמירה ב-`marketingListingService` + מודל. |
+| **UI→DB local** | `scripts/e2e-marketing-listings-local.mjs` — **4/4 PASS**. |
+| **Playwright** | דמו QA (localStorage); מובייל: כרטיס שיווק + פרטי יחידה; טבלה רחבה skipped במובייל. |
+| **חסר** | Playwright מחובר ל-Supabase local ב-CI; פרסום/ליד ציבורי ב-E2E. |
 
-## 4–7. הסכמי תיווך / KPI / נכס מנוהל / UX
+### 3. Finance + Renewal GO
 
-| פריט | סטטוס |
-|------|--------|
-| אשף הסכם (סוגי עסקה, CRM, עמלה+מע״מ, תצוגה מקדימה) | `BrokerageAgreementSteps` + `brokerageCommission.ts` — בשימוש ב-`CreateSigningLinkModal` |
-| KPI אחיד | `StatCard` — גובה, `loading`, `active`, גריד |
-| KPI לחיצים (יחידות) | סינון + תג + גלילה + `kpi-units-filter.spec.ts` |
-| נכס מנוהל מדורג | לא הושלם במלואו — `PropertyFormModal` קיים; שלבי הרשאות/פיננסים מלאים בהמשך |
+ראה `docs/FINANCE_RENEWAL_GO_DEC2026.md` — **17/17** — המלצה להפעיל שני דגלי Vercel יחד + redeploy.
 
-## PR / SHA
+### 4. הסכמי תיווך
 
-- ענף: `feat/master-uat-dec2026`
-- מיזוג / פריסה: לאחר CI + פריסת Edge
+| מימוש | טיוטה localStorage באשף; שלבים + CRM + עמלה + מע״מ; WhatsApp. |
+| **חסר** | היסטוריה/PDF status columns ב-UI; התאמת PDF לכל סוג עסקה. |
 
-## חסר
+### 5. KPI
 
-- פריסת Edge בפרודקשן (הרשאות CLI)
-- אימות מייל חי אחרי Resend
-- E2E UI→DB שיווק עם JWT
-- אודיט KPI בכל המסכים (רק יחידות הושלם עמוק)
-- טופס נכס מנוהל 6 שלבים
-- הפעלת Finance + Renewal ב-Vercel
+| מימוש | `StatCard` אחיד; יחידות + הסכמים + לידים (חלקי) + `kpiDrillDown`. |
+| **חסר** | אודיט מלא: תשלומים, Admin, דוחות, שוכרים, חוזים. |
+
+### 6. נכס מנוהל מתקדם
+
+**לא הושלם** — `PropertyFormModal` בסיסי; אשף 6 שלבים בסבב הבא.
+
+## בדיקות לפני/אחרי merge
+
+- Vitest: **129/129**
+- Build: OK
+- Playwright: desktop + mobile-430 (KPI + marketing)
+- Deploy CLI: `verify-supabase-deploy-access.mjs` PASS
+
+## פריסה מומלצת
+
+1. **Edge** (בוצע): `send-signing-link`, `get-signing-link`
+2. **Merge PR #58** → Vercel frontend
+3. **UAT חי**: שליחת הסכם (מייל QA פנימי), שמירת מודעת יחידה ב-DB
+4. **Finance flags** על Vercel לפי GO doc

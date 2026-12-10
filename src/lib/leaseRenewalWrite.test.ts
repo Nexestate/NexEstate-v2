@@ -11,6 +11,9 @@ describe('isLeaseRenewalWriteEnabled', () => {
 
   it('is disabled in production builds unless explicitly opted in', async () => {
     vi.stubEnv('MODE', 'production');
+    vi.stubEnv('VITE_QA_DEMO', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://ynpdtbgmbunntckqmcaf.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJ-test-anon-not-demo-key');
     vi.stubEnv('VITE_ENABLE_LEASE_RENEWAL', '');
     const { isLeaseRenewalWriteEnabled } = await import('./leaseRenewalWrite');
     expect(isLeaseRenewalWriteEnabled()).toBe(false);
@@ -18,6 +21,9 @@ describe('isLeaseRenewalWriteEnabled', () => {
 
   it('does not enable on truthy env values other than literal true', async () => {
     vi.stubEnv('MODE', 'production');
+    vi.stubEnv('VITE_QA_DEMO', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://ynpdtbgmbunntckqmcaf.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJ-test-anon-not-demo-key');
     vi.stubEnv('VITE_ENABLE_LEASE_RENEWAL', '1');
     const { isLeaseRenewalWriteEnabled } = await import('./leaseRenewalWrite');
     expect(isLeaseRenewalWriteEnabled()).toBe(false);

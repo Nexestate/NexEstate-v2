@@ -35,6 +35,8 @@ export interface SigningLinkFormValues {
   payment_days: string;
 }
 
+const DRAFT_STORAGE_KEY = 'nexestate.brokerageAgreementDraft.v1';
+
 const DEFAULTS: SigningLinkFormValues = {
   client_name: '',
   client_phone: '',
@@ -94,8 +96,28 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
       setCopied(false);
       setEmailError(null);
       setEmailAdminDetail(null);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { form?: SigningLinkFormValues; extra?: typeof brokerageExtraDefaults; step?: number };
+        if (parsed.form) setForm({ ...DEFAULTS, ...parsed.form });
+        if (parsed.extra) setExtra({ ...brokerageExtraDefaults, ...parsed.extra });
+        if (typeof parsed.step === 'number') setWizardStep(parsed.step);
+      }
+    } catch {
+      /* ignore */
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || created) return;
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ form, extra, step: wizardStep, updatedAt: new Date().toISOString() }),
+    );
+  }, [open, created, form, extra, wizardStep]);
 
   useEffect(() => {
     if (!open || !user?.id) return;
@@ -173,6 +195,7 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
       };
       const result = await onSubmit(payload);
       if (result?.token) {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
         setCreated(result);
       } else {
         onClose();
