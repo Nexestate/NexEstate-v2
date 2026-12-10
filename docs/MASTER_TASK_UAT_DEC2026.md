@@ -15,7 +15,8 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **PR #68** | `6fa26ab` — Light QA, RTL, CRM agreements, brokerage UI E2E, iCount/SUMIT UI |
 | **PR #69** | `a11986a` — RTL tail, docs |
 | **PR #70** | `28e5151` — Phase 9 Wave A: wizards, images, auctions |
-| **PR #71** | _(pending)_ — P0 private media, auction consent, auctions KPI |
+| **PR #71** | `4f022d1` — P0 private media, auction consent, auctions KPI |
+| **PR #72** | _(pending)_ — auctions wizard, bidding gate, integrations adapters |
 | **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Migrations (Phase 9)** | `20261210400000`–`20261210420000` |

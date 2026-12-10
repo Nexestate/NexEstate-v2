@@ -33,7 +33,16 @@ export function IntegrationsHub() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {providers.map((p) => {
               const status = providerStatus(p);
-              const live = ['morning', 'icount', 'sumit'].includes(p.slug) ? bySlug(p.slug) : undefined;
+              const connectableSlugs = [
+                'morning',
+                'icount',
+                'sumit',
+                'grow',
+                'cardcom',
+                'payplus',
+                'tranzila',
+              ];
+              const live = connectableSlugs.includes(p.slug) ? bySlug(p.slug) : undefined;
               const isConnected = live?.status === 'connected';
               const badgeLabel = isConnected ? 'מחובר בחשבון שלך' : PROVIDER_STAGE_LABELS[status];
               const badgeVariant = isConnected ? 'success' : 'outline';
@@ -84,6 +93,55 @@ export function IntegrationsHub() {
                       connection={bySlug('sumit')}
                       onChanged={() => void refresh()}
                       fields={[{ key: 'api_key', label: 'מפתח API', secret: true }]}
+                    />
+                  ) : null}
+                  {p.slug === 'grow' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="grow"
+                      title="חיבור GROW (Sandbox)"
+                      connection={bySlug('grow')}
+                      onChanged={() => void refresh()}
+                      fields={[
+                        { key: 'user_id', label: 'מזהה משתמש (userId)' },
+                        { key: 'api_key', label: 'מפתח API', secret: true },
+                      ]}
+                    />
+                  ) : null}
+                  {p.slug === 'cardcom' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="cardcom"
+                      title="חיבור Cardcom"
+                      connection={bySlug('cardcom')}
+                      onChanged={() => void refresh()}
+                      fields={[
+                        { key: 'terminal_number', label: 'מספר מסוף' },
+                        { key: 'api_name', label: 'שם API' },
+                        { key: 'api_password', label: 'סיסמת API', secret: true },
+                      ]}
+                    />
+                  ) : null}
+                  {p.slug === 'payplus' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="payplus"
+                      title="חיבור PayPlus"
+                      connection={bySlug('payplus')}
+                      onChanged={() => void refresh()}
+                      fields={[
+                        { key: 'api_key', label: 'API Key', secret: true },
+                        { key: 'secret_key', label: 'Secret Key', secret: true },
+                      ]}
+                    />
+                  ) : null}
+                  {p.slug === 'tranzila' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="tranzila"
+                      title="חיבור Tranzila"
+                      connection={bySlug('tranzila')}
+                      onChanged={() => void refresh()}
+                      fields={[
+                        { key: 'supplier', label: 'מספר ספק (supplier)' },
+                        { key: 'tranzila_token', label: 'TranzilaTK', secret: true },
+                      ]}
                     />
                   ) : null}
                   {p.docsUrl ? (

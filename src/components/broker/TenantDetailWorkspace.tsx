@@ -27,6 +27,8 @@ import {
 import { createTenantCardShare } from '../../lib/services/tenantCardShareService';
 import { useToast } from '../../contexts/ToastContext';
 import { TenantFinancePanel } from '../finance/TenantFinancePanel';
+import { KpiSection } from '../dashboard/KpiSection';
+import { StatCard } from '../dashboard/StatCard';
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('he-IL');
@@ -112,6 +114,8 @@ export function TenantDetailWorkspace({
   }, [leases]);
 
   const overdue = payments.filter((p) => p.status === 'overdue');
+  const pendingPayments = payments.filter((p) => p.status === 'pending');
+  const activeLeases = enrichedLeases.filter((l) => l.is_active);
   const monthlyTotal = enrichedLeases.reduce(
     (sum, l) => sum + leaseRentDisplayAmount(l, showIncludingVat),
     0,
@@ -213,6 +217,37 @@ export function TenantDetailWorkspace({
             : undefined
         }
       />
+
+      <KpiSection>
+        <StatCard
+          label="חוזים פעילים"
+          value={activeLeases.length}
+          icon={NotebookPen}
+          color="#3b82f6"
+          onClick={() => setTab('leases')}
+        />
+        <StatCard
+          label="תשלומים ממתינים"
+          value={pendingPayments.length}
+          icon={CreditCard}
+          color="#8b5cf6"
+          onClick={() => setTab('payments')}
+        />
+        <StatCard
+          label="באיחור"
+          value={overdue.length}
+          icon={CreditCard}
+          color="#ef4444"
+          onClick={() => setTab('payments')}
+        />
+        <StatCard
+          label="שכ״ד חודשי (₪)"
+          value={monthlyTotal > 0 ? Math.round(monthlyTotal) : 0}
+          icon={CreditCard}
+          color="#10b981"
+          onClick={() => setTab('leases')}
+        />
+      </KpiSection>
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} variant="embedded" />
 

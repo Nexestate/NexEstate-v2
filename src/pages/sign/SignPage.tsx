@@ -75,7 +75,7 @@ export function SignPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
@@ -83,7 +83,7 @@ export function SignPage() {
 
   if (error && !link) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+      <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
         <FileSignature className="mb-4 h-12 w-12 text-destructive" />
         <h1 className="text-xl font-bold">{error}</h1>
       </div>
@@ -92,7 +92,7 @@ export function SignPage() {
 
   if (signed && link) {
     return (
-      <div className="min-h-screen bg-background px-4 py-8">
+      <div dir="rtl" lang="he" className="min-h-screen bg-background px-4 py-8">
         <div className="mx-auto max-w-lg text-center">
           <Logo className="mb-8 justify-center" showBeta={false} />
           <div className="mb-6 grid h-16 w-16 place-items-center rounded-full bg-success/10 mx-auto">
@@ -134,7 +134,7 @@ export function SignPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background px-4 py-6">
+    <div dir="rtl" lang="he" className="min-h-screen bg-background px-4 py-6">
       <div className="mx-auto max-w-lg">
         <Logo className="mb-6 justify-center" showBeta={false} />
 
