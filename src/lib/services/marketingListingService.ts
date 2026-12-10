@@ -127,9 +127,10 @@ export async function upsertUnitMarketingListing(input: UnitMarketingDraftInput)
   const {
     data: { user },
   } = await client.auth.getUser();
+  if (!user) throw new ServiceError('יש להתחבר מחדש כדי לשמור את המודעה.', 'AUTH');
   const { data, error } = await client
     .from('marketing_listings')
-    .insert({ ...payload, created_by: user?.id ?? null })
+    .insert({ ...payload, created_by: user.id })
     .select('*')
     .single();
   throwIfError(error);
@@ -158,6 +159,7 @@ export async function setMarketingListingLifecycle(
 
 export async function upsertPropertyMarketingListing(input: {
   propertyId: string;
+  unitId?: string | null;
   listingType: 'sale' | 'rent';
   title: string;
   description: string;
@@ -168,18 +170,20 @@ export async function upsertPropertyMarketingListing(input: {
 }): Promise<MarketingListingRow> {
   if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
   const client = requireSupabase();
-  const { data: existing } = await client
+  const unitId = input.unitId ?? null;
+  let findQuery = client
     .from('marketing_listings')
     .select('*')
     .eq('property_id', input.propertyId)
-    .is('unit_id', null)
     .eq('listing_type', input.listingType)
-    .not('lifecycle_status', 'eq', 'removed')
-    .maybeSingle();
+    .not('lifecycle_status', 'eq', 'removed');
+  if (unitId) findQuery = findQuery.eq('unit_id', unitId);
+  else findQuery = findQuery.is('unit_id', null);
+  const { data: existing } = await findQuery.maybeSingle();
 
   const payload = {
     property_id: input.propertyId,
-    unit_id: null,
+    unit_id: unitId,
     listing_type: input.listingType,
     lifecycle_status: input.lifecycleStatus,
     title: input.title.trim(),
@@ -204,13 +208,51 @@ export async function upsertPropertyMarketingListing(input: {
   const {
     data: { user },
   } = await client.auth.getUser();
+  if (!user) throw new ServiceError('יש להתחבר מחדש כדי לשמור את המודעה.', 'AUTH');
   const { data, error } = await client
     .from('marketing_listings')
-    .insert({ ...payload, created_by: user?.id ?? null })
+    .insert({ ...payload, created_by: user.id })
     .select('*')
     .single();
   throwIfError(error);
   return mapRow(data as Record<string, unknown>);
+}
+
+/** יחידה ראשית לפרסום מודעה (נדרש ע"י marketing_listings_guard). */
+export async function ensurePrimaryMarketingUnit(propertyId: string): Promise<string> {
+  if (isDemoMode()) return 'demo-unit';
+  const client = requireSupabase();
+  const { data: prop, error: propErr } = await client
+    .from('properties')
+    .select('broker_id')
+    .eq('id', propertyId)
+    .single();
+  throwIfError(propErr);
+  const brokerId = (prop as { broker_id: string | null } | null)?.broker_id ?? null;
+
+  const { data: existing, error: findErr } = await client
+    .from('property_units')
+    .select('id, unit_status')
+    .eq('property_id', propertyId)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  throwIfError(findErr);
+  if (existing && (existing as { unit_status: string }).unit_status === 'available') {
+    return (existing as { id: string }).id;
+  }
+  const { data, error } = await client
+    .from('property_units')
+    .insert({
+      property_id: propertyId,
+      unit_number: 'ראשי',
+      unit_status: 'available',
+      broker_id: brokerId,
+    })
+    .select('id')
+    .single();
+  throwIfError(error);
+  return (data as { id: string }).id;
 }
 
 export async function uploadMarketingListingImage(

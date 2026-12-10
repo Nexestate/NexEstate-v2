@@ -235,6 +235,8 @@ export type PropertyInsert = {
   broker_id: string;
   auction_sale_consent_at?: string | null;
   auction_rent_consent_at?: string | null;
+  created_by?: string | null;
+  owner_id?: string | null;
 };
 
 export async function createProperty(payload: PropertyInsert): Promise<string> {
@@ -260,7 +262,21 @@ export async function createProperty(payload: PropertyInsert): Promise<string> {
   }
 
   const client = requireSupabase();
-  const { data, error } = await client.from('properties').insert(payload).select('id').single();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) {
+    throw new ServiceError('יש להתחבר מחדש כדי ליצור נכס.', 'AUTH');
+  }
+  if (payload.broker_id !== user.id) {
+    throw new ServiceError('אין הרשאה ליצור נכס עבור משתמש אחר.', 'AUTH');
+  }
+  const row: PropertyInsert = {
+    ...payload,
+    created_by: payload.created_by ?? user.id,
+    owner_id: payload.owner_id ?? user.id,
+  };
+  const { data, error } = await client.from('properties').insert(row).select('id').single();
   throwIfError(error);
   if (!data) throw new ServiceError('Property insert returned no data');
   return data.id as string;

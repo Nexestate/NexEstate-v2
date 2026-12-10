@@ -21,6 +21,7 @@ import {
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
 import { propertyFormToPayload, type PropertyFormValues } from './PropertyFormModal';
 import { sanitizePrice } from '../../lib/validation';
+import { MarketingSubmitError } from '../../lib/userFacingErrors';
 
 const BASE_STEPS = ['סוג עסקה', 'מיקום ומאפיינים', 'מחיר ותיאור', 'תמונות', 'סיכום'] as const;
 
@@ -35,6 +36,8 @@ export type MarketingPropertyWizardSubmit = {
   videos: PropertyVideoUploaderValue;
   urlFallback: string;
   intent: MarketingPublishIntent;
+  resumePropertyId?: string | null;
+  resumeListingId?: string | null;
 };
 
 type Props = {
@@ -83,6 +86,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
   const [intent, setIntent] = useState<MarketingPublishIntent>('draft');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [resumePropertyId, setResumePropertyId] = useState<string | null>(null);
+  const [resumeListingId, setResumeListingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -93,6 +98,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
     setIntent('draft');
     setStep(0);
     setErrors({});
+    setResumePropertyId(null);
+    setResumeListingId(null);
   }, [open]);
 
   const setField = <K extends keyof PropertyFormValues>(key: K, value: PropertyFormValues[K]) => {
@@ -155,10 +162,17 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
         videos,
         urlFallback,
         intent: publishIntent,
+        resumePropertyId,
+        resumeListingId,
       });
       onClose();
     } catch (e) {
-      setErrors({ form: (e as Error).message || 'שמירת המודעה נכשלה' });
+      if (e instanceof MarketingSubmitError && e.resume?.propertyId) {
+        setResumePropertyId(e.resume.propertyId);
+        if (e.resume.listingId) setResumeListingId(e.resume.listingId);
+      }
+      const msg = (e as Error).message || 'לא הצלחנו לשמור את המודעה. נסו שוב.';
+      setErrors({ form: msg });
     } finally {
       setSaving(false);
     }
@@ -300,7 +314,25 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
           </div>
         )}
 
-        {errors.form ? <p className="text-sm text-destructive">{errors.form}</p> : null}
+        {errors.form ? (
+          <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-sm text-destructive">{errors.form}</p>
+            {step === summaryStep ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setErrors((e) => ({ ...e, form: '' }));
+                  void handleSave(intent);
+                }}
+              >
+                ניסיון חוזר
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={step === 0 ? onClose : () => setStep((s) => s - 1)} disabled={saving}>
