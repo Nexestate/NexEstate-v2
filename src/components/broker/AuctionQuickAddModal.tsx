@@ -15,14 +15,15 @@ export function AuctionQuickAddModal({ open, onClose, onCreated }: Props) {
   const { openQuickAdd } = useQuickAdd();
   const [options, setOptions] = useState<Array<{ id: string; title: string }>>([]);
   const [loading, setLoading] = useState(false);
+  const [dealType, setDealType] = useState<'sale' | 'rent'>('sale');
 
   useEffect(() => {
     if (!open || !user?.id) return;
     setLoading(true);
-    void fetchAuctionEligiblePropertyOptions(user.id)
+    void fetchAuctionEligiblePropertyOptions(user.id, dealType)
       .then(setOptions)
       .finally(() => setLoading(false));
-  }, [open, user?.id]);
+  }, [open, user?.id, dealType]);
 
   const handleSubmit = async (values: AuctionFormValues) => {
     if (!user) throw new Error('not auth');
@@ -36,6 +37,7 @@ export function AuctionQuickAddModal({ open, onClose, onCreated }: Props) {
       ends_at: new Date(values.ends_at).toISOString(),
       property_id: values.property_id || null,
       creator_id: user.id,
+      deal_type: values.deal_type ?? dealType,
       status: values.publish ? 'scheduled' : 'draft',
     });
     onCreated?.();
@@ -49,6 +51,7 @@ export function AuctionQuickAddModal({ open, onClose, onCreated }: Props) {
       loading={loading}
       propertyOptions={options}
       onAddMarketingProperty={() => openQuickAdd('marketing_property')}
+      onDealTypeChange={setDealType}
       onSubmit={handleSubmit}
     />
   );

@@ -12,6 +12,7 @@ import {
   createLease,
   createPayment,
   createProperty,
+  updateProperty,
   grantPropertyAccess,
   createTask,
   createTenantWithLease,
@@ -121,7 +122,20 @@ export function QuickAddModals() {
     const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(payload.urlFallback);
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(user.id, propertyId, files, payload.gallery.primaryIndex, extraUrls);
+      await uploadPropertyGallery(
+        propertyId,
+        files,
+        payload.gallery.primaryIndex,
+        publish ? 'public_listing' : 'private',
+        extraUrls,
+      );
+    }
+    if (publish) {
+      const now = new Date().toISOString();
+      await updateProperty(propertyId, {
+        auction_sale_consent_at: formPayload.status === 'for_sale' ? now : null,
+        auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
+      });
     }
     closeAfterSuccess('property', closeQuickAdd);
   };
@@ -136,7 +150,7 @@ export function QuickAddModals() {
     const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(media.urlFallback);
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(user.id, propertyId, files, media.gallery.primaryIndex, extraUrls);
+      await uploadPropertyGallery(propertyId, files, media.gallery.primaryIndex, 'private', extraUrls);
     }
     for (const row of values.accessRows) {
       if (!row.email.trim()) continue;

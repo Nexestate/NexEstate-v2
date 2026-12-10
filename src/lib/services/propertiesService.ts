@@ -136,6 +136,9 @@ function mapProperty(row: unknown, units: PropertyWithUnits['units']): PropertyW
     totalUnits: units.length,
     occupiedUnits: occupied,
     monthlyIncome: income,
+    images: (data.images as string[] | null) ?? undefined,
+    auction_sale_consent_at: (data.auction_sale_consent_at as string | null) ?? undefined,
+    auction_rent_consent_at: (data.auction_rent_consent_at as string | null) ?? undefined,
   };
 }
 
@@ -230,6 +233,8 @@ export type PropertyInsert = {
   managed_meta?: Record<string, unknown>;
   featured?: boolean;
   broker_id: string;
+  auction_sale_consent_at?: string | null;
+  auction_rent_consent_at?: string | null;
 };
 
 export async function createProperty(payload: PropertyInsert): Promise<string> {

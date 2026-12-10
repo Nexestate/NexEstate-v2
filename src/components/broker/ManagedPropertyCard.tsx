@@ -8,6 +8,7 @@ import {
 } from '../../lib/rentDisplayAggregates';
 import { getOccupancyPercent } from '../../lib/utils';
 import type { Lease, PropertyWithUnits } from '../../types/domain';
+import { PropertyCoverImage } from '../property/PropertyCoverImage';
 
 type ManagedPropertyCardProps = {
   property: PropertyWithUnits;
@@ -44,11 +45,10 @@ export function ManagedPropertyCard({
       <Card className="h-full overflow-hidden transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/10">
         {cover ? (
           <div className="relative h-36 overflow-hidden border-b border-border/80">
-            <img
-              src={cover}
-              alt=""
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
+            <PropertyCoverImage
+              imageRef={cover}
+              className="h-full"
+              imgClassName="h-full w-full transition-transform duration-300 group-hover:scale-105"
             />
             <Badge variant="success" className="absolute start-3 top-3 shadow-sm">
               תפוסה {occupancy}%

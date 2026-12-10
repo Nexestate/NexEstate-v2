@@ -150,6 +150,7 @@ export type { AdminDashboardStats, RoleDistributionItem } from './adminStatsServ
 export {
   STORAGE_BUCKETS,
   getPropertyImagePublicUrl,
+  resolvePropertyImageRef,
   getSignedContractUrl,
   uploadPropertyImage,
   uploadPropertyGallery,

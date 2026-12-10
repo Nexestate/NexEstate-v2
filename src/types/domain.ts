@@ -78,6 +78,8 @@ export interface Property {
   lng?: number;
   description?: string;
   images?: string[];
+  auction_sale_consent_at?: string;
+  auction_rent_consent_at?: string;
   featured?: boolean;
   broker_id?: string;
   owner_id?: string;
