@@ -1,13 +1,50 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 import { morningAdapter } from '../_shared/morning-adapter.ts';
+import {
+  encryptCredentials,
+  encryptionConfigured,
+  looksLikePlaintextCredentials,
+  type CredentialEnvironment,
+} from '../_shared/credential-crypto.ts';
 
 type Body = {
   provider_slug: string;
   label?: string;
   credentials?: Record<string, unknown>;
   test_only?: boolean;
+  disconnect?: boolean;
+  environment?: CredentialEnvironment;
 };
+
+function auditDetail(body: Record<string, unknown>): Record<string, unknown> {
+  const safe = { ...body };
+  for (const k of ['client_secret', 'api_key', 'secret', 'password', 'token']) {
+    if (k in safe) safe[k] = '[redacted]';
+  }
+  return safe;
+}
+
+async function writeAudit(
+  admin: ReturnType<typeof createAdminClient>,
+  row: {
+    connection_id?: string | null;
+    manager_id: string;
+    provider_slug: string;
+    action: string;
+    actor_id: string;
+    detail?: Record<string, unknown>;
+  },
+) {
+  await admin.from('integration_connection_audit').insert({
+    connection_id: row.connection_id ?? null,
+    manager_id: row.manager_id,
+    provider_slug: row.provider_slug,
+    action: row.action,
+    actor_id: row.actor_id,
+    detail: row.detail ?? {},
+  });
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
@@ -29,15 +66,87 @@ Deno.serve(async (req: Request) => {
     if (!slug) return jsonResponse({ error: 'חסר ספק' }, 400);
 
     const admin = createAdminClient();
+    const credEnv: CredentialEnvironment =
+      body.environment === 'production' ? 'production' : 'sandbox';
+
+    if (body.disconnect) {
+      const { data: existing } = await admin
+        .from('business_integration_connections')
+        .select('id')
+        .eq('manager_id', user.id)
+        .eq('provider_slug', slug)
+        .maybeSingle();
+
+      await admin
+        .from('business_integration_connections')
+        .upsert(
+          {
+            manager_id: user.id,
+            provider_slug: slug,
+            status: 'disconnected',
+            credentials_encrypted: {},
+            last_error: null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'manager_id,provider_slug' },
+        );
+
+      await writeAudit(admin, {
+        connection_id: existing?.id ?? null,
+        manager_id: user.id,
+        provider_slug: slug,
+        action: 'disconnect',
+        actor_id: user.id,
+      });
+
+      return jsonResponse({ success: true, disconnected: true });
+    }
+
     const creds = body.credentials ?? {};
+
+    if (!body.test_only && Object.keys(creds).length > 0 && !encryptionConfigured()) {
+      await writeAudit(admin, {
+        manager_id: user.id,
+        provider_slug: slug,
+        action: 'save_blocked',
+        actor_id: user.id,
+        detail: { reason: 'encryption_key_missing' },
+      });
+      return jsonResponse(
+        {
+          error:
+            'שמירת מפתחות API אינה זמינה כרגע. ניתן לבצע בדיקת חיבור בלבד (ללא שמירה) לאחר הגדרת האבטחה בשרת.',
+          code: 'ENCRYPTION_NOT_CONFIGURED',
+        },
+        503,
+      );
+    }
+
+    if (
+      credEnv === 'production' &&
+      Deno.env.get('INTEGRATION_ALLOW_PRODUCTION') !== 'true'
+    ) {
+      return jsonResponse(
+        { error: 'חיבור Production לספקים חסום בסביבה זו. השתמשו ב-Sandbox בלבד.', code: 'PROD_BLOCKED' },
+        403,
+      );
+    }
 
     let testResult: { ok: boolean; detail?: string; code?: string } = { ok: false, detail: 'ספק לא נתמך' };
     if (slug === 'morning') {
-      const r = await morningAdapter.testConnection(creds);
+      const r = await morningAdapter.testConnection(creds, credEnv);
       testResult = r.ok
         ? { ok: true, detail: r.detail }
         : { ok: false, detail: r.detail, code: r.code };
     }
+
+    await writeAudit(admin, {
+      manager_id: user.id,
+      provider_slug: slug,
+      action: testResult.ok ? 'test' : 'test_failed',
+      actor_id: user.id,
+      detail: auditDetail({ environment: credEnv, ok: testResult.ok }),
+    });
 
     if (body.test_only) {
       return jsonResponse({
@@ -52,12 +161,22 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: testResult.detail ?? 'בדיקת חיבור נכשלה', code: testResult.code }, 400);
     }
 
+    let credentialsPayload: unknown = {};
+    if (Object.keys(creds).length > 0) {
+      credentialsPayload = await encryptCredentials(creds, credEnv);
+    }
+
+    if (looksLikePlaintextCredentials(credentialsPayload)) {
+      return jsonResponse({ error: 'שגיאת אבטחה פנימית', code: 'PLAINTEXT_REJECTED' }, 500);
+    }
+
     const row = {
       manager_id: user.id,
       provider_slug: slug,
       label: body.label?.trim() || null,
       status: testResult.ok ? 'connected' : 'disconnected',
-      credentials_encrypted: creds,
+      credentials_encrypted: credentialsPayload,
+      credentials_environment: credEnv,
       last_tested_at: new Date().toISOString(),
       last_error: testResult.ok ? null : testResult.detail ?? null,
       updated_at: new Date().toISOString(),
@@ -66,14 +185,23 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin
       .from('business_integration_connections')
       .upsert(row, { onConflict: 'manager_id,provider_slug' })
-      .select('id, provider_slug, status, last_tested_at, last_error')
+      .select('id, provider_slug, status, credentials_environment, last_tested_at, last_error')
       .single();
 
     if (error) return jsonResponse({ error: error.message }, 500);
 
+    await writeAudit(admin, {
+      connection_id: data.id,
+      manager_id: user.id,
+      provider_slug: slug,
+      action: Object.keys(creds).length ? 'rotate' : 'save',
+      actor_id: user.id,
+      detail: { environment: credEnv },
+    });
+
     return jsonResponse({ success: true, connection: data });
   } catch (e) {
-    console.error(e);
+    console.error('save-integration-connection error', (e as Error).message);
     return jsonResponse({ error: 'שגיאה פנימית' }, 500);
   }
 });
