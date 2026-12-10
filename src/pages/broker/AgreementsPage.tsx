@@ -133,9 +133,36 @@ export function AgreementsPage() {
       ) : null}
 
       {draftLinks.length > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {draftLinks.length} טיוטות שמורות בשרת — המשך עריכה מ«הסכם עמלת תיווך» (שמור טיוטה בשרת).
-        </p>
+        <section className="rounded-2xl border border-border/80 bg-card/40 p-4">
+          <h2 className="mb-2 text-base font-semibold">טיוטות הסכם תיווך ({draftLinks.length})</h2>
+          <p className="text-muted-foreground mb-3 text-xs">
+            טיוטות נשמרות בשרת. לאחר יצירת קישור לחתימה הטיוטה תוחלף בהסכם פעיל.
+          </p>
+          <ul className="space-y-2">
+            {draftLinks.slice(0, 12).map((d) => (
+              <li
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium">{d.client_name || 'טיוטה ללא שם'}</p>
+                  <p className="text-muted-foreground text-xs">
+                    נשמר {d.created_at ? new Date(d.created_at).toLocaleDateString('he-IL') : '—'}
+                    {d.deal_type ? ` · ${d.deal_type}` : ''}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openQuickAdd('agreement', { brokerageDraftId: d.id, propertyId: d.property_id ?? undefined })}
+                >
+                  המשך עריכה
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {pendingOnly ? (

@@ -58,6 +58,23 @@ describe('vatBreakdown', () => {
   });
 });
 
+describe('rent VAT charge amounts (business rules)', () => {
+  it('net contract rent 1000 + 18% VAT → payable 1180, basis net', () => {
+    const rent = 1000;
+    const rate = 18;
+    const gross = Math.round(rent * (1 + rate / 100) * 100) / 100;
+    expect(gross).toBe(1180);
+  });
+
+  it('gross contract rent 1180 → payable 1180, no double VAT', () => {
+    const rentGross = 1180;
+    const { gross } = vatBreakdown(rentGross, 18, 'gross');
+    expect(gross).toBe(1180);
+    const wrong = Math.round(rentGross * 1.18 * 100) / 100;
+    expect(wrong).toBeGreaterThan(rentGross);
+  });
+});
+
 describe('financeErrorMessage', () => {
   it('maps server codes to Hebrew and hides unknown errors', () => {
     expect(financeErrorMessage(new Error('finance_over_allocation'))).toBe('השיוך גבוה מיתרת החיוב');

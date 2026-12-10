@@ -8,7 +8,7 @@ import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { fetchClients } from '../../lib/services';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { BrokerageAgreementSteps, brokerageExtraDefaults } from './BrokerageAgreementSteps';
-import { saveBrokerageAgreementDraft } from '../../lib/services/brokerageAgreementDraftService';
+import { fetchBrokerageDraftById, saveBrokerageAgreementDraft } from '../../lib/services/brokerageAgreementDraftService';
 import {
   validateEmail,
   validateName,
@@ -67,11 +67,13 @@ export type SigningLinkCreateResult = {
 interface CreateSigningLinkModalProps {
   open: boolean;
   onClose: () => void;
+  /** Load envelope from signing_links server draft. */
+  resumeDraftId?: string | null;
   onSubmit: (values: SigningLinkFormValues) => Promise<SigningLinkCreateResult | void>;
   onSendEmail?: (ctx: SigningLinkCreateResult) => Promise<{ sent: boolean; error?: string; providerDetail?: string }>;
 }
 
-export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }: CreateSigningLinkModalProps) {
+export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit, onSendEmail }: CreateSigningLinkModalProps) {
   const { user } = useAuth();
   const [form, setForm] = useState(DEFAULTS);
   const [extra, setExtra] = useState(brokerageExtraDefaults);
@@ -99,20 +101,39 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
       setCopied(false);
       setEmailError(null);
       setEmailAdminDetail(null);
+      setServerDraftId(null);
+      setServerDraftMsg(null);
       return;
     }
-    try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { form?: SigningLinkFormValues; extra?: typeof brokerageExtraDefaults; step?: number };
-        if (parsed.form) setForm({ ...DEFAULTS, ...parsed.form });
-        if (parsed.extra) setExtra({ ...brokerageExtraDefaults, ...parsed.extra });
-        if (typeof parsed.step === 'number') setWizardStep(parsed.step);
+    void (async () => {
+      if (resumeDraftId && user?.id) {
+        const env = await fetchBrokerageDraftById(user.id, resumeDraftId);
+        if (env) {
+          setForm({ ...DEFAULTS, ...env.form });
+          setExtra({ ...brokerageExtraDefaults, ...env.extra });
+          setWizardStep(env.wizardStep);
+          setServerDraftId(env.draftId);
+          setServerDraftMsg('טיוטה נטענה מהשרת');
+          return;
+        }
       }
-    } catch {
-      /* ignore */
-    }
-  }, [open]);
+      try {
+        const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            form?: SigningLinkFormValues;
+            extra?: typeof brokerageExtraDefaults;
+            step?: number;
+          };
+          if (parsed.form) setForm({ ...DEFAULTS, ...parsed.form });
+          if (parsed.extra) setExtra({ ...brokerageExtraDefaults, ...parsed.extra });
+          if (typeof parsed.step === 'number') setWizardStep(parsed.step);
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [open, resumeDraftId, user?.id]);
 
   useEffect(() => {
     if (!open || created) return;
