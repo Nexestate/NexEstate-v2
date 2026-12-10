@@ -13,13 +13,24 @@ import {
 } from '../../lib/services/publicMarketingService';
 import { formatListingPrice } from '../../lib/utils';
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
+import { MarketingListingPublicFacts } from '../../components/market/MarketingListingPublicFacts';
 
 export function PublicMarketingListingPage() {
   const { id } = useParams<{ id: string }>();
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState<string | null>(null);
-  const [meta, setMeta] = useState<{ city: string | null; price: string; type: string } | null>(null);
+  const [meta, setMeta] = useState<{
+    city: string | null;
+    price: string;
+    type: string;
+    region: string | null;
+    neighborhood: string | null;
+    listingType: 'sale' | 'rent';
+    attributes: Record<string, unknown> | null;
+    areaSqm: number | null;
+    floor: number | null;
+  } | null>(null);
   const [images, setImages] = useState<{ id: string; src: string }[]>([]);
   const [videos, setVideos] = useState<Awaited<ReturnType<typeof fetchPublicListingVideos>>>([]);
 
@@ -45,6 +56,12 @@ export function PublicMarketingListingPage() {
           perMonth: listing.listing_type === 'rent',
         }),
         type: listing.listing_type === 'rent' ? 'השכרה' : 'מכירה',
+        region: listing.region,
+        neighborhood: listing.neighborhood,
+        listingType: listing.listing_type,
+        attributes: listing.attributes,
+        areaSqm: listing.area_sqm,
+        floor: listing.floor,
       });
       const gallery = await fetchPublicListingImages(id);
       setImages(gallery.map((g) => ({ id: g.id, src: g.src })));
@@ -81,6 +98,16 @@ export function PublicMarketingListingPage() {
               videos={videos}
               onVideoPlay={() => id && void recordMarketingListingEvent(id, 'video_start')}
             />
+            {meta ? (
+              <MarketingListingPublicFacts
+                attributes={meta.attributes}
+                areaSqm={meta.areaSqm}
+                floor={meta.floor}
+                region={meta.region}
+                neighborhood={meta.neighborhood}
+                listingType={meta.listingType}
+              />
+            ) : null}
             {description ? <p className="text-sm leading-relaxed text-foreground/90">{description}</p> : null}
             <Button
               type="button"

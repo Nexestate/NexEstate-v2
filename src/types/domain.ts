@@ -84,6 +84,7 @@ export interface Property {
   broker_id?: string;
   owner_id?: string;
   created_at?: string;
+  managed_meta?: Record<string, unknown>;
 }
 
 export interface PropertyUnit {

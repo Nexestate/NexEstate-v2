@@ -12,6 +12,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constants';
 import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
+import { isMarketingStandaloneProperty } from '../../lib/propertyPortfolioScope';
 import { fetchLeads, fetchProperties } from '../../lib/services';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatListingPrice } from '../../lib/utils';
@@ -39,8 +40,15 @@ export function MyPropertiesPage() {
     setLoading(true);
     setError('');
     try {
-      const [owned, leads] = await Promise.all([fetchProperties(user.id), fetchLeads(user.id)]);
-      setProperties(owned);
+      const [owned, leads] = await Promise.all([
+        fetchProperties(user.id, { portfolio: 'all' }),
+        fetchLeads(user.id),
+      ]);
+      setProperties(
+        owned.filter(
+          (p) => isMarketingStandaloneProperty(p) || filterMarketingListings([p]).length > 0,
+        ),
+      );
       const counts: Record<string, number> = {};
       for (const lead of leads) {
         const pid = lead.property_id;

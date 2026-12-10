@@ -12,15 +12,38 @@ export type PublicMarketingListing = {
   description: string | null;
   city: string | null;
   address: string | null;
+  region: string | null;
+  neighborhood: string | null;
   area_sqm: number | null;
   floor: number | null;
   asking_price: number | null;
   cover_image_path: string | null;
   published_at: string | null;
   broker_display_name?: string | null;
+  attributes: Record<string, unknown> | null;
 };
 
 const SIGNED_TTL = MARKETING_SIGNED_URL_TTL_SECONDS;
+
+export function mapPublicMarketingListingRow(row: Record<string, unknown>): PublicMarketingListing {
+  return {
+    id: row.id as string,
+    listing_type: row.listing_type as 'sale' | 'rent',
+    title: row.title as string,
+    description: (row.description as string | null) ?? null,
+    city: (row.city as string | null) ?? null,
+    address: (row.address as string | null) ?? null,
+    region: (row.region as string | null) ?? null,
+    neighborhood: (row.neighborhood as string | null) ?? null,
+    area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
+    floor: row.floor != null ? Number(row.floor) : null,
+    asking_price: row.asking_price != null ? Number(row.asking_price) : null,
+    cover_image_path: (row.cover_image_path as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+    broker_display_name: (row.broker_display_name as string | null) ?? null,
+    attributes: (row.attributes as Record<string, unknown> | null) ?? null,
+  };
+}
 
 export type PublicMarketingVideo = {
   id: string;
@@ -53,21 +76,7 @@ export async function fetchPublicMarketingListing(
     .eq('id', listingId)
     .maybeSingle();
   if (error || !data) return null;
-  const row = data as Record<string, unknown>;
-  return {
-    id: row.id as string,
-    listing_type: row.listing_type as 'sale' | 'rent',
-    title: row.title as string,
-    description: (row.description as string | null) ?? null,
-    city: (row.city as string | null) ?? null,
-    address: (row.address as string | null) ?? null,
-    area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
-    floor: row.floor != null ? Number(row.floor) : null,
-    asking_price: row.asking_price != null ? Number(row.asking_price) : null,
-    cover_image_path: (row.cover_image_path as string | null) ?? null,
-    published_at: (row.published_at as string | null) ?? null,
-    broker_display_name: (row.broker_display_name as string | null) ?? null,
-  };
+  return mapPublicMarketingListingRow(data as Record<string, unknown>);
 }
 
 export async function fetchPublicListingImages(
@@ -144,23 +153,7 @@ export async function fetchPublicReelsFeed(limit = 24): Promise<ReelFeedItem[]> 
   const listingMap = new Map(
     (listings ?? []).map((l) => {
       const row = l as Record<string, unknown>;
-      return [
-        row.id as string,
-        {
-          id: row.id as string,
-          listing_type: row.listing_type as 'sale' | 'rent',
-          title: row.title as string,
-          description: (row.description as string | null) ?? null,
-          city: (row.city as string | null) ?? null,
-          address: (row.address as string | null) ?? null,
-          area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
-          floor: row.floor != null ? Number(row.floor) : null,
-          asking_price: row.asking_price != null ? Number(row.asking_price) : null,
-          cover_image_path: (row.cover_image_path as string | null) ?? null,
-          published_at: (row.published_at as string | null) ?? null,
-          broker_display_name: (row.broker_display_name as string | null) ?? null,
-        } satisfies PublicMarketingListing,
-      ];
+      return [row.id as string, mapPublicMarketingListingRow(row)];
     }),
   );
 

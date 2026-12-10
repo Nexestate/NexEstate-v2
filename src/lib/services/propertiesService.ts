@@ -1,6 +1,7 @@
 import { DEMO_PROPERTIES, getDemoProperty, DEMO_LEASES } from '../../data/demoData';
 import { presentationUnit } from '../unitOccupancy';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
+import { isManagedPortfolioProperty } from '../propertyPortfolioScope';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 type LeaseLink = { id: string; tenant_id: string; tenant_name: string };
@@ -139,10 +140,21 @@ function mapProperty(row: unknown, units: PropertyWithUnits['units']): PropertyW
     images: (data.images as string[] | null) ?? undefined,
     auction_sale_consent_at: (data.auction_sale_consent_at as string | null) ?? undefined,
     auction_rent_consent_at: (data.auction_rent_consent_at as string | null) ?? undefined,
+    managed_meta: (data.managed_meta as Record<string, unknown> | null) ?? undefined,
+    description: (data.description as string | null) ?? undefined,
   };
 }
 
-export async function fetchProperties(brokerId?: string): Promise<PropertyWithUnits[]> {
+export type FetchPropertiesOptions = {
+  /** managed (default): exclude marketing-only standalone rows */
+  portfolio?: 'managed' | 'all';
+};
+
+export async function fetchProperties(
+  brokerId?: string,
+  opts: FetchPropertiesOptions = {},
+): Promise<PropertyWithUnits[]> {
+  const portfolio = opts.portfolio ?? 'managed';
   if (isDemoMode()) {
     return DEMO_PROPERTIES.map((prop) =>
       mapProperty(
@@ -160,11 +172,22 @@ export async function fetchProperties(brokerId?: string): Promise<PropertyWithUn
   throwIfError(error);
   if (!properties?.length) return [];
 
-  const propertyIds = properties.map((p) => p.id as string);
+  const scoped =
+    portfolio === 'all'
+      ? properties
+      : properties.filter((p) =>
+          isManagedPortfolioProperty({
+            description: p.description as string | null,
+            managed_meta: p.managed_meta,
+          }),
+        );
+  if (!scoped.length) return [];
+
+  const propertyIds = scoped.map((p) => p.id as string);
   const leasesByProperty = await fetchLeasesByUnitForProperties(propertyIds);
 
   const result: PropertyWithUnits[] = [];
-  for (const prop of properties) {
+  for (const prop of scoped) {
     const { data: units, error: unitsError } = await client
       .from('property_units')
       .select('*')

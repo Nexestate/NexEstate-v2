@@ -1,0 +1,82 @@
+import type { MarketingSearchFilters as SearchFilters } from '../../lib/marketingListingSearch';
+import { MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype } from '../../lib/marketingListingAttributes';
+import { Input } from '../ui/Input';
+
+type Props = {
+  filters: SearchFilters;
+  onChange: (next: SearchFilters) => void;
+};
+
+const SELECT =
+  'flex h-10 w-full rounded-xl border border-border bg-muted/50 px-3 text-sm';
+
+export function MarketingAdvancedFilters({ filters, onChange }: Props) {
+  const set = (patch: Partial<SearchFilters>) => onChange({ ...filters, ...patch });
+
+  return (
+    <div className="grid gap-3 rounded-2xl border border-border bg-muted/10 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <FilterSelect
+        label="סוג עסקה"
+        value={filters.listingType ?? ''}
+        onChange={(v: string) => set({ listingType: v ? (v as 'sale' | 'rent') : undefined })}
+        options={[
+          ['', 'הכל'],
+          ['sale', 'מכירה'],
+          ['rent', 'השכרה'],
+        ]}
+      />
+      <FilterSelect
+        label="סוג נכס"
+        value={filters.subtype ?? ''}
+        onChange={(v: string) => set({ subtype: v ? (v as MarketingPropertySubtype) : undefined })}
+        options={[['', 'הכל'], ...Object.entries(MARKETING_SUBTYPE_LABELS).map(([k, l]) => [k, l] as [string, string])]}
+      />
+      <Input label="עיר" value={filters.city ?? ''} onChange={(e) => set({ city: e.target.value || undefined })} />
+      <Input label="אזור" value={filters.region ?? ''} onChange={(e) => set({ region: e.target.value || undefined })} />
+      <Input
+        label="מחיר עד (₪)"
+        type="number"
+        value={filters.maxPrice ?? ''}
+        onChange={(e) => set({ maxPrice: e.target.value ? Number(e.target.value) : undefined })}
+      />
+      <Input
+        label="חדרים מינימום"
+        type="number"
+        step="0.5"
+        value={filters.minRooms ?? ''}
+        onChange={(e) => set({ minRooms: e.target.value ? Number(e.target.value) : undefined })}
+      />
+      <Input
+        label="שטח מינימום (מ״ר)"
+        type="number"
+        value={filters.minAreaSqm ?? ''}
+        onChange={(e) => set({ minAreaSqm: e.target.value ? Number(e.target.value) : undefined })}
+      />
+    </div>
+  );
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-medium">{label}</label>
+      <select className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([k, l]) => (
+          <option key={k} value={k}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

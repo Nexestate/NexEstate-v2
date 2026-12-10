@@ -20,6 +20,8 @@ export type ManagedPropertyMeta = {
   imageUrls?: string[];
   occupancyTargetPercent?: number | null;
   accessNotes?: string;
+  /** marketing_standalone = אשף שיווק בלבד, לא בתיק מנוהל */
+  portfolioRole?: 'managed' | 'marketing_standalone';
 };
 
 const MARKER_START = '\n<!--nexestate:managed:';
@@ -65,6 +67,7 @@ const MANAGED_META_KEYS = new Set([
   'imageUrls',
   'occupancyTargetPercent',
   'accessNotes',
+  'portfolioRole',
 ]);
 
 /** Reject unknown keys when writing structured meta (server JSONB). */

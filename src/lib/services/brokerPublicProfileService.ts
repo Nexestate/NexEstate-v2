@@ -1,6 +1,6 @@
 import { BROKER_PUBLIC_MEDIA_BUCKET, resolveBrokerPublicMediaUrl } from './publicProfileMediaUrls';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
-import type { PublicMarketingListing } from './publicMarketingService';
+import { mapPublicMarketingListingRow, type PublicMarketingListing } from './publicMarketingService';
 
 export type BrokerPublicProfileRow = {
   id: string;
@@ -238,23 +238,9 @@ export async function fetchPublicBrokerListings(
     .limit(limit);
   if (error?.code === '42P01' || error?.code === 'PGRST205') return [];
   throwIfError(error);
-  return (data ?? []).map((raw) => {
-    const row = raw as Record<string, unknown>;
-    return {
-      id: row.id as string,
-      listing_type: row.listing_type as 'sale' | 'rent',
-      title: row.title as string,
-      description: (row.description as string | null) ?? null,
-      city: (row.city as string | null) ?? null,
-      address: (row.address as string | null) ?? null,
-      area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
-      floor: row.floor != null ? Number(row.floor) : null,
-      asking_price: row.asking_price != null ? Number(row.asking_price) : null,
-      cover_image_path: (row.cover_image_path as string | null) ?? null,
-      published_at: (row.published_at as string | null) ?? null,
-      broker_display_name: (row.broker_display_name as string | null) ?? null,
-    };
-  });
+  return (data ?? []).map((raw) =>
+    mapPublicMarketingListingRow(raw as Record<string, unknown>),
+  );
 }
 
 export async function submitBrokerProfileLead(input: {
