@@ -8,8 +8,10 @@ import {
 } from '../../lib/managedPropertyMeta';
 import { PERMISSION_LABELS, type PermissionLevel } from '../../lib/permissions';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
-import type { PropertyKind } from '../../types';
+import type { PropertyKind, PropertyStatus } from '../../types';
 import type { PropertyInsert } from '../../lib/services/propertiesService';
+import type { PropertyWithUnits } from '../../types/domain';
+import { parseManagedMeta, stripManagedMeta } from '../../lib/managedPropertyMeta';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
@@ -59,6 +61,8 @@ export type ManagedPropertyWizardValues = {
   ownerNote: string;
   accessRows: ManagedPropertyAccessRow[];
   accessNotes: string;
+  /** Legacy column `properties.status` — does not publish marketing when private + not featured. */
+  legacySchemaStatus: PropertyStatus;
 };
 
 const EMPTY: ManagedPropertyWizardValues = {
@@ -88,6 +92,7 @@ const EMPTY: ManagedPropertyWizardValues = {
   ownerNote: '',
   accessRows: [],
   accessNotes: '',
+  legacySchemaStatus: 'rented',
 };
 
 const SELECT_CLASS =
@@ -114,6 +119,11 @@ export function managedWizardToInsert(
     .filter(Boolean);
 
   const meta: ManagedPropertyMeta = {
+    marketingStatus: 'none',
+    legacySchemaStatus:
+      values.legacySchemaStatus === 'for_rent' || values.legacySchemaStatus === 'for_sale'
+        ? values.legacySchemaStatus
+        : 'rented',
     managementStatus: values.managementStatus,
     operationalStatus: values.operationalStatus,
     estimatedValue: numOrNull(values.estimatedValue),
@@ -137,7 +147,7 @@ export function managedWizardToInsert(
   return {
     title: values.title.trim(),
     kind: values.kind,
-    status: 'for_rent',
+    status: values.legacySchemaStatus,
     visibility: 'private',
     price,
     city: values.city.trim(),
@@ -155,13 +165,62 @@ export function managedWizardToInsert(
   };
 }
 
+export function propertyToWizardValues(property: PropertyWithUnits): ManagedPropertyWizardValues {
+  const meta = parseManagedMeta(property.description) ?? undefined;
+  const desc = stripManagedMeta(property.description);
+  const ext = property as PropertyWithUnits & {
+    total_floors?: number | null;
+    parking_spots?: number | null;
+    year_built?: number | null;
+  };
+  return {
+    ...EMPTY,
+    title: property.title,
+    city: property.city,
+    address: property.address ?? '',
+    description: desc,
+    imageUrlsText: (meta?.imageUrls ?? []).join('\n'),
+    kind: (property.kind as PropertyKind) ?? 'apartment',
+    area_sqm: property.area_sqm != null ? String(property.area_sqm) : '',
+    total_floors: ext.total_floors != null ? String(ext.total_floors) : '',
+    floor: property.floor != null ? String(property.floor) : '',
+    rooms: property.rooms != null ? String(property.rooms) : '',
+    bathrooms: property.bathrooms != null ? String(property.bathrooms) : '',
+    parking_spots: ext.parking_spots != null ? String(ext.parking_spots) : '',
+    year_built: ext.year_built != null ? String(ext.year_built) : '',
+    plannedUnits: meta?.plannedUnits != null ? String(meta.plannedUnits) : '',
+    elevators: meta?.elevators != null ? String(meta.elevators) : '',
+    sharedAreasSqm: meta?.sharedAreasSqm != null ? String(meta.sharedAreasSqm) : '',
+    managementStatus: meta?.managementStatus ?? 'active',
+    operationalStatus: meta?.operationalStatus ?? 'operating',
+    occupancyTargetPercent:
+      meta?.occupancyTargetPercent != null ? String(meta.occupancyTargetPercent) : '',
+    estimatedValue: meta?.estimatedValue != null ? String(meta.estimatedValue) : '',
+    expectedMonthlyRent: meta?.expectedMonthlyRent != null ? String(meta.expectedMonthlyRent) : '',
+    managementFeeMonthly: meta?.managementFeeMonthly != null ? String(meta.managementFeeMonthly) : '',
+    vatMode: meta?.vatMode ?? 'including',
+    ownerNote: meta?.ownerNote ?? '',
+    accessNotes: meta?.accessNotes ?? '',
+    legacySchemaStatus: (meta?.legacySchemaStatus ??
+      (property.status as PropertyStatus)) as PropertyStatus,
+    accessRows: [],
+  };
+}
+
 type Props = {
   open: boolean;
   onClose: () => void;
-  onSubmit: (values: ManagedPropertyWizardValues) => Promise<string>;
+  mode?: 'create' | 'edit';
+  onSubmit: (values: ManagedPropertyWizardValues) => Promise<string | void>;
 };
 
-export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) {
+export function ManagedPropertyCreateWizard({
+  open,
+  onClose,
+  mode = 'create',
+  onSubmit,
+  initialValues,
+}: Props & { initialValues?: ManagedPropertyWizardValues }) {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<ManagedPropertyWizardValues>(EMPTY);
@@ -170,20 +229,24 @@ export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) 
 
   useEffect(() => {
     if (!open) return;
-    try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<ManagedPropertyWizardValues>;
-        setForm({ ...EMPTY, ...parsed, accessRows: parsed.accessRows ?? [] });
-      } else {
+    if (mode === 'edit' && initialValues) {
+      setForm(initialValues);
+    } else {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<ManagedPropertyWizardValues>;
+          setForm({ ...EMPTY, ...parsed, accessRows: parsed.accessRows ?? [] });
+        } else {
+          setForm(EMPTY);
+        }
+      } catch {
         setForm(EMPTY);
       }
-    } catch {
-      setForm(EMPTY);
     }
     setStep(0);
     setErrors({});
-  }, [open]);
+  }, [open, mode, initialValues]);
 
   const setField = <K extends keyof ManagedPropertyWizardValues>(
     key: K,
@@ -239,10 +302,14 @@ export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) 
     }
     setSaving(true);
     try {
-      const propertyId = await onSubmit(form);
-      clearDraft();
-      onClose();
-      navigate(`/broker/properties/${propertyId}?tab=units`);
+      const result = await onSubmit(form);
+      if (mode === 'create') {
+        clearDraft();
+        onClose();
+        if (typeof result === 'string') navigate(`/broker/properties/${result}?tab=units`);
+      } else {
+        onClose();
+      }
     } catch (e) {
       setErrors({ form: (e as Error).message || 'יצירת הנכס נכשלה' });
     } finally {
@@ -258,7 +325,13 @@ export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) 
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="אשף נכס מנוהל" size="xl" closeOnBackdrop={!saving}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={mode === 'edit' ? 'עריכת נכס מנוהל' : 'אשף נכס מנוהל'}
+      size="xl"
+      closeOnBackdrop={!saving}
+    >
       <div className="space-y-6">
         <div className="flex flex-wrap gap-2">
           {STEPS.map((label, i) => (
@@ -367,9 +440,22 @@ export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) 
               value={form.occupancyTargetPercent}
               onChange={(e) => setField('occupancyTargetPercent', e.target.value)}
             />
-            <p className="sm:col-span-2 text-xs text-muted-foreground">
-              נכס מנוהל נשמר כברירת מחדל כפרטי — ללא מודעת שיווק. לפרסום, השתמשו ב«נכסים לשיווק» מתוך יחידה או בניין.
-            </p>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-sm font-medium">סטטוס בסכימה (legacy)</label>
+              <select
+                className={SELECT_CLASS}
+                value={form.legacySchemaStatus}
+                onChange={(e) => setField('legacySchemaStatus', e.target.value as PropertyStatus)}
+              >
+                <option value="rented">מנוהל — rented (ברירת מחדל, ללא שיווק)</option>
+                <option value="for_rent">for_rent — לשימוש פנימי / תאימות</option>
+                <option value="for_sale">for_sale — לשימוש פנימי בלבד</option>
+                <option value="sold">sold</option>
+              </select>
+              <p className="text-xs text-muted-foreground">
+                שדה עמודת DB בלבד. פרסום ציבורי רק דרך מודעת שיווק מפורשת. נכס מנוהל נשמר פרטי (visibility: private).
+              </p>
+            </div>
           </div>
         )}
 
@@ -525,7 +611,13 @@ export function ManagedPropertyCreateWizard({ open, onClose, onSubmit }: Props) 
               </Button>
             ) : (
               <Button type="button" onClick={() => void handleCreate()} disabled={saving}>
-                {saving ? 'יוצר נכס...' : 'יצירת נכס מנוהל'}
+                {saving
+                  ? mode === 'edit'
+                    ? 'שומר...'
+                    : 'יוצר נכס...'
+                  : mode === 'edit'
+                    ? 'שמירת שינויים'
+                    : 'יצירת נכס מנוהל'}
               </Button>
             )}
           </div>

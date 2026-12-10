@@ -17,6 +17,7 @@ import type { SigningLink } from '../../types/domain';
 import { SIGNING_STATUS_LABELS } from '../../types/domain';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 
 const STATUS_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'outline'> = {
@@ -35,8 +36,17 @@ export function AgreementsPage() {
   const signedOnly = statusFilter === 'signed';
   const { links, loading, fetchLinks, cancelLink, deleteLink, markAsSent, emailSigningLink } =
     useSigningLinks();
-  const scopedLinks = useMemo(
-    () => (propertyFilter ? links.filter((l) => l.property_id === propertyFilter) : links),
+  const scopedLinks = useMemo(() => {
+    const base = propertyFilter ? links.filter((l) => l.property_id === propertyFilter) : links;
+    return base.filter((l) => !isBrokerageDraftLink(l));
+  }, [links, propertyFilter]);
+
+  const draftLinks = useMemo(
+    () =>
+      links.filter(
+        (l) =>
+          isBrokerageDraftLink(l) && (!propertyFilter || l.property_id === propertyFilter),
+      ),
     [links, propertyFilter],
   );
 
@@ -120,6 +130,12 @@ export function AgreementsPage() {
             onClick={() => toggleKpiFilter(agreementStatusKpi, 'signed', 'all', setAgreementStatusFilter)}
           />
         </StatCardGrid>
+      ) : null}
+
+      {draftLinks.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {draftLinks.length} טיוטות שמורות בשרת — המשך עריכה מ«הסכם עמלת תיווך» (שמור טיוטה בשרת).
+        </p>
       ) : null}
 
       {pendingOnly ? (

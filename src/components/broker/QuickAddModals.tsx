@@ -37,6 +37,11 @@ import {
   managedWizardToInsert,
   type ManagedPropertyWizardValues,
 } from '../property/ManagedPropertyCreateWizard';
+import {
+  PropertyFormModal,
+  propertyFormToPayload,
+  type PropertyFormValues,
+} from '../property/PropertyFormModal';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
 import {
   DUPLICATE_REASON_LABELS,
@@ -97,6 +102,13 @@ export function QuickAddModals() {
     };
   };
 
+  const handleMarketingPropertyCreate = async (values: PropertyFormValues) => {
+    if (!user) throw new Error('not auth');
+    const payload = propertyFormToPayload(values, user.id);
+    await createProperty({ ...payload, featured: true, visibility: payload.visibility || 'public' });
+    closeAfterSuccess('property', closeQuickAdd);
+  };
+
   const handleManagedPropertyCreate = async (values: ManagedPropertyWizardValues) => {
     if (!user) throw new Error('not auth');
     const propertyId = await createProperty(managedWizardToInsert(values, user.id));
@@ -137,6 +149,14 @@ export function QuickAddModals() {
         open={state.type === 'property'}
         onClose={closeQuickAdd}
         onSubmit={handleManagedPropertyCreate}
+      />
+
+      <PropertyFormModal
+        open={state.type === 'marketing_property'}
+        onClose={closeQuickAdd}
+        onSubmit={handleMarketingPropertyCreate}
+        title="מודעת שיווק חדשה"
+        managedProperty={false}
       />
 
       <LeadFormModal

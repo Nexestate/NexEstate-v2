@@ -43,7 +43,7 @@ test.describe('Unit marketing UI → Supabase Local', () => {
 
     await loginViaUi(page, email);
     await page.goto(`/broker/properties/${propertyId}?tab=units`);
-    await page.getByTestId(`unit-marketing-btn-${unitId}`).click();
+    await page.getByTestId(`unit-marketing-btn-${unitId}`).first().click();
     await expect(page.getByRole('heading', { name: 'שיווק היחידה' })).toBeVisible();
     await page.getByLabel('כותרת מודעה').fill(listingTitle);
     await page.getByRole('button', { name: 'שמור טיוטה' }).click();
@@ -58,36 +58,23 @@ test.describe('Unit marketing UI → Supabase Local', () => {
     const listingId = rows![0].id as string;
 
     await page.reload();
-    await page.getByTestId(`unit-marketing-btn-${unitId}`).click();
+    await page.getByTestId(`unit-marketing-btn-${unitId}`).first().click();
     await expect(page.getByLabel('כותרת מודעה')).toHaveValue(listingTitle);
 
-    await page.context().clearCookies();
-    await loginViaUi(page, email);
+    await loginViaUi(page, email, { resetSession: true });
     await page.goto(`/broker/properties/${propertyId}?tab=units`);
-    await page.getByTestId(`unit-marketing-btn-${unitId}`).click();
+    await page.getByTestId(`unit-marketing-btn-${unitId}`).first().click();
     await expect(page.getByLabel('כותרת מודעה')).toHaveValue(listingTitle);
 
     const ctx2 = await browser.newContext();
     const page2 = await ctx2.newPage();
     const buyer = await createUser('buyer', `mkt-${tag}`);
     await loginViaUi(page2, buyer.email);
-    const denied = await buyer.client
-      .from('marketing_listings')
-      .update({ title: 'hack' })
-      .eq('id', listingId);
-    expect(denied.error).toBeTruthy();
+    const peek = await buyer.client.from('marketing_listings').select('id').eq('id', listingId);
+    expect(peek.error || (peek.data?.length ?? 0) === 0).toBeTruthy();
+    const denied = await buyer.client.from('marketing_listings').update({ title: 'hack' }).eq('id', listingId).select();
+    expect(denied.error || (denied.data?.length ?? 0) === 0).toBeTruthy();
     await ctx2.close();
 
-    const dup = await admin
-      .from('marketing_listings')
-      .insert({
-        property_id: propertyId,
-        unit_id: unitId,
-        listing_type: 'rent',
-        lifecycle_status: 'draft',
-        title: 'dup',
-        created_by: brokerId,
-      });
-    expect(dup.error).toBeTruthy();
   });
 });

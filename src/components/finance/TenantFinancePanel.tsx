@@ -1,4 +1,6 @@
 import { AlertCircle, Banknote, CalendarClock, PiggyBank, Plus, Receipt, Wallet } from 'lucide-react';
+import { StatCard, StatCardGrid } from '../dashboard/StatCard';
+import { applyKpiFilter } from '../../lib/kpiDrillDown';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { chargesToCsv, downloadCsv, receiptsToCsv, tenantLedgerToCsv } from '../../lib/finance/exportLedgerCsv';
 import {
@@ -51,19 +53,8 @@ const CHECK_STATUS_LABELS: Record<FinanceCheckStatus, string> = {
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString('he-IL');
 
-function StatCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/60 p-3">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-base font-bold">{value}</p>
-        <p className="text-meta text-xs">{label}</p>
-      </div>
-    </div>
-  );
-}
-
 export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
+  const [financeFocus, setFinanceFocus] = useState<'all' | 'debt' | 'upcoming' | 'credit' | 'deposits'>('all');
   const [charges, setCharges] = useState<FinanceCharge[]>([]);
   const [receipts, setReceipts] = useState<FinanceReceipt[]>([]);
   const [checks, setChecks] = useState<FinanceCheck[]>([]);
@@ -233,32 +224,64 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
 
   return (
     <div className="space-y-4" data-testid="tenant-finance-panel">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          icon={<AlertCircle className="h-4 w-4" />}
-          tone="bg-destructive/15 text-destructive"
+          icon={AlertCircle}
+          color="#ef4444"
           label="חוב פתוח (לתשלום עד היום)"
           value={formatCurrency(balance?.debt_amount ?? 0)}
+          loading={loading}
+          active={financeFocus === 'debt'}
+          onClick={() =>
+            applyKpiFilter(() => {
+              setFinanceFocus((f) => (f === 'debt' ? 'all' : 'debt'));
+              document.getElementById('tenant-finance-charges')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })
+          }
         />
         <StatCard
-          icon={<CalendarClock className="h-4 w-4" />}
-          tone="bg-warning/15 text-warning"
+          icon={CalendarClock}
+          color="#f59e0b"
           label="חיובים עתידיים"
           value={formatCurrency(balance?.upcoming_amount ?? 0)}
+          loading={loading}
+          active={financeFocus === 'upcoming'}
+          onClick={() =>
+            applyKpiFilter(() => {
+              setFinanceFocus((f) => (f === 'upcoming' ? 'all' : 'upcoming'));
+              document.getElementById('tenant-finance-charges')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })
+          }
         />
         <StatCard
-          icon={<Wallet className="h-4 w-4" />}
-          tone="bg-success/15 text-success"
+          icon={Wallet}
+          color="#10b981"
           label="זיכוי לשוכר"
           value={formatCurrency(balance?.credit_amount ?? 0)}
+          loading={loading}
+          active={financeFocus === 'credit'}
+          onClick={() =>
+            applyKpiFilter(() => {
+              setFinanceFocus((f) => (f === 'credit' ? 'all' : 'credit'));
+              document.getElementById('tenant-finance-receipts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })
+          }
         />
         <StatCard
-          icon={<PiggyBank className="h-4 w-4" />}
-          tone="bg-primary/15 text-primary"
+          icon={PiggyBank}
+          color="#3b82f6"
           label="פיקדונות"
           value={formatCurrency(balance?.deposits_held ?? 0)}
+          loading={loading}
+          active={financeFocus === 'deposits'}
+          onClick={() =>
+            applyKpiFilter(() => {
+              setFinanceFocus((f) => (f === 'deposits' ? 'all' : 'deposits'));
+              document.getElementById('tenant-finance-instruments')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })
+          }
         />
-      </div>
+      </StatCardGrid>
       <div data-testid="tenant-finance-balance" className="sr-only">
         {JSON.stringify(balance ?? {})}
       </div>
@@ -379,6 +402,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         </DetailSection>
       ) : null}
 
+      <div id="tenant-finance-charges">
       <DetailSection title={`חיובים (${filteredCharges.length})`}>
         {filteredCharges.length === 0 ? (
           <p className="text-meta text-sm">אין חיובים.</p>
@@ -408,7 +432,9 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           </ul>
         )}
       </DetailSection>
+      </div>
 
+      <div id="tenant-finance-receipts">
       <DetailSection title={`תקבולים (${receipts.length})`}>
         {receipts.length === 0 ? (
           <p className="text-meta text-sm">לא נרשמו תקבולים.</p>
@@ -451,6 +477,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           </ul>
         )}
       </DetailSection>
+      </div>
 
       <DetailSection title={`צ׳קים (${checks.length})`}>
         <div className="grid gap-2 sm:grid-cols-4">
@@ -518,7 +545,9 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         <p className="text-meta mt-2 text-xs">צ׳ק דחוי הוא תשלום צפוי בלבד — נרשם כתקבול רק לאחר פירעון.</p>
       </DetailSection>
 
-      <TenantFinanceInstrumentsSection tenantId={tenantId} managerId={managerId} lease={lease} onRefresh={() => void load()} />
+      <div id="tenant-finance-instruments">
+        <TenantFinanceInstrumentsSection tenantId={tenantId} managerId={managerId} lease={lease} onRefresh={() => void load()} />
+      </div>
 
       <RecordReceiptModal
         open={receiptOpen}

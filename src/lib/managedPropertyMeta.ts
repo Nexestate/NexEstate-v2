@@ -1,4 +1,12 @@
+/**
+ * Managed-property extension stored in `properties.description` (server DB).
+ * `legacySchemaStatus` documents the row's `properties.status` — not public marketing intent.
+ * Marketing is only via `marketing_listings` or explicit `featured` + for_sale/for_rent.
+ */
 export type ManagedPropertyMeta = {
+  marketingStatus: 'none' | 'planned' | 'paused';
+  /** Mirrors properties.status for audit; rented = managed portfolio default (not "הושכר" UI). */
+  legacySchemaStatus?: 'rented' | 'for_rent' | 'for_sale' | 'sold';
   managementStatus: 'active' | 'onboarding' | 'setup' | 'inactive' | 'maintenance';
   operationalStatus: 'operating' | 'renovation' | 'marketing_only';
   estimatedValue?: number | null;

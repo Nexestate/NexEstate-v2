@@ -5,6 +5,7 @@ describe('managedPropertyMeta', () => {
   it('round-trips meta in description', () => {
     const base = 'תיאור נכס';
     const embedded = embedManagedMeta(base, {
+      marketingStatus: 'none',
       managementStatus: 'active',
       operationalStatus: 'operating',
       expectedMonthlyRent: 5000,

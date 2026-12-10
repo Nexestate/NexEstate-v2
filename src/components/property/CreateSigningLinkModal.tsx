@@ -8,6 +8,7 @@ import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { fetchClients } from '../../lib/services';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { BrokerageAgreementSteps, brokerageExtraDefaults } from './BrokerageAgreementSteps';
+import { saveBrokerageAgreementDraft } from '../../lib/services/brokerageAgreementDraftService';
 import {
   validateEmail,
   validateName,
@@ -84,6 +85,8 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
   const [emailSending, setEmailSending] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailAdminDetail, setEmailAdminDetail] = useState<string | null>(null);
+  const [serverDraftId, setServerDraftId] = useState<string | null>(null);
+  const [serverDraftMsg, setServerDraftMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -323,7 +326,34 @@ export function CreateSigningLinkModal({ open, onClose, onSubmit, onSendEmail }:
           }}
         />
         {errors.form ? <p className="mt-2 text-sm text-destructive">{errors.form}</p> : null}
+        {serverDraftMsg ? <p className="mt-2 text-sm text-primary">{serverDraftMsg}</p> : null}
         {saving ? <p className="mt-2 text-sm text-muted-foreground">יוצר קישור…</p> : null}
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!user?.id || saving}
+            onClick={() => {
+              if (!user?.id) return;
+              void saveBrokerageAgreementDraft({
+                brokerId: user.id,
+                brokerName: user.full_name,
+                draftId: serverDraftId ?? undefined,
+                form,
+                extra,
+                wizardStep,
+              }).then((r) => {
+                if (r.error) setServerDraftMsg(r.error);
+                else {
+                  setServerDraftId(r.id);
+                  setServerDraftMsg('טיוטה נשמרה בשרת — ניתן להמשיך מהיסטוריית ההסכמים');
+                }
+              });
+            }}
+          >
+            שמור טיוטה בשרת
+          </Button>
+        </div>
       </div>
     </Modal>
   );

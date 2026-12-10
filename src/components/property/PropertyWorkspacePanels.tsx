@@ -23,6 +23,7 @@ import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TENANT_STATUS_LABELS } from '../../types/domain';
 import { Badge } from '../ui/Badge';
+import { StatCard, StatCardGrid } from '../dashboard/StatCard';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
@@ -355,6 +356,23 @@ export function ActivityPanel({ items }: { items: ActivityItem[] }) {
 export function MaintenancePanel({ count, propertyId }: { count: number; propertyId: string }) {
   return (
     <div className="space-y-4">
+      <StatCardGrid className="sm:grid-cols-2">
+        <StatCard
+          label="יחידות בתחזוקה"
+          value={count}
+          icon={Wrench}
+          color="#f59e0b"
+          to={maintenanceUnitsHref(propertyId)}
+        />
+        <StatCard
+          label="סינון יחידות"
+          value={count > 0 ? count : 0}
+          subtitle="מעבר לרשימת יחידות בתחזוקה"
+          icon={Wrench}
+          color="#64748b"
+          to={maintenanceUnitsHref(propertyId)}
+        />
+      </StatCardGrid>
       <SectionHeading
         title="תחזוקה"
         description="יחידות במצב תחזוקה בנכס."
