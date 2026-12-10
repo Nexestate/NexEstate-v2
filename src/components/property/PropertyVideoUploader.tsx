@@ -72,10 +72,10 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
             i.id === itemId
               ? {
                   ...i,
-                  status: ok ? ('pending' as const) : ('error' as const),
+                  status: 'pending' as const,
                   error: ok
                     ? undefined
-                    : 'הסרטון לא ניתן לניגון בדפדפן זה. בדקו שמדובר ב-MP4 (H.264), WebM או MOV תקין.',
+                    : 'לא הצלחנו לאמת ניגון מקומי — ההעלאה תמשיך; אם הסרטון לא יופיע לציבור, המרו ל-MP4 (H.264).',
                 }
               : i,
           ),

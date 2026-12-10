@@ -1,6 +1,6 @@
 # Phase 10 — Marketing & AI Platform (Master Plan)
 
-**Baseline:** Production `ffe47e5` (PR #76) · Release GO from Final Stabilization.  
+**Baseline:** Production `b776382` (PR #81 merge) · אימות `scripts/verify-production-phase10.mjs` PASS.  
 **Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
 
 ## Principles
@@ -69,3 +69,21 @@
 3. `node scripts/local-db-full-bootstrap.mjs`
 4. Vitest + Playwright `phase10-marketing-video.spec.ts`
 5. PR → CI → merge → `verify-production-phase9` (flags off בפרוד עד אישור)
+
+## Execution log (Dec 2026)
+
+### QA אשף שיווק — מטריצה ויזואלית + E2E (ענף `phase10/visual-wizard-matrix`, PR TBD)
+
+| פריט | סטטוס |
+|------|--------|
+| מטריצת צילומים 7 שלבים | `playwright.phase10-wizard-visual.config.ts` — Chromium/WebKit × desktop/mobile × light/dark · RTL = `locale: he-IL` בכל הרצה |
+| צילומים | `docs/screenshots/phase10/matrix/` (מגורים + חנות מסחרית בדסקטופ + עריכה) |
+| `marketing-wizard-novideo.spec.ts` | טיוטה → עריכה → פרסום ללא דגל וידאו — **PASS** |
+| תיקון `marketing_listing_target_immutable` | שמירת `unit_id` בטיוטה (`ensurePrimaryMarketingUnit` תמיד באשף) |
+| `marketing-wizard-video-playback.spec.ts` | Chromium + WebKit: העלאה באשף → פרסום → `currentTime` בציבורי → Reels — **PASS** |
+| בדיקות Playwright — ספירה | **13** (`marketing-property-wizard`) + **1** (`marketing-draft-isolation`) + **4** (`phase10-marketing-video`) + **1** (novideo מלא) + **1** (playback×2 דפדפנים) — לא לערבב עם ספירת 17 בקובץ משולב ישן |
+
+### חסימות / המשך
+
+- Wave C (CRM matching), B+ (משרדים), D/E/F — בעבודה רציפה בענפים נפרדים.
+- E2E מורחב (unpublish, מחיקת וידאו, retry, יתומים, הרשאות בין מתווכים) — בהמשך אותו sprint.

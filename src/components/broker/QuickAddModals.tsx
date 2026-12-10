@@ -212,10 +212,8 @@ export function QuickAddModals() {
           auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
         });
       }
-      const unitId =
-        publish || listingType === 'rent'
-          ? await ensurePrimaryMarketingUnit(propertyId)
-          : null;
+      // יחידה ראשונה נשמרת גם בטיוטה — מונע marketing_listing_target_immutable בפרסום מעריכה.
+      const unitId = await ensurePrimaryMarketingUnit(propertyId);
       const askPrice = payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null;
       const vatMode =
         payload.marketingAttributes.vatIncluded === true
