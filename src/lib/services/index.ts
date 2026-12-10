@@ -115,7 +115,7 @@ export {
   getPaymentCheckoutUrl,
 } from './paymentsService';
 export type { PaymentInsert } from './paymentsService';
-export { fetchAuctions, createAuction } from './auctionsService';
+export { fetchAuctions, createAuction, fetchAuctionEligiblePropertyOptions } from './auctionsService';
 export type { AuctionInsert } from './auctionsService';
 export { fetchSharedWithUser } from './sharedPropertiesService';
 export type { SharedPropertySummary } from './sharedPropertiesService';
@@ -152,6 +152,8 @@ export {
   getPropertyImagePublicUrl,
   getSignedContractUrl,
   uploadPropertyImage,
+  uploadPropertyGallery,
+  setPropertyImages,
   deletePropertyImage,
   uploadSignedContract,
 } from './storageService';

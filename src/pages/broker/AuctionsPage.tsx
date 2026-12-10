@@ -5,10 +5,10 @@ import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
-import { CreateAuctionModal, type AuctionFormValues } from '../../components/property/CreateAuctionModal';
-import { useAuth } from '../../contexts/AuthContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { createAuction, fetchAuctions, fetchProperties } from '../../lib/services';
+import { fetchAuctions } from '../../lib/services';
+import { AuctionQuickAddModal } from '../../components/broker/AuctionQuickAddModal';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency } from '../../lib/utils';
 import { AUCTION_STATUS_LABELS } from '../../types/domain';
 
@@ -29,27 +29,8 @@ function timeLeft(endsAt: string) {
 }
 
 export function AuctionsPage() {
-  const { user } = useAuth();
   const { data: auctions, loading, reload } = useAsyncData(() => fetchAuctions(), []);
-  const { data: properties } = useAsyncData(() => fetchProperties(user?.id), [user?.id]);
   const [createOpen, setCreateOpen] = useState(false);
-
-  const handleCreate = async (values: AuctionFormValues) => {
-    if (!user) throw new Error('not auth');
-    await createAuction({
-      title: values.title,
-      description: values.description || null,
-      start_price: Number(values.start_price),
-      reserve_price: values.reserve_price ? Number(values.reserve_price) : null,
-      min_increment: values.min_increment ? Number(values.min_increment) : null,
-      starts_at: new Date(values.starts_at).toISOString(),
-      ends_at: new Date(values.ends_at).toISOString(),
-      property_id: values.property_id || null,
-      creator_id: user.id,
-      status: 'scheduled',
-    });
-    reload();
-  };
 
   if (loading || !auctions) return <PageLoader />;
 
@@ -66,6 +47,15 @@ export function AuctionsPage() {
         }
       />
 
+      {auctions.length === 0 ? (
+        <EmptyState
+          icon={Gavel}
+          title="עדיין לא יצרתם מכירות פומביות"
+          description="צרו מכרז לנכס מתאים, הגדירו את התנאים ואת מועדי המכירה."
+          actionLabel="יצירת מכרז חדש"
+          onAction={() => setCreateOpen(true)}
+        />
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {auctions.map((auction) => (
           <Card key={auction.id} className="overflow-hidden">
@@ -104,12 +94,12 @@ export function AuctionsPage() {
           </Card>
         ))}
       </div>
+      )}
 
-      <CreateAuctionModal
+      <AuctionQuickAddModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onSubmit={handleCreate}
-        propertyOptions={(properties ?? []).map((p) => ({ id: p.id, title: p.title }))}
+        onCreated={reload}
       />
     </div>
   );

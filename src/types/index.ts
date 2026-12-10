@@ -73,6 +73,8 @@ export interface NavItem {
   icon: ComponentType<{ className?: string }>;
   end?: boolean;
   addNew?: string;
+  /** aria-label לכפתור + (למשל מכרז) */
+  addNewLabel?: string;
   adminOnly?: boolean;
 }
 

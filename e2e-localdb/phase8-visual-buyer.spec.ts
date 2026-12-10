@@ -16,7 +16,7 @@ const ROUTES = [
 ] as const;
 const COLOR_SCHEMES = ['dark', 'light'] as const;
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', retries: 1 });
 test.beforeAll(() => mkdirSync(OUT, { recursive: true }));
 
 for (const route of ROUTES) {

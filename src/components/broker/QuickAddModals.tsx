@@ -18,6 +18,7 @@ import {
   saveUnitOnboarding,
   fetchAccessiblePropertyIds,
   fetchLeasesForProperties,
+  uploadPropertyGallery,
 } from '../../lib/services';
 import { CLIENT_TYPE_LABELS, LEAD_STATUS_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../types/domain';
 import type { ClientType, LeadStatus, TaskPriority, TaskStatus } from '../../types/domain';
@@ -35,13 +36,16 @@ import { CreateSigningLinkModal, type SigningLinkFormValues } from '../property/
 import {
   ManagedPropertyCreateWizard,
   managedWizardToInsert,
+  type ManagedPropertyWizardMedia,
   type ManagedPropertyWizardValues,
 } from '../property/ManagedPropertyCreateWizard';
 import {
-  PropertyFormModal,
-  propertyFormToPayload,
-  type PropertyFormValues,
-} from '../property/PropertyFormModal';
+  MarketingPropertyCreateWizard,
+  type MarketingPropertyWizardSubmit,
+} from '../property/MarketingPropertyCreateWizard';
+import { propertyFormToPayload } from '../property/PropertyFormModal';
+import { parseImageUrlLines } from '../ui/PropertyImageUploader';
+import { AuctionQuickAddModal } from './AuctionQuickAddModal';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
 import {
   DUPLICATE_REASON_LABELS,
@@ -102,16 +106,38 @@ export function QuickAddModals() {
     };
   };
 
-  const handleMarketingPropertyCreate = async (values: PropertyFormValues) => {
+  const handleMarketingPropertyCreate = async (payload: MarketingPropertyWizardSubmit) => {
     if (!user) throw new Error('not auth');
-    const payload = propertyFormToPayload(values, user.id);
-    await createProperty({ ...payload, featured: true, visibility: payload.visibility || 'public' });
+    const publish = payload.intent === 'publish';
+    const formPayload = propertyFormToPayload(
+      {
+        ...payload.form,
+        featured: publish,
+        visibility: publish ? 'public' : 'private',
+      },
+      user.id,
+    );
+    const propertyId = await createProperty(formPayload);
+    const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
+    const extraUrls = parseImageUrlLines(payload.urlFallback);
+    if (files.length || extraUrls.length) {
+      await uploadPropertyGallery(user.id, propertyId, files, payload.gallery.primaryIndex, extraUrls);
+    }
     closeAfterSuccess('property', closeQuickAdd);
   };
 
-  const handleManagedPropertyCreate = async (values: ManagedPropertyWizardValues) => {
+  const handleManagedPropertyCreate = async (
+    values: ManagedPropertyWizardValues,
+    media: ManagedPropertyWizardMedia,
+  ) => {
     if (!user) throw new Error('not auth');
-    const propertyId = await createProperty(managedWizardToInsert(values, user.id));
+    const withUrls = { ...values, imageUrlsText: media.urlFallback || values.imageUrlsText };
+    const propertyId = await createProperty(managedWizardToInsert(withUrls, user.id));
+    const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
+    const extraUrls = parseImageUrlLines(media.urlFallback);
+    if (files.length || extraUrls.length) {
+      await uploadPropertyGallery(user.id, propertyId, files, media.gallery.primaryIndex, extraUrls);
+    }
     for (const row of values.accessRows) {
       if (!row.email.trim()) continue;
       await grantPropertyAccess({
@@ -153,12 +179,15 @@ export function QuickAddModals() {
         onSubmit={handleManagedPropertyCreate}
       />
 
-      <PropertyFormModal
+      <MarketingPropertyCreateWizard
         open={state.type === 'marketing_property'}
         onClose={closeQuickAdd}
         onSubmit={handleMarketingPropertyCreate}
-        title="מודעת שיווק חדשה"
-        managedProperty={false}
+      />
+
+      <AuctionQuickAddModal
+        open={state.type === 'auction'}
+        onClose={closeQuickAdd}
       />
 
       <LeadFormModal

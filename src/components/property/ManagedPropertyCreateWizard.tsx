@@ -18,6 +18,10 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
+import {
+  PropertyImageUploader,
+  type PropertyImageUploaderValue,
+} from '../ui/PropertyImageUploader';
 
 const DRAFT_KEY = 'nexestate.managedPropertyWizard.v1';
 
@@ -217,11 +221,17 @@ export function propertyToWizardValues(property: PropertyWithUnits): ManagedProp
   };
 }
 
+export type ManagedPropertyWizardMedia = {
+  gallery: PropertyImageUploaderValue;
+  urlFallback: string;
+};
+
 type Props = {
   open: boolean;
   onClose: () => void;
   mode?: 'create' | 'edit';
-  onSubmit: (values: ManagedPropertyWizardValues) => Promise<string | void>;
+  propertyId?: string;
+  onSubmit: (values: ManagedPropertyWizardValues, media: ManagedPropertyWizardMedia) => Promise<string | void>;
 };
 
 export function ManagedPropertyCreateWizard({
@@ -236,6 +246,8 @@ export function ManagedPropertyCreateWizard({
   const [form, setForm] = useState<ManagedPropertyWizardValues>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [gallery, setGallery] = useState<PropertyImageUploaderValue>({ items: [], primaryIndex: 0 });
+  const [urlFallback, setUrlFallback] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -256,6 +268,8 @@ export function ManagedPropertyCreateWizard({
     }
     setStep(0);
     setErrors({});
+    setGallery({ items: [], primaryIndex: 0 });
+    setUrlFallback('');
   }, [open, mode, initialValues]);
 
   const setField = <K extends keyof ManagedPropertyWizardValues>(
@@ -312,7 +326,13 @@ export function ManagedPropertyCreateWizard({
     }
     setSaving(true);
     try {
-      const result = await onSubmit(form);
+      const hasUploadErrors = gallery.items.some((i) => i.status === 'error');
+      if (hasUploadErrors) {
+        setErrors({ form: 'תקנו או הסירו תמונות שנכשלו לפני השמירה.' });
+        setStep(0);
+        return;
+      }
+      const result = await onSubmit(form, { gallery, urlFallback });
       if (mode === 'create') {
         clearDraft();
         onClose();
@@ -338,7 +358,7 @@ export function ManagedPropertyCreateWizard({
     <Modal
       open={open}
       onClose={onClose}
-      title={mode === 'edit' ? 'עריכת נכס מנוהל' : 'אשף נכס מנוהל'}
+      title={mode === 'edit' ? 'עריכת נכס מנוהל' : 'הוספת נכס מנוהל'}
       size="xl"
       closeOnBackdrop={!saving}
     >
@@ -358,15 +378,15 @@ export function ManagedPropertyCreateWizard({
                 onChange={(e) => setField('description', e.target.value)}
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-sm font-medium">קישורי תמונות (שורה לכל קישור)</label>
-              <textarea
-                className="min-h-20 w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm"
-                placeholder="https://..."
-                value={form.imageUrlsText}
-                onChange={(e) => setField('imageUrlsText', e.target.value)}
+            <div className="sm:col-span-2">
+              <PropertyImageUploader
+                value={gallery}
+                onChange={setGallery}
+                disabled={saving}
+                showUrlFallback
+                urlFallback={urlFallback}
+                onUrlFallbackChange={setUrlFallback}
               />
-              <p className="text-xs text-muted-foreground">נשמר במטא-נתונים עד העלאה לסטורג׳ מכרטיס הנכס.</p>
             </div>
           </div>
         )}

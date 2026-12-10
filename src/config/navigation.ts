@@ -39,8 +39,14 @@ export const BROKER_NAV: NavSection[] = [
   {
     title: 'שיווק ותיווך',
     items: [
-      { to: '/broker/marketing-listings', label: 'נכסים לשיווק', icon: Home, addNew: 'property' },
-      { to: '/broker/auctions', label: 'מכירות פומביות', icon: Gavel },
+      { to: '/broker/marketing-listings', label: 'נכסים לשיווק', icon: Home, addNew: 'marketing_property' },
+      {
+        to: '/broker/auctions',
+        label: 'מכירות פומביות',
+        icon: Gavel,
+        addNew: 'auction',
+        addNewLabel: 'יצירת מכרז חדש',
+      },
     ],
   },
   {

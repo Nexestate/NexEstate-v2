@@ -1,5 +1,7 @@
 import { DEMO_AUCTIONS, DEMO_LEASES, DEMO_PAYMENTS } from '../../data/demoData';
+import { filterAuctionEligibleProperties, isPropertyEligibleForAuction } from '../auctionEligibility';
 import type { Auction, Payment, PaymentMethod, PaymentStatus } from '../../types/domain';
+import { fetchProperties } from './propertiesService';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 export type PaymentInsert = {
@@ -122,7 +124,37 @@ export type AuctionInsert = {
   status?: string;
 };
 
+export async function fetchAuctionEligiblePropertyOptions(
+  brokerId: string,
+): Promise<Array<{ id: string; title: string }>> {
+  const rows = await fetchProperties(brokerId);
+  return filterAuctionEligibleProperties(rows, brokerId).map((p) => ({
+    id: p.id,
+    title: p.title,
+  }));
+}
+
+async function assertAuctionPropertyEligible(
+  creatorId: string,
+  propertyId: string | null | undefined,
+  status: string | undefined,
+): Promise<void> {
+  const needsProperty = status === 'active' || status === 'scheduled';
+  if (needsProperty && !propertyId) {
+    throw new ServiceError('יש לבחור נכס המאושר למכירה פומבית לפני פרסום המכרז.', 'AUCTION_NO_PROPERTY');
+  }
+  if (!propertyId) return;
+
+  const rows = await fetchProperties(creatorId);
+  const property = rows.find((p) => p.id === propertyId);
+  if (!property || !isPropertyEligibleForAuction(property, creatorId)) {
+    throw new ServiceError('הנכס שנבחר אינו מאושר למכירה פומבית.', 'AUCTION_PROPERTY_INELIGIBLE');
+  }
+}
+
 export async function createAuction(payload: AuctionInsert): Promise<string> {
+  await assertAuctionPropertyEligible(payload.creator_id, payload.property_id, payload.status);
+
   if (isDemoMode()) {
     const id = `auc-${Date.now()}`;
     DEMO_AUCTIONS.unshift({
