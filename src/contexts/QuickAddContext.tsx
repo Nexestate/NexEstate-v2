@@ -20,13 +20,19 @@ export interface QuickAddState {
   brokerageDraftId?: string;
   /** עריכת מודעת שיווק קיימת באשף המלא */
   marketingListingId?: string;
+  freshMarketingWizard?: boolean;
 }
 
 interface QuickAddContextValue {
   state: QuickAddState;
   openQuickAdd: (
     type: QuickAddType,
-    options?: { propertyId?: string; brokerageDraftId?: string; marketingListingId?: string },
+    options?: {
+      propertyId?: string;
+      brokerageDraftId?: string;
+      marketingListingId?: string;
+      freshMarketingWizard?: boolean;
+    },
   ) => void;
   closeQuickAdd: () => void;
 }
@@ -39,13 +45,19 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   const openQuickAdd = useCallback(
     (
       type: QuickAddType,
-      options?: { propertyId?: string; brokerageDraftId?: string; marketingListingId?: string },
+      options?: {
+        propertyId?: string;
+        brokerageDraftId?: string;
+        marketingListingId?: string;
+        freshMarketingWizard?: boolean;
+      },
     ) => {
       setState({
         type,
         propertyId: options?.propertyId,
         brokerageDraftId: options?.brokerageDraftId,
         marketingListingId: options?.marketingListingId,
+        freshMarketingWizard: options?.freshMarketingWizard,
       });
     },
     [],

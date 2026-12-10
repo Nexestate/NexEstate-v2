@@ -384,6 +384,7 @@ export function QuickAddModals() {
       <MarketingPropertyCreateWizard
         open={state.type === 'marketing_property'}
         editListingId={state.marketingListingId}
+        freshCreate={state.freshMarketingWizard}
         onClose={closeQuickAdd}
         onSubmit={handleMarketingPropertyCreate}
       />

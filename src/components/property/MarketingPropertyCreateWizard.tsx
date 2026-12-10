@@ -36,9 +36,12 @@ import { MarketingListingPreview } from './marketing-wizard/MarketingListingPrev
 import { MarketingCommercialFields } from './marketing-wizard/MarketingCommercialFields';
 import { fetchMarketingWizardEditBundle } from '../../lib/services/marketingWizardEditService';
 import {
-  clearMarketingWizardDraft,
+  beginFreshMarketingWizardScope,
+  clearMarketingWizardDraftForScope,
   loadMarketingWizardDraft,
+  readActiveMarketingWizardScope,
   saveMarketingWizardDraft,
+  setActiveMarketingWizardScope,
 } from '../../lib/marketingPropertyWizardDraft';
 
 const STEP_LABELS_BASE = [
@@ -73,6 +76,7 @@ export type MarketingPropertyWizardSubmit = {
 type Props = {
   open: boolean;
   editListingId?: string | null;
+  freshCreate?: boolean;
   onClose: () => void;
   onSubmit: (payload: MarketingPropertyWizardSubmit) => Promise<void>;
 };
@@ -101,7 +105,7 @@ const EMPTY_FORM: PropertyFormValues = {
 const EMPTY_GALLERY: PropertyImageUploaderValue = { items: [], primaryIndex: 0 };
 const EMPTY_VIDEOS: PropertyVideoUploaderValue = { items: [], primaryIndex: 0 };
 
-export function MarketingPropertyCreateWizard({ open, editListingId, onClose, onSubmit }: Props) {
+export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate, onClose, onSubmit }: Props) {
   const videoEnabled = isMarketingVideoProductEnabled();
   const STEPS = videoEnabled
     ? [...STEP_LABELS_BASE.slice(0, 5), 'סרטונים', STEP_LABELS_BASE[5]]
@@ -134,6 +138,7 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
   const [initialRemoteVideoIds, setInitialRemoteVideoIds] = useState<string[]>([]);
   const hydratedRef = useRef(false);
   const editListingRef = useRef<string | null>(null);
+  const draftScopeRef = useRef<string>('new');
 
   const markDirty = useCallback(() => {
     if (hydratedRef.current) setDirty(true);
@@ -156,6 +161,8 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
       editListingRef.current = editListingId ?? null;
 
       if (editListingId) {
+        draftScopeRef.current = editListingId;
+        if (user?.id) setActiveMarketingWizardScope(user.id, editListingId);
         try {
           const bundle = await fetchMarketingWizardEditBundle(editListingId);
           if (cancelled) return;
@@ -187,8 +194,14 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
         return;
       }
 
-      const localDraft = user?.id ? loadMarketingWizardDraft(user.id) : null;
-      if (localDraft?.payload) {
+      let scopeKey = user?.id
+        ? freshCreate
+          ? beginFreshMarketingWizardScope(user.id)
+          : readActiveMarketingWizardScope(user.id) ?? beginFreshMarketingWizardScope(user.id)
+        : 'new';
+      draftScopeRef.current = scopeKey;
+      const localDraft = user?.id ? loadMarketingWizardDraft(user.id, scopeKey) : null;
+      if (localDraft?.payload && !freshCreate) {
         setForm(localDraft.payload.form);
         setAttrs(localDraft.payload.marketingAttributes);
         setRegion(localDraft.payload.region);
@@ -221,7 +234,7 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
     return () => {
       cancelled = true;
     };
-  }, [open, editListingId, user?.id]);
+  }, [open, editListingId, freshCreate, user?.id]);
 
   useEffect(() => {
     if (!open || !dirty) return;
@@ -238,8 +251,10 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
     if (!dirty && !resumePropertyId && step === 0) return;
     const t = window.setTimeout(() => {
       if (!resumePropertyId && !resumeListingId) return;
-      saveMarketingWizardDraft(user.id, {
+      const scopeKey = resumeListingId || draftScopeRef.current;
+      saveMarketingWizardDraft(user.id, scopeKey, {
         brokerId: user.id,
+        scopeKey,
         propertyId: resumePropertyId ?? '',
         listingId: resumeListingId ?? '',
         step,
@@ -266,6 +281,12 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
     if (dirty && !saving) {
       const ok = window.confirm('יש שינויים שלא נשמרו. לסגור בלי לשמור?');
       if (!ok) return;
+      if (user?.id) {
+        clearMarketingWizardDraftForScope(
+          user.id,
+          resumeListingId || editListingId || draftScopeRef.current,
+        );
+      }
     }
     onClose();
   };
@@ -350,7 +371,10 @@ export function MarketingPropertyCreateWizard({ open, editListingId, onClose, on
         initialRemoteImageIds,
         initialRemoteVideoIds,
       });
-      if (user?.id) clearMarketingWizardDraft(user.id);
+      if (user?.id) {
+        const scopeKey = resumeListingId || editListingId || draftScopeRef.current;
+        clearMarketingWizardDraftForScope(user.id, scopeKey);
+      }
       setDirty(false);
       onClose();
     } catch (e) {

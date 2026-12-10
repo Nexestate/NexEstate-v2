@@ -52,7 +52,9 @@ export function AuctionQuickAddModal({ open, onClose, onCreated }: Props) {
       onClose={onClose}
       loading={loading}
       propertyOptions={options}
-      onAddMarketingProperty={() => openQuickAdd('marketing_property')}
+      onAddMarketingProperty={() =>
+        openQuickAdd('marketing_property', { freshMarketingWizard: true })
+      }
       onDealTypeChange={setDealType}
       onSubmit={handleSubmit}
     />

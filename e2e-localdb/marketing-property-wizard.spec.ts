@@ -337,6 +337,98 @@ test.describe('Marketing property wizard UI→DB→Storage', () => {
     expect(updated?.marketing_city).toBe('חדרה');
   });
 
+  test('wizard synthetic mp4 upload persists ready video row', async ({ page }) => {
+    test.skip(!videoEnabled, 'video flag off in this config');
+    const tag = suffix();
+    const broker = await createUser('broker', `mp4-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    const title = `וידאו ${tag}`;
+    await fillCoreSteps(page, { title, city: 'ראשון לציון', price: '8500', status: 'for_rent' });
+    await advanceThroughMedia(page, true, true);
+    await page.getByRole('button', { name: 'פרסום מודעה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 60_000 });
+
+    const { data: listing } = await admin
+      .from('marketing_listings')
+      .select('id')
+      .ilike('title', `%${tag}%`)
+      .single();
+    expect(listing?.id).toBeTruthy();
+    const { count: vidCount } = await admin
+      .from('marketing_listing_videos')
+      .select('id', { count: 'exact', head: true })
+      .eq('listing_id', listing!.id);
+    expect((vidCount ?? 0) >= 1).toBeTruthy();
+
+    await expect
+      .poll(
+        async () => {
+          const { data } = await admin
+            .from('marketing_listing_videos')
+            .select('status')
+            .eq('listing_id', listing!.id);
+          return (data ?? []).some((r) => r.status === 'ready');
+        },
+        { timeout: 60_000 },
+      )
+      .toBeTruthy();
+
+    await page.goto(`/market/listing/${listing!.id}`);
+    await expect(page.getByText(title)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('second broker cannot edit first broker listing via wizard', async ({ page }) => {
+    const tag = suffix();
+    const admin = serviceClient();
+    const brokerA = await createUser('broker', `own-${tag}`);
+    const brokerB = await createUser('broker', `other-${tag}`);
+    await loginViaUi(page, brokerA.email);
+    await openMarketingWizard(page);
+    await fillCoreSteps(page, { title: `בעלות ${tag}`, city: 'עפולה', price: '890000' });
+    await advanceThroughMedia(page, false, false);
+    await page.getByRole('button', { name: 'שמירת טיוטה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 30_000 });
+    const { data: listing } = await admin
+      .from('marketing_listings')
+      .select('id')
+      .ilike('title', `%${tag}%`)
+      .single();
+
+    await loginViaUi(page, brokerB.email, { resetSession: true });
+    await page.goto('/broker/marketing-listings');
+    await expect(page.getByText(`בעלות ${tag}`)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'עריכת מודעה' })).toHaveCount(0);
+  });
+
+  test('reload browser then resume edit keeps single property', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `reload-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    const title = `רענון ${tag}`;
+    await fillCoreSteps(page, { title, city: 'באר שבע', price: '980000' });
+    await advanceThroughMedia(page, false, false);
+    await page.getByRole('button', { name: 'שמירת טיוטה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 30_000 });
+
+    await page.reload();
+    await loginViaUi(page, broker.email, { resetSession: true });
+    await page.goto('/broker/marketing-listings');
+    await expect(page.getByText(title)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'עריכת מודעה' }).first().click();
+    await expect(page.getByLabel(/כותרת המודעה/)).toHaveValue(title);
+
+    const { count } = await admin
+      .from('properties')
+      .select('id', { count: 'exact', head: true })
+      .eq('broker_id', broker.id)
+      .ilike('title', `%${tag}%`);
+    expect(count).toBe(1);
+  });
+
   test('publish rent listing to public page', async ({ page }) => {
     const tag = suffix();
     const broker = await createUser('broker', `prent-${tag}`);

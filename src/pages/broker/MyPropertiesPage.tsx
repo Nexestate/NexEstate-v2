@@ -84,7 +84,12 @@ export function MyPropertiesPage() {
 
   useEntityCreated(['property', 'unit'], load);
 
-  const listings = useMemo(() => filterMarketingListings(properties), [properties]);
+  const listings = useMemo(() => {
+    return properties.filter((p) => {
+      if (isMarketingStandaloneProperty(p) || filterMarketingListings([p]).length > 0) return true;
+      return Object.keys(listingRefByProperty).some((k) => k.startsWith(`${p.id}:`));
+    });
+  }, [properties, listingRefByProperty]);
   const notListed = useMemo(() => filterWithoutMarketingIntent(properties), [properties]);
 
   const filtered = useMemo(() => {
@@ -202,7 +207,7 @@ export function MyPropertiesPage() {
       onRetry={load}
       scopeDescription="מודעה מוצגת כאן רק לאחר פרסום מפורש מנכס מנוהל (סטטוס למכירה/להשכרה + סימון מודעה פעילה)."
       actions={
-        <Button onClick={() => openQuickAdd('marketing_property')}>
+        <Button onClick={() => openQuickAdd('marketing_property', { freshMarketingWizard: true })}>
           <Plus className="h-4 w-4" />
           מודעה חדשה
         </Button>
@@ -232,7 +237,7 @@ export function MyPropertiesPage() {
                   ? `יש לכם ${notListed.length} נכסים מנוהלים ללא סטטוס שיווק. עדכנו סטטוס למכירה/להשכרה בעריכת הנכס או צרו מודעה חדשה.`
                   : 'צרו נכס ומודעה, או פרסמו יחידה פנויה מנכס מנוהל (תכונה מורחבת — ראה טיוטת סכימה).',
               actionLabel: 'מודעה חדשה',
-              onAction: () => openQuickAdd('marketing_property'),
+              onAction: () => openQuickAdd('marketing_property', { freshMarketingWizard: true }),
             }
           : null
       }
