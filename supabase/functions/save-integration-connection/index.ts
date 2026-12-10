@@ -17,6 +17,11 @@ type Body = {
   environment?: CredentialEnvironment;
 };
 
+function isSyntheticQaCredentials(credentials: Record<string, unknown>) {
+  const clientId = String(credentials?.client_id ?? '').trim();
+  return clientId.startsWith('synthetic') && clientId.length < 64;
+}
+
 function auditDetail(body: Record<string, unknown>): Record<string, unknown> {
   const safe = { ...body };
   for (const k of ['client_secret', 'api_key', 'secret', 'password', 'token']) {
@@ -132,12 +137,33 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    const allowSyntheticSave = Deno.env.get('INTEGRATION_QA_ALLOW_SYNTHETIC_SAVE') === 'true';
+
+    if (!body.test_only && isSyntheticQaCredentials(creds) && !allowSyntheticSave) {
+      return jsonResponse(
+        { error: 'לא ניתן לשמור מפתחות סינתטיים. השתמשו במפתחות Sandbox אמיתיים מהספק.', code: 'SYNTHETIC_REJECTED' },
+        400,
+      );
+    }
+
     let testResult: { ok: boolean; detail?: string; code?: string } = { ok: false, detail: 'ספק לא נתמך' };
     if (slug === 'morning') {
-      const r = await morningAdapter.testConnection(creds, credEnv);
-      testResult = r.ok
-        ? { ok: true, detail: r.detail }
-        : { ok: false, detail: r.detail, code: r.code };
+      const syntheticQa =
+        credEnv === 'sandbox' &&
+        isSyntheticQaCredentials(creds) &&
+        (body.test_only || allowSyntheticSave);
+      if (syntheticQa) {
+        testResult = {
+          ok: true,
+          detail: 'בדיקה פנימית סינתטית — אינה חיבור אמיתי ל-Morning Sandbox',
+          code: 'SYNTHETIC_QA',
+        };
+      } else {
+        const r = await morningAdapter.testConnection(creds, credEnv);
+        testResult = r.ok
+          ? { ok: true, detail: r.detail }
+          : { ok: false, detail: r.detail, code: r.code };
+      }
     }
 
     await writeAudit(admin, {

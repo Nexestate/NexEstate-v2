@@ -32,6 +32,13 @@ export function IntegrationsHub() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {providers.map((p) => {
               const status = providerStatus(p);
+              const live = p.slug === 'morning' ? bySlug('morning') : undefined;
+              const morningConnected = live?.status === 'connected';
+              const badgeLabel =
+                p.slug === 'morning' && morningConnected
+                  ? 'מחובר בחשבון שלך'
+                  : PROVIDER_STAGE_LABELS[status];
+              const badgeVariant = p.slug === 'morning' && morningConnected ? 'success' : 'outline';
               return (
                 <li key={p.slug} className="rounded-xl border border-border p-3" data-provider={p.slug}>
                   <div className="flex items-center justify-between gap-2">
@@ -39,7 +46,7 @@ export function IntegrationsHub() {
                       <Plug className="h-4 w-4 text-muted-foreground" />
                       {p.name}
                     </span>
-                    <Badge variant={status === 'active' ? 'success' : 'outline'}>{PROVIDER_STAGE_LABELS[status]}</Badge>
+                    <Badge variant={badgeVariant}>{badgeLabel}</Badge>
                   </div>
                   {p.capabilities.length > 0 ? (
                     <ul className="mt-2 flex flex-wrap gap-1">

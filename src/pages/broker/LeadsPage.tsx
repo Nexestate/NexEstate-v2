@@ -5,7 +5,9 @@ import { countLeadsByScope, filterLeadsByScope } from '../../lib/listFilterEngin
 import { parseLeadListFilter, type LeadListFilter } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from '../../components/broker/CrmDetailModal';
-import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { KpiSection } from '../../components/dashboard/KpiSection';
+import { StatCard } from '../../components/dashboard/StatCard';
+import { MoneyText } from '../../components/ui/MoneyText';
 import { Badge } from '../../components/ui/Badge';
 import { KanbanBoard } from '../../components/ui/KanbanBoard';
 import { Tabs, ViewToggle } from '../../components/ui/Tabs';
@@ -14,9 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
-import { formatCurrency } from '../../lib/utils';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
-import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 import type { Client, Lead, LeadStatus } from '../../types/domain';
 import {
   CLIENT_TYPE_LABELS,
@@ -212,9 +212,15 @@ export function LeadsPage() {
               <TableCell>{client.phone ?? '—'}</TableCell>
               <TableCell className="text-muted-foreground">{client.email ?? '—'}</TableCell>
               <TableCell>
-                {client.budget_min && client.budget_max
-                  ? `${formatCurrency(client.budget_min)} – ${formatCurrency(client.budget_max)}`
-                  : '—'}
+                {client.budget_min && client.budget_max ? (
+                  <span className="inline-flex flex-wrap items-center gap-1" dir="ltr">
+                    <MoneyText amount={client.budget_min} compact />
+                    <span className="text-muted-foreground">–</span>
+                    <MoneyText amount={client.budget_max} compact />
+                  </span>
+                ) : (
+                  '—'
+                )}
               </TableCell>
               <TableCell className="text-muted-foreground">{client.preferred_cities?.join(', ') ?? '—'}</TableCell>
             </TableRow>
@@ -234,7 +240,11 @@ export function LeadsPage() {
         kpis={
           !loading ? (
             <>
-              <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+              <KpiSection
+                gridClassName="sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"
+                activeFilterLabel={section === 'leads' ? leadFilterLabel : null}
+                onClearFilter={section === 'leads' && leadFilterLabel ? () => applyLeadFilter('all') : undefined}
+              >
                 <StatCard
                   label="לידים פעילים"
                   value={leadKpis.active}
@@ -290,7 +300,7 @@ export function LeadsPage() {
                   onClick={() => toggleKpiFilter(leadStatusFilter, 'lost', 'all', applyLeadFilter)}
                 />
                 <StatCard label="לקוחות במערכת" value={clients.length} icon={User} color="#f59e0b" loading={loading} to="/broker/clients" />
-              </StatCardGrid>
+              </KpiSection>
               <Tabs
                 tabs={[
                   { id: 'leads', label: 'לידים', count: leads.length },
@@ -322,9 +332,6 @@ export function LeadsPage() {
               : null
         }
       >
-        {section === 'leads' && leadFilterLabel ? (
-          <KpiActiveFilterBar label={leadFilterLabel} onClear={() => applyLeadFilter('all')} className="mb-2" />
-        ) : null}
         {showList ? (
           <>
             {sectionBody}

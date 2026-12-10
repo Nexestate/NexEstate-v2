@@ -28,7 +28,7 @@ if (!line || line.length < 40) {
   process.exit(1);
 }
 
-const entry = `INTEGRATION_CREDENTIALS_KEY=${line}\n`;
+const entry = `INTEGRATION_CREDENTIALS_KEY=${line}\nINTEGRATION_QA_ALLOW_SYNTHETIC_SAVE=true\n`;
 
 function ensureKeyInFile(path) {
   if (existsSync(path)) {

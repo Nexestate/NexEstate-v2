@@ -222,32 +222,85 @@ export async function updateClient(id: string, payload: Partial<ClientPayload>):
   throwIfError(error);
 }
 
+export type ConvertLeadMode = { mode: 'new' } | { mode: 'link'; clientId: string };
+
+export async function findClientsByPhone(brokerId: string, phone: string): Promise<Client[]> {
+  const normalized = phone.replace(/\D/g, '');
+  if (!normalized) return [];
+
+  if (isDemoMode()) {
+    return DEMO_CLIENTS.filter(
+      (c) => c.broker_id === brokerId && (c.phone?.replace(/\D/g, '') ?? '') === normalized,
+    );
+  }
+
+  const db = requireSupabase();
+  const { data, error } = await db.from('clients').select('*').eq('broker_id', brokerId).eq('phone', phone);
+  throwIfError(error);
+  return (data ?? []).map((row) => mapClientRow(row as Record<string, unknown>));
+}
+
+async function finalizeLeadConversion(
+  brokerId: string,
+  leadId: string,
+  clientId: string,
+): Promise<{ clientId: string; created: boolean; alreadyConverted?: boolean }> {
+  const db = requireSupabase();
+  const { data: updated, error } = await db
+    .from('leads')
+    .update({
+      converted_client_id: clientId,
+      status: 'won',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', leadId)
+    .eq('broker_id', brokerId)
+    .is('converted_client_id', null)
+    .select('id')
+    .maybeSingle();
+  throwIfError(error);
+  if (updated) return { clientId, created: false };
+
+  const { data: row } = await db
+    .from('leads')
+    .select('converted_client_id')
+    .eq('id', leadId)
+    .eq('broker_id', brokerId)
+    .maybeSingle();
+  const existing = row?.converted_client_id as string | null;
+  if (existing) return { clientId: existing, created: false, alreadyConverted: true };
+  throw new ServiceError('לא ניתן להשלים את ההמרה. נסו שוב.');
+}
+
 export async function convertLeadToClient(
   brokerId: string,
   leadId: string,
+  options: ConvertLeadMode,
 ): Promise<{ clientId: string; created: boolean }> {
   if (isDemoMode()) {
     const lead = DEMO_LEADS.find((l) => l.id === leadId);
     if (!lead) throw new ServiceError('ליד לא נמצא');
     if (lead.converted_client_id) return { clientId: lead.converted_client_id, created: false };
-    const existing = DEMO_CLIENTS.find((c) => c.broker_id === brokerId && c.phone === lead.phone);
-    if (existing) {
-      lead.converted_client_id = existing.id;
-      lead.status = 'won';
-      return { clientId: existing.id, created: false };
+
+    let clientId: string;
+    let created = false;
+    if (options.mode === 'link') {
+      clientId = options.clientId;
+    } else {
+      clientId = await createClient(brokerId, {
+        full_name: lead.full_name,
+        type: 'buyer',
+        phone: lead.phone,
+        email: lead.email,
+        source: lead.source ?? 'המרה מליד',
+        notes: lead.notes,
+        linked_property_id: lead.property_id,
+      });
+      created = true;
     }
-    const clientId = await createClient(brokerId, {
-      full_name: lead.full_name,
-      type: 'buyer',
-      phone: lead.phone,
-      email: lead.email,
-      source: lead.source ?? 'המרה מליד',
-      notes: lead.notes,
-      linked_property_id: lead.property_id,
-    });
     lead.converted_client_id = clientId;
     lead.status = 'won';
-    return { clientId, created: true };
+    return { clientId, created };
   }
 
   const db = requireSupabase();
@@ -263,26 +316,23 @@ export async function convertLeadToClient(
   const priorClientId = leadRow.converted_client_id as string | null;
   if (priorClientId) return { clientId: priorClientId, created: false };
 
-  const phone = (leadRow.phone as string) || '';
-  let clientId: string | undefined;
+  let clientId: string;
   let created = false;
 
-  if (phone) {
-    const { data: match } = await db
+  if (options.mode === 'link') {
+    const { data: clientRow } = await db
       .from('clients')
       .select('id')
+      .eq('id', options.clientId)
       .eq('broker_id', brokerId)
-      .eq('phone', phone)
-      .limit(1)
       .maybeSingle();
-    clientId = match?.id as string | undefined;
-  }
-
-  if (!clientId) {
+    if (!clientRow) throw new ServiceError('לקוח לא נמצא או שאין הרשאה');
+    clientId = options.clientId;
+  } else {
     clientId = await createClient(brokerId, {
       full_name: leadRow.full_name as string,
       type: 'buyer',
-      phone: phone || undefined,
+      phone: (leadRow.phone as string) || undefined,
       email: (leadRow.email as string | null) ?? undefined,
       source: (leadRow.source as string | null) ?? 'המרה מליד',
       notes: (leadRow.notes as string | null) ?? undefined,
@@ -291,17 +341,7 @@ export async function convertLeadToClient(
     created = true;
   }
 
-  const { error: updErr } = await db
-    .from('leads')
-    .update({
-      converted_client_id: clientId,
-      status: 'won',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', leadId)
-    .eq('broker_id', brokerId);
-  throwIfError(updErr);
-
+  await finalizeLeadConversion(brokerId, leadId, clientId);
   return { clientId, created };
 }
 

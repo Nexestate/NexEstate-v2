@@ -5,12 +5,6 @@ const ALLOWED: Record<MorningEnv, string> = {
   production: 'https://api.greeninvoice.co.il/api/v1/account/token',
 };
 
-/** QA-only: avoid real Morning API when credentials are clearly synthetic. */
-function isSyntheticQaCredentials(credentials: Record<string, unknown>) {
-  const clientId = String(credentials?.client_id ?? '').trim();
-  return clientId.startsWith('synthetic') && clientId.length < 64;
-}
-
 export async function morningAdapterTest(
   credentials: Record<string, unknown>,
   env: MorningEnv = 'sandbox',
@@ -22,13 +16,6 @@ export async function morningAdapterTest(
       ok: false as const,
       code: 'missing_credentials' as const,
       detail: 'נדרשים מזהה לקוח וסיסמת API מ-Morning.',
-    };
-  }
-
-  if (env === 'sandbox' && isSyntheticQaCredentials(credentials)) {
-    return {
-      ok: true as const,
-      detail: 'בדיקה סינתטית — ללא התחברות לספק',
     };
   }
 
