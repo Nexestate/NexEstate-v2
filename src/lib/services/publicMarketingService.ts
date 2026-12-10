@@ -1,5 +1,5 @@
 import type { MarketingVideoRole } from '../marketingVideoRules';
-import { MARKETING_VIDEO_BUCKET } from '../marketingVideoRules';
+import { MARKETING_SIGNED_URL_TTL_SECONDS, MARKETING_VIDEO_BUCKET } from '../marketingVideoRules';
 import { resolveMarketingStorageUrl } from './marketingMediaUrls';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
 
@@ -17,7 +17,10 @@ export type PublicMarketingListing = {
   asking_price: number | null;
   cover_image_path: string | null;
   published_at: string | null;
+  broker_display_name?: string | null;
 };
+
+const SIGNED_TTL = MARKETING_SIGNED_URL_TTL_SECONDS;
 
 export type PublicMarketingVideo = {
   id: string;
@@ -36,7 +39,7 @@ export type ReelFeedItem = PublicMarketingListing & {
 
 async function coverUrl(path: string | null): Promise<string | null> {
   if (!path) return null;
-  return resolveMarketingStorageUrl(path, IMAGE_BUCKET, 7200);
+  return resolveMarketingStorageUrl(path, IMAGE_BUCKET, SIGNED_TTL);
 }
 
 export async function fetchPublicMarketingListing(
@@ -63,6 +66,7 @@ export async function fetchPublicMarketingListing(
     asking_price: row.asking_price != null ? Number(row.asking_price) : null,
     cover_image_path: (row.cover_image_path as string | null) ?? null,
     published_at: (row.published_at as string | null) ?? null,
+    broker_display_name: (row.broker_display_name as string | null) ?? null,
   };
 }
 
@@ -84,7 +88,7 @@ export async function fetchPublicListingImages(
     rows.push({
       id: r.id as string,
       sort_order: Number(r.sort_order ?? 0),
-      src: await resolveMarketingStorageUrl(r.storage_path as string, IMAGE_BUCKET, 7200),
+      src: await resolveMarketingStorageUrl(r.storage_path as string, IMAGE_BUCKET, SIGNED_TTL),
     });
   }
   return rows;
@@ -108,8 +112,10 @@ export async function fetchPublicListingVideos(listingId: string): Promise<Publi
     out.push({
       id: r.id as string,
       listing_id: r.listing_id as string,
-      src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, 7200),
-      posterSrc: poster ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, 7200) : null,
+      src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, SIGNED_TTL),
+      posterSrc: poster
+        ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, SIGNED_TTL)
+        : null,
       title: (r.title as string | null) ?? null,
       video_role: r.video_role as MarketingVideoRole,
       reel_primary: Boolean(r.reel_primary),
@@ -152,6 +158,7 @@ export async function fetchPublicReelsFeed(limit = 24): Promise<ReelFeedItem[]> 
           asking_price: row.asking_price != null ? Number(row.asking_price) : null,
           cover_image_path: (row.cover_image_path as string | null) ?? null,
           published_at: (row.published_at as string | null) ?? null,
+          broker_display_name: (row.broker_display_name as string | null) ?? null,
         } satisfies PublicMarketingListing,
       ];
     }),
@@ -166,14 +173,15 @@ export async function fetchPublicReelsFeed(limit = 24): Promise<ReelFeedItem[]> 
     const poster = (v.poster_storage_path as string | null) ?? null;
     const posterSrc =
       poster != null
-        ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, 7200)
+        ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, SIGNED_TTL)
         : await coverUrl(listing.cover_image_path);
     items.push({
       ...listing,
+      broker_name: listing.broker_display_name ?? null,
       video: {
         id: v.id as string,
         listing_id: v.listing_id as string,
-        src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, 7200),
+        src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, SIGNED_TTL),
         posterSrc,
         title: (v.title as string | null) ?? listing.title,
         video_role: v.video_role as MarketingVideoRole,

@@ -17,9 +17,9 @@
 | DB | `marketing_listing_videos`, `marketing_listing_events` |
 | Storage | `marketing-listing-videos` (private bucket, RLS כמו תמונות מודעה) |
 | Public read | `marketing_listing_is_published()` + `can_manage_marketing_listing()` |
-| URLs | `createSignedUrl` (2h) לציבור ולבעלים |
-| Unpublish | `revoke_marketing_listing_videos(listing_id)` |
-| Limits | 8 סרטונים · 80MB · MP4/WebM/MOV בלבד |
+| URLs | `createSignedUrl` (~30 דק) לציבור ולבעלים |
+| Unpublish | הסתרה ציבורית בלבד; מחיקת קבצים רק ב-`removed` + `revoke_marketing_listing_videos` |
+| Limits | 3 סרטונים · 30MB (DB + Storage + UI) · MP4/WebM/MOV |
 
 **עלויות פוטנציאליות (לא מופעל):** transcoding (Mux/Cloudflare Stream), CDN ייעודי, AI video — מתועד ב-Wave E; אין שדרוג תוכנית Supabase אוטומטי.
 

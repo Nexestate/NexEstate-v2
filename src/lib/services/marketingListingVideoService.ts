@@ -1,5 +1,9 @@
 import type { MarketingVideoRole } from '../marketingVideoRules';
-import { MARKETING_VIDEO_BUCKET, validateMarketingVideoFile } from '../marketingVideoRules';
+import {
+  MARKETING_VIDEO_BUCKET,
+  MARKETING_VIDEO_MAX_COUNT,
+  validateMarketingVideoFile,
+} from '../marketingVideoRules';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 export type MarketingListingVideoRow = {
@@ -85,6 +89,20 @@ export async function uploadMarketingListingVideo(
   const err = validateMarketingVideoFile(input.file);
   if (err) throw new ServiceError(err, 'VALIDATION');
   const client = requireSupabase();
+  const { data: existingRows, error: countErr } = await client
+    .from('marketing_listing_videos')
+    .select('id, status')
+    .eq('listing_id', input.listingId);
+  throwIfError(countErr);
+  const activeCount = (existingRows ?? []).filter(
+    (r) => (r as { status: string }).status !== 'failed',
+  ).length;
+  if (activeCount >= MARKETING_VIDEO_MAX_COUNT) {
+    throw new ServiceError(
+      `ניתן להעלות עד ${MARKETING_VIDEO_MAX_COUNT} סרטונים למודעה.`,
+      'VALIDATION',
+    );
+  }
   const ext = input.file.name.split('.').pop()?.toLowerCase() || 'mp4';
   const storagePath = `${input.listingId}/${crypto.randomUUID()}.${ext}`;
   const { data: rowInsert, error: insErr } = await client
@@ -157,6 +175,22 @@ export async function deleteMarketingListingVideo(videoId: string): Promise<void
   if (data.poster_storage_path) paths.push(data.poster_storage_path as string);
   await client.storage.from(MARKETING_VIDEO_BUCKET).remove(paths);
   await client.from('marketing_listing_videos').delete().eq('id', videoId);
+}
+
+export async function patchMarketingListingVideo(
+  videoId: string,
+  patch: {
+    title?: string;
+    description?: string;
+    video_role?: MarketingVideoRole;
+    reel_primary?: boolean;
+    sort_order?: number;
+  },
+): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { error } = await client.from('marketing_listing_videos').update(patch).eq('id', videoId);
+  throwIfError(error);
 }
 
 export async function reorderMarketingListingVideos(

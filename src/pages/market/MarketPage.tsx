@@ -1,4 +1,5 @@
-import { Search } from 'lucide-react';
+import { Film, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedSearchInput } from '../../components/landing/AnimatedSearchInput';
@@ -57,6 +58,15 @@ export function MarketPage() {
       </PageHero>
 
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
+        <div className="flex justify-end">
+          <Link
+            to="/reels"
+            className="inline-flex items-center gap-2 rounded-xl border border-border/80 px-3 py-2 text-sm text-primary hover:bg-primary/5"
+          >
+            <Film className="h-4 w-4" />
+            סרטוני נכסים (Reels)
+          </Link>
+        </div>
         <div className="flex flex-wrap gap-2">
           {(['all', 'sale', 'rent'] as const).map((t) => (
             <button

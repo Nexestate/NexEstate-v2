@@ -2,8 +2,11 @@
 
 export const MARKETING_VIDEO_BUCKET = 'marketing-listing-videos';
 
-export const MARKETING_VIDEO_MAX_COUNT = 8;
-export const MARKETING_VIDEO_MAX_BYTES = 80 * 1024 * 1024;
+/** ברירת מחדל שמרנית (מכוסה ע"י DB + Storage); ניתן להגדלה בפרופיל בעתיד */
+export const MARKETING_VIDEO_MAX_COUNT = 3;
+export const MARKETING_VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+
+export const MARKETING_SIGNED_URL_TTL_SECONDS = 1800;
 
 export const MARKETING_VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov';
 

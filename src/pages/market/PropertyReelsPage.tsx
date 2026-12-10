@@ -13,6 +13,7 @@ export function PropertyReelsPage() {
   const enabled = isPropertyReelsFeedEnabled();
   const [items, setItems] = useState<ReelFeedItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [active, setActive] = useState(0);
   const videoRefs = useRef<Map<number, HTMLVideoElement>>(new Map());
 
@@ -22,8 +23,14 @@ export function PropertyReelsPage() {
       return;
     }
     void fetchPublicReelsFeed(30)
-      .then(setItems)
-      .catch(() => setItems([]))
+      .then((rows) => {
+        setItems(rows);
+        setLoadError(false);
+      })
+      .catch(() => {
+        setItems([]);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, [enabled]);
 
@@ -71,6 +78,13 @@ export function PropertyReelsPage() {
         </header>
         {loading ? (
           <p className="p-8 text-center text-muted-foreground">טוען…</p>
+        ) : loadError ? (
+          <EmptyState
+            icon={Film}
+            className="py-16"
+            title="לא ניתן לטעון את הפיד"
+            description="בדקו את החיבור ונסו שוב מאוחר יותר."
+          />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Film}
@@ -149,10 +163,16 @@ function ReelSlide({
         preload={index <= 1 ? 'metadata' : 'none'}
       />
       <div className="relative z-10 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-4 pb-8 text-white">
+        <p className="text-meta text-xs text-white/70">
+          {item.listing_type === 'rent' ? 'השכרה' : 'מכירה'}
+          {item.broker_name ? ` · ${item.broker_name}` : ''}
+        </p>
         <h2 className="text-lg font-bold">{item.title}</h2>
         <p className="text-sm text-white/85">
           {item.city}
           {item.address ? ` · ${item.address}` : ''}
+          {item.area_sqm != null ? ` · ${item.area_sqm} מ״ר` : ''}
+          {item.floor != null ? ` · קומה ${item.floor}` : ''}
         </p>
         <p className="mt-1 text-base font-semibold text-primary-foreground">{priceLabel}</p>
         <div className="mt-4 flex flex-wrap gap-2">

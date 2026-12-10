@@ -16,7 +16,16 @@ import {
   upsertUnitMarketingListing,
   uploadMarketingListingImage,
 } from '../../lib/services/marketingListingService';
-import { uploadMarketingListingVideo } from '../../lib/services/marketingListingVideoService';
+import {
+  deleteMarketingListingVideo,
+  fetchMarketingListingVideos,
+  patchMarketingListingVideo,
+  reorderMarketingListingVideos,
+  uploadMarketingListingVideo,
+} from '../../lib/services/marketingListingVideoService';
+import { resolveMarketingStorageUrl } from '../../lib/services/marketingMediaUrls';
+import { MARKETING_VIDEO_BUCKET } from '../../lib/marketingVideoRules';
+import type { LocalMarketingVideo } from '../property/PropertyVideoUploader';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
 import {
@@ -43,6 +52,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
   const [galleryInput, setGalleryInput] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [videos, setVideos] = useState<PropertyVideoUploaderValue>({ items: [], primaryIndex: 0 });
+  const [deletedRemoteVideoIds, setDeletedRemoteVideoIds] = useState<string[]>([]);
   const videoProductOn = isMarketingVideoProductEnabled();
 
   useEffect(() => {
@@ -54,6 +64,8 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
     setGalleryInput((base.imageUrls ?? []).join('\n'));
     setPublishConfirm(false);
     setListingId(null);
+    setVideos({ items: [], primaryIndex: 0 });
+    setDeletedRemoteVideoIds([]);
     if (!isDemoMode()) {
       void (async () => {
         try {
@@ -61,6 +73,28 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
           const row = await fetchUnitMarketingListing(property.id, unit.id);
           if (!row) return;
           setListingId(row.id);
+          if (videoProductOn) {
+            const remoteVideos = await fetchMarketingListingVideos(row.id);
+            const remoteItems: LocalMarketingVideo[] = [];
+            let primaryIndex = 0;
+            for (let i = 0; i < remoteVideos.length; i++) {
+              const v = remoteVideos[i]!;
+              if (v.video_role === 'primary') primaryIndex = i;
+              const previewUrl = await resolveMarketingStorageUrl(v.storage_path, MARKETING_VIDEO_BUCKET);
+              remoteItems.push({
+                id: `remote-${v.id}`,
+                remoteId: v.id,
+                previewUrl,
+                title: v.title ?? 'סרטון',
+                description: v.description ?? '',
+                videoRole: v.video_role,
+                reelPrimary: v.reel_primary,
+                status: v.status === 'ready' ? 'ready' : 'error',
+                error: v.error_message ?? undefined,
+              });
+            }
+            setVideos({ items: remoteItems, primaryIndex });
+          }
           setDraft({
             ...base,
             title: row.title,
@@ -117,26 +151,64 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
       setImageFile(null);
     }
     if (videoProductOn) {
+      for (const id of deletedRemoteVideoIds) {
+        await deleteMarketingListingVideo(id);
+      }
+      setDeletedRemoteVideoIds([]);
+
       let order = 0;
+      const remoteOrderIds: string[] = [];
       for (const item of videos.items) {
-        if (item.status !== 'pending') continue;
-        try {
-          await uploadMarketingListingVideo({
-            listingId: row.id,
-            file: item.file,
-            posterFile: item.posterFile,
+        if (item.remoteId) {
+          remoteOrderIds.push(item.remoteId);
+          const isPrimary = order === videos.primaryIndex;
+          await patchMarketingListingVideo(item.remoteId, {
             title: item.title,
             description: item.description,
-            videoRole: item.videoRole,
-            reelPrimary: item.reelPrimary,
-            sortOrder: order++,
+            video_role: isPrimary ? 'primary' : item.videoRole,
+            reel_primary: item.reelPrimary,
+            sort_order: order,
           });
-        } catch (uploadErr) {
-          throw uploadErr;
+          order += 1;
+          continue;
         }
+        if (item.status !== 'pending' || !item.file) continue;
+        await uploadMarketingListingVideo({
+          listingId: row.id,
+          file: item.file,
+          posterFile: item.posterFile,
+          title: item.title,
+          description: item.description,
+          videoRole:
+            order === videos.primaryIndex ? 'primary' : item.videoRole,
+          reelPrimary: item.reelPrimary,
+          sortOrder: order,
+        });
+        order += 1;
       }
-      if (videos.items.some((i) => i.status === 'pending')) {
-        setVideos({ items: [], primaryIndex: 0 });
+      if (remoteOrderIds.length) {
+        await reorderMarketingListingVideos(row.id, remoteOrderIds);
+      }
+      if (videoProductOn && row.id) {
+        const refreshed = await fetchMarketingListingVideos(row.id);
+        let primaryIndex = 0;
+        const remoteItems: LocalMarketingVideo[] = [];
+        for (let i = 0; i < refreshed.length; i++) {
+          const v = refreshed[i]!;
+          if (v.video_role === 'primary') primaryIndex = i;
+          const previewUrl = await resolveMarketingStorageUrl(v.storage_path, MARKETING_VIDEO_BUCKET);
+          remoteItems.push({
+            id: `remote-${v.id}`,
+            remoteId: v.id,
+            previewUrl,
+            title: v.title ?? 'סרטון',
+            description: v.description ?? '',
+            videoRole: v.video_role,
+            reelPrimary: v.reel_primary,
+            status: 'ready',
+          });
+        }
+        setVideos({ items: remoteItems, primaryIndex });
       }
     }
     setListingId(row.id);
@@ -342,7 +414,22 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
             </label>
             {videoProductOn ? (
               <div className="sm:col-span-2">
-                <PropertyVideoUploader value={videos} onChange={setVideos} disabled={saving} />
+                <PropertyVideoUploader
+                  value={videos}
+                  disabled={saving}
+                  onChange={(next) => {
+                    const removedRemote = videos.items.filter(
+                      (i) => i.remoteId && !next.items.some((n) => n.id === i.id),
+                    );
+                    if (removedRemote.length) {
+                      setDeletedRemoteVideoIds((prev) => [
+                        ...prev,
+                        ...removedRemote.map((r) => r.remoteId!),
+                      ]);
+                    }
+                    setVideos(next);
+                  }}
+                />
               </div>
             ) : null}
             <label className="space-y-1 text-sm sm:col-span-2">

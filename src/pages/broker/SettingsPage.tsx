@@ -1,4 +1,5 @@
-import { Bell, CreditCard, Lock, Palette, Shield, User } from 'lucide-react';
+import { Bell, CreditCard, Globe, Lock, Palette, Shield, User } from 'lucide-react';
+import { BrokerPublicProfilePanel } from '../../components/broker/BrokerPublicProfilePanel';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -36,6 +37,7 @@ const TABS = [
 ];
 
 const BILLING_TAB = { id: 'billing', label: 'גבייה וחשבוניות', icon: CreditCard };
+const PUBLIC_PROFILE_TAB = { id: 'public_profile', label: 'פרופיל שיווקי', icon: Globe };
 
 interface SettingsPageProps {
   variant?: 'broker' | 'buyer' | 'admin';
@@ -86,7 +88,10 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
     });
   }, [user, variant, active]);
 
-  const tabs = variant === 'buyer' ? TABS : [...TABS.slice(0, 3), BILLING_TAB, ...TABS.slice(3)];
+  const tabs =
+    variant === 'buyer'
+      ? TABS
+      : [...TABS.slice(0, 3), BILLING_TAB, PUBLIC_PROFILE_TAB, ...TABS.slice(3)];
 
   const selectTab = (id: string) => {
     setActive(id);
@@ -399,6 +404,8 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                 <Button onClick={() => void handleSavePrefs()}>שמור העדפות</Button>
               </div>
             )}
+
+            {active === 'public_profile' && variant !== 'buyer' && <BrokerPublicProfilePanel />}
 
             {active === 'billing' && variant !== 'buyer' && (
               <div className="space-y-6">

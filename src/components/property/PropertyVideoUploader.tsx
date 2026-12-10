@@ -1,19 +1,21 @@
-import { Film, GripVertical, RefreshCw, Star, Trash2, Upload } from 'lucide-react';
-import { useCallback, useId, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Film, GripVertical, RefreshCw, Star, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   MARKETING_VIDEO_ACCEPT,
   MARKETING_VIDEO_MAX_COUNT,
   MARKETING_VIDEO_ROLE_LABELS,
+  MARKETING_VIDEO_MAX_BYTES,
   validateMarketingVideoFile,
   type MarketingVideoRole,
 } from '../../lib/marketingVideoRules';
+import { probeVideoFilePlayable } from '../../lib/marketingVideoPlayability';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 
 export type LocalMarketingVideo = {
   id: string;
-  file: File;
+  file?: File;
   previewUrl: string;
   posterFile?: File | null;
   posterPreview?: string;
@@ -46,6 +48,52 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const playabilityProbedRef = useRef<Set<string>>(new Set());
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const updateItem = (id: string, patch: Partial<LocalMarketingVideo>) => {
+    onChange({
+      ...value,
+      items: value.items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+    });
+  };
+
+  useEffect(() => {
+    for (const item of value.items) {
+      if (item.status !== 'uploading' || !item.file || playabilityProbedRef.current.has(item.id)) continue;
+      playabilityProbedRef.current.add(item.id);
+      const itemId = item.id;
+      void probeVideoFilePlayable(item.file).then((ok) => {
+        const current = valueRef.current;
+        onChange({
+          ...current,
+          items: current.items.map((i) =>
+            i.id === itemId
+              ? {
+                  ...i,
+                  status: ok ? ('pending' as const) : ('error' as const),
+                  error: ok
+                    ? undefined
+                    : 'הסרטון לא ניתן לניגון בדפדפן זה. בדקו שמדובר ב-MP4 (H.264), WebM או MOV תקין.',
+                }
+              : i,
+          ),
+        });
+      });
+    }
+  }, [value.items, onChange]);
+
+  const moveItem = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= value.items.length) return;
+    const items = [...value.items];
+    [items[index], items[target]] = [items[target]!, items[index]!];
+    let primaryIndex = value.primaryIndex;
+    if (primaryIndex === index) primaryIndex = target;
+    else if (primaryIndex === target) primaryIndex = index;
+    onChange({ items, primaryIndex });
+  };
 
   const addFiles = useCallback(
     (files: FileList | File[]) => {
@@ -82,7 +130,7 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
           description: '',
           videoRole: role,
           reelPrimary: role === 'vertical',
-          status: 'pending',
+          status: 'uploading',
         });
       }
       if (value.items.length === 0 && nextItems.length > 0) primaryIndex = 0;
@@ -90,13 +138,6 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
     },
     [onChange, value.items, value.primaryIndex],
   );
-
-  const updateItem = (id: string, patch: Partial<LocalMarketingVideo>) => {
-    onChange({
-      ...value,
-      items: value.items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
-    });
-  };
 
   const removeItem = (index: number) => {
     const item = value.items[index];
@@ -130,7 +171,8 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
         <Film className="mx-auto h-10 w-10 text-primary/80" aria-hidden />
         <p className="mt-2 text-sm font-medium">סרטוני נכס</p>
         <p className="text-meta mx-auto mt-1 max-w-md text-xs">
-          MP4 / WebM / MOV · עד {MARKETING_VIDEO_MAX_COUNT} סרטונים · מקסימום 80MB לקובץ
+          MP4 / WebM / MOV · עד {MARKETING_VIDEO_MAX_COUNT} סרטונים · מקסימום{' '}
+          {Math.round(MARKETING_VIDEO_MAX_BYTES / (1024 * 1024))}MB לקובץ
         </p>
         <input
           ref={inputRef}
@@ -182,6 +224,28 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
                   >
                     <Star className="h-3.5 w-3.5" />
                     סרטון ראשי
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1"
+                    disabled={disabled || index === 0}
+                    onClick={() => moveItem(index, -1)}
+                    aria-label="הזזה למעלה"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1"
+                    disabled={disabled || index === value.items.length - 1}
+                    onClick={() => moveItem(index, 1)}
+                    aria-label="הזזה למטה"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     type="button"
