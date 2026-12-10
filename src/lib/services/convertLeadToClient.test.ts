@@ -13,11 +13,11 @@ describe('convertLeadToClient (demo)', () => {
   it('creates client and links lead without duplicate on second call', async () => {
     const lead = DEMO_LEADS[0];
     const brokerId = lead.broker_id ?? 'demo-broker';
-    const first = await convertLeadToClient(brokerId, lead.id);
+    const first = await convertLeadToClient(brokerId, lead.id, { mode: 'new' });
     expect(first.created).toBe(true);
     expect(first.clientId).toBeTruthy();
 
-    const second = await convertLeadToClient(brokerId, lead.id);
+    const second = await convertLeadToClient(brokerId, lead.id, { mode: 'new' });
     expect(second.created).toBe(false);
     expect(second.clientId).toBe(first.clientId);
   });

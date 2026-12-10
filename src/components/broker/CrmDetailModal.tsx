@@ -6,6 +6,7 @@ import {
   convertLeadToClient,
   createTask,
   fetchClientActivity,
+  findClientsByPhone,
   fetchLeadActivity,
   findMatchesForClient,
   findMatchesForLead,
@@ -36,6 +37,7 @@ import { Modal } from '../ui/Modal';
 import { ClientFormModal } from './ClientFormModal';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
 import { CrmActivityTimeline } from './CrmActivityTimeline';
+import { ConvertLeadChoiceModal } from './ConvertLeadChoiceModal';
 import { LeadFormModal, TaskFormModal } from './QuickAddModals';
 
 export type CrmDetailView =
@@ -98,6 +100,8 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
   const [activityItems, setActivityItems] = useState<CrmActivityItem[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [convertBusy, setConvertBusy] = useState(false);
+  const [convertChoiceOpen, setConvertChoiceOpen] = useState(false);
+  const [convertMatches, setConvertMatches] = useState<Client[]>([]);
 
   useEffect(() => {
     setLocalView(view);
@@ -183,28 +187,40 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
     refreshLocal({ kind: 'lead', data: { ...lead, status } });
   };
 
-  const handleConvertLead = async () => {
+  const openClientAfterConversion = async (clientId: string) => {
+    if (!user?.id) return;
+    notifyEntityCreated('client');
+    const clients = await fetchClients(user.id);
+    const full = clients.find((c) => c.id === clientId);
+    if (full) {
+      setCrmPanel('overview');
+      setLocalView({ kind: 'client', data: full });
+      onUpdated();
+    }
+  };
+
+  const runConversion = async (mode: { mode: 'new' } | { mode: 'link'; clientId: string }) => {
     if (localView?.kind !== 'lead' || !user?.id) return;
-    if (localView.data.converted_client_id) return;
     setConvertBusy(true);
     try {
-      const { clientId } = await convertLeadToClient(user.id, localView.data.id);
-      notifyEntityCreated('client');
-      const clients = await fetchClients(user.id);
-      const full = clients.find((c) => c.id === clientId);
-      if (full) {
-        setCrmPanel('overview');
-        setLocalView({ kind: 'client', data: full });
-        onUpdated();
-      } else {
-        refreshLocal({
-          kind: 'lead',
-          data: { ...localView.data, status: 'won', converted_client_id: clientId },
-        });
-      }
+      const { clientId } = await convertLeadToClient(user.id, localView.data.id, mode);
+      setConvertChoiceOpen(false);
+      await openClientAfterConversion(clientId);
     } finally {
       setConvertBusy(false);
     }
+  };
+
+  const handleConvertLead = async () => {
+    if (localView?.kind !== 'lead' || !user?.id) return;
+    if (localView.data.converted_client_id) return;
+    const matches = await findClientsByPhone(user.id, localView.data.phone);
+    if (matches.length > 0) {
+      setConvertMatches(matches);
+      setConvertChoiceOpen(true);
+      return;
+    }
+    await runConversion({ mode: 'new' });
   };
 
   const handleTaskStatusChange = async (status: TaskStatus) => {
@@ -593,6 +609,16 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
           }}
         />
       )}
+
+      <ConvertLeadChoiceModal
+        open={convertChoiceOpen}
+        leadName={localView?.kind === 'lead' ? localView.data.full_name : ''}
+        matches={convertMatches}
+        busy={convertBusy}
+        onClose={() => setConvertChoiceOpen(false)}
+        onLinkExisting={(id) => void runConversion({ mode: 'link', clientId: id })}
+        onCreateNew={() => void runConversion({ mode: 'new' })}
+      />
     </>
   );
 }

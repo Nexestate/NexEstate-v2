@@ -72,7 +72,7 @@ export function BrokerWorkspaceShell({
   const showEmpty = !error && empty && !children;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
       {breadcrumbs && breadcrumbs.length > 0 ? <WorkspaceBreadcrumb items={breadcrumbs} /> : null}
 
       {scopeDescription ? (

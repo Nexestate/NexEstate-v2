@@ -64,7 +64,7 @@ export function StatCard({
           {active ? (
             <p className="mt-1 text-[10px] font-semibold text-primary">סינון פעיל</p>
           ) : isInteractive ? (
-            <p className="mt-1 text-[10px] font-medium text-primary/80">לחץ לפרטים</p>
+            <p className="mt-1 hidden text-[10px] font-medium text-primary/80 sm:block">לחץ לפרטים</p>
           ) : null}
         </div>
       </CardContent>

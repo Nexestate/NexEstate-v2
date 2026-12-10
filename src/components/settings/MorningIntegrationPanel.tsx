@@ -14,43 +14,40 @@ type Props = {
   onChanged: () => void;
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  connected: 'מחובר',
-  disconnected: 'מנותק',
-  error: 'שגיאה',
-};
-
 export function MorningIntegrationPanel({ connection, onChanged }: Props) {
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [busy, setBusy] = useState<'test' | 'save' | 'disconnect' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; tone: 'ok' | 'error' | 'info' } | null>(null);
 
-  const status = connection?.status ?? 'disconnected';
-  const isConnected = status === 'connected';
+  const isConnected = connection?.status === 'connected';
 
   const runTest = async () => {
+    if (!clientId.trim() || !clientSecret.trim()) {
+      setMessage({ text: 'לחיבור אמיתי ל-Sandbox יש למלא מזהה לקוח וסיסמת API מ-Morning.', tone: 'info' });
+      return;
+    }
     setBusy('test');
     setMessage(null);
     const result = await testIntegrationConnection({
       providerSlug: 'morning',
-      credentials:
-        clientId && clientSecret
-          ? { client_id: clientId, client_secret: clientSecret }
-          : { client_id: 'synthetic-test', client_secret: 'synthetic-test' },
+      credentials: { client_id: clientId.trim(), client_secret: clientSecret.trim() },
       environment: 'sandbox',
     });
     setBusy(null);
-    setMessage(
-      result.ok
-        ? result.detail ?? 'החיבור הצליח'
+    const tone =
+      result.code === 'SYNTHETIC_QA' ? 'info' : result.ok ? 'ok' : 'error';
+    setMessage({
+      text: result.ok
+        ? result.detail ?? 'החיבור ל-Sandbox הצליח'
         : `${result.detail ?? 'הבדיקה נכשלה'}${result.code ? ` (${result.code})` : ''}`,
-    );
+      tone,
+    });
   };
 
   const runSave = async () => {
     if (!clientId.trim() || !clientSecret.trim()) {
-      setMessage('יש למלא מזהה לקוח וסיסמת API לפני שמירה.');
+      setMessage({ text: 'יש למלא מזהה לקוח וסיסמת API לפני שמירה.', tone: 'info' });
       return;
     }
     setBusy('save');
@@ -62,11 +59,14 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
     });
     setBusy(null);
     if (!result.success) {
-      setMessage(result.error ?? 'השמירה נכשלה');
+      setMessage({ text: result.error ?? 'השמירה נכשלה', tone: 'error' });
       return;
     }
     setClientSecret('');
-    setMessage('החיבור נשמר בהצפנה בשרת. המפתחות לא נשמרים בדפדפן.');
+    setMessage({
+      text: 'החיבור נשמר בהצפנה בשרת. סטטוס «מחובר» מוצג רק לאחר בדיקה מוצלחת.',
+      tone: 'ok',
+    });
     onChanged();
   };
 
@@ -77,15 +77,24 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
     setBusy(null);
     setClientId('');
     setClientSecret('');
-    setMessage('החיבור נותק.');
+    setMessage({ text: 'החיבור נותק.', tone: 'info' });
     onChanged();
   };
+
+  const messageClass =
+    message?.tone === 'error'
+      ? 'text-destructive'
+      : message?.tone === 'ok'
+        ? 'text-success'
+        : 'text-muted-foreground';
 
   return (
     <div className="mt-3 space-y-3 rounded-xl border border-border bg-card/50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">חיבור Morning (Sandbox)</span>
-        <Badge variant={isConnected ? 'success' : 'outline'}>{STATUS_LABEL[status] ?? status}</Badge>
+        <Badge variant={isConnected ? 'success' : 'outline'}>
+          {isConnected ? 'מחובר' : 'לא מחובר'}
+        </Badge>
       </div>
       {connection?.last_tested_at ? (
         <p className="text-xs text-muted-foreground">
@@ -104,6 +113,7 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
           onChange={(e) => setClientId(e.target.value)}
           autoComplete="off"
           placeholder={isConnected ? 'הזינו מזהה חדש להחלפה' : 'מ-Morning / חשבונית ירוקה'}
+          className="min-h-11"
         />
         <label className="text-meta block text-xs">סיסמת API</label>
         <Input
@@ -112,14 +122,15 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
           onChange={(e) => setClientSecret(e.target.value)}
           autoComplete="new-password"
           placeholder="לא נשמר בדפדפן לאחר שמירה"
+          className="min-h-11"
         />
       </div>
 
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void runTest()}>
-          {busy === 'test' ? 'בודק…' : 'בדיקת חיבור'}
+        <Button type="button" variant="outline" size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void runTest()}>
+          {busy === 'test' ? 'בודק…' : 'בדיקה מול Sandbox'}
         </Button>
-        <Button type="button" size="sm" disabled={busy !== null} onClick={() => void runSave()}>
+        <Button type="button" size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void runSave()}>
           {busy === 'save' ? 'שומר…' : isConnected ? 'החלף מפתחות' : 'שמור חיבור'}
         </Button>
         {isConnected ? (
@@ -127,6 +138,7 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
             type="button"
             variant="ghost"
             size="sm"
+            className="min-h-10"
             disabled={busy !== null}
             onClick={() => void runDisconnect()}
           >
@@ -134,7 +146,7 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
           </Button>
         ) : null}
       </div>
-      {message ? <p className="text-xs text-muted-foreground">{message}</p> : null}
+      {message ? <p className={`text-xs ${messageClass}`}>{message.text}</p> : null}
     </div>
   );
 }

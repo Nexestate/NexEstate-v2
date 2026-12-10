@@ -1,6 +1,6 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: Phase 7 in progress — Dec 10 2026_
+_Last updated: Phase 8 Wave A — Dec 10 2026_
 
 ## Production baseline
 
@@ -9,7 +9,8 @@ _Last updated: Phase 7 in progress — Dec 10 2026_
 | **PR #62** | `29be591` |
 | **PR #63** | `4efcccc` — PDF preview, integration Edge, glossary |
 | **PR #64** | Phase 6 — אבטחת אינטגרציות, 11/11 shares, E2E brokerage local |
-| **Vercel Production** | לאמת SHA לאחר merge #64 ב-Vercel Dashboard |
+| **PR #65** | `a31d031` — אינטגרציות, CRM, design tokens |
+| **Vercel Production** | **אומת** deployment SHA `a31d031` (Dec 10 2026) |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Edge (Dec 10)** | `generate-agreement-pdf` (preview/signed), `save-integration-connection` |
 
@@ -69,7 +70,18 @@ _Last updated: Phase 7 in progress — Dec 10 2026_
 | #62 | Phase 4 — **מוזג** |
 | **#63** | Phase 5 — brokerage PDF/status, integrations Edge, docs |
 
-## Phase 7 — in progress (`feat/phase7-product-ux-dec2026`)
+## Phase 8 — Wave A (Design + Mobile + CRM convert)
+
+| Item | Status |
+|------|--------|
+| **KpiSection** | גריד KPI + סינון פעיל + גלילה לתוצאות |
+| **Lead convert** | בחירה לקוח קיים/חדש, `converted_client_id` אטומי |
+| **Morning UI** | לא מציג «פעיל» ללא `status=connected`; בדיקה דורשת מפתחות אמיתיים |
+| **Edge** | סינתטי רק `test_only` / `INTEGRATION_QA_ALLOW_SYNTHETIC_SAVE` (לוקאלי) |
+| **E2E** | `crm-lead-convert.spec.ts`, `phase8-visual-core.spec.ts` |
+| **מטריצה** | `docs/PHASE8_UI_MATRIX.md` |
+
+## Phase 7 — shipped (#65)
 
 | Item | Status |
 |------|--------|
