@@ -231,4 +231,74 @@ test.describe('Marketing property wizard UI→DB→Storage', () => {
     expect(again?.lifecycle_status).toBe('published');
   });
 
+  test('marketing standalone excluded from managed properties', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `iso-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    await fillCoreSteps(page, { title: `בידוד ${tag}`, city: 'מודיעין', price: '1900000' });
+    await advanceThroughMedia(page, false, false);
+    await page.getByRole('button', { name: 'פרסום מודעה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 45_000 });
+
+    const { data: row } = await admin
+      .from('properties')
+      .select('managed_meta')
+      .ilike('title', `%${tag}%`)
+      .single();
+    expect((row?.managed_meta as { portfolioRole?: string })?.portfolioRole).toBe('marketing_standalone');
+
+    await page.goto('/broker/properties');
+    await expect(page.getByText(`בידוד ${tag}`)).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  test('attributes persist on listing row', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `attr-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    await page.getByLabel(/כותרת המודעה/).fill(`מאפיינים ${tag}`);
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByLabel('עיר / יישוב *').fill('כרמיאל');
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByLabel('שטח בנוי (מ״ר)').fill('92');
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByLabel(/מחיר מבוקש|שכירות חודשית/).fill('1450000');
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await advanceThroughMedia(page, false, false);
+    await page.getByRole('button', { name: 'פרסום מודעה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 45_000 });
+
+    const { data: listing } = await admin
+      .from('marketing_listings')
+      .select('attributes, marketing_area_sqm')
+      .ilike('title', `%${tag}%`)
+      .single();
+    const attrs = listing?.attributes as { builtAreaSqm?: number };
+    expect(attrs?.builtAreaSqm).toBe(92);
+    expect(Number(listing?.marketing_area_sqm)).toBe(92);
+  });
+
+  test('publish rent listing to public page', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `prent-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    await fillCoreSteps(page, { title: `שכירות ${tag}`, city: 'אשדוד', price: '7200', status: 'for_rent' });
+    await advanceThroughMedia(page, true, false);
+    await page.getByRole('button', { name: 'פרסום מודעה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 45_000 });
+
+    const { data: listing } = await admin
+      .from('marketing_listings')
+      .select('id, lifecycle_status')
+      .ilike('title', `%${tag}%`)
+      .single();
+    expect(listing?.lifecycle_status).toBe('published');
+    await page.goto(`/market/listing/${listing!.id}`);
+    await expect(page.getByText(`שכירות ${tag}`)).toBeVisible();
+  });
 });

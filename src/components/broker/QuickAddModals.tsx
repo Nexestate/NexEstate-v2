@@ -122,6 +122,7 @@ export function QuickAddModals() {
       } = await import('../../lib/services/marketingListingService');
       const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
       const { requireSupabase } = await import('../../lib/services/serviceHelpers');
+      const { marketingStandaloneMeta } = await import('../../lib/propertyPortfolioScope');
       const formPayload = propertyFormToPayload(
         {
           ...payload.form,
@@ -152,7 +153,10 @@ export function QuickAddModals() {
           status: formPayload.status,
         });
       } else {
-        propertyId = await createProperty(formPayload);
+        propertyId = await createProperty({
+          ...formPayload,
+          managed_meta: marketingStandaloneMeta() as Record<string, unknown>,
+        });
       }
       const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
       const extraUrls = parseImageUrlLines(payload.urlFallback);

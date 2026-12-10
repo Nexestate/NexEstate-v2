@@ -1,5 +1,9 @@
 import { requireSupabase, throwIfError, isDemoMode } from './services/serviceHelpers';
-import { coerceMarketingAttributes, type MarketingPropertySubtype } from './marketingListingAttributes';
+import {
+  coerceMarketingAttributes,
+  type AmenityKey,
+  type MarketingPropertySubtype,
+} from './marketingListingAttributes';
 
 export type MarketingSearchFilters = {
   query?: string;
@@ -10,12 +14,16 @@ export type MarketingSearchFilters = {
   minAreaSqm?: number;
   city?: string;
   region?: string;
+  neighborhood?: string;
+  /** Amenity keys that must be true on listing (tri-state). */
+  requiredAmenities?: string[];
 };
 
 export type MarketingSearchHit = {
   id: string;
   title: string;
   city: string | null;
+  neighborhood: string | null;
   asking_price: number | null;
   listing_type: 'sale' | 'rent';
   subtype: MarketingPropertySubtype | null;
@@ -44,6 +52,7 @@ export async function searchPublishedMarketingListings(
         id: String((row as { id: string }).id),
         title: String((row as { title: string }).title),
         city: ((row as { city?: string }).city as string) ?? null,
+        neighborhood: ((row as { neighborhood?: string }).neighborhood as string) ?? null,
         asking_price:
           (row as { asking_price?: number }).asking_price != null
             ? Number((row as { asking_price: number }).asking_price)
@@ -63,6 +72,15 @@ export async function searchPublishedMarketingListings(
       if (filters.minRooms && (hit.rooms ?? 0) < filters.minRooms) return false;
       if (filters.maxPrice && (hit.asking_price ?? Infinity) > filters.maxPrice) return false;
       if (filters.minAreaSqm && (hit.area_sqm ?? 0) < filters.minAreaSqm) return false;
+      if (filters.neighborhood && !hit.neighborhood?.includes(filters.neighborhood)) return false;
+      if (filters.requiredAmenities?.length) {
+        const row = data?.find((r) => (r as { id: string }).id === hit.id) as { attributes?: unknown } | undefined;
+        const attrs = coerceMarketingAttributes(row?.attributes);
+        if (!attrs) return false;
+        for (const key of filters.requiredAmenities) {
+          if (attrs.amenities[key as AmenityKey] !== true) return false;
+        }
+      }
       if (!query) return true;
       return (
         hit.title.toLowerCase().includes(query) ||

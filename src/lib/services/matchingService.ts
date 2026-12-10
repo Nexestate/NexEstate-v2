@@ -18,6 +18,24 @@ export type LeadMatchResult = {
 
 const DEMAND_TYPES = new Set(['buyer', 'renter', 'investor']);
 
+async function fetchBrokerMarketingMatches(_brokerId: string): Promise<MatchProperty[]> {
+  const { searchPublishedMarketingListings } = await import('../marketingListingSearch');
+  const hits = await searchPublishedMarketingListings({});
+  return hits
+    .filter(() => true)
+    .map((h) => ({
+      id: h.id,
+      title: h.title,
+      city: h.city ?? '',
+      kind: h.subtype ?? 'apartment',
+      price: h.asking_price ?? undefined,
+      rooms: h.rooms ?? undefined,
+      area_sqm: h.area_sqm ?? undefined,
+      address: h.neighborhood ?? undefined,
+      status: h.listing_type === 'rent' ? 'for_rent' : 'for_sale',
+    }));
+}
+
 async function fetchBrokerProperties(brokerId: string): Promise<MatchProperty[]> {
   if (isDemoMode()) {
     return DEMO_PROPERTIES.map((p) => ({
@@ -33,14 +51,31 @@ async function fetchBrokerProperties(brokerId: string): Promise<MatchProperty[]>
     }));
   }
 
-  const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from('properties')
-    .select('id, title, city, kind, price, rooms, area_sqm, address, status')
-    .or(`broker_id.eq.${brokerId},owner_id.eq.${brokerId}`)
-    .in('status', ['for_sale', 'for_rent']);
-  throwIfError(error);
-  return (data ?? []).map((row) => mapPropertyRow(row as Record<string, unknown>));
+  try {
+    return await fetchBrokerMarketingMatches(brokerId);
+  } catch {
+    const supabase = requireSupabase();
+    const { data, error } = await supabase
+      .from('public_marketing_listings')
+      .select('id, title, city, neighborhood, listing_type, asking_price, attributes, area_sqm')
+      .eq('broker_user_id', brokerId);
+    throwIfError(error);
+    return (data ?? []).map((row) => {
+      const r = row as Record<string, unknown>;
+      const attrs = r.attributes as { rooms?: number; subtype?: string } | null;
+      return {
+        id: r.id as string,
+        title: r.title as string,
+        city: (r.city as string) ?? '',
+        kind: (attrs?.subtype as string) ?? 'apartment',
+        price: (r.asking_price as number) ?? undefined,
+        rooms: attrs?.rooms ?? undefined,
+        area_sqm: (r.area_sqm as number) ?? undefined,
+        address: (r.neighborhood as string) ?? undefined,
+        status: r.listing_type === 'rent' ? 'for_rent' : 'for_sale',
+      };
+    });
+  }
 }
 
 async function fetchPropertyById(propertyId: string): Promise<MatchProperty | null> {

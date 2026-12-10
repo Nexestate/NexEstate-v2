@@ -25,7 +25,7 @@ export function PropertyMatchList({ matches, emptyMessage = 'לא נמצאו נ�
       {matches.map(({ item, level, score }) => (
         <Link
           key={item.id}
-          to={`/broker/properties/${item.id}`}
+          to={`/market/listing/${item.id}`}
           className="flex items-center justify-between rounded-xl border border-border p-3 transition-colors hover:bg-muted/40"
         >
           <div>
@@ -36,6 +36,19 @@ export function PropertyMatchList({ matches, emptyMessage = 'לא נמצאו נ�
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="text-xs text-primary hover:underline"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const url = `${window.location.origin}/market/listing/${item.id}`;
+                const text = `שלום, מצאתי נכס שעשוי להתאים: ${item.title} — ${url}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+              }}
+            >
+              WhatsApp
+            </button>
             <span className="text-xs text-muted-foreground">{score}%</span>
             <MatchBadge level={level} />
           </div>

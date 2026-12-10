@@ -1,3 +1,5 @@
+import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { MarketPageLive } from './MarketPageLive';
 import { Film, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
@@ -11,7 +13,7 @@ import { FilterBar } from '../../components/ui/FilterBar';
 import { MARKET_CATEGORIES, MARKET_LISTINGS } from '../../data/marketDemo';
 import { cn } from '../../lib/utils';
 
-export function MarketPage() {
+function MarketPageDemo() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const initialCategory = searchParams.get('category') ?? 'הכל';
@@ -113,4 +115,9 @@ export function MarketPage() {
       </div>
     </PublicLayout>
   );
+}
+
+export function MarketPage() {
+  if (!isDemoMode()) return <MarketPageLive />;
+  return <MarketPageDemo />;
 }
