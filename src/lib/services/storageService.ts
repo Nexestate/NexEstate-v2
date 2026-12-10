@@ -1,13 +1,17 @@
 /**
- * Supabase Storage layer — property images (public) and signed contracts (private).
- * Paths: property-images/{userId}/{propertyId}/{filename}
- *        signed-contracts/{brokerId}/{signingLinkId}/{filename}
+ * Storage — תמונות נכס פרטיות (signed), מודעות מפורסמות (public bucket legacy), חוזים פרטיים.
  */
 
+import {
+  encodePrivatePropertyImageRef,
+  parsePropertyImageRef,
+  PRIVATE_BUCKET,
+} from '../propertyImageRefs';
 import { isDemoMode, requireSupabase, throwIfError, ServiceError } from './serviceHelpers';
 
 export const STORAGE_BUCKETS = {
   propertyImages: 'property-images',
+  propertyMediaPrivate: PRIVATE_BUCKET,
   signedContracts: 'signed-contracts',
   paymentProofs: 'payment-proofs',
   tenantDocuments: 'tenant-documents',
@@ -15,8 +19,14 @@ export const STORAGE_BUCKETS = {
 
 export type StorageBucket = (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKETS];
 
-function propertyImagePath(userId: string, propertyId: string, fileName: string): string {
-  return `${userId}/${propertyId}/${fileName}`;
+export type PropertyImageAccess = 'private' | 'public_listing';
+
+function propertyMediaPath(propertyId: string, fileName: string): string {
+  return `${propertyId}/${fileName}`;
+}
+
+function propertyPublishedPath(propertyId: string, fileName: string): string {
+  return `published/${propertyId}/${fileName}`;
 }
 
 function signedContractPath(brokerId: string, signingLinkId: string, fileName: string): string {
@@ -27,7 +37,6 @@ function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
-/** Public URL for property images bucket. */
 export function getPropertyImagePublicUrl(path: string): string {
   if (isDemoMode()) {
     return path.startsWith('http') ? path : `/demo-images/${path}`;
@@ -37,7 +46,24 @@ export function getPropertyImagePublicUrl(path: string): string {
   return data.publicUrl;
 }
 
-/** Signed URL for private contract PDFs (1 hour). */
+export async function resolvePropertyImageRef(ref: string, expiresIn = 3600): Promise<string> {
+  if (!ref) return '';
+  const parsed = parsePropertyImageRef(ref);
+  if (parsed.kind === 'external' || parsed.kind === 'legacy-public') {
+    return parsed.url;
+  }
+  if (parsed.kind === 'private') {
+    if (isDemoMode()) return '/demo-images/placeholder.jpg';
+    const client = requireSupabase();
+    const { data, error } = await client.storage
+      .from(STORAGE_BUCKETS.propertyMediaPrivate)
+      .createSignedUrl(parsed.path, expiresIn);
+    throwIfError(error);
+    return data?.signedUrl ?? '';
+  }
+  return ref;
+}
+
 export async function getSignedContractUrl(path: string, expiresIn = 3600): Promise<string> {
   if (isDemoMode()) return path;
   const client = requireSupabase();
@@ -51,48 +77,54 @@ export async function getSignedContractUrl(path: string, expiresIn = 3600): Prom
   return data.signedUrl;
 }
 
-/** Upload single file to storage only (no DB append). */
 export async function uploadPropertyImageToStorage(
-  userId: string,
   propertyId: string,
   file: File,
+  access: PropertyImageAccess,
 ): Promise<string> {
   if (isDemoMode()) {
-    return URL.createObjectURL(file);
+    return access === 'private'
+      ? encodePrivatePropertyImageRef(propertyId, `${propertyId}/demo.jpg`)
+      : URL.createObjectURL(file);
   }
 
   const client = requireSupabase();
   const fileName = `${Date.now()}-${sanitizeFileName(file.name)}`;
-  const path = propertyImagePath(userId, propertyId, fileName);
 
+  if (access === 'private') {
+    const path = propertyMediaPath(propertyId, fileName);
+    const { error: uploadError } = await client.storage
+      .from(STORAGE_BUCKETS.propertyMediaPrivate)
+      .upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
+    throwIfError(uploadError);
+    return encodePrivatePropertyImageRef(propertyId, path);
+  }
+
+  const path = propertyPublishedPath(propertyId, fileName);
   const { error: uploadError } = await client.storage
     .from(STORAGE_BUCKETS.propertyImages)
     .upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
   throwIfError(uploadError);
-
   return getPropertyImagePublicUrl(path);
 }
 
-/** Replace properties.images array (order = gallery, index 0 = cover). */
-export async function setPropertyImages(propertyId: string, imageUrls: string[]): Promise<void> {
+export async function setPropertyImages(propertyId: string, imageRefs: string[]): Promise<void> {
   if (isDemoMode()) return;
   const client = requireSupabase();
-  const { error } = await client.from('properties').update({ images: imageUrls }).eq('id', propertyId);
+  const { error } = await client.from('properties').update({ images: imageRefs }).eq('id', propertyId);
   throwIfError(error);
 }
 
-/** Upload gallery after property row exists; places primary image first. */
 export async function uploadPropertyGallery(
-  userId: string,
   propertyId: string,
   files: File[],
   primaryIndex: number,
+  access: PropertyImageAccess,
   extraUrls: string[] = [],
 ): Promise<string[]> {
-  const pending = files.filter((_, i) => files[i]);
   const urls: string[] = [];
-  for (const file of pending) {
-    urls.push(await uploadPropertyImageToStorage(userId, propertyId, file));
+  for (const file of files) {
+    urls.push(await uploadPropertyImageToStorage(propertyId, file, access));
   }
   if (primaryIndex > 0 && primaryIndex < urls.length) {
     const [cover] = urls.splice(primaryIndex, 1);
@@ -103,40 +135,38 @@ export async function uploadPropertyGallery(
   return all;
 }
 
-/** Upload property image and append path to properties.images in DB. */
+/** @deprecated השתמשו ב-uploadPropertyGallery; נשמר לתאימות. */
 export async function uploadPropertyImage(
   userId: string,
   propertyId: string,
   file: File,
 ): Promise<string> {
-  const publicUrl = await uploadPropertyImageToStorage(userId, propertyId, file);
-  await appendPropertyImage(propertyId, publicUrl);
-  return publicUrl;
+  void userId;
+  const ref = await uploadPropertyImageToStorage(propertyId, file, 'private');
+  await appendPropertyImage(propertyId, ref);
+  return ref;
 }
 
-/** Remove image from storage and properties.images array. */
 export async function deletePropertyImage(
-  userId: string,
   propertyId: string,
-  publicUrl: string,
+  imageRef: string,
 ): Promise<void> {
   if (isDemoMode()) return;
 
   const client = requireSupabase();
-  const bucketPrefix = `/storage/v1/object/public/${STORAGE_BUCKETS.propertyImages}/`;
-  const idx = publicUrl.indexOf(bucketPrefix);
-  const path =
-    idx >= 0 ? decodeURIComponent(publicUrl.slice(idx + bucketPrefix.length)) : null;
+  const parsed = parsePropertyImageRef(imageRef);
 
-  if (path?.startsWith(`${userId}/`)) {
-    const { error } = await client.storage.from(STORAGE_BUCKETS.propertyImages).remove([path]);
+  if (parsed.kind === 'private') {
+    const { error } = await client.storage.from(STORAGE_BUCKETS.propertyMediaPrivate).remove([parsed.path]);
+    throwIfError(error);
+  } else if (parsed.kind === 'legacy-public') {
+    const { error } = await client.storage.from(STORAGE_BUCKETS.propertyImages).remove([parsed.path]);
     throwIfError(error);
   }
 
-  await removePropertyImage(propertyId, publicUrl);
+  await removePropertyImage(propertyId, imageRef);
 }
 
-/** Upload signed contract PDF and store path on signing_links.pdf_url. */
 export async function uploadSignedContract(
   brokerId: string,
   signingLinkId: string,
@@ -166,7 +196,6 @@ export async function uploadSignedContract(
   return signedUrl;
 }
 
-/** Upload transfer proof for public payment checkout (anonymous upload by slug). */
 export async function uploadPaymentProof(slug: string, file: File): Promise<string> {
   if (isDemoMode()) {
     return URL.createObjectURL(file);
@@ -185,7 +214,7 @@ export async function uploadPaymentProof(slug: string, file: File): Promise<stri
   return data.publicUrl;
 }
 
-async function appendPropertyImage(propertyId: string, imageUrl: string): Promise<void> {
+async function appendPropertyImage(propertyId: string, imageRef: string): Promise<void> {
   const client = requireSupabase();
   const { data, error } = await client
     .from('properties')
@@ -197,12 +226,12 @@ async function appendPropertyImage(propertyId: string, imageUrl: string): Promis
   const current = (data?.images as string[] | null) ?? [];
   const { error: updateError } = await client
     .from('properties')
-    .update({ images: [...current, imageUrl] })
+    .update({ images: [...current, imageRef] })
     .eq('id', propertyId);
   throwIfError(updateError);
 }
 
-async function removePropertyImage(propertyId: string, imageUrl: string): Promise<void> {
+async function removePropertyImage(propertyId: string, imageRef: string): Promise<void> {
   const client = requireSupabase();
   const { data, error } = await client
     .from('properties')
@@ -214,7 +243,7 @@ async function removePropertyImage(propertyId: string, imageUrl: string): Promis
   const current = (data?.images as string[] | null) ?? [];
   const { error: updateError } = await client
     .from('properties')
-    .update({ images: current.filter((url) => url !== imageUrl) })
+    .update({ images: current.filter((url) => url !== imageRef) })
     .eq('id', propertyId);
   throwIfError(updateError);
 }

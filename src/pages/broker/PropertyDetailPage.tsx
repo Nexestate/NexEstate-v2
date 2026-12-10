@@ -25,6 +25,7 @@ import {
 import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
 import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
+import { PropertyCoverImage } from '../../components/property/PropertyCoverImage';
 import { SharePropertyModal } from '../../components/property/SharePropertyModal';
 import { UnitOnboardingModal } from '../../components/broker/UnitOnboardingModal';
 import { UnitFormModal, type UnitFormValues } from '../../components/property/UnitFormModal';
@@ -167,7 +168,7 @@ export function PropertyDetailPage() {
     const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(media.urlFallback);
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(user.id, id, files, media.gallery.primaryIndex, extraUrls);
+      await uploadPropertyGallery(id, files, media.gallery.primaryIndex, 'private', extraUrls);
     }
     reload();
   };
@@ -237,11 +238,10 @@ export function PropertyDetailPage() {
 
       {property.images?.[0] ? (
         <div className="relative overflow-hidden rounded-3xl border border-border/80 elevation-card">
-          <img
-            src={property.images[0]}
-            alt=""
-            className="h-44 w-full object-cover sm:h-52"
-            loading="lazy"
+          <PropertyCoverImage
+            imageRef={property.images[0]}
+            className="h-44 sm:h-52"
+            imgClassName="h-44 w-full sm:h-52"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-workspace via-workspace/40 to-transparent" />
           <div className="absolute bottom-0 start-0 end-0 p-6">

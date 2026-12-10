@@ -16,6 +16,7 @@ export interface AuctionFormValues {
   ends_at: string;
   property_id: string;
   publish: boolean;
+  deal_type: 'sale' | 'rent';
 }
 
 interface CreateAuctionModalProps {
@@ -25,6 +26,7 @@ interface CreateAuctionModalProps {
   propertyOptions?: { id: string; title: string }[];
   loading?: boolean;
   onAddMarketingProperty?: () => void;
+  onDealTypeChange?: (dealType: 'sale' | 'rent') => void;
 }
 
 const EMPTY: AuctionFormValues = {
@@ -37,6 +39,7 @@ const EMPTY: AuctionFormValues = {
   ends_at: '',
   property_id: '',
   publish: true,
+  deal_type: 'sale',
 };
 
 export function CreateAuctionModal({
@@ -46,6 +49,7 @@ export function CreateAuctionModal({
   propertyOptions = [],
   loading = false,
   onAddMarketingProperty,
+  onDealTypeChange,
 }: CreateAuctionModalProps) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -106,6 +110,22 @@ export function CreateAuctionModal({
           required
           error={errors.title}
         />
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">סוג מכרז</label>
+          <select
+            className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
+            value={form.deal_type}
+            onChange={(e) => {
+              const v = e.target.value as 'sale' | 'rent';
+              set('deal_type', v);
+              onDealTypeChange?.(v);
+              set('property_id', '');
+            }}
+          >
+            <option value="sale">מכירה פומבית</option>
+            <option value="rent">השכרה פומבית</option>
+          </select>
+        </div>
         {loading ? (
           <p className="text-sm text-muted-foreground">טוען נכסים מתאימים…</p>
         ) : propertyOptions.length === 0 ? (

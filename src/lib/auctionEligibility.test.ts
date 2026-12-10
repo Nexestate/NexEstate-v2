@@ -25,15 +25,27 @@ describe('auctionEligibility', () => {
     expect(isPropertyEligibleForAuction(p, 'b1')).toBe(false);
   });
 
-  it('accepts published marketing listing', () => {
+  it('accepts published marketing listing with sale consent', () => {
     const p = row({
       id: '2',
       broker_id: 'b1',
       visibility: 'public',
       featured: true,
       status: 'for_sale',
+      auction_sale_consent_at: '2026-01-01T00:00:00Z',
     });
-    expect(isPropertyEligibleForAuction(p, 'b1')).toBe(true);
+    expect(isPropertyEligibleForAuction(p, 'b1', 'sale')).toBe(true);
+  });
+
+  it('rejects sale listing without consent', () => {
+    const p = row({
+      id: '2b',
+      broker_id: 'b1',
+      visibility: 'public',
+      featured: true,
+      status: 'for_sale',
+    });
+    expect(isPropertyEligibleForAuction(p, 'b1', 'sale')).toBe(false);
   });
 
   it('rejects another broker property', () => {
@@ -50,8 +62,11 @@ describe('auctionEligibility', () => {
   it('filters list', () => {
     const list = [
       row({ id: 'a', broker_id: 'b1', visibility: 'private', featured: false, status: 'rented' }),
-      row({ id: 'b', broker_id: 'b1', visibility: 'public', featured: true, status: 'for_rent' }),
+      row({ id: 'b', broker_id: 'b1', visibility: 'public', featured: true, status: 'for_sale' }),
     ];
-    expect(filterAuctionEligibleProperties(list, 'b1').map((p) => p.id)).toEqual(['b']);
+    const withConsent = list.map((p) =>
+      p.id === 'b' ? { ...p, auction_sale_consent_at: '2026-01-01' } : p,
+    );
+    expect(filterAuctionEligibleProperties(withConsent, 'b1', 'sale').map((p) => p.id)).toEqual(['b']);
   });
 });

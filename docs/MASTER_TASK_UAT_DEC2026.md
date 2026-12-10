@@ -1,6 +1,6 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: Phase 8 release — Dec 10 2026_
+_Last updated: Phase 9 — Dec 10 2026_
 
 ## Production baseline
 
@@ -13,9 +13,13 @@ _Last updated: Phase 8 release — Dec 10 2026_
 | **PR #66** | `ee90ed8` — Wave A KPI, lead convert modal, visual specs |
 | **PR #67** | `7b6ffa4` — RPC convert, CRM workspace, visual artifacts |
 | **PR #68** | `6fa26ab` — Light QA, RTL, CRM agreements, brokerage UI E2E, iCount/SUMIT UI |
-| **Vercel Production** | **אומת** לאחר #68 — ראה דוח Phase 8 |
+| **PR #69** | `a11986a` — RTL tail, docs |
+| **PR #70** | `28e5151` — Phase 9 Wave A: wizards, images, auctions |
+| **PR #71** | _(pending)_ — P0 private media, auction consent, auctions KPI |
+| **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
-| **Edge (Dec 10)** | `generate-agreement-pdf` (preview/signed), `save-integration-connection` |
+| **Migrations (Phase 9)** | `20261210400000`–`20261210420000` |
+| **Edge** | `save-integration-connection` (iCount/SUMIT) via `invoke-supabase-deploy.mjs` |
 
 ## Finance
 

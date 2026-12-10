@@ -122,13 +122,15 @@ export type AuctionInsert = {
   property_id?: string | null;
   creator_id: string;
   status?: string;
+  deal_type?: 'sale' | 'rent';
 };
 
 export async function fetchAuctionEligiblePropertyOptions(
   brokerId: string,
+  dealType: import('../auctionEligibility').AuctionDealType = 'sale',
 ): Promise<Array<{ id: string; title: string }>> {
   const rows = await fetchProperties(brokerId);
-  return filterAuctionEligibleProperties(rows, brokerId).map((p) => ({
+  return filterAuctionEligibleProperties(rows, brokerId, dealType).map((p) => ({
     id: p.id,
     title: p.title,
   }));
@@ -138,6 +140,7 @@ async function assertAuctionPropertyEligible(
   creatorId: string,
   propertyId: string | null | undefined,
   status: string | undefined,
+  dealType: 'sale' | 'rent' = 'sale',
 ): Promise<void> {
   const needsProperty = status === 'active' || status === 'scheduled';
   if (needsProperty && !propertyId) {
@@ -147,13 +150,18 @@ async function assertAuctionPropertyEligible(
 
   const rows = await fetchProperties(creatorId);
   const property = rows.find((p) => p.id === propertyId);
-  if (!property || !isPropertyEligibleForAuction(property, creatorId)) {
+  if (!property || !isPropertyEligibleForAuction(property, creatorId, dealType)) {
     throw new ServiceError('הנכס שנבחר אינו מאושר למכירה פומבית.', 'AUCTION_PROPERTY_INELIGIBLE');
   }
 }
 
 export async function createAuction(payload: AuctionInsert): Promise<string> {
-  await assertAuctionPropertyEligible(payload.creator_id, payload.property_id, payload.status);
+  await assertAuctionPropertyEligible(
+    payload.creator_id,
+    payload.property_id,
+    payload.status,
+    payload.deal_type ?? 'sale',
+  );
 
   if (isDemoMode()) {
     const id = `auc-${Date.now()}`;
@@ -174,6 +182,7 @@ export async function createAuction(payload: AuctionInsert): Promise<string> {
     .from('auctions')
     .insert({
       ...payload,
+      deal_type: payload.deal_type ?? 'sale',
       status: payload.status ?? 'scheduled',
       current_price: payload.start_price,
     })
