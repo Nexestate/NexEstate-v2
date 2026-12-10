@@ -1,18 +1,30 @@
+import { getSupabaseProjectUrl } from '../supabase';
 import { isDemoMode, requireSupabase, throwIfError, ServiceError } from './serviceHelpers';
 
-const SUPABASE_URL =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined)
-    ?.replace(/\/rest\/v1\/?$/i, '')
-    .replace(/\/$/, '') || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
+type EdgePayload = Record<string, unknown>;
+
+function functionsBaseUrl(): string {
+  const base = getSupabaseProjectUrl();
+  if (!base) {
+    throw new ServiceError('Supabase URL אינו מוגדר', 'SUPABASE_NOT_CONFIGURED');
+  }
+  return `${base}/functions/v1`;
+}
+
+function pickErrorMessage(body: EdgePayload | undefined, fallback?: string): string {
+  if (body && typeof body.error === 'string' && body.error.trim()) return body.error.trim();
+  return fallback?.trim() || 'Edge function failed';
+}
+
 /** Invoke a Supabase Edge Function with the user's session JWT when available. */
-export async function invokeEdgeFunction<T = unknown>(
+export async function invokeEdgeFunction<T = EdgePayload>(
   name: string,
   body: Record<string, unknown>,
 ): Promise<T> {
   if (isDemoMode()) {
-    return { success: true, demo: true } as T;
+    return { success: true, demo: true } as unknown as T;
   }
 
   const client = requireSupabase();
@@ -21,12 +33,20 @@ export async function invokeEdgeFunction<T = unknown>(
   } = await client.auth.getSession();
   const authToken = session?.access_token ?? SUPABASE_ANON_KEY;
 
-  const { data, error } = await client.functions.invoke(name, { body });
+  const { data, error } = await client.functions.invoke<T>(name, {
+    body,
+    headers: { Authorization: `Bearer ${authToken}` },
+  });
+
   if (!error && data !== null && data !== undefined) {
+    const asRecord = data as EdgePayload;
+    if (asRecord.success === false) {
+      throw new ServiceError(pickErrorMessage(asRecord), (asRecord.code as string) || 'EDGE_FUNCTION');
+    }
     return data as T;
   }
 
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+  const res = await fetch(`${functionsBaseUrl()}/${name}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -36,12 +56,16 @@ export async function invokeEdgeFunction<T = unknown>(
     body: JSON.stringify(body),
   });
 
-  const payload = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const payload = (await res.json().catch(() => ({}))) as T & EdgePayload;
   if (!res.ok) {
     throw new ServiceError(
-      (payload as { error?: string }).error || error?.message || `Edge function ${name} failed`,
-      'EDGE_FUNCTION',
+      pickErrorMessage(payload, error?.message),
+      (payload.code as string) || 'EDGE_FUNCTION',
     );
+  }
+
+  if (payload.success === false) {
+    throw new ServiceError(pickErrorMessage(payload), (payload.code as string) || 'EDGE_FUNCTION');
   }
 
   return payload as T;
@@ -86,35 +110,52 @@ export async function notifyShare(payload: {
   return { sent: true, emailId: data.emailId };
 }
 
-export type SendSigningLinkEmailResult = { sent: boolean; error?: string };
+export type SendSigningLinkEmailResult = {
+  sent: boolean;
+  error?: string;
+  code?: string;
+  /** Shown only to admin/superadmin in UI when present */
+  providerDetail?: string;
+};
 
 export async function sendSigningLinkEmail(input: {
-  recipientEmail: string;
+  signingLinkId: string;
+  recipientEmail?: string;
   recipientName: string;
   signingUrl: string;
   brokerName?: string;
 }): Promise<SendSigningLinkEmailResult> {
   if (isDemoMode()) return { sent: true };
 
-  const broker = input.brokerName?.trim() || 'הסוכן שלכם';
-  const html = `
-    <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6;color:#0f172a;">
-      <p>שלום ${input.recipientName},</p>
-      <p>${broker} שלח/ה לכם קישור לחתימה דיגיטלית על הסכם ב-NexEstate.</p>
-      <p><a href="${input.signingUrl}" style="display:inline-block;padding:12px 20px;background:#3b82f6;color:#fff;text-decoration:none;border-radius:8px;">פתיחת קישור לחתימה</a></p>
-      <p style="font-size:13px;color:#64748b;">אם הכפתור לא עובד, העתיקו את הקישור:<br/><span style="word-break:break-all;">${input.signingUrl}</span></p>
-    </div>
-  `.trim();
-
   try {
-    await invokeEdgeFunction<{ success?: boolean; error?: string }>('send-email', {
-      to: input.recipientEmail,
-      subject: 'קישור לחתימה על הסכם — NexEstate',
-      html,
+    const data = await invokeEdgeFunction<{
+      success?: boolean;
+      error?: string;
+      code?: string;
+      providerDetail?: string;
+      emailId?: string;
+    }>('send-signing-link', {
+      signingLinkId: input.signingLinkId,
+      signingUrl: input.signingUrl,
     });
+
+    if (data.success === false) {
+      return {
+        sent: false,
+        error: data.error || 'שליחת המייל נכשלה',
+        code: data.code,
+        providerDetail: data.providerDetail,
+      };
+    }
+
     return { sent: true };
   } catch (err) {
-    return { sent: false, error: (err as Error).message || 'שליחת המייל נכשלה' };
+    const message = err instanceof ServiceError ? err.message : (err as Error).message;
+    return {
+      sent: false,
+      error: message || 'שליחת המייל נכשלה',
+      code: err instanceof ServiceError ? err.code : undefined,
+    };
   }
 }
 

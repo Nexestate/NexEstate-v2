@@ -30,6 +30,7 @@ import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
 import { ManagedUnitCard } from '../../components/broker/ManagedUnitCard';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
+import { scrollToWorkspaceResults } from '../../lib/workspaceScroll';
 
 const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outline'> = {
   occupied: 'success',
@@ -114,6 +115,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
     if (status === 'all') next.delete('unitStatus');
     else next.set('unitStatus', status);
     setSearchParams(next, { replace: true });
+    scrollToWorkspaceResults();
   };
 
   const statLink = (status: 'all' | UnitStatus) => {
@@ -269,6 +271,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             value={propertyScoped.length}
             icon={Layers}
             color="#8b5cf6"
+            loading={loading}
+            active={statusFilter === 'all'}
             to={inContextUnits ? undefined : statLink('all')}
             onClick={inContextUnits ? statClick('all') : undefined}
           />
@@ -277,6 +281,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             value={occupiedCount}
             icon={Building2}
             color="#10b981"
+            loading={loading}
+            active={statusFilter === 'occupied'}
             to={inContextUnits ? undefined : statLink('occupied')}
             onClick={inContextUnits ? statClick('occupied') : undefined}
           />
@@ -285,6 +291,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             value={availableCount}
             icon={LayoutGrid}
             color="#3b82f6"
+            loading={loading}
+            active={statusFilter === 'available'}
             to={inContextUnits ? undefined : statLink('available')}
             onClick={inContextUnits ? statClick('available') : undefined}
           />
@@ -293,6 +301,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             value={reservedCount}
             icon={Bookmark}
             color="#6366f1"
+            loading={loading}
+            active={statusFilter === 'reserved'}
             to={inContextUnits ? undefined : statLink('reserved')}
             onClick={inContextUnits ? statClick('reserved') : undefined}
           />
@@ -301,6 +311,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
             value={maintenanceCount}
             icon={Wrench}
             color="#f59e0b"
+            loading={loading}
+            active={statusFilter === 'maintenance'}
             to={inContextUnits ? undefined : statLink('maintenance')}
             onClick={inContextUnits ? statClick('maintenance') : undefined}
           />
@@ -316,7 +328,21 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
       loading={loading}
     >
       <>
-      <div className="hidden md:block space-y-8">
+      {statusFilter !== 'all' ? (
+        <p className="text-sm text-muted-foreground">
+          מציג יחידות:{' '}
+          <span className="font-medium text-foreground">{UNIT_STATUS_LABELS[statusFilter]}</span>
+          {' · '}
+          <button
+            type="button"
+            className="text-primary hover:underline"
+            onClick={() => applyStatusFilter('all')}
+          >
+            נקה סינון
+          </button>
+        </p>
+      ) : null}
+      <div className="hidden md:block space-y-8" data-workspace-results>
         {propertyFilter && tenantGroups.length > 0 && (
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">שוכרים ויחידות (לפי לקוח)</h3>

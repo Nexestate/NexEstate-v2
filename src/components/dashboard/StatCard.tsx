@@ -13,6 +13,10 @@ interface StatCardProps {
   onClick?: () => void;
   /** When true, card is keyboard-focusable and shows interactive affordance. */
   interactive?: boolean;
+  /** Highlight when filter / drill-down is active */
+  active?: boolean;
+  /** While data loads — avoids showing 0 */
+  loading?: boolean;
 }
 
 export function StatCard({
@@ -24,33 +28,42 @@ export function StatCard({
   to,
   onClick,
   interactive,
+  active = false,
+  loading = false,
 }: StatCardProps) {
   const isInteractive = Boolean(to || onClick || interactive);
+  const displayValue = loading ? '—' : value;
   const content = (
     <Card
       className={cn(
-        'border-border/90 transition-all',
+        'h-full min-h-[5.75rem] border-border/90 transition-all sm:min-h-[6.25rem]',
+        active && 'border-primary/55 bg-primary/5 ring-1 ring-primary/35',
         isInteractive &&
           'cursor-pointer hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15 focus-within:ring-2 focus-within:ring-primary/40',
       )}
     >
-      <CardContent className="flex items-center gap-4 py-5 lg:py-6">
+      <CardContent className="flex h-full items-center gap-3 py-4 sm:gap-4 sm:py-5 lg:py-6">
         <span
           className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-white/10"
           style={{ backgroundColor: `${color}28`, color }}
         >
-          <Icon className="h-6 w-6" aria-hidden />
+          <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div
-            className="text-base font-bold tabular-nums leading-tight sm:text-xl lg:text-2xl"
-            title={typeof value === 'string' ? value : String(value)}
+            className={cn(
+              'text-base font-bold tabular-nums leading-tight sm:text-lg lg:text-xl',
+              loading && 'text-muted-foreground',
+            )}
+            title={typeof displayValue === 'string' ? displayValue : String(displayValue)}
           >
-            {value}
+            {displayValue}
           </div>
-          <div className="text-meta mt-0.5">{label}</div>
+          <div className="text-meta mt-0.5 line-clamp-2 text-xs sm:text-sm">{label}</div>
           {subtitle ? <p className="mt-1 text-xs leading-snug text-muted-foreground">{subtitle}</p> : null}
-          {isInteractive ? (
+          {active ? (
+            <p className="mt-1 text-[10px] font-semibold text-primary">סינון פעיל</p>
+          ) : isInteractive ? (
             <p className="mt-1 text-[10px] font-medium text-primary/80">לחץ לפרטים</p>
           ) : null}
         </div>
@@ -89,7 +102,12 @@ interface StatCardGridProps {
 
 export function StatCardGrid({ children, className }: StatCardGridProps) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 xl:gap-4', className)}>
+    <div
+      className={cn(
+        'grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 xl:gap-4 [&>*]:h-full',
+        className,
+      )}
+    >
       {children}
     </div>
   );

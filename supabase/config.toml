@@ -28,6 +28,9 @@ additional_redirect_urls = [
 [functions.send-email]
 verify_jwt = true
 
+[functions.send-signing-link]
+verify_jwt = true
+
 [functions.notify-share]
 verify_jwt = true
 
