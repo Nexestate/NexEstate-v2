@@ -281,6 +281,62 @@ test.describe('Marketing property wizard UI→DB→Storage', () => {
     expect(Number(listing?.marketing_area_sqm)).toBe(92);
   });
 
+  test('reopen draft for edit without duplicating property or listing', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `edit-${tag}`);
+    const admin = serviceClient();
+    await loginViaUi(page, broker.email);
+    await openMarketingWizard(page);
+    const title = `עריכה ${tag}`;
+    await fillCoreSteps(page, { title, city: 'נתניה', price: '2100000' });
+    await advanceThroughMedia(page, false, false);
+    await page.getByRole('button', { name: 'שמירת טיוטה' }).click();
+    await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 30_000 });
+
+    const { data: listing } = await admin
+      .from('marketing_listings')
+      .select('id')
+      .ilike('title', `%${tag}%`)
+      .single();
+    expect(listing?.id).toBeTruthy();
+
+    await page.goto('/broker/marketing-listings');
+    await page.getByRole('button', { name: 'עריכת מודעה' }).first().click();
+    await expect(page.getByText('עריכת מודעה לשיווק')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel(/כותרת המודעה/)).toHaveValue(title);
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await expect(page.getByLabel(/^עיר/)).toHaveValue('נתניה');
+    await page.getByLabel(/^עיר/).fill('חדרה');
+    for (let i = 0; i < 5; i++) {
+      const cont = page.getByRole('button', { name: 'המשך' });
+      if (await cont.isVisible().catch(() => false)) await cont.click();
+      else break;
+    }
+    await page.getByRole('button', { name: 'שמירת טיוטה' }).click();
+    await expect(page.getByText('עריכת מודעה לשיווק')).toHaveCount(0, { timeout: 45_000 });
+
+    const { count: propCount } = await admin
+      .from('properties')
+      .select('id', { count: 'exact', head: true })
+      .eq('broker_id', broker.id)
+      .ilike('title', `%${tag}%`);
+    expect(propCount).toBe(1);
+
+    const { count: listingCount } = await admin
+      .from('marketing_listings')
+      .select('id', { count: 'exact', head: true })
+      .ilike('title', `%${tag}%`)
+      .not('lifecycle_status', 'eq', 'removed');
+    expect(listingCount).toBe(1);
+
+    const { data: updated } = await admin
+      .from('marketing_listings')
+      .select('marketing_city')
+      .eq('id', listing!.id)
+      .single();
+    expect(updated?.marketing_city).toBe('חדרה');
+  });
+
   test('publish rent listing to public page', async ({ page }) => {
     const tag = suffix();
     const broker = await createUser('broker', `prent-${tag}`);

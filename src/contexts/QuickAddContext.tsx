@@ -18,11 +18,16 @@ export interface QuickAddState {
   propertyId?: string;
   /** Resume server-stored brokerage agreement draft (signing_links row). */
   brokerageDraftId?: string;
+  /** עריכת מודעת שיווק קיימת באשף המלא */
+  marketingListingId?: string;
 }
 
 interface QuickAddContextValue {
   state: QuickAddState;
-  openQuickAdd: (type: QuickAddType, options?: { propertyId?: string; brokerageDraftId?: string }) => void;
+  openQuickAdd: (
+    type: QuickAddType,
+    options?: { propertyId?: string; brokerageDraftId?: string; marketingListingId?: string },
+  ) => void;
   closeQuickAdd: () => void;
 }
 
@@ -31,13 +36,20 @@ const QuickAddContext = createContext<QuickAddContextValue | null>(null);
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<QuickAddState>({ type: null });
 
-  const openQuickAdd = useCallback((type: QuickAddType, options?: { propertyId?: string; brokerageDraftId?: string }) => {
-    setState({
-      type,
-      propertyId: options?.propertyId,
-      brokerageDraftId: options?.brokerageDraftId,
-    });
-  }, []);
+  const openQuickAdd = useCallback(
+    (
+      type: QuickAddType,
+      options?: { propertyId?: string; brokerageDraftId?: string; marketingListingId?: string },
+    ) => {
+      setState({
+        type,
+        propertyId: options?.propertyId,
+        brokerageDraftId: options?.brokerageDraftId,
+        marketingListingId: options?.marketingListingId,
+      });
+    },
+    [],
+  );
 
   const closeQuickAdd = useCallback(() => {
     setState({ type: null });

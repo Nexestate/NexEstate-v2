@@ -58,8 +58,41 @@ export function parseHebrewListingQuery(raw: string): ParsedHebrewListingQuery {
   if (/מעלית/.test(text)) amenityHints.push({ key: 'elevator', label: 'מעלית', required: true });
   if (/ממ["״']ד|ממד/.test(text)) amenityHints.push({ key: 'mamad', label: 'ממ״ד', required: true });
   if (/מרפסת/.test(text)) amenityHints.push({ key: 'balcony', label: 'מרפסת', required: true });
-  if (/משרד/.test(text)) return { raw, city, listingType: detectListingType(text), subtype: 'office', minRooms: undefined, maxPrice: parseMaxPrice(text), amenityHints };
-  if (/דירה|דירת/.test(text)) return { raw, city, listingType: detectListingType(text) ?? 'sale', subtype: 'apartment', minRooms: parseRooms(text), maxPrice: parseMaxPrice(text), amenityHints };
+  if (/גינה/.test(text)) amenityHints.push({ key: 'garden', label: 'גינה', required: true });
+  let region: string | undefined;
+  if (/בצפון|אזור הצפון|צפון/.test(text)) region = 'צפון';
+  if (/במרכז|אזור המרכז/.test(text)) region = 'מרכז';
+  const base = {
+    raw,
+    city,
+    region,
+    listingType: detectListingType(text),
+    maxPrice: parseMaxPrice(text),
+    amenityHints,
+    requiredAmenities: amenityHints.filter((a) => a.required).map((a) => a.key),
+  };
+  if (/משרד/.test(text))
+    return { ...base, subtype: 'office' as MarketingPropertySubtype, minRooms: undefined };
+  if (/מחסן/.test(text))
+    return { ...base, subtype: 'warehouse' as MarketingPropertySubtype, industrialTruckAccess: true };
+  if (/חנות|חזית מסחרית/.test(text))
+    return { ...base, subtype: 'store' as MarketingPropertySubtype, storeDisplayWindow: true };
+  if (/מגרש/.test(text))
+    return { ...base, subtype: 'plot' as MarketingPropertySubtype, listingType: base.listingType ?? 'sale' };
+  if (/בית פרטי|בית/.test(text))
+    return {
+      ...base,
+      subtype: 'detached_house' as MarketingPropertySubtype,
+      minRooms: parseRooms(text),
+      listingType: base.listingType ?? 'sale',
+    };
+  if (/דירה|דירת/.test(text))
+    return {
+      ...base,
+      subtype: 'apartment' as MarketingPropertySubtype,
+      minRooms: parseRooms(text),
+      listingType: base.listingType ?? 'sale',
+    };
   return {
     raw,
     query: raw,

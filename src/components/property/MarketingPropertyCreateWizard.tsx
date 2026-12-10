@@ -1,6 +1,6 @@
 import { ChevronDown, Megaphone } from 'lucide-react';
 import { DirectionalChevron } from '../ui/DirectionalIcon';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PROPERTY_STATUS_LABELS } from '../../lib/constants';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
@@ -33,6 +33,13 @@ import {
 import { marketingSubtypeToPropertyKind } from '../../lib/marketingSubtypeMap';
 import { MarketingAmenityPicker } from './marketing-wizard/MarketingAmenityPicker';
 import { MarketingListingPreview } from './marketing-wizard/MarketingListingPreview';
+import { MarketingCommercialFields } from './marketing-wizard/MarketingCommercialFields';
+import { fetchMarketingWizardEditBundle } from '../../lib/services/marketingWizardEditService';
+import {
+  clearMarketingWizardDraft,
+  loadMarketingWizardDraft,
+  saveMarketingWizardDraft,
+} from '../../lib/marketingPropertyWizardDraft';
 
 const STEP_LABELS_BASE = [
   'סוג עסקה ונכס',
@@ -59,10 +66,13 @@ export type MarketingPropertyWizardSubmit = {
   intent: MarketingPublishIntent;
   resumePropertyId?: string | null;
   resumeListingId?: string | null;
+  initialRemoteImageIds?: string[];
+  initialRemoteVideoIds?: string[];
 };
 
 type Props = {
   open: boolean;
+  editListingId?: string | null;
   onClose: () => void;
   onSubmit: (payload: MarketingPropertyWizardSubmit) => Promise<void>;
 };
@@ -91,7 +101,7 @@ const EMPTY_FORM: PropertyFormValues = {
 const EMPTY_GALLERY: PropertyImageUploaderValue = { items: [], primaryIndex: 0 };
 const EMPTY_VIDEOS: PropertyVideoUploaderValue = { items: [], primaryIndex: 0 };
 
-export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props) {
+export function MarketingPropertyCreateWizard({ open, editListingId, onClose, onSubmit }: Props) {
   const videoEnabled = isMarketingVideoProductEnabled();
   const STEPS = videoEnabled
     ? [...STEP_LABELS_BASE.slice(0, 5), 'סרטונים', STEP_LABELS_BASE[5]]
@@ -118,29 +128,155 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
   const [resumePropertyId, setResumePropertyId] = useState<string | null>(null);
   const [resumeListingId, setResumeListingId] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [initialRemoteImageIds, setInitialRemoteImageIds] = useState<string[]>([]);
+  const [initialRemoteVideoIds, setInitialRemoteVideoIds] = useState<string[]>([]);
+  const hydratedRef = useRef(false);
+  const editListingRef = useRef<string | null>(null);
+
+  const markDirty = useCallback(() => {
+    if (hydratedRef.current) setDirty(true);
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
-    setForm(EMPTY_FORM);
-    setAttrs(emptyMarketingAttributes());
-    setRegion('');
-    setNeighborhood('');
-    setGallery(EMPTY_GALLERY);
-    setVideos(EMPTY_VIDEOS);
-    setUrlFallback('');
-    setIntent('draft');
-    setStep(0);
-    setErrors({});
-    setResumePropertyId(null);
-    setResumeListingId(null);
-    setAdvancedOpen(false);
-  }, [open]);
+    if (!open) {
+      hydratedRef.current = false;
+      setDirty(false);
+      return;
+    }
+    let cancelled = false;
+    const run = async () => {
+      setLoadingEdit(true);
+      setErrors({});
+      setStep(0);
+      setIntent('draft');
+      setAdvancedOpen(false);
+      hydratedRef.current = false;
+      editListingRef.current = editListingId ?? null;
+
+      if (editListingId) {
+        try {
+          const bundle = await fetchMarketingWizardEditBundle(editListingId);
+          if (cancelled) return;
+          setForm(bundle.form);
+          setAttrs(bundle.marketingAttributes);
+          setRegion(bundle.region);
+          setNeighborhood(bundle.neighborhood);
+          setGallery(bundle.gallery);
+          setVideos(bundle.videos);
+          setUrlFallback('');
+          setResumePropertyId(bundle.propertyId);
+          setResumeListingId(bundle.listingId);
+          setInitialRemoteImageIds(bundle.existingImageIds);
+          setInitialRemoteVideoIds(
+            bundle.videos.items.map((v) => v.remoteId).filter((id): id is string => Boolean(id)),
+          );
+        } catch (e) {
+          if (!cancelled) {
+            setErrors({
+              form: (e as Error).message || 'לא הצלחנו לטעון את המודעה לעריכה.',
+            });
+          }
+        } finally {
+          if (!cancelled) {
+            hydratedRef.current = true;
+            setLoadingEdit(false);
+          }
+        }
+        return;
+      }
+
+      const localDraft = user?.id ? loadMarketingWizardDraft(user.id) : null;
+      if (localDraft?.payload) {
+        setForm(localDraft.payload.form);
+        setAttrs(localDraft.payload.marketingAttributes);
+        setRegion(localDraft.payload.region);
+        setNeighborhood(localDraft.payload.neighborhood);
+        setUrlFallback(localDraft.payload.urlFallback);
+        setGallery(EMPTY_GALLERY);
+        setVideos(EMPTY_VIDEOS);
+        setResumePropertyId(localDraft.propertyId);
+        setResumeListingId(localDraft.listingId);
+        setStep(localDraft.step);
+        setInitialRemoteImageIds([]);
+        setInitialRemoteVideoIds([]);
+      } else {
+        setForm(EMPTY_FORM);
+        setAttrs(emptyMarketingAttributes());
+        setRegion('');
+        setNeighborhood('');
+        setGallery(EMPTY_GALLERY);
+        setVideos(EMPTY_VIDEOS);
+        setUrlFallback('');
+        setResumePropertyId(null);
+        setResumeListingId(null);
+        setInitialRemoteImageIds([]);
+        setInitialRemoteVideoIds([]);
+      }
+      hydratedRef.current = true;
+      setLoadingEdit(false);
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, editListingId, user?.id]);
+
+  useEffect(() => {
+    if (!open || !dirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [open, dirty]);
+
+  useEffect(() => {
+    if (!open || !user?.id || !hydratedRef.current || editListingRef.current) return;
+    if (!dirty && !resumePropertyId && step === 0) return;
+    const t = window.setTimeout(() => {
+      if (!resumePropertyId && !resumeListingId) return;
+      saveMarketingWizardDraft(user.id, {
+        brokerId: user.id,
+        propertyId: resumePropertyId ?? '',
+        listingId: resumeListingId ?? '',
+        step,
+        savedAt: new Date().toISOString(),
+        payload: { form, marketingAttributes: attrs, region, neighborhood, urlFallback },
+      });
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [
+    open,
+    user?.id,
+    dirty,
+    form,
+    attrs,
+    region,
+    neighborhood,
+    urlFallback,
+    step,
+    resumePropertyId,
+    resumeListingId,
+  ]);
+
+  const requestClose = () => {
+    if (dirty && !saving) {
+      const ok = window.confirm('יש שינויים שלא נשמרו. לסגור בלי לשמור?');
+      if (!ok) return;
+    }
+    onClose();
+  };
 
   const setField = <K extends keyof PropertyFormValues>(key: K, value: PropertyFormValues[K]) => {
+    markDirty();
     setForm((f) => ({ ...f, [key]: value }));
   };
 
   const patchAttrs = (patch: Partial<MarketingListingAttributes>) => {
+    markDirty();
     setAttrs((a) => ({ ...a, ...patch }));
   };
 
@@ -211,7 +347,11 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
         intent: publishIntent,
         resumePropertyId,
         resumeListingId,
+        initialRemoteImageIds,
+        initialRemoteVideoIds,
       });
+      if (user?.id) clearMarketingWizardDraft(user.id);
+      setDirty(false);
       onClose();
     } catch (e) {
       if (e instanceof MarketingSubmitError && e.resume?.propertyId) {
@@ -227,11 +367,27 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
 
   const group = subtypeGroup(attrs.subtype);
   const forRent = form.status === 'for_rent';
-  const videoCount = videos.items.filter((v) => v.status === 'pending').length;
+  const videoCount = videos.items.filter(
+    (v) => v.status === 'pending' || v.status === 'ready',
+  ).length;
 
   return (
-    <Modal open={open} onClose={onClose} title="הוספת נכס לשיווק" size="xl" closeOnBackdrop={!saving}>
+    <Modal
+      open={open}
+      onClose={requestClose}
+      title={editListingId ? 'עריכת מודעה לשיווק' : 'הוספת נכס לשיווק'}
+      size="xl"
+      closeOnBackdrop={!saving && !dirty}
+    >
       <div className="space-y-6">
+        {loadingEdit ? (
+          <p className="text-sm text-muted-foreground">טוען נתוני מודעה…</p>
+        ) : null}
+        {dirty ? (
+          <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
+            יש שינויים שלא נשמרו — שמרו טיוטה או פרסמו לפני יציאה.
+          </p>
+        ) : null}
         <ProcessFlowSteps activeIndex={step} steps={STEPS.map((title) => ({ title }))} />
 
         {step === 0 && (
@@ -261,6 +417,7 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
                 value={attrs.subtype}
                 onChange={(e) => {
                   const subtype = e.target.value as MarketingPropertySubtype;
+                  markDirty();
                   setAttrs(emptyMarketingAttributes(subtype));
                 }}
               >
@@ -276,9 +433,24 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
 
         {step === locationStep && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="אזור" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="למשל: מרכז" />
+            <Input
+              label="אזור"
+              value={region}
+              onChange={(e) => {
+                markDirty();
+                setRegion(e.target.value);
+              }}
+              placeholder="למשל: מרכז"
+            />
             <Input label="עיר / יישוב *" value={form.city} onChange={(e) => setField('city', e.target.value)} error={errors.city} />
-            <Input label="שכונה" value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} />
+            <Input
+              label="שכונה"
+              value={neighborhood}
+              onChange={(e) => {
+                markDirty();
+                setNeighborhood(e.target.value);
+              }}
+            />
             <Input label="רחוב ומספר בית" value={form.address} onChange={(e) => setField('address', e.target.value)} />
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input
@@ -389,95 +561,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
               <ChevronDown className={`h-4 w-4 transition ${advancedOpen ? 'rotate-180' : ''}`} />
             </button>
             {advancedOpen ? (
-              <div className="grid gap-3 rounded-xl border border-dashed border-border p-4 sm:grid-cols-2">
-                {attrs.subtype === 'office' || attrs.subtype === 'office_tower' ? (
-                  <>
-                    <Input
-                      label="חדרי עבודה"
-                      value={attrs.commercialOffice?.workRooms != null ? String(attrs.commercialOffice.workRooms) : ''}
-                      onChange={(e) =>
-                        patchAttrs({
-                          commercialOffice: {
-                            ...attrs.commercialOffice,
-                            workRooms: e.target.value ? Number(e.target.value) : undefined,
-                          },
-                        })
-                      }
-                    />
-                    <Input
-                      label="דמי ניהול (₪)"
-                      value={
-                        attrs.commercialOffice?.managementFeeMonthly != null
-                          ? String(attrs.commercialOffice.managementFeeMonthly)
-                          : ''
-                      }
-                      onChange={(e) =>
-                        patchAttrs({
-                          commercialOffice: {
-                            ...attrs.commercialOffice,
-                            managementFeeMonthly: e.target.value ? Number(e.target.value) : undefined,
-                          },
-                        })
-                      }
-                    />
-                  </>
-                ) : null}
-                {attrs.subtype === 'store' ? (
-                  <Input
-                    label="שטח מסחרי (מ״ר)"
-                    value={attrs.commercialStore?.retailAreaSqm != null ? String(attrs.commercialStore.retailAreaSqm) : ''}
-                    onChange={(e) =>
-                      patchAttrs({
-                        commercialStore: {
-                          ...attrs.commercialStore,
-                          retailAreaSqm: e.target.value ? Number(e.target.value) : undefined,
-                        },
-                      })
-                    }
-                  />
-                ) : null}
-                {attrs.subtype === 'warehouse' || attrs.subtype === 'logistics' || attrs.subtype === 'industrial' ? (
-                  <Input
-                    label="גובה תקרה (מ')"
-                    value={attrs.industrial?.ceilingHeightM != null ? String(attrs.industrial.ceilingHeightM) : ''}
-                    onChange={(e) =>
-                      patchAttrs({
-                        industrial: {
-                          ...attrs.industrial,
-                          ceilingHeightM: e.target.value ? Number(e.target.value) : undefined,
-                        },
-                      })
-                    }
-                  />
-                ) : null}
-                {attrs.subtype === 'plot' ? (
-                  <Input
-                    label="שטח קרקע (מ״ר)"
-                    value={attrs.plot?.landAreaSqm != null ? String(attrs.plot.landAreaSqm) : ''}
-                    onChange={(e) =>
-                      patchAttrs({
-                        plot: {
-                          ...attrs.plot,
-                          landAreaSqm: e.target.value ? Number(e.target.value) : undefined,
-                        },
-                      })
-                    }
-                  />
-                ) : null}
-                {attrs.subtype === 'income_property' ? (
-                  <Input
-                    label="הכנסה חודשית מדווחת (₪)"
-                    value={attrs.income?.monthlyIncomeReported != null ? String(attrs.income.monthlyIncomeReported) : ''}
-                    onChange={(e) =>
-                      patchAttrs({
-                        income: {
-                          ...attrs.income,
-                          monthlyIncomeReported: e.target.value ? Number(e.target.value) : undefined,
-                        },
-                      })
-                    }
-                  />
-                ) : null}
+              <div className="rounded-xl border border-dashed border-border p-4">
+                <MarketingCommercialFields attrs={attrs} onPatch={patchAttrs} disabled={saving} />
               </div>
             ) : null}
           </div>
@@ -537,16 +622,29 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
         {step === imagesStep && (
           <PropertyImageUploader
             value={gallery}
-            onChange={setGallery}
+            onChange={(g) => {
+              markDirty();
+              setGallery(g);
+            }}
             disabled={saving}
             showUrlFallback
             urlFallback={urlFallback}
-            onUrlFallbackChange={setUrlFallback}
+            onUrlFallbackChange={(t) => {
+              markDirty();
+              setUrlFallback(t);
+            }}
           />
         )}
 
         {videoEnabled && step === videoStep ? (
-          <PropertyVideoUploader value={videos} onChange={setVideos} disabled={saving} />
+          <PropertyVideoUploader
+            value={videos}
+            onChange={(v) => {
+              markDirty();
+              setVideos(v);
+            }}
+            disabled={saving}
+          />
         ) : null}
 
         {step === summaryStep && user ? (
@@ -598,7 +696,12 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
         ) : null}
 
         <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={step === 0 ? onClose : () => setStep((s) => s - 1)} disabled={saving}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={step === 0 ? requestClose : () => setStep((s) => s - 1)}
+            disabled={saving || loadingEdit}
+          >
             {step === 0 ? 'ביטול' : (
               <>
                 <DirectionalChevron direction="back" className="h-4 w-4" />
@@ -607,7 +710,7 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
             )}
           </Button>
           {step < STEPS.length - 1 ? (
-            <Button type="button" onClick={goNext} disabled={saving}>
+            <Button type="button" onClick={goNext} disabled={saving || loadingEdit}>
               המשך
               <DirectionalChevron direction="forward" className="h-4 w-4" />
             </Button>

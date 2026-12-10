@@ -14,6 +14,8 @@ export type LocalPropertyImage = {
   previewUrl: string;
   status: 'pending' | 'error';
   error?: string;
+  /** תמונה קיימת בשרת — לא מעלים מחדש */
+  remoteId?: string;
 };
 
 export type PropertyImageUploaderValue = {
