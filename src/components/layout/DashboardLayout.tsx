@@ -8,6 +8,7 @@ import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import { UnitListingDraftProvider } from '../../contexts/UnitListingDraftContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
+import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 const LazyEntityDetailModal = lazy(() =>
   import('../broker/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
 );
@@ -64,6 +65,7 @@ export function DashboardLayout({
   );
 
   const shell = (
+    <RentDisplayProvider userId={user?.id}>
     <QuickAddProvider>
       <PageHeaderProvider>
       <UnitListingDraftProvider>
@@ -118,6 +120,7 @@ export function DashboardLayout({
       </UnitListingDraftProvider>
       </PageHeaderProvider>
     </QuickAddProvider>
+    </RentDisplayProvider>
   );
 
   return shell;

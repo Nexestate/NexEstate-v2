@@ -12,7 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AttentionStrip } from '../../components/dashboard/AttentionStrip';
 import { BrokerDashboardHero } from '../../components/dashboard/BrokerDashboardHero';
 import { ManagedPropertyCard } from '../../components/broker/ManagedPropertyCard';
@@ -40,6 +40,7 @@ import {
   incomeByProperty,
   overduePayments,
   pendingPayments,
+  openTasksCount,
   sumPaymentAmounts,
   vacantUnitsFromProperties,
 } from '../../lib/brokerDashboardInsights';
@@ -65,7 +66,7 @@ import {
   fetchTasks,
 } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
-import { formatCurrency } from '../../lib/utils';
+import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import type { Payment, PropertyWithUnits } from '../../types/domain';
 import type { SigningLink, Task } from '../../types/domain';
 import { SIGNING_STATUS_LABELS, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS } from '../../types/domain';
@@ -82,6 +83,8 @@ export function BrokerHome() {
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { showIncludingVat, modeLabel, formatPropertyIncome } = useRentDisplay();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const portfolioPropertyId = searchParams.get('property') ?? '';
   const [stats, setStats] = useState({
     properties: 0,
     units: 0,
@@ -141,22 +144,105 @@ export function BrokerHome() {
     });
   }, [isSharedOnlyRole, user?.id]);
 
+  const setPortfolioProperty = (id: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('property', id);
+    else next.delete('property');
+    setSearchParams(next, { replace: true });
+  };
+
+  const scopedProperties = useMemo(
+    () =>
+      portfolioPropertyId
+        ? properties.filter((p) => p.id === portfolioPropertyId)
+        : properties,
+    [portfolioPropertyId, properties],
+  );
+
+  const scopedLeases = useMemo(
+    () =>
+      portfolioPropertyId
+        ? leases.filter((l) => l.property_id === portfolioPropertyId)
+        : leases,
+    [leases, portfolioPropertyId],
+  );
+
+  const scopedPayments = useMemo(
+    () =>
+      portfolioPropertyId
+        ? payments.filter((p) => p.property_id === portfolioPropertyId)
+        : payments,
+    [payments, portfolioPropertyId],
+  );
+
+  const portfolioStats = useMemo(() => {
+    const units = scopedProperties.reduce((sum, p) => sum + (p.totalUnits ?? 0), 0);
+    const occupiedUnits = scopedProperties.reduce((sum, p) => sum + (p.occupiedUnits ?? 0), 0);
+    const tenantIds = new Set(
+      activeLeases(scopedLeases)
+        .map((l) => l.tenant_id)
+        .filter(Boolean),
+    );
+    return {
+      properties: scopedProperties.length,
+      units,
+      occupiedUnits,
+      tenants: tenantIds.size,
+      occupancyPercent: getOccupancyPercent(occupiedUnits, units),
+    };
+  }, [scopedLeases, scopedProperties]);
+
   const displayedMonthlyIncome = useMemo(
-    () => contractMonthlyIncome(leases, showIncludingVat),
-    [leases, showIncludingVat],
+    () => contractMonthlyIncome(scopedLeases, showIncludingVat),
+    [scopedLeases, showIncludingVat],
+  );
+
+  const collectedActual = useMemo(
+    () => sumPaymentAmounts(scopedPayments.filter((p) => p.status === 'paid')),
+    [scopedPayments],
   );
 
   const incomeBuckets = useMemo(
-    () => incomeByProperty(leases, properties, showIncludingVat),
-    [leases, properties, showIncludingVat],
+    () => incomeByProperty(scopedLeases, scopedProperties, showIncludingVat),
+    [scopedLeases, scopedProperties, showIncludingVat],
   );
 
-  const expiringLeases = useMemo(() => leasesRequiringAttention(leases).slice(0, 8), [leases]);
-  const paymentsTracked = payments.length > 0;
-  const overdue = useMemo(() => overduePayments(payments), [payments]);
-  const pendingPay = useMemo(() => pendingPayments(payments), [payments]);
-  const vacantUnits = useMemo(() => vacantUnitsFromProperties(properties), [properties]);
-  const activeLeaseCount = useMemo(() => activeLeases(leases).length, [leases]);
+  const expiringLeases = useMemo(
+    () => leasesRequiringAttention(scopedLeases).slice(0, 8),
+    [scopedLeases],
+  );
+  const paymentsTracked = scopedPayments.length > 0;
+  const overdue = useMemo(() => overduePayments(scopedPayments), [scopedPayments]);
+  const pendingPay = useMemo(() => pendingPayments(scopedPayments), [scopedPayments]);
+  const vacantUnits = useMemo(() => vacantUnitsFromProperties(scopedProperties), [scopedProperties]);
+  const activeLeaseCount = useMemo(() => activeLeases(scopedLeases).length, [scopedLeases]);
+  const openTasks = useMemo(() => openTasksCount(tasks), [tasks]);
+
+  const portfolioHeadline = useMemo(() => {
+    if (portfolioPropertyId) {
+      return scopedProperties[0]?.title ?? 'נכס מסונן';
+    }
+    if (properties.length === 1) return properties[0]!.title;
+    if (properties.length === 0) return 'תיק נכסים';
+    return `${properties.length} נכסים מנוהלים`;
+  }, [portfolioPropertyId, properties, scopedProperties]);
+
+  const portfolioSubline = useMemo(() => {
+    if (loading) return null;
+    if (properties.length === 0) return null;
+    if (portfolioPropertyId || properties.length === 1) {
+      return 'נכס מנוהל אחד · נתונים מסוכמים לנכס זה';
+    }
+    return `סיכום לכל התיק · ${portfolioStats.units} יחידות · ${portfolioStats.tenants} שוכרים פעילים`;
+  }, [loading, portfolioPropertyId, portfolioStats.tenants, portfolioStats.units, properties.length]);
+
+  const portfolioWorkspaceHref = useMemo(() => {
+    const id =
+      portfolioPropertyId || (properties.length === 1 ? properties[0]?.id : undefined);
+    return id ? `/broker/properties/${id}` : null;
+  }, [portfolioPropertyId, properties]);
+
+  const kpiPropertyScope = portfolioPropertyId || undefined;
 
   const upcomingTasks = tasks.filter((t) => t.status !== 'done').slice(0, 3);
   const pendingAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
@@ -168,7 +254,7 @@ export function BrokerHome() {
         id: 'leases',
         title: `${expiringLeases.length} חוזים לטיפול (±90 יום)`,
         detail: 'חידוש או סגירה',
-        to: '/broker/leases?filter=renewal',
+        to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'renewal' }),
       });
     }
     if (paymentsTracked && overdue.length > 0) {
@@ -176,7 +262,7 @@ export function BrokerHome() {
         id: 'overdue',
         title: `${overdue.length} תשלומים באיחור`,
         detail: formatCurrency(sumPaymentAmounts(overdue)),
-        to: paymentsFilterHref(undefined, 'overdue'),
+        to: paymentsFilterHref(kpiPropertyScope, 'overdue'),
       });
     }
     if (pendingAgreements.length > 0) {
@@ -184,16 +270,16 @@ export function BrokerHome() {
         id: 'agreements',
         title: `${pendingAgreements.length} הסכמים לחתימה`,
         detail: 'שלחו תזכורת',
-        to: agreementsFilterHref({ pendingOnly: true }),
+        to: agreementsFilterHref({ propertyId: kpiPropertyScope, pendingOnly: true }),
       });
     }
-    const openTasks = tasks.filter((t) => t.status !== 'done');
-    if (openTasks.length > 0) {
+    const openTaskRows = tasks.filter((t) => t.status !== 'done');
+    if (openTaskRows.length > 0) {
       items.push({
         id: 'tasks',
-        title: `${openTasks.length} משימות פתוחות`,
+        title: `${openTaskRows.length} משימות פתוחות`,
         detail: 'מעקב CRM',
-        to: tasksFilterHref({ status: 'not_done' }),
+        to: tasksFilterHref({ propertyId: kpiPropertyScope, status: 'not_done' }),
       });
     }
     if (stats.properties === 0 && !isSharedOnlyRole) {
@@ -208,6 +294,7 @@ export function BrokerHome() {
   }, [
     expiringLeases.length,
     isSharedOnlyRole,
+    kpiPropertyScope,
     overdue,
     paymentsTracked,
     pendingAgreements.length,
@@ -262,10 +349,46 @@ export function BrokerHome() {
   return (
     <div className="space-y-8">
       <BrokerDashboardHero
+        portfolioLoading={loading}
+        portfolioProperties={properties.map((p) => ({ id: p.id, title: p.title }))}
+        selectedPropertyId={portfolioPropertyId}
+        onSelectProperty={setPortfolioProperty}
+        portfolioHeadline={portfolioHeadline}
+        portfolioSubline={portfolioSubline}
+        workspaceHref={portfolioWorkspaceHref}
         monthlyIncome={formatCurrency(displayedMonthlyIncome)}
-        occupancyPercent={stats.occupancyPercent}
+        occupancyPercent={portfolioStats.occupancyPercent}
         activeLeases={activeLeaseCount}
         modeLabel={modeLabel}
+        secondaryMetrics={
+          properties.length === 0
+            ? []
+            : [
+                {
+                  label: 'יחידות תפוסות',
+                  value: `${portfolioStats.occupiedUnits}/${portfolioStats.units}`,
+                },
+                { label: 'יחידות פנויות', value: String(vacantUnits) },
+                {
+                  label: 'חוזים לטיפול',
+                  value: String(expiringLeases.length),
+                },
+                ...(paymentsTracked
+                  ? [
+                      {
+                        label: 'תקבולים בפועל',
+                        value: formatCurrency(collectedActual),
+                      },
+                      {
+                        label: 'יתרת חוב (באיחור)',
+                        value: formatCurrency(sumPaymentAmounts(overdue)),
+                      },
+                    ]
+                  : []),
+                { label: 'משימות פתוחות', value: String(openTasks) },
+              ]
+        }
+        onAddManagedProperty={() => openQuickAdd('property')}
         actions={[
           { id: 'property', label: 'נכס', icon: Building2, onClick: () => openQuickAdd('property') },
           { id: 'tenant', label: 'שוכר', icon: UserPlus, onClick: () => openQuickAdd('tenant') },
@@ -308,33 +431,40 @@ export function BrokerHome() {
       <StatCardGrid>
         <StatCard
           label="נכסים מנוהלים"
-          value={stats.properties}
-          subtitle={`${stats.occupiedUnits}/${stats.units} יחידות תפוסות`}
+          value={portfolioStats.properties}
+          subtitle={`${portfolioStats.occupiedUnits}/${portfolioStats.units} יחידות תפוסות`}
           icon={Building2}
           color="#3b82f6"
-          to="/broker/properties"
+          loading={loading}
+          active={Boolean(portfolioPropertyId)}
+          to={
+            kpiPropertyScope ? `/broker/properties/${kpiPropertyScope}` : '/broker/properties'
+          }
         />
         <StatCard
           label="תפוסה"
-          value={`${stats.occupancyPercent}%`}
+          value={`${portfolioStats.occupancyPercent}%`}
           subtitle={`${vacantUnits} פנויות`}
           icon={DoorOpen}
           color="#14b8a6"
-          to={globalUnitsFilterHref(undefined, 'available')}
+          loading={loading}
+          to={globalUnitsFilterHref(kpiPropertyScope ?? null, 'available')}
         />
         <StatCard
           label="שוכרים עם חוזה פעיל"
-          value={stats.tenants}
+          value={portfolioStats.tenants}
           icon={Users}
           color="#f59e0b"
-          to={tenantsFilterHref({ filter: 'active' })}
+          loading={loading}
+          to={tenantsFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
         />
         <StatCard
           label="חוזים פעילים"
           value={activeLeaseCount}
           icon={LayoutList}
           color="#8b5cf6"
-          to={leasesFilterHref({ filter: 'active' })}
+          loading={loading}
+          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
         />
         <StatCard
           label="חוזים לטיפול"
@@ -342,7 +472,8 @@ export function BrokerHome() {
           subtitle="±90 יום"
           icon={LayoutList}
           color="#f59e0b"
-          to={leasesFilterHref({ filter: 'renewal' })}
+          loading={loading}
+          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'renewal' })}
         />
         {paymentsTracked && overdue.length > 0 ? (
           <StatCard
@@ -351,16 +482,25 @@ export function BrokerHome() {
             subtitle={formatCurrency(sumPaymentAmounts(overdue))}
             icon={Banknote}
             color="#ef4444"
-            to={paymentsFilterHref(undefined, 'overdue')}
+            loading={loading}
+            to={paymentsFilterHref(kpiPropertyScope, 'overdue')}
           />
         ) : null}
-        <StatCard label="לידים פעילים" value={stats.leads} icon={TrendingUp} color="#14b8a6" to={leadsFilterHref('active')} />
+        <StatCard
+          label="לידים פעילים"
+          value={stats.leads}
+          icon={TrendingUp}
+          color="#14b8a6"
+          loading={loading}
+          to={leadsFilterHref('active')}
+        />
         <StatCard
           label="משימות פתוחות"
-          value={tasks.filter((t) => t.status !== 'done').length}
+          value={openTasks}
           icon={ClipboardList}
           color="#f59e0b"
-          to={tasksFilterHref({ status: 'not_done' })}
+          loading={loading}
+          to={tasksFilterHref({ propertyId: kpiPropertyScope, status: 'not_done' })}
         />
       </StatCardGrid>
 
@@ -568,7 +708,7 @@ export function BrokerHome() {
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {properties.slice(0, 6).map((property) => (
+            {(portfolioPropertyId ? scopedProperties : properties).slice(0, 6).map((property) => (
               <ManagedPropertyCard
                 key={property.id}
                 property={property}
