@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { auctionPublishStatus } from '../../lib/auctionLiveBidding';
 import { createAuction, fetchAuctionEligiblePropertyOptions } from '../../lib/services';
 import { CreateAuctionModal, type AuctionFormValues } from '../property/CreateAuctionModal';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
@@ -38,7 +39,8 @@ export function AuctionQuickAddModal({ open, onClose, onCreated }: Props) {
       property_id: values.property_id || null,
       creator_id: user.id,
       deal_type: values.deal_type ?? dealType,
-      status: values.publish ? 'scheduled' : 'draft',
+      participation_terms: values.participation_terms?.trim() || null,
+      status: auctionPublishStatus(values.publish),
     });
     onCreated?.();
     onClose();

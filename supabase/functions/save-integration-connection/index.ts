@@ -3,6 +3,10 @@ import { createAdminClient, createUserClient } from '../_shared/supabase-admin.t
 import { morningAdapter } from '../_shared/morning-adapter.ts';
 import { icountAdapter } from '../_shared/icount-adapter.ts';
 import { sumitAdapter } from '../_shared/sumit-adapter.ts';
+import { growAdapter } from '../_shared/grow-adapter.ts';
+import { cardcomAdapter } from '../_shared/cardcom-adapter.ts';
+import { payplusAdapter } from '../_shared/payplus-adapter.ts';
+import { tranzilaAdapter } from '../_shared/tranzila-adapter.ts';
 import {
   encryptCredentials,
   encryptionConfigured,
@@ -176,6 +180,26 @@ Deno.serve(async (req: Request) => {
         : { ok: false, detail: r.detail, code: r.code };
     } else if (slug === 'sumit') {
       const r = await sumitAdapter.testConnection(creds);
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
+    } else if (slug === 'grow') {
+      const r = await growAdapter.testConnection(creds);
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
+    } else if (slug === 'cardcom') {
+      const r = await cardcomAdapter.testConnection(creds);
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
+    } else if (slug === 'payplus') {
+      const r = await payplusAdapter.testConnection(creds);
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
+    } else if (slug === 'tranzila') {
+      const r = await tranzilaAdapter.testConnection(creds);
       testResult = r.ok
         ? { ok: true, detail: r.detail }
         : { ok: false, detail: r.detail, code: r.code };

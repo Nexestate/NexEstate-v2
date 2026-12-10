@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { useBuyerSharedProperties } from '../../hooks/useBuyerSharedProperties';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 const PERMISSION_LABELS = { view: 'צפייה', edit: 'עריכה', admin: 'מנהל' } as const;
 const PERMISSION_VARIANTS = { view: 'primary', edit: 'warning', admin: 'success' } as const;
@@ -44,6 +45,13 @@ export function SharedPropertiesPage() {
         }
       />
 
+      {properties.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title="עדיין לא שותפו איתכם נכסים"
+          description="כשמתווך ישלח הזמנה או שיתוף, הנכס יופיע כאן עם הרשאת הצפייה או העריכה שלכם."
+        />
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {properties.map((property) => {
           const level =
@@ -91,6 +99,7 @@ export function SharedPropertiesPage() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

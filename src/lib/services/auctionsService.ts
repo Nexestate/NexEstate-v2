@@ -1,5 +1,6 @@
 import { DEMO_AUCTIONS, DEMO_LEASES, DEMO_PAYMENTS } from '../../data/demoData';
 import { filterAuctionEligibleProperties, isPropertyEligibleForAuction } from '../auctionEligibility';
+import { liveAuctionActivationBlocked } from '../auctionLiveBidding';
 import type { Auction, Payment, PaymentMethod, PaymentStatus } from '../../types/domain';
 import { fetchProperties } from './propertiesService';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
@@ -123,6 +124,7 @@ export type AuctionInsert = {
   creator_id: string;
   status?: string;
   deal_type?: 'sale' | 'rent';
+  participation_terms?: string | null;
 };
 
 export async function fetchAuctionEligiblePropertyOptions(
@@ -156,10 +158,15 @@ async function assertAuctionPropertyEligible(
 }
 
 export async function createAuction(payload: AuctionInsert): Promise<string> {
+  const status = payload.status ?? 'scheduled';
+  if (status === 'active' && liveAuctionActivationBlocked()) {
+    throw new ServiceError('מכרז חי אינו זמין כרגע.', 'LIVE_AUCTION_BLOCKED');
+  }
+
   await assertAuctionPropertyEligible(
     payload.creator_id,
     payload.property_id,
-    payload.status,
+    status,
     payload.deal_type ?? 'sale',
   );
 
@@ -183,7 +190,8 @@ export async function createAuction(payload: AuctionInsert): Promise<string> {
     .insert({
       ...payload,
       deal_type: payload.deal_type ?? 'sale',
-      status: payload.status ?? 'scheduled',
+      participation_terms: payload.participation_terms ?? null,
+      status,
       current_price: payload.start_price,
     })
     .select('id')
