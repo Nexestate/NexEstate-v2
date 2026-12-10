@@ -14,7 +14,11 @@ import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constant
 import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
 import { isMarketingStandaloneProperty } from '../../lib/propertyPortfolioScope';
 import { fetchLeads, fetchProperties } from '../../lib/services';
-import { fetchBrokerMarketingListingRefs } from '../../lib/services/marketingListingService';
+import {
+  fetchBrokerMarketingListingRefs,
+  setMarketingListingLifecycle,
+  type MarketingLifecycleStatus,
+} from '../../lib/services/marketingListingService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatListingPrice } from '../../lib/utils';
 import type { PropertyKind } from '../../types';
@@ -36,7 +40,10 @@ export function MyPropertiesPage() {
   const [search, setSearch] = useState('');
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
   const [listingRefByProperty, setListingRefByProperty] = useState<
-    Record<string, { id: string; listingType: 'sale' | 'rent' }>
+    Record<
+      string,
+      { id: string; listingType: 'sale' | 'rent'; lifecycleStatus: MarketingLifecycleStatus }
+    >
   >({});
 
   const load = useCallback(async () => {
@@ -49,10 +56,17 @@ export function MyPropertiesPage() {
         fetchLeads(user.id),
         fetchBrokerMarketingListingRefs(user.id),
       ]);
-      const refMap: Record<string, { id: string; listingType: 'sale' | 'rent' }> = {};
+      const refMap: Record<
+        string,
+        { id: string; listingType: 'sale' | 'rent'; lifecycleStatus: MarketingLifecycleStatus }
+      > = {};
       for (const ref of listingRefs) {
         const key = `${ref.propertyId}:${ref.listingType}`;
-        refMap[key] = { id: ref.id, listingType: ref.listingType };
+        refMap[key] = {
+          id: ref.id,
+          listingType: ref.listingType,
+          lifecycleStatus: ref.lifecycleStatus,
+        };
       }
       setListingRefByProperty(refMap);
       setProperties(
@@ -156,19 +170,47 @@ export function MyPropertiesPage() {
 
                 <div className="flex flex-wrap gap-2 pt-1">
                   {marketingListing ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="w-full"
-                      onClick={() =>
-                        openQuickAdd('marketing_property', {
-                          marketingListingId: marketingListing.id,
-                        })
-                      }
-                    >
-                      <Pencil className="h-4 w-4" />
-                      עריכת מודעה
-                    </Button>
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full"
+                        onClick={() =>
+                          openQuickAdd('marketing_property', {
+                            marketingListingId: marketingListing.id,
+                          })
+                        }
+                      >
+                        <Pencil className="h-4 w-4" />
+                        עריכת מודעה
+                      </Button>
+                      {marketingListing.lifecycleStatus === 'published' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => {
+                            void setMarketingListingLifecycle(marketingListing.id, 'paused')
+                              .then(load)
+                              .catch(() => setError('לא הצלחנו להשהות את המודעה.'));
+                          }}
+                        >
+                          השהיית פרסום
+                        </Button>
+                      ) : ['paused', 'draft', 'ready'].includes(marketingListing.lifecycleStatus) ? (
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => {
+                            void setMarketingListingLifecycle(marketingListing.id, 'published')
+                              .then(load)
+                              .catch(() => setError('לא הצלחנו לפרסם מחדש את המודעה.'));
+                          }}
+                        >
+                          פרסום מחדש
+                        </Button>
+                      ) : null}
+                    </>
                   ) : null}
                   <Link to={`/broker/properties/${property.id}`} className="min-w-[7rem] flex-1">
                     <Button variant="outline" size="sm" className="w-full">

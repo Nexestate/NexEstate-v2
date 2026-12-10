@@ -8,7 +8,7 @@ import {
   validateMarketingVideoFile,
   type MarketingVideoRole,
 } from '../../lib/marketingVideoRules';
-import { probeVideoFilePlayable } from '../../lib/marketingVideoPlayability';
+import { probeVideoFilePlayability } from '../../lib/marketingVideoPlayability';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -25,6 +25,7 @@ export type LocalMarketingVideo = {
   reelPrimary: boolean;
   status: 'pending' | 'uploading' | 'ready' | 'error';
   error?: string;
+  playabilityVerified?: boolean;
   remoteId?: string;
 };
 
@@ -64,21 +65,32 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
       if (item.status !== 'uploading' || !item.file || playabilityProbedRef.current.has(item.id)) continue;
       playabilityProbedRef.current.add(item.id);
       const itemId = item.id;
-      void probeVideoFilePlayable(item.file).then((ok) => {
+      void probeVideoFilePlayability(item.file).then((result) => {
         const current = valueRef.current;
         onChange({
           ...current,
-          items: current.items.map((i) =>
-            i.id === itemId
-              ? {
-                  ...i,
-                  status: 'pending' as const,
-                  error: ok
-                    ? undefined
-                    : 'לא הצלחנו לאמת ניגון מקומי — ההעלאה תמשיך; אם הסרטון לא יופיע לציבור, המרו ל-MP4 (H.264).',
-                }
-              : i,
-          ),
+          items: current.items.map((i) => {
+            if (i.id !== itemId) return i;
+            if (result.outcome === 'decode_error') {
+              return {
+                ...i,
+                status: 'error' as const,
+                playabilityVerified: false,
+                error:
+                  'הסרטון לא ניתן לניגון בדפדפן זה. בדקו שמדובר ב-MP4 (H.264), WebM או MOV תקין.',
+              };
+            }
+            if (result.outcome === 'ok') {
+              return { ...i, status: 'pending' as const, playabilityVerified: true, error: undefined };
+            }
+            return {
+              ...i,
+              status: 'pending' as const,
+              playabilityVerified: false,
+              error:
+                'בדיקת ניגון מקומית לא הושלמה — לפני פרסום נאמת שוב. אם הבעיה נמשכת, המרו ל-MP4 (H.264).',
+            };
+          }),
         });
       });
     }

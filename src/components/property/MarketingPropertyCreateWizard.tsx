@@ -350,6 +350,26 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
       setStep(imagesStep);
       return;
     }
+    const videoErrors = videos.items.some((i) => i.status === 'error');
+    if (videoErrors) {
+      setErrors({ form: 'תקנו או הסירו סרטונים שנכשלו לפני השמירה.' });
+      setStep(videoStep);
+      return;
+    }
+    if (publishIntent === 'publish' && videoEnabled) {
+      const { assertVideoFilesPlayableForPublish } = await import('../../lib/marketingVideoPlayability');
+      const newVideoFiles = videos.items
+        .filter((i) => i.file && !i.remoteId && i.status === 'pending')
+        .map((i) => i.file!);
+      if (newVideoFiles.length) {
+        const block = await assertVideoFilesPlayableForPublish(newVideoFiles);
+        if (block) {
+          setErrors({ form: block });
+          setStep(videoStep);
+          return;
+        }
+      }
+    }
     setSaving(true);
     setIntent(publishIntent);
     try {

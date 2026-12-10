@@ -72,7 +72,13 @@
 
 ## Execution log (Dec 2026)
 
-### QA אשף שיווק — מטריצה ויזואלית + E2E (ענף `phase10/visual-wizard-matrix`, PR TBD)
+### Production verify (PR #82)
+| בדיקה | תוצאה |
+|-------|--------|
+| `node scripts/verify-production-phase10.mjs` | **PASS** — GitHub Production **`f02a74b`** ≡ `origin/main` |
+| Bundle | `index-Ci41RXnW.js` — markers #80/#81 |
+
+### QA אשף שיווק — מטריצה ויזואלית + E2E (PR **#82** · merge SHA **`f02a74b`**)
 
 | פריט | סטטוס |
 |------|--------|
@@ -86,4 +92,12 @@
 ### חסימות / המשך
 
 - Wave C (CRM matching), B+ (משרדים), D/E/F — בעבודה רציפה בענפים נפרדים.
-- E2E מורחב (unpublish, מחיקת וידאו, retry, יתומים, הרשאות בין מתווכים) — בהמשך אותו sprint.
+### E2E מדיה ו-lifecycle (PR TBD · ענף `phase10/marketing-media-e2e`)
+| בדיקה | תוצאה |
+|-------|--------|
+| `phase10-marketing-media-e2e.spec.ts` | **3/3 PASS** — השהיה/פרסום מחדש ב-UI, מחיקת וידאו+אחסון, בידוד RLS בין מתווכים |
+| Playability | `decode_error` חוסם פרסום; `timeout` → אימות חוזר בפרסום; אזהרה בלבד בעריכה |
+| UI | כפתורי «השהיית פרסום» / «פרסום מחדש» ב-`MyPropertiesPage` |
+| מטריצה ויזואלית | פרויקטים נוספים + מסחרי WebKit desktop; עריכה ב-desktop-light (שני דפדפנים) |
+
+- נותרו לספרינט: retry אחסון, החלפת סרטון, כשל חלקי מרובה קבצים, `removed` + revoke.
