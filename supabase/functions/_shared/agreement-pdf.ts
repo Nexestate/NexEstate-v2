@@ -3,6 +3,7 @@ import type { PDFFont } from 'npm:pdf-lib@1.17.1';
 import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { HEBREW_FONT_B64 } from './hebrew-font-b64.ts';
+import { computeCommissionTotals, DEAL_TYPE_LABELS } from './brokerage-commission.ts';
 
 let hebrewFontBytesPromise: Promise<Uint8Array> | null = null;
 
@@ -20,12 +21,7 @@ function hasHebrew(text: string): boolean {
 }
 
 function dealTypeLabel(dealType: string | null): string {
-  const map: Record<string, string> = {
-    sale: 'מכירה',
-    rent: 'השכרה',
-    exclusive: 'בלעדיות',
-  };
-  return map[dealType || ''] || dealType || '—';
+  return DEAL_TYPE_LABELS[dealType || ''] || dealType || '—';
 }
 
 function agreementTypeLabel(t: string | null): string {
@@ -37,8 +33,11 @@ function agreementTypeLabel(t: string | null): string {
   return map[t || ''] || t || '—';
 }
 
+export type AgreementPdfMode = 'preview' | 'signed';
+
 export async function buildAgreementPdfBytes(
   link: Record<string, unknown>,
+  mode: AgreementPdfMode = 'signed',
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -75,7 +74,8 @@ export async function buildAgreementPdfBytes(
     height: 70,
     color: rgb(0.23, 0.51, 0.96),
   });
-  page.drawText('NexEstate — הסכם חתום', {
+  const isPreview = mode === 'preview';
+  page.drawText(isPreview ? 'NexEstate — תצוגה מקדימה (לא חתום)' : 'NexEstate — הסכם חתום', {
     x: 50,
     y: height - 42,
     size: 18,
@@ -84,25 +84,25 @@ export async function buildAgreementPdfBytes(
   });
   y = height - 100;
 
-  draw('אישור חתימה דיגיטלית', 14, true);
+  draw(isPreview ? 'הסכם תיווך — ללא חתימה' : 'אישור חתימה דיגיטלית', 14, true);
   y -= 6;
 
+  const commission = computeCommissionTotals(link);
   const rows: [string, string][] = [
-    ['שם', String(link.client_name || '—')],
+    ['שם הלקוח', String(link.client_name || '—')],
     ['טלפון', String(link.client_phone || '—')],
     ['דוא״ל', String(link.client_email || '—')],
     ['ת.ז.', String(link.signer_id_number || '—')],
     ['סוג עסקה', dealTypeLabel(link.deal_type as string | null)],
     ['הסכם', agreementTypeLabel(link.agreement_type as string | null)],
-    ['נכס', String(link.property_description || link.exact_address || '—')],
+    ['תיאור נכס', String(link.property_description || '—')],
     ['כתובת', String(link.exact_address || link.property_address || '—')],
-    ['מחיר', link.price != null ? String(link.price) : '—'],
-    [
-      'עמלה',
-      link.commission_percent != null ? `${link.commission_percent}%` : '—',
-    ],
+    ['שווי / שכירות', link.price != null ? `${link.price} ₪` : '—'],
+    ['עמלת תיווך', commission.summary],
     ['מתווך', String(link.broker_name || '—')],
-    ['נחתם ב', String(link.signed_at || new Date().toISOString())],
+    ...(isPreview
+      ? [['סטטוס', 'ממתין לחתימת הלקוח'] as [string, string]]
+      : [['נחתם ב', String(link.signed_at || new Date().toISOString())] as [string, string]]),
     ['מזהה', String(link.token || '—').slice(0, 24)],
   ];
 
@@ -118,7 +118,7 @@ export async function buildAgreementPdfBytes(
         ? sig.image
         : null;
 
-  if (imageData && typeof imageData === 'string' && imageData.includes('base64,')) {
+  if (!isPreview && imageData && typeof imageData === 'string' && imageData.includes('base64,')) {
     try {
       const b64 = imageData.split('base64,')[1];
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -142,6 +142,16 @@ export async function buildAgreementPdfBytes(
     }
   }
 
+  if (isPreview) {
+    page.drawText('מסמך זה אינו הסכם חתום — לשימוש פנימי בלבד', {
+      x: 50,
+      y: 52,
+      size: 10,
+      font: hebrew,
+      color: rgb(0.75, 0.35, 0.2),
+    });
+  }
+
   page.drawText('הופק באמצעות NexEstate — חתימה דיגיטלית', {
     x: 50,
     y: 30,
@@ -157,17 +167,25 @@ export async function buildAgreementPdfBytes(
 export async function generateAndStoreAgreementPdf(
   supabase: SupabaseClient,
   link: Record<string, unknown>,
+  opts?: { mode?: AgreementPdfMode; forceRegenerate?: boolean },
 ): Promise<string | null> {
+  const mode = opts?.mode ?? 'signed';
   const id = String(link.id);
-  const pdfBytes = await buildAgreementPdfBytes(link);
+  if (mode === 'signed' && link.pdf_url && !opts?.forceRegenerate) {
+    return String(link.pdf_url);
+  }
+
+  const pdfBytes = await buildAgreementPdfBytes(link, mode);
   const brokerFolder = String(link.broker_id || 'public');
-  const path = `${brokerFolder}/${id}.pdf`;
+  const path =
+    mode === 'preview' ? `${brokerFolder}/preview/${id}.pdf` : `${brokerFolder}/${id}.pdf`;
+  const bucket = 'signed-contracts';
 
   const { error: uploadError } = await supabase.storage
-    .from('signed-contracts')
+    .from(bucket)
     .upload(path, pdfBytes, {
       contentType: 'application/pdf',
-      upsert: true,
+      upsert: mode === 'preview',
     });
 
   if (uploadError) {
@@ -175,13 +193,13 @@ export async function generateAndStoreAgreementPdf(
     return null;
   }
 
-  const { data: signed } = await supabase.storage
-    .from('signed-contracts')
-    .createSignedUrl(path, 60 * 60 * 24 * 30);
+  const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60 * 24 * 30);
 
   const pdfUrl = signed?.signedUrl || path;
 
-  await supabase.from('signing_links').update({ pdf_url: pdfUrl }).eq('id', id);
+  if (mode === 'signed') {
+    await supabase.from('signing_links').update({ pdf_url: pdfUrl }).eq('id', id);
+  }
 
   return pdfUrl;
 }

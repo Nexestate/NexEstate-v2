@@ -159,12 +159,19 @@ export async function sendSigningLinkEmail(input: {
   }
 }
 
-export async function generateAgreementPdf(signingLinkId: string): Promise<string | null> {
+export async function generateAgreementPdf(
+  signingLinkId: string,
+  opts?: { preview?: boolean; forceRegenerate?: boolean },
+): Promise<string | null> {
   if (isDemoMode()) return null;
   try {
     const data = await invokeEdgeFunction<{ success?: boolean; pdfUrl?: string }>(
       'generate-agreement-pdf',
-      { signingLinkId },
+      {
+        signingLinkId,
+        mode: opts?.preview ? 'preview' : 'signed',
+        forceRegenerate: opts?.forceRegenerate,
+      },
     );
     return data.pdfUrl ?? null;
   } catch (err) {

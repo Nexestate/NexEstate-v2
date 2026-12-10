@@ -245,6 +245,7 @@ export interface SigningLink {
   pdf_url?: string;
   broker_name?: string;
   created_at?: string;
+  sent_at?: string;
 }
 
 export interface PropertyShareRow {

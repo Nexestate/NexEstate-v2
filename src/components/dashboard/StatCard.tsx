@@ -52,7 +52,7 @@ export function StatCard({
         <div className="min-w-0 flex-1">
           <div
             className={cn(
-              'text-base font-bold tabular-nums leading-tight sm:text-lg lg:text-xl',
+              'text-base font-bold tabular-nums leading-tight text-foreground sm:text-lg lg:text-xl',
               loading && 'text-muted-foreground',
             )}
             title={typeof displayValue === 'string' ? displayValue : String(displayValue)}

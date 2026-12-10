@@ -81,6 +81,8 @@ function mapRow(row: Record<string, unknown>): SigningLink {
     expires_at: (row.expires_at as string | null) ?? undefined,
     pdf_url: (row.pdf_url as string | null) ?? undefined,
     broker_name: (row.broker_name as string | null) ?? undefined,
+    created_at: (row.created_at as string | null) ?? undefined,
+    sent_at: (row.sent_at as string | null) ?? undefined,
   };
 }
 

@@ -49,6 +49,34 @@ export function parseManagedMeta(description: string | null | undefined): Manage
 }
 
 /** Prefer `properties.managed_meta` when present; fall back to legacy embed in description. */
+const MANAGED_META_KEYS = new Set([
+  'marketingStatus',
+  'legacySchemaStatus',
+  'managementStatus',
+  'operationalStatus',
+  'estimatedValue',
+  'expectedMonthlyRent',
+  'managementFeeMonthly',
+  'vatMode',
+  'plannedUnits',
+  'elevators',
+  'sharedAreasSqm',
+  'ownerNote',
+  'imageUrls',
+  'occupancyTargetPercent',
+  'accessNotes',
+]);
+
+/** Reject unknown keys when writing structured meta (server JSONB). */
+export function validateManagedMeta(meta: ManagedPropertyMeta): { ok: true } | { ok: false; reason: string } {
+  for (const key of Object.keys(meta)) {
+    if (!MANAGED_META_KEYS.has(key)) {
+      return { ok: false, reason: `שדה לא מוכר: ${key}` };
+    }
+  }
+  return { ok: true };
+}
+
 export function resolveManagedMeta(
   description: string | null | undefined,
   managedMetaColumn?: unknown,

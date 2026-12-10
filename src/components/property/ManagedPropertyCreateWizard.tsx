@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
 import {
   embedManagedMeta,
+  validateManagedMeta,
   type ManagedPropertyMeta,
 } from '../../lib/managedPropertyMeta';
 import { PERMISSION_LABELS, type PermissionLevel } from '../../lib/permissions';
@@ -143,6 +144,11 @@ export function managedWizardToInsert(
     numOrNull(values.estimatedValue) ??
     numOrNull(values.expectedMonthlyRent) ??
     1;
+
+  const validated = validateManagedMeta(meta);
+  if (!validated.ok) {
+    throw new Error(validated.reason);
+  }
 
   return {
     title: values.title.trim(),
@@ -438,7 +444,7 @@ export function ManagedPropertyCreateWizard({
                 value={form.legacySchemaStatus}
                 onChange={(e) => setField('legacySchemaStatus', e.target.value as PropertyStatus)}
               >
-                <option value="rented">מנוהל — rented (ברירת מחדל, ללא שיווק)</option>
+                <option value="rented">נכס מנוךל בפורטפוליו (ללא פרסום אוטומטי)</option>
                 <option value="for_rent">for_rent — לשימוש פנימי / תאימות</option>
                 <option value="for_sale">for_sale — לשימוש פנימי בלבד</option>
                 <option value="sold">sold</option>
