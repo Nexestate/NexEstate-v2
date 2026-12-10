@@ -49,8 +49,9 @@ export async function createUser(role: 'broker' | 'buyer', tag: string) {
 }
 
 export async function loginViaUi(page: Page, email: string, opts?: { resetSession?: boolean }) {
+  await page.context().clearCookies();
   if (opts?.resetSession) {
-    await page.context().clearCookies();
+    await page.goto('/');
     await page.evaluate(() => {
       localStorage.clear();
       sessionStorage.clear();

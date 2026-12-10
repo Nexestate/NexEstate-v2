@@ -16,7 +16,7 @@ const ROUTES = [
 ] as const;
 const COLOR_SCHEMES = ['dark', 'light'] as const;
 
-test.describe.configure({ mode: 'serial', retries: 1 });
+test.describe.configure({ mode: 'serial', retries: 0 });
 test.beforeAll(() => mkdirSync(OUT, { recursive: true }));
 
 for (const route of ROUTES) {
@@ -26,13 +26,11 @@ for (const route of ROUTES) {
         const buyer = await createUser('buyer', `p8b-${suffix()}`);
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.emulateMedia({ colorScheme: scheme });
-        await page.addInitScript((themeKey) => {
-          localStorage.setItem('nexestate-theme', themeKey);
-        }, scheme);
         await loginViaUi(page, buyer.email);
-        await page.goto(route.path);
-        await page.waitForLoadState('domcontentloaded');
-        await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
+        await page.goto(route.path, { waitUntil: 'domcontentloaded' });
+        await expect(page.getByText('שגיאה באפליקציה')).toHaveCount(0);
+        await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('main .animate-spin')).toHaveCount(0, { timeout: 30_000 });
         await page.screenshot({
           path: join(OUT, `${route.file}-${vp.name}-${browserName}-${scheme}.png`),
           fullPage: true,

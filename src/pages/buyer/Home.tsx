@@ -23,7 +23,9 @@ export function BuyerHome() {
 
   useEffect(() => {
     if (user?.id) {
-      fetchNotifications(user.id).then((list) => setUnreadNotifications(getUnreadCount(list)));
+      void fetchNotifications(user.id)
+        .then((list) => setUnreadNotifications(getUnreadCount(list)))
+        .catch(() => setUnreadNotifications(0));
     }
   }, [user?.id]);
 
