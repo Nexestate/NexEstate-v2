@@ -17,6 +17,8 @@ export type MarketingSearchFilters = {
   neighborhood?: string;
   /** Amenity keys that must be true on listing (tri-state). */
   requiredAmenities?: string[];
+  industrialTruckAccess?: boolean;
+  storeDisplayWindow?: boolean;
 };
 
 export type MarketingSearchHit = {
@@ -41,6 +43,7 @@ export async function searchPublishedMarketingListings(
   if (filters.listingType) q = q.eq('listing_type', filters.listingType);
   if (filters.city) q = q.ilike('city', `%${filters.city}%`);
   if (filters.region) q = q.ilike('region', `%${filters.region}%`);
+  if (filters.neighborhood) q = q.ilike('neighborhood', `%${filters.neighborhood}%`);
   const { data, error } = await q.order('published_at', { ascending: false }).limit(80);
   throwIfError(error);
   const query = (filters.query ?? '').trim().toLowerCase();
@@ -73,13 +76,19 @@ export async function searchPublishedMarketingListings(
       if (filters.maxPrice && (hit.asking_price ?? Infinity) > filters.maxPrice) return false;
       if (filters.minAreaSqm && (hit.area_sqm ?? 0) < filters.minAreaSqm) return false;
       if (filters.neighborhood && !hit.neighborhood?.includes(filters.neighborhood)) return false;
+      const row = data?.find((r) => (r as { id: string }).id === hit.id) as { attributes?: unknown } | undefined;
+      const attrs = coerceMarketingAttributes(row?.attributes);
       if (filters.requiredAmenities?.length) {
-        const row = data?.find((r) => (r as { id: string }).id === hit.id) as { attributes?: unknown } | undefined;
-        const attrs = coerceMarketingAttributes(row?.attributes);
         if (!attrs) return false;
         for (const key of filters.requiredAmenities) {
           if (attrs.amenities[key as AmenityKey] !== true) return false;
         }
+      }
+      if (filters.industrialTruckAccess) {
+        if (attrs?.industrial?.truckAccess !== true) return false;
+      }
+      if (filters.storeDisplayWindow) {
+        if (attrs?.commercialStore?.displayWindow !== true) return false;
       }
       if (!query) return true;
       return (

@@ -1,4 +1,4 @@
-import { Building2, Eye, MapPin, Megaphone, Plus, Share2, TrendingUp } from 'lucide-react';
+import { Building2, Eye, MapPin, Megaphone, Pencil, Plus, Share2, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
@@ -14,6 +14,7 @@ import { PROPERTY_KIND_LABELS, PROPERTY_STATUS_LABELS } from '../../lib/constant
 import { filterMarketingListings, filterWithoutMarketingIntent } from '../../lib/marketingListings';
 import { isMarketingStandaloneProperty } from '../../lib/propertyPortfolioScope';
 import { fetchLeads, fetchProperties } from '../../lib/services';
+import { fetchBrokerMarketingListingRefs } from '../../lib/services/marketingListingService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatListingPrice } from '../../lib/utils';
 import type { PropertyKind } from '../../types';
@@ -34,16 +35,26 @@ export function MyPropertiesPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
+  const [listingRefByProperty, setListingRefByProperty] = useState<
+    Record<string, { id: string; listingType: 'sale' | 'rent' }>
+  >({});
 
   const load = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
     setError('');
     try {
-      const [owned, leads] = await Promise.all([
+      const [owned, leads, listingRefs] = await Promise.all([
         fetchProperties(user.id, { portfolio: 'all' }),
         fetchLeads(user.id),
+        fetchBrokerMarketingListingRefs(user.id),
       ]);
+      const refMap: Record<string, { id: string; listingType: 'sale' | 'rent' }> = {};
+      for (const ref of listingRefs) {
+        const key = `${ref.propertyId}:${ref.listingType}`;
+        refMap[key] = { id: ref.id, listingType: ref.listingType };
+      }
+      setListingRefByProperty(refMap);
       setProperties(
         owned.filter(
           (p) => isMarketingStandaloneProperty(p) || filterMarketingListings([p]).length > 0,
@@ -73,7 +84,12 @@ export function MyPropertiesPage() {
 
   useEntityCreated(['property', 'unit'], load);
 
-  const listings = useMemo(() => filterMarketingListings(properties), [properties]);
+  const listings = useMemo(() => {
+    return properties.filter((p) => {
+      if (isMarketingStandaloneProperty(p) || filterMarketingListings([p]).length > 0) return true;
+      return Object.keys(listingRefByProperty).some((k) => k.startsWith(`${p.id}:`));
+    });
+  }, [properties, listingRefByProperty]);
   const notListed = useMemo(() => filterWithoutMarketingIntent(properties), [properties]);
 
   const filtered = useMemo(() => {
@@ -93,6 +109,8 @@ export function MyPropertiesPage() {
           const kindLabel =
             PROPERTY_KIND_LABELS[property.kind as PropertyKind] ?? property.kind ?? 'נכס';
           const perMonth = statusKey === 'for_rent';
+          const listingKey = `${property.id}:${statusKey === 'for_rent' ? 'rent' : 'sale'}`;
+          const marketingListing = listingRefByProperty[listingKey];
 
           return (
             <Card
@@ -137,6 +155,21 @@ export function MyPropertiesPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-1">
+                  {marketingListing ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      onClick={() =>
+                        openQuickAdd('marketing_property', {
+                          marketingListingId: marketingListing.id,
+                        })
+                      }
+                    >
+                      <Pencil className="h-4 w-4" />
+                      עריכת מודעה
+                    </Button>
+                  ) : null}
                   <Link to={`/broker/properties/${property.id}`} className="min-w-[7rem] flex-1">
                     <Button variant="outline" size="sm" className="w-full">
                       <Eye className="h-4 w-4" />
@@ -174,7 +207,7 @@ export function MyPropertiesPage() {
       onRetry={load}
       scopeDescription="מודעה מוצגת כאן רק לאחר פרסום מפורש מנכס מנוהל (סטטוס למכירה/להשכרה + סימון מודעה פעילה)."
       actions={
-        <Button onClick={() => openQuickAdd('marketing_property')}>
+        <Button onClick={() => openQuickAdd('marketing_property', { freshMarketingWizard: true })}>
           <Plus className="h-4 w-4" />
           מודעה חדשה
         </Button>
@@ -204,7 +237,7 @@ export function MyPropertiesPage() {
                   ? `יש לכם ${notListed.length} נכסים מנוהלים ללא סטטוס שיווק. עדכנו סטטוס למכירה/להשכרה בעריכת הנכס או צרו מודעה חדשה.`
                   : 'צרו נכס ומודעה, או פרסמו יחידה פנויה מנכס מנוהל (תכונה מורחבת — ראה טיוטת סכימה).',
               actionLabel: 'מודעה חדשה',
-              onAction: () => openQuickAdd('marketing_property'),
+              onAction: () => openQuickAdd('marketing_property', { freshMarketingWizard: true }),
             }
           : null
       }

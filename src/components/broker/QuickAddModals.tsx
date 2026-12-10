@@ -111,6 +111,7 @@ export function QuickAddModals() {
   const handleMarketingPropertyCreate = async (payload: MarketingPropertyWizardSubmit) => {
     if (!user) throw new Error('not auth');
     const publish = payload.intent === 'publish';
+    const isEdit = Boolean(payload.resumeListingId);
     let propertyId: string | null = payload.resumePropertyId ?? null;
     let listingId: string | null = payload.resumeListingId ?? null;
     try {
@@ -119,6 +120,8 @@ export function QuickAddModals() {
         upsertPropertyMarketingListing,
         ensurePrimaryMarketingUnit,
         uploadMarketingListingImage,
+        syncMarketingListingGallery,
+        syncMarketingListingVideosFromWizard,
       } = await import('../../lib/services/marketingListingService');
       const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
       const { requireSupabase } = await import('../../lib/services/serviceHelpers');
@@ -132,6 +135,30 @@ export function QuickAddModals() {
         user.id,
       );
       const listingType = formPayload.status === 'for_rent' ? 'rent' : 'sale';
+      if (listingId) {
+        const client = requireSupabase();
+        const { data: mlRow, error: mlErr } = await client
+          .from('marketing_listings')
+          .select('id, property_id')
+          .eq('id', listingId)
+          .single();
+        if (mlErr || !mlRow) {
+          throw new MarketingSubmitError('לא נמצאה מודעה לעריכה.');
+        }
+        propertyId = (mlRow as { property_id: string }).property_id;
+        const { data: propRow, error: propOwnErr } = await client
+          .from('properties')
+          .select('broker_id')
+          .eq('id', propertyId)
+          .single();
+        if (propOwnErr || !propRow) {
+          throw new MarketingSubmitError('לא נמצא נכס למודעה.');
+        }
+        const brokerId = (propRow as { broker_id: string }).broker_id;
+        if (brokerId !== user.id && user.role !== 'admin' && user.role !== 'superadmin') {
+          throw new MarketingSubmitError('אין הרשאה לערוך מודעה זו.');
+        }
+      }
       if (propertyId) {
         const client = requireSupabase();
         const { data: owned, error: ownErr } = await client
@@ -152,19 +179,21 @@ export function QuickAddModals() {
           featured: formPayload.featured,
           status: formPayload.status,
         });
-      } else {
+      } else if (!isEdit) {
         propertyId = await createProperty({
           ...formPayload,
           managed_meta: marketingStandaloneMeta() as Record<string, unknown>,
         });
       }
-      const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
+      const newImageFiles = payload.gallery.items
+        .filter((i) => !i.remoteId && i.status === 'pending' && i.file.size > 0)
+        .map((i) => i.file);
       const extraUrls = parseImageUrlLines(payload.urlFallback);
       let uploadWarning: string | undefined;
-      if (files.length || extraUrls.length) {
+      if (!isEdit && (newImageFiles.length || extraUrls.length)) {
         const { failures } = await uploadPropertyGallery(
-          propertyId,
-          files,
+          propertyId!,
+          newImageFiles,
           payload.gallery.primaryIndex,
           publish ? 'public_listing' : 'private',
           extraUrls,
@@ -172,6 +201,9 @@ export function QuickAddModals() {
         if (failures.length) {
           uploadWarning = `הנכס נוצר, אך ${failures.length} תמונות לא הועלו. פתחו את הנכס והשלימו העלאה.`;
         }
+      }
+      if (!propertyId) {
+        throw new MarketingSubmitError('לא נמצא נכס לשמירה. נסו שוב.');
       }
       if (publish) {
         const now = new Date().toISOString();
@@ -195,6 +227,7 @@ export function QuickAddModals() {
         ? payload.form.address
         : payload.neighborhood || payload.form.city;
       const listing = await upsertPropertyMarketingListing({
+        listingId: isEdit ? listingId : undefined,
         propertyId,
         unitId,
         listingType,
@@ -213,27 +246,57 @@ export function QuickAddModals() {
         attributes: payload.marketingAttributes,
       });
       listingId = listing.id;
-      let imgOrder = 0;
-      for (const file of files) {
+      if (isEdit) {
         try {
-          await uploadMarketingListingImage(listing.id, file, imgOrder++);
+          await syncMarketingListingGallery(
+            listing.id,
+            payload.gallery,
+            payload.initialRemoteImageIds ?? [],
+          );
         } catch {
-          uploadWarning = uploadWarning ?? 'חלק מתמונות המודעה לא הועלו לגלריה הציבורית.';
+          uploadWarning = uploadWarning ?? 'חלק מתמונות המודעה לא עודכנו בגלריה.';
+        }
+        for (const url of extraUrls) {
+          try {
+            const res = await fetch(url);
+            const blob = await res.blob();
+            const file = new File([blob], 'url-image.jpg', { type: blob.type || 'image/jpeg' });
+            await uploadMarketingListingImage(listing.id, file, 99);
+          } catch {
+            uploadWarning = uploadWarning ?? 'חלק מכתובות התמונות לא נוספו.';
+          }
+        }
+      } else {
+        let imgOrder = 0;
+        for (const file of newImageFiles) {
+          try {
+            await uploadMarketingListingImage(listing.id, file, imgOrder++);
+          } catch {
+            uploadWarning = uploadWarning ?? 'חלק מתמונות המודעה לא הועלו לגלריה הציבורית.';
+          }
         }
       }
       if (isMarketingVideoProductEnabled()) {
-        let order = 0;
-        for (const item of payload.videos.items) {
-          if (item.status !== 'pending' || !item.file) continue;
-          await uploadMarketingListingVideo({
-            listingId: listing.id,
-            file: item.file,
-            title: item.title,
-            description: item.description,
-            videoRole: item.videoRole,
-            reelPrimary: item.reelPrimary,
-            sortOrder: order++,
-          });
+        if (isEdit) {
+          await syncMarketingListingVideosFromWizard(
+            listing.id,
+            payload.videos,
+            payload.initialRemoteVideoIds ?? [],
+          );
+        } else {
+          let order = 0;
+          for (const item of payload.videos.items) {
+            if (item.status !== 'pending' || !item.file) continue;
+            await uploadMarketingListingVideo({
+              listingId: listing.id,
+              file: item.file,
+              title: item.title,
+              description: item.description,
+              videoRole: item.videoRole,
+              reelPrimary: item.reelPrimary,
+              sortOrder: order++,
+            });
+          }
         }
       }
       if (uploadWarning) {
@@ -320,6 +383,8 @@ export function QuickAddModals() {
 
       <MarketingPropertyCreateWizard
         open={state.type === 'marketing_property'}
+        editListingId={state.marketingListingId}
+        freshCreate={state.freshMarketingWizard}
         onClose={closeQuickAdd}
         onSubmit={handleMarketingPropertyCreate}
       />

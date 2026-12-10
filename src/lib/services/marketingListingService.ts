@@ -65,6 +65,42 @@ export function useMarketingListingsDb(): boolean {
   return !isDemoMode();
 }
 
+export type BrokerMarketingListingRef = {
+  id: string;
+  propertyId: string;
+  listingType: 'sale' | 'rent';
+  lifecycleStatus: MarketingLifecycleStatus;
+};
+
+export async function fetchBrokerMarketingListingRefs(
+  brokerId: string,
+): Promise<BrokerMarketingListingRef[]> {
+  if (isDemoMode()) return [];
+  const client = requireSupabase();
+  const { data: props, error: pErr } = await client
+    .from('properties')
+    .select('id')
+    .eq('broker_id', brokerId);
+  throwIfError(pErr);
+  const ids = (props ?? []).map((p) => (p as { id: string }).id);
+  if (ids.length === 0) return [];
+  const { data, error } = await client
+    .from('marketing_listings')
+    .select('id, property_id, listing_type, lifecycle_status')
+    .in('property_id', ids)
+    .not('lifecycle_status', 'eq', 'removed');
+  throwIfError(error);
+  return (data ?? []).map((row) => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: r.id as string,
+      propertyId: r.property_id as string,
+      listingType: r.listing_type as 'sale' | 'rent',
+      lifecycleStatus: r.lifecycle_status as MarketingLifecycleStatus,
+    };
+  });
+}
+
 export async function fetchUnitMarketingListing(
   propertyId: string,
   unitId: string,
@@ -158,6 +194,7 @@ export async function setMarketingListingLifecycle(
 }
 
 export async function upsertPropertyMarketingListing(input: {
+  listingId?: string | null;
   propertyId: string;
   unitId?: string | null;
   listingType: 'sale' | 'rent';
@@ -178,15 +215,6 @@ export async function upsertPropertyMarketingListing(input: {
   if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
   const client = requireSupabase();
   const unitId = input.unitId ?? null;
-  let findQuery = client
-    .from('marketing_listings')
-    .select('*')
-    .eq('property_id', input.propertyId)
-    .eq('listing_type', input.listingType)
-    .not('lifecycle_status', 'eq', 'removed');
-  if (unitId) findQuery = findQuery.eq('unit_id', unitId);
-  else findQuery = findQuery.is('unit_id', null);
-  const { data: existing } = await findQuery.maybeSingle();
 
   const payload = {
     property_id: input.propertyId,
@@ -207,6 +235,27 @@ export async function upsertPropertyMarketingListing(input: {
     attributes: input.attributes ?? {},
     updated_at: new Date().toISOString(),
   };
+
+  if (input.listingId) {
+    const { data, error } = await client
+      .from('marketing_listings')
+      .update(payload)
+      .eq('id', input.listingId)
+      .select('*')
+      .single();
+    throwIfError(error);
+    return mapRow(data as Record<string, unknown>);
+  }
+
+  let findQuery = client
+    .from('marketing_listings')
+    .select('*')
+    .eq('property_id', input.propertyId)
+    .eq('listing_type', input.listingType)
+    .not('lifecycle_status', 'eq', 'removed');
+  if (unitId) findQuery = findQuery.eq('unit_id', unitId);
+  else findQuery = findQuery.is('unit_id', null);
+  const { data: existing } = await findQuery.maybeSingle();
 
   if (existing) {
     const { data, error } = await client
@@ -267,6 +316,131 @@ export async function ensurePrimaryMarketingUnit(propertyId: string): Promise<st
     .single();
   throwIfError(error);
   return (data as { id: string }).id;
+}
+
+function galleryDisplayOrder(
+  gallery: import('../../components/ui/PropertyImageUploader').PropertyImageUploaderValue,
+) {
+  const { items, primaryIndex } = gallery;
+  if (items.length === 0) return [];
+  const primary = items[primaryIndex] ?? items[0]!;
+  const rest = items.filter((_, i) => i !== primaryIndex);
+  return [primary, ...rest];
+}
+
+export async function syncMarketingListingGallery(
+  listingId: string,
+  gallery: import('../../components/ui/PropertyImageUploader').PropertyImageUploaderValue,
+  initialRemoteIds: string[],
+): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const ordered = galleryDisplayOrder(gallery);
+  const keptRemote = new Set<string>();
+  let sortOrder = 0;
+  let coverPath: string | null = null;
+
+  for (const item of ordered) {
+    if (item.remoteId) {
+      keptRemote.add(item.remoteId);
+      const { data: row } = await client
+        .from('marketing_listing_images')
+        .select('storage_path')
+        .eq('id', item.remoteId)
+        .maybeSingle();
+      const path = (row as { storage_path: string } | null)?.storage_path;
+      if (sortOrder === 0 && path) coverPath = path;
+      await client
+        .from('marketing_listing_images')
+        .update({ sort_order: sortOrder })
+        .eq('id', item.remoteId);
+      sortOrder++;
+      continue;
+    }
+    if (item.status !== 'pending' || !item.file.size) continue;
+    const path = await (async () => {
+      const ext = item.file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const storagePath = `${listingId}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await client.storage.from(BUCKET).upload(storagePath, item.file, {
+        upsert: false,
+        contentType: item.file.type || 'image/jpeg',
+      });
+      throwIfError(upErr);
+      const { error: rowErr } = await client.from('marketing_listing_images').insert({
+        listing_id: listingId,
+        storage_path: storagePath,
+        sort_order: sortOrder,
+      });
+      throwIfError(rowErr);
+      return storagePath;
+    })();
+    if (sortOrder === 0) coverPath = path;
+    sortOrder++;
+  }
+
+  for (const id of initialRemoteIds) {
+    if (keptRemote.has(id)) continue;
+    const { data: row } = await client
+      .from('marketing_listing_images')
+      .select('storage_path')
+      .eq('id', id)
+      .maybeSingle();
+    if (row?.storage_path) {
+      await client.storage.from(BUCKET).remove([row.storage_path as string]);
+    }
+    await client.from('marketing_listing_images').delete().eq('id', id);
+  }
+
+  if (coverPath) {
+    await client.from('marketing_listings').update({ cover_image_path: coverPath }).eq('id', listingId);
+  }
+}
+
+export async function syncMarketingListingVideosFromWizard(
+  listingId: string,
+  videos: import('../../components/property/PropertyVideoUploader').PropertyVideoUploaderValue,
+  initialRemoteIds: string[],
+): Promise<void> {
+  const { patchMarketingListingVideo, deleteMarketingListingVideo, uploadMarketingListingVideo } =
+    await import('./marketingListingVideoService');
+  const kept = new Set<string>();
+  let order = 0;
+  for (const item of videos.items) {
+    if (item.remoteId) {
+      kept.add(item.remoteId);
+      await patchMarketingListingVideo(item.remoteId, {
+        title: item.title,
+        description: item.description,
+        video_role: item.videoRole,
+        reel_primary: item.reelPrimary,
+        sort_order: order,
+      });
+      order++;
+      continue;
+    }
+    if (item.status === 'pending' && item.file) {
+      await uploadMarketingListingVideo({
+        listingId,
+        file: item.file,
+        title: item.title,
+        description: item.description,
+        videoRole: item.videoRole,
+        reelPrimary: item.reelPrimary,
+        sortOrder: order++,
+      });
+    }
+  }
+  for (const id of initialRemoteIds) {
+    if (!kept.has(id)) await deleteMarketingListingVideo(id);
+  }
+  const primary = videos.items[videos.primaryIndex];
+  if (primary?.remoteId) {
+    const others = videos.items.filter((v) => v.remoteId && v.remoteId !== primary.remoteId);
+    for (const o of others) {
+      if (o.remoteId) await patchMarketingListingVideo(o.remoteId, { video_role: 'horizontal' });
+    }
+    await patchMarketingListingVideo(primary.remoteId, { video_role: 'primary' });
+  }
 }
 
 export async function uploadMarketingListingImage(

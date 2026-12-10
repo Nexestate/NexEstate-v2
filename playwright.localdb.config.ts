@@ -4,6 +4,9 @@ import { defineConfig } from '@playwright/test';
  * UI→DB tests against Supabase Local only (127.0.0.1:54421). Never points at production.
  * Run: npx playwright test -c playwright.localdb.config.ts
  */
+process.env.VITE_ENABLE_MARKETING_VIDEO = 'true';
+process.env.VITE_ENABLE_PROPERTY_REELS = 'true';
+
 const LOCAL_URL = process.env.LOCAL_SUPABASE_URL || 'http://127.0.0.1:54421';
 const LOCAL_ANON =
   process.env.LOCAL_SUPABASE_ANON_KEY ||

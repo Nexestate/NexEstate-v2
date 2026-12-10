@@ -41,17 +41,26 @@ export function MarketPageLive() {
     if (parsed.listingType) labels.push(parsed.listingType === 'rent' ? 'השכרה' : 'מכירה');
     if (parsed.minRooms) labels.push(`${parsed.minRooms} חדרים`);
     if (parsed.maxPrice) labels.push(`עד ₪${parsed.maxPrice.toLocaleString('he-IL')}`);
+    if (parsed.region) labels.push(`אזור: ${parsed.region}`);
+    if (parsed.subtype) labels.push(`סוג: ${parsed.subtype}`);
+    if (parsed.industrialTruckAccess) labels.push('גישה למשאית');
+    if (parsed.storeDisplayWindow) labels.push('חזית מסחרית');
     for (const a of parsed.amenityHints) labels.push(a.label);
     setParsedLabels(labels);
     const next: MarketingSearchFilters = {
       ...filters,
       query: parsed.query,
       city: parsed.city ?? filters.city,
+      region: parsed.region ?? filters.region,
       listingType: parsed.listingType ?? filters.listingType,
       subtype: parsed.subtype ?? filters.subtype,
       minRooms: parsed.minRooms ?? filters.minRooms,
       maxPrice: parsed.maxPrice ?? filters.maxPrice,
-      requiredAmenities: parsed.amenityHints.map((a) => a.key),
+      requiredAmenities: parsed.requiredAmenities?.length
+        ? parsed.requiredAmenities
+        : parsed.amenityHints.filter((a) => a.required).map((a) => a.key),
+      industrialTruckAccess: parsed.industrialTruckAccess ?? filters.industrialTruckAccess,
+      storeDisplayWindow: parsed.storeDisplayWindow ?? filters.storeDisplayWindow,
     };
     setFilters(next);
     void runSearch(next);
