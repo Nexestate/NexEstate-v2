@@ -3,6 +3,8 @@ dist
 .env
 .env.local
 supabase/.env.deploy.local
+supabase/.env.local
+supabase/functions/.env
 supabase/.temp/
 supabase/.env.notify-disabled-test
 .vercel

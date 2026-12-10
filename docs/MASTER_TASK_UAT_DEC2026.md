@@ -1,6 +1,6 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: Phase 6 — Dec 10 2026_
+_Last updated: Phase 7 in progress — Dec 10 2026_
 
 ## Production baseline
 
@@ -69,11 +69,25 @@ _Last updated: Phase 6 — Dec 10 2026_
 | #62 | Phase 4 — **מוזג** |
 | **#63** | Phase 5 — brokerage PDF/status, integrations Edge, docs |
 
+## Phase 7 — in progress (`feat/phase7-product-ux-dec2026`)
+
+| Item | Status |
+|------|--------|
+| **INTEGRATION_CREDENTIALS_KEY** | **מוגדר בפרוד** (Dashboard, Dec 10); Edge redeployed; `verify-integration-secret-config.mjs` PASS |
+| **Integration QA** | `local-integration-security` 4/4; `local-integration-encrypt-roundtrip` ALL PASS; prod audit — אין שורות חיבור (טבלה ריקה) |
+| **Morning UI** | `MorningIntegrationPanel` — בדיקה / שמירה מוצפנת / ניתוק / סטטוס מ-view |
+| **Design tokens** | `PageSection`, `MoneyText`, `.text-amount`, `PageHeader` line-clamp, KPI filter bar id |
+| **CRM** | `convertLeadToClient`, migration `converted_client_id`, activity timeline (tasks + linked leads) |
+| **Integration scripts** | `set-integration-encryption-key.mjs`, `audit-integration-credentials.mjs`, `local-integration-encrypt-roundtrip.mjs` |
+
 ## נותר
 
-- Global RTL + UX writing רוחבי + Design System מלא
-- CRM / Workspaces משמעותי
-- Playwright E2E brokerage מלא (local Supabase signing schema)
-- צילומי מסך לפני/אחרי (ללא PII) — לא ב-Git
-- PDF דוגמה לכל סוג עסקה (סינתטי)
-- אימות פיננסי חי עם משתמש אמיתי
+- ~~הגדרת `INTEGRATION_CREDENTIALS_KEY` בפרוד~~ + roundtrip מקומי — **בוצע**; Webhooks Morning עדיין backlog
+- Production smoke מחובר + אימות Vercel SHA ≥ `ce623ec`
+- Design System רוחבי על כל המסכים ברשימת Phase 7
+- Mobile UX + צילומי מסך Playwright (ללא PII ב-Git)
+- Global RTL + UX writing מעבר לתיעוד
+- CRM — הסכמים, הודעות נשלחות, העדפות מלאות
+- Tenant / Property workspaces
+- Brokerage Playwright מלא + 6 PDF סינתטיים
+- אינטגרציות Morning UI אחרי מפתח הצפנה

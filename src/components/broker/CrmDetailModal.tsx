@@ -3,14 +3,19 @@ import { useEffect, useState } from 'react';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import {
+  convertLeadToClient,
   createTask,
+  fetchClientActivity,
+  fetchLeadActivity,
   findMatchesForClient,
   findMatchesForLead,
+  fetchClients,
   fetchProperties,
   updateClient,
   updateLead,
   updateTask,
 } from '../../lib/services';
+import type { CrmActivityItem } from '../../lib/services';
 import type { LeadMatchResult } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
@@ -30,6 +35,7 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ClientFormModal } from './ClientFormModal';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
+import { CrmActivityTimeline } from './CrmActivityTimeline';
 import { LeadFormModal, TaskFormModal } from './QuickAddModals';
 
 export type CrmDetailView =
@@ -59,6 +65,25 @@ function formatDate(iso: string) {
 const SELECT_CLASS =
   'rounded-xl border border-border bg-muted/50 px-3 py-1.5 text-sm';
 
+type CrmPanel = 'overview' | 'activity';
+
+function CrmPanelTabs({ value, onChange }: { value: CrmPanel; onChange: (v: CrmPanel) => void }) {
+  const tabClass = (active: boolean) =>
+    `min-h-10 rounded-xl px-3 text-sm font-medium transition-colors ${
+      active ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted/60'
+    }`;
+  return (
+    <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
+      <button type="button" role="tab" className={tabClass(value === 'overview')} onClick={() => onChange('overview')}>
+        סקירה
+      </button>
+      <button type="button" role="tab" className={tabClass(value === 'activity')} onClick={() => onChange('activity')}>
+        היסטוריית פעילות
+      </button>
+    </div>
+  );
+}
+
 export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps) {
   const { user } = useAuth();
   const [editOpen, setEditOpen] = useState(false);
@@ -69,11 +94,38 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
   const [leadMatchesLoading, setLeadMatchesLoading] = useState(false);
   const [clientProperties, setClientProperties] = useState<Array<{ id: string; title: string }>>([]);
   const [taskAddOpen, setTaskAddOpen] = useState(false);
+  const [crmPanel, setCrmPanel] = useState<CrmPanel>('overview');
+  const [activityItems, setActivityItems] = useState<CrmActivityItem[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [convertBusy, setConvertBusy] = useState(false);
 
   useEffect(() => {
     setLocalView(view);
     setEditOpen(false);
+    setCrmPanel('overview');
   }, [view]);
+
+  useEffect(() => {
+    if (crmPanel !== 'activity' || !user?.id || !localView) {
+      setActivityItems([]);
+      return;
+    }
+    if (localView.kind === 'client') {
+      setActivityLoading(true);
+      void fetchClientActivity(user.id, user.id, localView.data).then((rows) => {
+        setActivityItems(rows);
+        setActivityLoading(false);
+      });
+      return;
+    }
+    if (localView.kind === 'lead') {
+      setActivityLoading(true);
+      void fetchLeadActivity(user.id, user.id, localView.data).then((rows) => {
+        setActivityItems(rows);
+        setActivityLoading(false);
+      });
+    }
+  }, [crmPanel, localView, user?.id]);
 
   useEffect(() => {
     if (localView?.kind !== 'client' || !user?.id) {
@@ -131,6 +183,30 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
     refreshLocal({ kind: 'lead', data: { ...lead, status } });
   };
 
+  const handleConvertLead = async () => {
+    if (localView?.kind !== 'lead' || !user?.id) return;
+    if (localView.data.converted_client_id) return;
+    setConvertBusy(true);
+    try {
+      const { clientId } = await convertLeadToClient(user.id, localView.data.id);
+      notifyEntityCreated('client');
+      const clients = await fetchClients(user.id);
+      const full = clients.find((c) => c.id === clientId);
+      if (full) {
+        setCrmPanel('overview');
+        setLocalView({ kind: 'client', data: full });
+        onUpdated();
+      } else {
+        refreshLocal({
+          kind: 'lead',
+          data: { ...localView.data, status: 'won', converted_client_id: clientId },
+        });
+      }
+    } finally {
+      setConvertBusy(false);
+    }
+  };
+
   const handleTaskStatusChange = async (status: TaskStatus) => {
     if (localView?.kind !== 'task') return;
     const task = localView.data;
@@ -144,6 +220,11 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
       <Modal open={Boolean(view)} onClose={onClose} title={titles[localView.kind]} size="lg">
         {localView.kind === 'lead' && (
           <div className="space-y-4">
+            <CrmPanelTabs value={crmPanel} onChange={setCrmPanel} />
+            {crmPanel === 'activity' ? (
+              <CrmActivityTimeline items={activityItems} loading={activityLoading} />
+            ) : (
+              <>
             <DetailRow label="שם" value={localView.data.full_name} />
             <DetailRow
               label="טלפון"
@@ -238,6 +319,32 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
               >
                 {LEAD_STATUS_LABELS[localView.data.status]}
               </Badge>
+              {!localView.data.converted_client_id ? (
+                <Button type="button" size="sm" disabled={convertBusy} onClick={() => void handleConvertLead()}>
+                  המר ללקוח
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setLocalView({
+                      kind: 'client',
+                      data: {
+                        id: localView.data.converted_client_id!,
+                        full_name: localView.data.full_name,
+                        type: 'buyer',
+                        phone: localView.data.phone,
+                        email: localView.data.email,
+                        created_at: localView.data.created_at,
+                      },
+                    })
+                  }
+                >
+                  פתח כרטיס לקוח
+                </Button>
+              )}
               <Button type="button" size="sm" variant="outline" onClick={() => setTaskAddOpen(true)}>
                 משימת מעקב
               </Button>
@@ -246,11 +353,18 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
                 עריכה
               </Button>
             </div>
+              </>
+            )}
           </div>
         )}
 
         {localView.kind === 'client' && (
           <div className="space-y-4">
+            <CrmPanelTabs value={crmPanel} onChange={setCrmPanel} />
+            {crmPanel === 'activity' ? (
+              <CrmActivityTimeline items={activityItems} loading={activityLoading} />
+            ) : (
+              <>
             <DetailRow label="שם" value={localView.data.full_name} />
             <DetailRow label="סוג" value={CLIENT_TYPE_LABELS[localView.data.type]} />
             <DetailRow
@@ -330,6 +444,8 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
                 עריכה
               </Button>
             </div>
+              </>
+            )}
           </div>
         )}
 

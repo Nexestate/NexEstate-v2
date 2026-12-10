@@ -244,6 +244,32 @@ html.dashboard-shell #root {
 
   .text-link {
     color: var(--theme-link);
+    text-underline-offset: 3px;
+  }
+
+  .text-link:hover {
+    text-decoration: underline;
+  }
+
+  .text-amount {
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--color-foreground);
+  }
+
+  html.dark .text-amount {
+    color: color-mix(in oklab, var(--color-foreground) 98%, white);
+  }
+
+  .text-amount-sm {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-foreground);
   }
 
   * {
