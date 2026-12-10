@@ -5,7 +5,7 @@ const IMAGE_BUCKET = 'marketing-listing-images';
 
 export async function resolveMarketingStorageUrl(
   storagePath: string,
-  bucket: typeof MARKETING_VIDEO_BUCKET | typeof IMAGE_BUCKET,
+  bucket: typeof MARKETING_VIDEO_BUCKET | typeof IMAGE_BUCKET | string,
   expiresIn = 3600,
 ): Promise<string> {
   if (!storagePath) return '';

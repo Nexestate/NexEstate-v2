@@ -5,6 +5,8 @@ export const MARKETING_VIDEO_BUCKET = 'marketing-listing-videos';
 /** ברירת מחדל שמרנית (מכוסה ע"י DB + Storage); ניתן להגדלה בפרופיל בעתיד */
 export const MARKETING_VIDEO_MAX_COUNT = 3;
 export const MARKETING_VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+/** מכסת אחסון סרטונים כוללת לחשבון (ברירת מחדל בפרופיל) */
+export const MARKETING_VIDEO_ACCOUNT_MAX_BYTES = 150 * 1024 * 1024;
 
 export const MARKETING_SIGNED_URL_TTL_SECONDS = 1800;
 
