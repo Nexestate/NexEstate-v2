@@ -166,7 +166,7 @@ export function MyPropertiesPage() {
       onRetry={load}
       scopeDescription="מודעה מוצגת כאן רק לאחר פרסום מפורש מנכס מנוהל (סטטוס למכירה/להשכרה + סימון מודעה פעילה)."
       actions={
-        <Button onClick={() => openQuickAdd('property')}>
+        <Button onClick={() => openQuickAdd('marketing_property')}>
           <Plus className="h-4 w-4" />
           מודעה חדשה
         </Button>
@@ -196,7 +196,7 @@ export function MyPropertiesPage() {
                   ? `יש לכם ${notListed.length} נכסים מנוהלים ללא סטטוס שיווק. עדכנו סטטוס למכירה/להשכרה בעריכת הנכס או צרו מודעה חדשה.`
                   : 'צרו נכס ומודעה, או פרסמו יחידה פנויה מנכס מנוהל (תכונה מורחבת — ראה טיוטת סכימה).',
               actionLabel: 'מודעה חדשה',
-              onAction: () => openQuickAdd('property'),
+              onAction: () => openQuickAdd('marketing_property'),
             }
           : null
       }

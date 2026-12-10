@@ -8,3 +8,13 @@ export function applyKpiFilter(
   setFilter();
   if (options?.scroll !== false) scrollToWorkspaceResults();
 }
+
+/** Toggle filter: same KPI again clears to `allValue`. */
+export function toggleKpiFilter<T extends string>(
+  current: T,
+  target: T,
+  allValue: T,
+  apply: (value: T) => void,
+): void {
+  applyKpiFilter(() => apply(current === target ? allValue : target));
+}

@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { filterTasksByStatus } from '../../lib/listFilterEngine';
 import type { TaskStatusFilter } from '../../lib/workspaceFilterParams';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../dashboard/KpiActiveFilterBar';
 import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { CrmDetailModal, type CrmDetailView } from './CrmDetailModal';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
@@ -55,12 +57,25 @@ export function PropertyTasksSection({
   }, [searchParams]);
 
   const applyStatus = (status: TaskStatusFilter) => {
-    setStatusFilter(status);
-    const next = new URLSearchParams(searchParams);
-    if (status === 'all') next.delete('taskStatus');
-    else next.set('taskStatus', status);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      setStatusFilter(status);
+      const next = new URLSearchParams(searchParams);
+      if (status === 'all') next.delete('taskStatus');
+      else next.set('taskStatus', status);
+      setSearchParams(next, { replace: true });
+    });
   };
+
+  const statusBanner =
+    statusFilter === 'open'
+      ? 'משימות פתוחות'
+      : statusFilter === 'in_progress'
+        ? 'משימות בתהליך'
+        : statusFilter === 'done'
+          ? 'משימות שהושלמו'
+          : statusFilter === 'not_done'
+            ? 'משימות שלא הושלמו'
+            : null;
 
   const filtered = useMemo(() => {
     const byStatus = filterTasksByStatus(tasks, statusFilter);
@@ -144,18 +159,44 @@ export function PropertyTasksSection({
         searchPlaceholder="חיפוש משימה..."
         filters={<ViewToggle view={view} onChange={setView} />}
         kpis={
-          tasks.length > 0 ? (
+          !loading ? (
             <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 label="משימות פתוחות"
                 value={counts.notDone}
                 icon={ListTodo}
                 color="#6366f1"
-                onClick={() => applyStatus(statusFilter === 'not_done' ? 'all' : 'not_done')}
+                loading={loading}
+                active={statusFilter === 'not_done'}
+                onClick={() => toggleKpiFilter(statusFilter, 'not_done', 'all', applyStatus)}
               />
-              <StatCard label="פתוחות" value={counts.open} icon={Circle} color="#3b82f6" onClick={() => applyStatus(statusFilter === 'open' ? 'all' : 'open')} />
-              <StatCard label="בתהליך" value={counts.inProgress} icon={ListTodo} color="#f59e0b" onClick={() => applyStatus(statusFilter === 'in_progress' ? 'all' : 'in_progress')} />
-              <StatCard label="הושלמו" value={counts.done} icon={CheckCircle2} color="#10b981" onClick={() => applyStatus(statusFilter === 'done' ? 'all' : 'done')} />
+              <StatCard
+                label="פתוחות"
+                value={counts.open}
+                icon={Circle}
+                color="#3b82f6"
+                loading={loading}
+                active={statusFilter === 'open'}
+                onClick={() => toggleKpiFilter(statusFilter, 'open', 'all', applyStatus)}
+              />
+              <StatCard
+                label="בתהליך"
+                value={counts.inProgress}
+                icon={ListTodo}
+                color="#f59e0b"
+                loading={loading}
+                active={statusFilter === 'in_progress'}
+                onClick={() => toggleKpiFilter(statusFilter, 'in_progress', 'all', applyStatus)}
+              />
+              <StatCard
+                label="הושלמו"
+                value={counts.done}
+                icon={CheckCircle2}
+                color="#10b981"
+                loading={loading}
+                active={statusFilter === 'done'}
+                onClick={() => toggleKpiFilter(statusFilter, 'done', 'all', applyStatus)}
+              />
             </StatCardGrid>
           ) : null
         }
@@ -172,6 +213,9 @@ export function PropertyTasksSection({
           </p>
         }
       >
+        {statusBanner ? (
+          <KpiActiveFilterBar label={statusBanner} onClear={() => applyStatus('all')} className="mb-2" />
+        ) : null}
         {listBody}
       </BrokerWorkspaceShell>
       <CrmDetailModal view={detailView} onClose={() => setDetailView(null)} onUpdated={reload} />

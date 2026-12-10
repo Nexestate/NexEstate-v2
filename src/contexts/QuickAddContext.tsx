@@ -6,6 +6,7 @@ export type QuickAddType =
   | 'task'
   | 'agreement'
   | 'property'
+  | 'marketing_property'
   | 'unit'
   | 'tenant'
   | 'lease'

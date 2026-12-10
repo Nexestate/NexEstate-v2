@@ -18,6 +18,8 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { BackButton } from '../ui/BackButton';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../dashboard/KpiActiveFilterBar';
 
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'outline'> = {
   paid: 'success',
@@ -49,12 +51,17 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
   }, [searchParams]);
 
   const applyFocus = (next: PaymentFocusFilter | 'all') => {
-    setFocus(next);
-    const params = new URLSearchParams(searchParams);
-    if (next === 'all') params.delete('focus');
-    else params.set('focus', next);
-    setSearchParams(params, { replace: true });
+    applyKpiFilter(() => {
+      setFocus(next);
+      const params = new URLSearchParams(searchParams);
+      if (next === 'all') params.delete('focus');
+      else params.set('focus', next);
+      setSearchParams(params, { replace: true });
+    });
   };
+
+  const focusLabel =
+    focus === 'pending' ? 'תשלומים ממתינים' : focus === 'overdue' ? 'תשלומים באיחור' : focus === 'paid' ? 'תשלומים ששולמו' : null;
 
   const loadPayments = useCallback(async () => {
     if (!user?.id) return [];
@@ -148,7 +155,9 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'pending' || p.status === 'pending_verification').length} רשומות`}
               icon={Timer}
               color="#f59e0b"
-              onClick={() => applyFocus(focus === 'pending' ? 'all' : 'pending')}
+              loading={loading}
+              active={focus === 'pending'}
+              onClick={() => toggleKpiFilter(focus, 'pending', 'all', applyFocus)}
             />
             <StatCard
               label="באיחור"
@@ -156,7 +165,9 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'overdue').length} רשומות`}
               icon={AlertCircle}
               color="#ef4444"
-              onClick={() => applyFocus(focus === 'overdue' ? 'all' : 'overdue')}
+              loading={loading}
+              active={focus === 'overdue'}
+              onClick={() => toggleKpiFilter(focus, 'overdue', 'all', applyFocus)}
             />
             <StatCard
               label="שולמו (בטווח)"
@@ -164,7 +175,9 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
               subtitle={`${scoped.filter((p) => p.status === 'paid').length} רשומות`}
               icon={CheckCircle2}
               color="#10b981"
-              onClick={() => applyFocus(focus === 'paid' ? 'all' : 'paid')}
+              loading={loading}
+              active={focus === 'paid'}
+              onClick={() => toggleKpiFilter(focus, 'paid', 'all', applyFocus)}
             />
           </StatCardGrid>
         }
@@ -187,6 +200,9 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
             : null
         }
       >
+        {focusLabel ? (
+          <KpiActiveFilterBar label={focusLabel} onClear={() => applyFocus('all')} className="mb-2" />
+        ) : null}
         {filtered.length > 0 ? (
           <Table>
             <TableHeader>

@@ -5,6 +5,8 @@ import { documentsFilterHref } from '../../lib/workspaceFilterParams';
 import { BrokerWorkspaceShell } from './BrokerWorkspaceShell';
 import { EntityLinkButton } from './EntityLinkButton';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
+import { KpiActiveFilterBar } from '../dashboard/KpiActiveFilterBar';
+import { applyKpiFilter } from '../../lib/kpiDrillDown';
 import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
@@ -23,6 +25,15 @@ export function PropertyDocumentsSection({ propertyId }: { propertyId: string })
   const [search, setSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const onlyMissing = searchParams.get('docsFilter') === 'missing';
+
+  const setOnlyMissing = (missing: boolean) => {
+    applyKpiFilter(() => {
+      const next = new URLSearchParams(searchParams);
+      if (missing) next.set('docsFilter', 'missing');
+      else next.delete('docsFilter');
+      setSearchParams(next, { replace: true });
+    });
+  };
 
   const load = useCallback(() => {
     if (!user?.id) return;
@@ -106,30 +117,26 @@ export function PropertyDocumentsSection({ propertyId }: { propertyId: string })
       }}
       loading={loading}
       kpis={
-        tenants.length > 0 ? (
+        !loading ? (
           <StatCardGrid className="sm:grid-cols-3">
-            <StatCard label="שוכרים בנכס" value={tenants.length} icon={FolderOpen} color="#3b82f6" to={documentsFilterHref({ propertyId })} />
+            <StatCard label="שוכרים בנכס" value={tenants.length} icon={FolderOpen} color="#3b82f6" loading={loading} to={documentsFilterHref({ propertyId })} />
             <StatCard
               label="תיק מלא"
               value={completeCount}
               icon={FileCheck}
               color="#10b981"
-              onClick={() => {
-                const next = new URLSearchParams(searchParams);
-                next.delete('docsFilter');
-                setSearchParams(next, { replace: true });
-              }}
+              loading={loading}
+              active={!onlyMissing}
+              onClick={() => setOnlyMissing(false)}
             />
             <StatCard
               label="חסרים מסמכים"
               value={needing.size}
               icon={FileWarning}
               color="#f59e0b"
-              onClick={() => {
-                const next = new URLSearchParams(searchParams);
-                next.set('docsFilter', 'missing');
-                setSearchParams(next, { replace: true });
-              }}
+              loading={loading}
+              active={onlyMissing}
+              onClick={() => setOnlyMissing(!onlyMissing)}
             />
           </StatCardGrid>
         ) : null
@@ -168,6 +175,9 @@ export function PropertyDocumentsSection({ propertyId }: { propertyId: string })
         </p>
       }
     >
+      {onlyMissing ? (
+        <KpiActiveFilterBar label="רק שוכרים עם מסמכים חסרים" onClear={() => setOnlyMissing(false)} className="mb-2" />
+      ) : null}
       {table}
     </BrokerWorkspaceShell>
   );

@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { embedManagedMeta, parseManagedMeta, stripManagedMeta } from './managedPropertyMeta';
+
+describe('managedPropertyMeta', () => {
+  it('round-trips meta in description', () => {
+    const base = 'תיאור נכס';
+    const embedded = embedManagedMeta(base, {
+      marketingStatus: 'none',
+      managementStatus: 'active',
+      operationalStatus: 'operating',
+      expectedMonthlyRent: 5000,
+    });
+    expect(stripManagedMeta(embedded)).toBe(base);
+    expect(parseManagedMeta(embedded)?.expectedMonthlyRent).toBe(5000);
+  });
+});

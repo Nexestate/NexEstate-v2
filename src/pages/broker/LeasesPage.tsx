@@ -23,6 +23,8 @@ import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceF
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import type { Lease } from '../../types/domain';
 
@@ -87,12 +89,31 @@ export function LeasesPage() {
   }, [searchParams]);
 
   const applyFilter = (id: LeaseFilter) => {
-    setFilter(id);
-    const next = new URLSearchParams(searchParams);
-    if (id === 'all') next.delete('filter');
-    else next.set('filter', id);
-    setSearchParams(next, { replace: true });
+    applyKpiFilter(() => {
+      setFilter(id);
+      const next = new URLSearchParams(searchParams);
+      if (id === 'all') next.delete('filter');
+      else next.set('filter', id);
+      setSearchParams(next, { replace: true });
+    });
   };
+
+  const toggleLeaseFilter = (target: Exclude<LeaseFilter, 'all'>) => {
+    toggleKpiFilter(filter, target, 'all', applyFilter);
+  };
+
+  const filterBannerLabel =
+    filter === 'active'
+      ? 'חוזים פעילים'
+      : filter === 'renewal'
+        ? 'לחידוש (±90 יום)'
+        : filter === 'expired'
+          ? 'פג תוקף'
+          : filter === 'future'
+            ? 'חוזים עתידיים'
+            : filter === 'ended'
+              ? 'חוזים שהסתיימו'
+              : null;
 
   useEffect(() => {
     if (!openId || loading) return;
@@ -152,29 +173,51 @@ export function LeasesPage() {
       }
       kpis={
         <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard label="חוזים פעילים" value={active.length} icon={ScrollText} color="#3b82f6" onClick={() => applyFilter('active')} />
+          <StatCard
+            label="חוזים פעילים"
+            value={active.length}
+            icon={ScrollText}
+            color="#3b82f6"
+            loading={loading}
+            active={filter === 'active'}
+            onClick={() => toggleLeaseFilter('active')}
+          />
           <StatCard
             label="לחידוש (±90 יום)"
             value={expiring.length}
             icon={RefreshCw}
             color="#f59e0b"
-            onClick={() => applyFilter('renewal')}
+            loading={loading}
+            active={filter === 'renewal'}
+            onClick={() => toggleLeaseFilter('renewal')}
           />
           <StatCard
             label="פג תוקף (פעיל)"
             value={expiredActive.length}
             icon={AlertTriangle}
             color="#ef4444"
-            onClick={() => applyFilter('expired')}
+            loading={loading}
+            active={filter === 'expired'}
+            onClick={() => toggleLeaseFilter('expired')}
           />
           <StatCard
             label="עתידיים"
             value={futureLeases.length}
             icon={Calendar}
             color="#8b5cf6"
-            onClick={() => applyFilter('future')}
+            loading={loading}
+            active={filter === 'future'}
+            onClick={() => toggleLeaseFilter('future')}
           />
-          <StatCard label="הסתיימו" value={ended.length} icon={Calendar} color="#64748b" onClick={() => applyFilter('ended')} />
+          <StatCard
+            label="הסתיימו"
+            value={ended.length}
+            icon={Calendar}
+            color="#64748b"
+            loading={loading}
+            active={filter === 'ended'}
+            onClick={() => toggleLeaseFilter('ended')}
+          />
         </StatCardGrid>
       }
       search={search}
@@ -194,6 +237,9 @@ export function LeasesPage() {
           : null
       }
     >
+      {filterBannerLabel ? (
+        <KpiActiveFilterBar label={filterBannerLabel} onClear={() => applyFilter('all')} className="mb-2" />
+      ) : null}
       {filtered.length > 0 ? (
           <>
             <div className="grid gap-4 lg:hidden">

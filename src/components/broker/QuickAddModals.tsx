@@ -12,6 +12,7 @@ import {
   createLease,
   createPayment,
   createProperty,
+  grantPropertyAccess,
   createTask,
   createTenantWithLease,
   saveUnitOnboarding,
@@ -31,6 +32,11 @@ import {
   sanitizePhone,
 } from '../../lib/validation';
 import { CreateSigningLinkModal, type SigningLinkFormValues } from '../property/CreateSigningLinkModal';
+import {
+  ManagedPropertyCreateWizard,
+  managedWizardToInsert,
+  type ManagedPropertyWizardValues,
+} from '../property/ManagedPropertyCreateWizard';
 import {
   PropertyFormModal,
   propertyFormToPayload,
@@ -96,10 +102,29 @@ export function QuickAddModals() {
     };
   };
 
-  const handlePropertyCreate = async (values: PropertyFormValues) => {
+  const handleMarketingPropertyCreate = async (values: PropertyFormValues) => {
     if (!user) throw new Error('not auth');
-    await createProperty(propertyFormToPayload(values, user.id));
+    const payload = propertyFormToPayload(values, user.id);
+    await createProperty({ ...payload, featured: true, visibility: payload.visibility || 'public' });
     closeAfterSuccess('property', closeQuickAdd);
+  };
+
+  const handleManagedPropertyCreate = async (values: ManagedPropertyWizardValues) => {
+    if (!user) throw new Error('not auth');
+    const propertyId = await createProperty(managedWizardToInsert(values, user.id));
+    for (const row of values.accessRows) {
+      if (!row.email.trim()) continue;
+      await grantPropertyAccess({
+        propertyId,
+        email: row.email,
+        permissionLevel: row.permission,
+        sharedBy: user.id,
+        intendedRole: row.intendedRole,
+        skipNotify: true,
+      });
+    }
+    notifyEntityCreated('property');
+    return propertyId;
   };
 
   return (
@@ -120,10 +145,18 @@ export function QuickAddModals() {
         }
       />
 
-      <PropertyFormModal
+      <ManagedPropertyCreateWizard
         open={state.type === 'property'}
         onClose={closeQuickAdd}
-        onSubmit={handlePropertyCreate}
+        onSubmit={handleManagedPropertyCreate}
+      />
+
+      <PropertyFormModal
+        open={state.type === 'marketing_property'}
+        onClose={closeQuickAdd}
+        onSubmit={handleMarketingPropertyCreate}
+        title="מודעת שיווק חדשה"
+        managedProperty={false}
       />
 
       <LeadFormModal

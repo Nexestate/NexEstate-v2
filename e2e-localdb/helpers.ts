@@ -41,8 +41,16 @@ export async function createUser(role: 'broker' | 'buyer', tag: string) {
   return { email, id: si.data.user!.id, client };
 }
 
-export async function loginViaUi(page: Page, email: string) {
+export async function loginViaUi(page: Page, email: string, opts?: { resetSession?: boolean }) {
+  if (opts?.resetSession) {
+    await page.context().clearCookies();
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+  }
   await page.goto('/login');
+  await page.getByPlaceholder('your@email.com').waitFor({ state: 'visible', timeout: 15_000 });
   await page.getByPlaceholder('your@email.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();

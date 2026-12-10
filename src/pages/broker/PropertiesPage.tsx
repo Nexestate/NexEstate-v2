@@ -171,18 +171,19 @@ export function PropertiesPage() {
         </>
       }
       kpis={
-        !isSharedOnlyRole && properties.length > 0 ? (
+        !isSharedOnlyRole && !loading ? (
           <StatCardGrid className="sm:grid-cols-3">
-            <StatCard label="נכסים" value={properties.length} icon={Building2} color="#3b82f6" to="/broker/properties" />
+            <StatCard label="נכסים" value={properties.length} icon={Building2} color="#3b82f6" loading={loading} to="/broker/properties" />
             <StatCard
               label="תפוסה ממוצעת"
               value={`${portfolio.occupancy}%`}
               subtitle={`${portfolio.occupied}/${portfolio.totalUnits} יחידות`}
               icon={DoorOpen}
               color="#14b8a6"
+              loading={loading}
               to="/broker/units?unitStatus=occupied"
             />
-            <StatCard label="יחידות בתיק" value={portfolio.totalUnits} icon={Layers} color="#8b5cf6" to="/broker/units" />
+            <StatCard label="יחידות בתיק" value={portfolio.totalUnits} icon={Layers} color="#8b5cf6" loading={loading} to="/broker/units" />
           </StatCardGrid>
         ) : null
       }

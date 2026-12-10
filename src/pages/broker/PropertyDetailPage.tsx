@@ -18,10 +18,10 @@ import {
   OverviewFacts,
 } from '../../components/property/PropertyWorkspacePanels';
 import {
-  PropertyFormModal,
-  propertyFormToPayload,
-  type PropertyFormValues,
-} from '../../components/property/PropertyFormModal';
+  ManagedPropertyCreateWizard,
+  managedWizardToInsert,
+  propertyToWizardValues,
+} from '../../components/property/ManagedPropertyCreateWizard';
 import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
 import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
@@ -47,9 +47,7 @@ import {
   updateUnit,
 } from '../../lib/services';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
-import { supabase } from '../../lib/supabase';
 import { propertyReportsHref } from '../../lib/workspaceFilterParams';
-import type { PropertyKind, PropertyStatus, PropertyVisibility } from '../../types';
 import type { PropertyUnit, Tenant } from '../../types/domain';
 
 const WORKSPACE_TABS: WorkspaceTab[] = ['activity', 'maintenance'];
@@ -130,7 +128,7 @@ export function PropertyDetailPage() {
   useSetPageHeader(property?.title, propertyHeaderSubtitle, { showRentVat: headerShowsVat });
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [editInitial, setEditInitial] = useState<Partial<PropertyFormValues> | undefined>();
+  const [editWizardInitial, setEditWizardInitial] = useState<ReturnType<typeof propertyToWizardValues> | null>(null);
   const [unitModalOpen, setUnitModalOpen] = useState(false);
   const [editingUnit, setEditingUnit] = useState<PropertyUnit | null>(null);
   const [unitPickerTenants, setUnitPickerTenants] = useState<Tenant[]>([]);
@@ -148,51 +146,17 @@ export function PropertyDetailPage() {
     );
   }, [editingUnit, user?.id, id]);
 
-  const openEdit = async () => {
-    if (!id || !property) return;
-    let initial: Partial<PropertyFormValues> = {
-      title: property.title,
-      kind: (property.kind as PropertyKind) || 'apartment',
-      status: (property.status as PropertyStatus) || 'for_sale',
-      price: property.price != null ? String(property.price) : '',
-      city: property.city,
-      address: property.address,
-      area_sqm: property.area_sqm != null ? String(property.area_sqm) : '',
-    };
-
-    if (supabase) {
-      const { data } = await supabase.from('properties').select('*').eq('id', id).maybeSingle();
-      if (data) {
-        initial = {
-          title: data.title ?? '',
-          kind: (data.kind as PropertyKind) || 'apartment',
-          status: (data.status as PropertyStatus) || 'for_sale',
-          visibility: (data.visibility as PropertyVisibility) || 'private',
-          price: data.price != null ? String(data.price) : '',
-          city: data.city ?? '',
-          address: data.address ?? '',
-          rooms: data.rooms != null ? String(data.rooms) : '',
-          bathrooms: data.bathrooms != null ? String(data.bathrooms) : '',
-          area_sqm: data.area_sqm != null ? String(data.area_sqm) : '',
-          floor: data.floor != null ? String(data.floor) : '',
-          total_floors: data.total_floors != null ? String(data.total_floors) : '',
-          parking_spots: data.parking_spots != null ? String(data.parking_spots) : '',
-          year_built: data.year_built != null ? String(data.year_built) : '',
-          lat: data.lat != null ? String(data.lat) : '',
-          lng: data.lng != null ? String(data.lng) : '',
-          description: data.description ?? '',
-          featured: Boolean(data.featured),
-        };
-      }
-    }
-
-    setEditInitial(initial);
+  const openEdit = () => {
+    if (!property) return;
+    setEditWizardInitial(propertyToWizardValues(property));
     setEditOpen(true);
   };
 
-  const handleEdit = async (values: PropertyFormValues) => {
+  const handleEdit = async (
+    values: import('../../components/property/ManagedPropertyCreateWizard').ManagedPropertyWizardValues,
+  ) => {
     if (!user || !id) throw new Error('not auth');
-    const payload = propertyFormToPayload(values, user.id);
+    const payload = managedWizardToInsert(values, user.id);
     const rest: Partial<typeof payload> = { ...payload };
     delete rest.broker_id;
     await updateProperty(id, sanitizeManagedPropertyUpdate(rest));
@@ -393,14 +357,15 @@ export function PropertyDetailPage() {
         propertyTitle={property.title}
       />
 
-      <PropertyFormModal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        onSubmit={handleEdit}
-        initial={editInitial}
-        title="עריכת נכס מנוהל"
-        managedProperty
-      />
+      {editWizardInitial ? (
+        <ManagedPropertyCreateWizard
+          open={editOpen}
+          mode="edit"
+          initialValues={editWizardInitial}
+          onClose={() => setEditOpen(false)}
+          onSubmit={handleEdit}
+        />
+      ) : null}
 
       <UnitOnboardingModal
         open={unitModalOpen && !editingUnit}

@@ -15,7 +15,8 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
 import { formatCurrency } from '../../lib/utils';
-import { applyKpiFilter } from '../../lib/kpiDrillDown';
+import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
+import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 import type { Client, Lead, LeadStatus } from '../../types/domain';
 import {
   CLIENT_TYPE_LABELS,
@@ -96,6 +97,13 @@ export function LeadsPage() {
     color: LEAD_STATUS_COLORS[status],
     items: filteredLeads.filter((l) => l.status === status),
   }));
+
+  const leadFilterLabel =
+    leadStatusFilter === 'all'
+      ? null
+      : leadStatusFilter === 'active'
+        ? 'לידים פעילים'
+        : LEAD_STATUS_LABELS[leadStatusFilter as LeadStatus];
 
   const leadKpis = useMemo(
     () => ({
@@ -232,44 +240,56 @@ export function LeadsPage() {
                   value={leadKpis.active}
                   icon={Users}
                   color="#3b82f6"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'active' ? 'all' : 'active')}
+                  loading={loading}
+                  active={leadStatusFilter === 'active'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'active', 'all', applyLeadFilter)}
                 />
                 <StatCard
                   label="חדשים"
                   value={leadKpis.new}
                   icon={Users}
                   color="#14b8a6"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'new' ? 'all' : 'new')}
+                  loading={loading}
+                  active={leadStatusFilter === 'new'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'new', 'all', applyLeadFilter)}
                 />
                 <StatCard
                   label="נוצר קשר"
                   value={leadKpis.contacted}
                   icon={Users}
                   color="#3b82f6"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'contacted' ? 'all' : 'contacted')}
+                  loading={loading}
+                  active={leadStatusFilter === 'contacted'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'contacted', 'all', applyLeadFilter)}
                 />
                 <StatCard
                   label="מוכשרים"
                   value={leadKpis.qualified}
                   icon={Users}
                   color="#8b5cf6"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'qualified' ? 'all' : 'qualified')}
+                  loading={loading}
+                  active={leadStatusFilter === 'qualified'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'qualified', 'all', applyLeadFilter)}
                 />
                 <StatCard
                   label="נסגרו (זכייה)"
                   value={leadKpis.won}
                   icon={Users}
                   color="#10b981"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'won' ? 'all' : 'won')}
+                  loading={loading}
+                  active={leadStatusFilter === 'won'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'won', 'all', applyLeadFilter)}
                 />
                 <StatCard
                   label="אבודים"
                   value={leadKpis.lost}
                   icon={Users}
                   color="#64748b"
-                  onClick={() => applyLeadFilter(leadStatusFilter === 'lost' ? 'all' : 'lost')}
+                  loading={loading}
+                  active={leadStatusFilter === 'lost'}
+                  onClick={() => toggleKpiFilter(leadStatusFilter, 'lost', 'all', applyLeadFilter)}
                 />
-                <StatCard label="לקוחות במערכת" value={clients.length} icon={User} color="#f59e0b" to="/broker/clients" />
+                <StatCard label="לקוחות במערכת" value={clients.length} icon={User} color="#f59e0b" loading={loading} to="/broker/clients" />
               </StatCardGrid>
               <Tabs
                 tabs={[
@@ -302,6 +322,9 @@ export function LeadsPage() {
               : null
         }
       >
+        {section === 'leads' && leadFilterLabel ? (
+          <KpiActiveFilterBar label={leadFilterLabel} onClear={() => applyLeadFilter('all')} className="mb-2" />
+        ) : null}
         {showList ? (
           <>
             {sectionBody}
