@@ -4,6 +4,7 @@ import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import type { SigningLinkFormValues } from './CreateSigningLinkModal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
@@ -69,16 +70,11 @@ export function BrokerageAgreementSteps({
 
   return (
     <div className="space-y-4">
-      <ol className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-        {STEPS.map((label, i) => (
-          <li
-            key={label}
-            className={i === step ? 'font-semibold text-primary' : i < step ? 'text-foreground' : ''}
-          >
-            {i + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      <ProcessFlowSteps
+        activeIndex={step}
+        steps={STEPS.map((title) => ({ title }))}
+        stackOnMobile
+      />
 
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-2">

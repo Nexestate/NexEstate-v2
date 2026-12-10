@@ -11,11 +11,11 @@ import { validatePositiveNumber, validateRequired } from '../../lib/validation';
 import type { PropertyKind, PropertyStatus } from '../../types';
 import type { PropertyInsert } from '../../lib/services/propertiesService';
 import type { PropertyWithUnits } from '../../types/domain';
-import { parseManagedMeta, stripManagedMeta } from '../../lib/managedPropertyMeta';
+import { resolveManagedMeta, stripManagedMeta } from '../../lib/managedPropertyMeta';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
-import { cn } from '../../lib/utils';
+import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
 
 const DRAFT_KEY = 'nexestate.managedPropertyWizard.v1';
 
@@ -160,13 +160,16 @@ export function managedWizardToInsert(
     parking_spots: numOrNull(values.parking_spots),
     year_built: numOrNull(values.year_built),
     description: embedManagedMeta(values.description.trim(), meta),
+    managed_meta: meta as unknown as Record<string, unknown>,
     featured: false,
     broker_id: brokerId,
   };
 }
 
 export function propertyToWizardValues(property: PropertyWithUnits): ManagedPropertyWizardValues {
-  const meta = parseManagedMeta(property.description) ?? undefined;
+  const row = property as PropertyWithUnits & { managed_meta?: ManagedPropertyMeta };
+  const meta =
+    resolveManagedMeta(property.description, row.managed_meta) ?? undefined;
   const desc = stripManagedMeta(property.description);
   const ext = property as PropertyWithUnits & {
     total_floors?: number | null;
@@ -333,19 +336,7 @@ export function ManagedPropertyCreateWizard({
       closeOnBackdrop={!saving}
     >
       <div className="space-y-6">
-        <div className="flex flex-wrap gap-2">
-          {STEPS.map((label, i) => (
-            <span
-              key={label}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-medium',
-                i === step ? 'bg-primary/15 text-primary' : i < step ? 'bg-muted text-muted-foreground' : 'bg-muted/40 text-muted-foreground',
-              )}
-            >
-              {i + 1}. {label}
-            </span>
-          ))}
-        </div>
+        <ProcessFlowSteps activeIndex={step} steps={STEPS.map((title) => ({ title }))} />
 
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">

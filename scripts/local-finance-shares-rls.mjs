@@ -39,6 +39,7 @@ async function run() {
   const owner = await userClient('share-owner');
   const viewPartner = await userClient('share-view');
   const editPartner = await userClient('share-edit');
+  const adminPartner = await userClient('share-admin');
   const stranger = await userClient('share-stranger');
 
   const { data: prop } = await admin
@@ -64,6 +65,7 @@ async function run() {
   await admin.from('property_shares').insert([
     { property_id: prop.id, shared_with: viewPartner.id, shared_by: owner.id, permission_level: 'view' },
     { property_id: prop.id, shared_with: editPartner.id, shared_by: owner.id, permission_level: 'edit' },
+    { property_id: prop.id, shared_with: adminPartner.id, shared_by: owner.id, permission_level: 'admin' },
   ]);
 
   const { data: charge, error: chIns } = await owner.client
@@ -87,7 +89,13 @@ async function run() {
   check('owner_reads_charge', (ownerSees.data ?? []).length === 1);
 
   const viewReads = await viewPartner.client.from('billing_charges').select('id').eq('id', charge.id);
-  check('view_partner_read_charge', (viewReads.data ?? []).length >= 0, 'document: may be 0 without share read policy');
+  check('view_partner_no_finance_read', (viewReads.data ?? []).length === 0);
+
+  const editReads = await editPartner.client.from('billing_charges').select('id').eq('id', charge.id);
+  check('edit_partner_no_finance_read', (editReads.data ?? []).length === 0);
+
+  const adminReads = await adminPartner.client.from('billing_charges').select('id').eq('id', charge.id);
+  check('admin_share_partner_reads_charge', (adminReads.data ?? []).length === 1);
 
   const viewWrite = await viewPartner.client.from('billing_charges').insert({
     manager_id: viewPartner.id,
@@ -123,7 +131,10 @@ async function run() {
     .single();
   check('owner_meter', !meter.error);
   const viewMeter = await viewPartner.client.from('property_meters').select('id').eq('id', meter.data?.id ?? '');
-  check('view_partner_meter_visibility', (viewMeter.data ?? []).length >= 0);
+  check('view_partner_no_meter_read', (viewMeter.data ?? []).length === 0);
+
+  const adminMeter = await adminPartner.client.from('property_meters').select('id').eq('id', meter.data?.id ?? '');
+  check('admin_share_partner_reads_meter', (adminMeter.data ?? []).length === 1);
   const viewMeterIns = await viewPartner.client
     .from('property_meters')
     .insert({ manager_id: viewPartner.id, property_id: prop.id, kind: 'water', meter_number: `X-${suffix}` });
@@ -144,6 +155,7 @@ async function run() {
   await admin.auth.admin.deleteUser(owner.id);
   await admin.auth.admin.deleteUser(viewPartner.id);
   await admin.auth.admin.deleteUser(editPartner.id);
+  await admin.auth.admin.deleteUser(adminPartner.id);
   await admin.auth.admin.deleteUser(stranger.id);
 }
 

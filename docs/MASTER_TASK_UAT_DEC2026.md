@@ -1,76 +1,89 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: P0 finance prod hotfix (20261210100000) — Dec 10 2026_
+_Last updated: Phase 4 slice — Dec 10 2026_
 
-## P0 — טעינת כספים בפרוד (תוקן)
+## Production baseline
 
-| | |
-|---|---|
-| **שורש** | טבלאות Finance Phase B נוצרו עם RLS אך **ללא `GRANT SELECT`** ל-`authenticated`. תצוגות `security_invoker` (`finance_*_balances`) נכשלו ב-PostgREST עם **42501 permission denied** (למשל `billing_charges`). |
-| **קוד מקורי** | Postgres `42501` / הודעת PostgREST: `permission denied for table billing_charges` |
-| **תיקון DB** | מיגרציה `20261210100000_finance_authenticated_grants.sql` — GRANTים ממוקדים לטבלאות הכספים + `lease_payments` SELECT; הוחל ב-`ynpdtbgmbunntckqmcaf`. |
-| **Frontend** | KPI ללא ₪0 מטעה בכשלון; `FinancePanelError` + ניסיון חוזר; הודעות 42501/42P01 בעברית; אבחון למנהל. |
-| **PR** | [#60](https://github.com/Nexestate/NexEstate-v2/pull/60) מוזג ל-`main` (`980334f` merge commit chain). DB grants הוחלו לפני מיזוג; Frontend ב-Vercel Production לאחר merge. |
-| **בדיקות RLS** | `local-finance-ledger.mjs` **54/54**; `local-finance-shares-rls.mjs` **11/11** (שותף view — ללא כתיבה; מדיניות קריאה לשותף עדיין לא מורחבת ב-RLS פיננסי). |
-| **מע״מ** | שורש כשל `vat_*`: RPC ישן 4-פרמטרים (`p_rent_includes_vat`) בלוקאל; פרוד כבר 3-פרמטרים. מיגרציה `20261210120000` idempotent + בדיקת `vat_lease_gross_no_double_vat`. |
-| **היסטוריית מיגרציה** | רק `20261210100000` נוסף אחרי `20261209233300` בפרוד (ראו `scripts/finance-prod-migration-verify.sql`). |
+| Item | Value |
+|------|--------|
+| **Merged PR #61** | `5029193` — VAT RPC, meters RTL/UX, brokerage draft resume |
+| **Production Vercel SHA (pre-#62)** | `5029193` — [nexestate.co](https://nexestate.co) homepage **200 OK** |
+| **Finance flags** | `VITE_ENABLE_FINANCE_LEDGER`, `VITE_ENABLE_LEASE_RENEWAL`, `VITE_ENABLE_LEASE_RENEWAL_ATOMIC` (owner-set on Vercel) |
+| **Supabase ref** | `ynpdtbgmbunntckqmcaf` only |
 
-## Release #59 (`942f05d`)
-
-KPI rollout, ManagedPropertyCreateWizard, טיוטות הסכם בשרת — פריסת Vercel לאמת SHA בנפרד.
-
-## Release #58 (`e6b861c` → merge SHA TBD)
-
-## Release #58 (`e6b861c` → merge SHA TBD)
-
-### 1. שליחת הסכם במייל
+## P0 — Finance (grants + VAT) — done in #60 / #61
 
 | | |
 |---|---|
-| **שורש** | `send-email` לא deployed; Frontend קרא ל-endpoint חסר → `Failed to fetch`. |
-| **פתרון** | `send-signing-link` (JWT, broker, `sent_at` rate limit 60s, עדכון status, Resend errors בעברית). **לא** נדרש `send-email` לזרימת תיווך אחרי המעבר. |
-| **Edge deployed** | `send-signing-link`, `get-signing-link` על `ynpdtbgmbunntckqmcaf` (דרך `scripts/invoke-supabase-deploy.mjs`). |
-| **Secrets** | `RESEND_API_KEY` + `RESEND_FROM_EMAIL` — **קיימים** (נבדק ב-`scripts/check-resend-secrets.mjs`, ללא חשיפת ערכים). |
-| **Frontend** | ממוזג עם PR #58; Vercel Production אחרי merge. |
-| **QA מייל** | אין שליחה ללקוחות אמיתיים; WhatsApp + העתקה נשארים. |
+| **GRANTs** | `20261210100000_finance_authenticated_grants.sql` |
+| **VAT RPC** | `20261210120000_fix_finance_generate_rent_charges.sql` |
+| **Ledger tests** | `local-finance-ledger.mjs` **54/54** |
+| **Manual smoke** | `scripts/finance-production-smoke.mjs` — checklist + homepage; authenticated read-only UI still manual |
 
-### 2. שיווק יחידות
+## Phase 4 — Finance partner permissions (#62 WIP)
 
 | | |
 |---|---|
-| **Production DB** | `marketing_listings` + RLS; שמירה ב-`marketingListingService` + מודל. |
-| **UI→DB local** | `scripts/e2e-marketing-listings-local.mjs` — **4/4 PASS**. |
-| **Playwright** | דמו QA (localStorage); מובייל: כרטיס שיווק + פרטי יחידה; טבלה רחבה skipped במובייל. |
-| **חסר** | Playwright מחובר ל-Supabase local ב-CI; פרסום/ליד ציבורי ב-E2E. |
+| **Policy** | צפייה בנכס (`view` share) **≠** צפייה בכספים. קריאת מידע פיננסי רגיש: בעלים/מתווך/`is_admin` **או** שיתוף ברמת **`admin`** בלבד. |
+| **DB** | `can_read_property_finance(property_id)` + תיקון `has_property_share` (רמות edit/admin/view); מדיניות SELECT על `billing_charges`, `property_meters`, `meter_readings`, `payment_receipts`. |
+| **Migration** | `20261210140000_finance_share_admin_read.sql` — **הוחל בפרוד** (db push ממוקד, Dec 10). |
+| **RLS tests** | `local-finance-shares-rls.mjs` **14/14** (view/edit ללא קריאת חיובים; admin שותף כן). |
 
-### 3. Finance + Renewal GO
+## Phase 4 — Brokerage agreement flow (#62 WIP)
 
-ראה `docs/FINANCE_RENEWAL_GO_DEC2026.md` — **17/17** — המלצה להפעיל שני דגלי Vercel יחד + redeploy.
+| Done | Pending |
+|------|---------|
+| אשף + CRM + טיוטה בשרת + המשך מהיסטוריה (#61) | התאמת PDF לכל סוג עסקה end-to-end |
+| **`finalizeBrokerageAgreementDraft`** — עדכון אותה שורה, טוקן חי, `hidden_details` ללא `isBrokerageDraft`, idempotent retry | ארכיון טיוטה מפורש / סטטוס PDF בעמוד היסטוריה |
+| אחרי יצירה: מייל, WhatsApp, העתקה, **הפקת PDF** (Edge) | Playwright E2E סינתטי מלא |
 
-### 4. הסכמי תיווך
+## Phase 4 — RTL (`ProcessFlowSteps`)
 
-| מימוש | טיוטה localStorage באשף; שלבים + CRM + עמלה + מע״מ; WhatsApp. |
-| **חסר** | היסטוריה/PDF status columns ב-UI; התאמת PDF לכל סוג עסקה. |
+| מסך | סטטוס |
+|-----|--------|
+| מונים | ✅ (#61) |
+| הסכם תיווך (אשף) | ✅ (#62) |
+| אשף נכס מנוהל (יצירה/עריכה) | ✅ (#62) |
+| חידוש חוזים, חתימה, קליטת שוכר, שיווק, הגדרות | 🔄 נדרש אודיט רוחבי נוסף |
 
-### 5. KPI
+## Phase 4 — `managed_meta`
 
-| מימוש | `StatCard` אחיד; יחידות + הסכמים + לידים (חלקי) + `kpiDrillDown`. |
-| **חסר** | אודיט מלא: תשלומים, Admin, דוחות, שוכרים, חוזים. |
+| | |
+|---|---|
+| **מיגרציה** | `20261210150000_properties_managed_meta.sql` — עמודת JSONB + GIN; **פרוד** |
+| **אפליקציה** | dual-write: `description` (מרקר legacy) + `managed_meta`; קריאה דרך `resolveManagedMeta` |
+| **סטטוסים** | הפרדה תיעודית ב-`ManagedPropertyMeta` (ניהול / תפעול / שיווק); UI עדיין דורש אודיט תצוגת `rented` |
 
-### 6. נכס מנוהל מתקדם
+## Phase 4 — Integrations
 
-**לא הושלם** — `PropertyFormModal` בסיסי; אשף 6 שלבים בסבב הבא.
+| | |
+|---|---|
+| **Registry** | `providerRegistry.ts` (unchanged stages — אין `active` ללא Sandbox) |
+| **Adapters** | `morningAdapter` + `registryAdapters`; בדיקת חיבור מחזירה `missing_credentials` ללא רשת |
+| **DB** | `business_integration_connections` — **פרוד**; RLS לפי `manager_id` |
+| **חסר** | Edge לשמירת credentials מוצפנים, webhook verification, שאר ספקים |
 
-## בדיקות לפני/אחרי merge
+## בדיקות (Phase 4 slice)
 
-- Vitest: **129/129**
-- Build: OK
-- Playwright: desktop + mobile-430 (KPI + marketing)
-- Deploy CLI: `verify-supabase-deploy-access.mjs` PASS
+- Vitest: **133/133**
+- Build (`tsc -b && vite build`): OK
+- `local-finance-ledger.mjs`: **54/54**
+- `local-finance-shares-rls.mjs`: **14/14**
+- Finance prod smoke script: homepage **200**; UI checklist לא מסומן (ידני)
 
-## פריסה מומלצת
+## PRs
 
-1. **Edge** (בוצע): `send-signing-link`, `get-signing-link`
-2. **Merge PR #58** → Vercel frontend
-3. **UAT חי**: שליחת הסכם (מייל QA פנימי), שמירת מודעת יחידה ב-DB
-4. **Finance flags** על Vercel לפי GO doc
+| PR | תוכן | סטטוס |
+|----|------|--------|
+| #60 | Finance GRANTs | מוזג `980334f` |
+| #61 | VAT + meters RTL + draft resume | מוזג `5029193` |
+| **#62** (target) | Finance share RLS + brokerage finalize + RTL wizards + managed_meta + Morning adapter | **פתוח / בדרך** |
+
+## נותר ל-Phase 4–5
+
+- Global RTL + UX Writing רוחבי (Admin, Buyer, חתימה, renewal, settings)
+- Design system audit (KPI לחיצה, ניגודיות כהה, 320–1440)
+- CRM / Workspaces משמעותי
+- אינטגרציות: Edge credentials, iCount/SUMIT/GROW adapters
+- צילומי מסך QA סינתטיים + Playwright
+- עדכון Production SHA לאחר merge #62 + Vercel deploy
