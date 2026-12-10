@@ -1,6 +1,7 @@
 # Phase 10 — Marketing & AI Platform (Master Plan)
 
-**Baseline:** Production **`157e32c`** (PR #83 merge) · אימות `scripts/verify-production-phase10.mjs` PASS.  
+**Baseline:** `main` **`ab72ac7`** (PR #84 merge) · פרוד עדיין בפריסה — אימות מלא רק אחרי GitHub Production = `ab72ac7`.  
+**אחרון מאומת בפרוד:** **`157e32c`** (#83).  
 **Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
 
 ## Principles
@@ -104,7 +105,7 @@
 | `marketing-wizard-video-playback.spec.ts` | Chromium + WebKit: העלאה באשף → פרסום → `currentTime` בציבורי → Reels — **PASS** |
 | בדיקות Playwright — ספירה | **13** (`marketing-property-wizard`) + **1** (`marketing-draft-isolation`) + **4** (`phase10-marketing-video`) + **1** (novideo מלא) + **1** (playback×2 דפדפנים) — לא לערבב עם ספירת 17 בקובץ משולב ישן |
 
-### Wave C — CRM matching (PR TBD · ענף `phase10/crm-matching`)
+### Wave C — CRM matching (PR **#84** · merge **`ab72ac7`**)
 
 | פריט | סטטוס |
 |------|--------|
