@@ -5,8 +5,9 @@ import {
   CHARGE_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   RECEIPT_STATUS_LABELS,
-  financeErrorMessage,
 } from '../../lib/finance/ledger';
+import { formatFinanceKpiAmount } from '../../lib/finance/displayMoney';
+import { FinancePanelError } from './FinancePanelError';
 import { chargesToCsv, downloadCsv, receiptsToCsv } from '../../lib/finance/exportLedgerCsv';
 import { fetchPropertyLedger, type FinanceCharge, type FinanceReceipt } from '../../lib/services/financeLedgerService';
 import { Button } from '../ui/Button';
@@ -22,7 +23,8 @@ const fmt = (d: string) => new Date(d).toLocaleDateString('he-IL');
 
 export function PropertyFinancePanel({ propertyId }: Props) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown | null>(null);
+  const loadFailed = Boolean(error) && !loading;
   const [debtDue, setDebtDue] = useState(0);
   const [outstanding, setOutstanding] = useState(0);
   const [charges, setCharges] = useState<FinanceCharge[]>([]);
@@ -40,7 +42,7 @@ export function PropertyFinancePanel({ propertyId }: Props) {
       setCharges(data.charges);
       setReceipts(data.receipts);
     } catch (e) {
-      setError(financeErrorMessage(e));
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -58,11 +60,13 @@ export function PropertyFinancePanel({ propertyId }: Props) {
     });
   }, [charges, statusFilter, categoryFilter]);
 
-  if (loading) return <p className="text-meta text-sm">טוען כספי נכס…</p>;
-
   return (
     <div className="space-y-4" data-testid="property-finance-panel">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {loading && !charges.length && !receipts.length ? (
+        <p className="text-meta text-sm">טוען כספי נכס…</p>
+      ) : null}
+      {error ? <FinancePanelError error={error} onRetry={() => void load()} action="טעינת כספי נכס" /> : null}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 min-w-0">
         <button
           type="button"
           className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/60 p-3 text-start hover:bg-muted/30"
@@ -70,14 +74,14 @@ export function PropertyFinancePanel({ propertyId }: Props) {
         >
           <AlertCircle className="h-5 w-5 text-destructive" />
           <div>
-            <p className="font-bold">{formatCurrency(debtDue)}</p>
+            <p className="font-bold tabular-nums">{formatFinanceKpiAmount(debtDue, { loading, loadFailed })}</p>
             <p className="text-meta text-xs">חוב לתשלום (עד היום)</p>
           </div>
         </button>
         <button type="button" className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/60 p-3 text-start" onClick={() => setStatusFilter('')}>
           <CalendarClock className="h-5 w-5 text-warning" />
           <div>
-            <p className="font-bold">{formatCurrency(outstanding)}</p>
+            <p className="font-bold tabular-nums">{formatFinanceKpiAmount(outstanding, { loading, loadFailed })}</p>
             <p className="text-meta text-xs">יתרה כוללת חיובים</p>
           </div>
         </button>
@@ -149,7 +153,6 @@ export function PropertyFinancePanel({ propertyId }: Props) {
 
       <PropertyMetersSection propertyId={propertyId} />
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }

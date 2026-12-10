@@ -105,7 +105,7 @@ export function StatCardGrid({ children, className }: StatCardGridProps) {
   return (
     <div
       className={cn(
-        'grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 xl:gap-4 [&>*]:h-full',
+        'grid min-w-0 auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-4 [&>*]:h-full [&>*]:min-w-0',
         className,
       )}
     >

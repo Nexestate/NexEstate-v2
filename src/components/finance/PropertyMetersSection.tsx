@@ -19,6 +19,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { DetailSection } from '../ui/DetailPanel';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+import { FinancePanelError } from './FinancePanelError';
 import { MeterSharedAllocationPanel } from './MeterSharedAllocationPanel';
 import { MeterTariffsPanel } from './MeterTariffsPanel';
 
@@ -133,7 +134,11 @@ export function PropertyMetersSection({ propertyId }: Props) {
         <Gauge className="h-4 w-4" />
         קריאה → אישור ידני → חיוב נפרד (ללא חיוב אוטומטי כפול).
       </p>
-      {error ? <p className="text-destructive mb-2 text-sm">{error}</p> : null}
+      {error ? (
+        <div className="mb-2">
+          <FinancePanelError error={error} onRetry={() => void load()} action="טעינת מונים" />
+        </div>
+      ) : null}
 
       <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <select className={FINANCE_FIELD_CLASS} value={kind} onChange={(e) => setKind(e.target.value as FinanceMeterKind)}>

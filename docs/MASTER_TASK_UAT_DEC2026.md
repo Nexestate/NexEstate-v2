@@ -1,6 +1,22 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: after PR #58 merge prep_
+_Last updated: P0 finance prod hotfix (20261210100000) — Dec 10 2026_
+
+## P0 — טעינת כספים בפרוד (תוקן)
+
+| | |
+|---|---|
+| **שורש** | טבלאות Finance Phase B נוצרו עם RLS אך **ללא `GRANT SELECT`** ל-`authenticated`. תצוגות `security_invoker` (`finance_*_balances`) נכשלו ב-PostgREST עם **42501 permission denied** (למשל `billing_charges`). |
+| **קוד מקורי** | Postgres `42501` / הודעת PostgREST: `permission denied for table billing_charges` |
+| **תיקון DB** | מיגרציה `20261210100000_finance_authenticated_grants.sql` — GRANTים ממוקדים לטבלאות הכספים + `lease_payments` SELECT; הוחל ב-`ynpdtbgmbunntckqmcaf`. |
+| **Frontend** | KPI ללא ₪0 מטעה בכשלון; `FinancePanelError` + ניסיון חוזר; הודעות 42501/42P01 בעברית; אבחון למנהל. |
+| **PR** | `feat/finance-prod-hotfix-dec2026` (לאחר מיזוג — Vercel smoke ידני על כרטיס שוכר + נכס מנוהל תשלומים). |
+
+## Release #59 (`942f05d`)
+
+KPI rollout, ManagedPropertyCreateWizard, טיוטות הסכם בשרת — פריסת Vercel לאמת SHA בנפרד.
+
+## Release #58 (`e6b861c` → merge SHA TBD)
 
 ## Release #58 (`e6b861c` → merge SHA TBD)
 

@@ -9,7 +9,6 @@ import {
   PAYMENT_METHOD_LABELS,
   RECEIPT_STATUS_LABELS,
   RECEIPT_TYPE_LABELS,
-  financeErrorMessage,
   suggestFifoAllocations,
   type FinanceCheckStatus,
 } from '../../lib/finance/ledger';
@@ -36,6 +35,8 @@ import { AddChargeModal } from './AddChargeModal';
 import { RecordReceiptModal } from './RecordReceiptModal';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
 import { TenantFinanceInstrumentsSection } from './TenantFinanceInstrumentsSection';
+import { FinancePanelError } from './FinancePanelError';
+import { formatFinanceKpiAmount } from '../../lib/finance/displayMoney';
 
 type Props = {
   tenantId: string;
@@ -60,7 +61,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [checks, setChecks] = useState<FinanceCheck[]>([]);
   const [balance, setBalance] = useState<FinanceTenantBalance | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown | null>(null);
+  const loadFailed = Boolean(error) && !loading;
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,7 +126,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       setChecks(data.checks);
       setBalance(data.balance);
     } catch (e) {
-      setError(financeErrorMessage(e));
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -145,7 +147,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       if (msg) setNotice(msg);
       await load();
     } catch (e) {
-      setError(financeErrorMessage(e));
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -229,7 +231,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={AlertCircle}
           color="#ef4444"
           label="חוב פתוח (לתשלום עד היום)"
-          value={formatCurrency(balance?.debt_amount ?? 0)}
+          value={formatFinanceKpiAmount(balance?.debt_amount, { loading, loadFailed })}
           loading={loading}
           active={financeFocus === 'debt'}
           onClick={() =>
@@ -243,7 +245,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={CalendarClock}
           color="#f59e0b"
           label="חיובים עתידיים"
-          value={formatCurrency(balance?.upcoming_amount ?? 0)}
+          value={formatFinanceKpiAmount(balance?.upcoming_amount, { loading, loadFailed })}
           loading={loading}
           active={financeFocus === 'upcoming'}
           onClick={() =>
@@ -257,7 +259,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={Wallet}
           color="#10b981"
           label="זיכוי לשוכר"
-          value={formatCurrency(balance?.credit_amount ?? 0)}
+          value={formatFinanceKpiAmount(balance?.credit_amount, { loading, loadFailed })}
           loading={loading}
           active={financeFocus === 'credit'}
           onClick={() =>
@@ -271,7 +273,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={PiggyBank}
           color="#3b82f6"
           label="פיקדונות"
-          value={formatCurrency(balance?.deposits_held ?? 0)}
+          value={formatFinanceKpiAmount(balance?.deposits_held, { loading, loadFailed })}
           loading={loading}
           active={financeFocus === 'deposits'}
           onClick={() =>
@@ -342,11 +344,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         ) : null}
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
-      {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FinancePanelError error={error} onRetry={() => void load()} action="טעינת כרטסת שוכר" /> : null}
 
       {lease ? (
         <DetailSection title="הפקת חיובי שכירות מהחוזה">
