@@ -158,7 +158,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
       });
       onClose();
     } catch (e) {
-      setErrors({ form: (e as Error).message || 'שמירת המודעה נכשלה' });
+      const msg = (e as Error).message || 'לא הצלחנו לשמור את המודעה. נסו שוב.';
+      setErrors({ form: msg });
     } finally {
       setSaving(false);
     }
@@ -300,7 +301,25 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
           </div>
         )}
 
-        {errors.form ? <p className="text-sm text-destructive">{errors.form}</p> : null}
+        {errors.form ? (
+          <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-sm text-destructive">{errors.form}</p>
+            {step === summaryStep ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setErrors((e) => ({ ...e, form: '' }));
+                  void handleSave(intent);
+                }}
+              >
+                ניסיון חוזר
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={step === 0 ? onClose : () => setStep((s) => s - 1)} disabled={saving}>

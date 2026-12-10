@@ -46,6 +46,7 @@ import {
 } from '../property/MarketingPropertyCreateWizard';
 import { propertyFormToPayload } from '../property/PropertyFormModal';
 import { parseImageUrlLines } from '../ui/PropertyImageUploader';
+import { toUserFacingError } from '../../lib/userFacingErrors';
 import { AuctionQuickAddModal } from './AuctionQuickAddModal';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
 import {
@@ -110,71 +111,94 @@ export function QuickAddModals() {
   const handleMarketingPropertyCreate = async (payload: MarketingPropertyWizardSubmit) => {
     if (!user) throw new Error('not auth');
     const publish = payload.intent === 'publish';
-    const { isMarketingVideoProductEnabled } = await import('../../lib/productCapabilities');
-    const { upsertPropertyMarketingListing } = await import('../../lib/services/marketingListingService');
-    const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
-    const formPayload = propertyFormToPayload(
-      {
-        ...payload.form,
-        featured: publish,
-        visibility: publish ? 'public' : 'private',
-      },
-      user.id,
-    );
-    const propertyId = await createProperty(formPayload);
-    const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
-    const extraUrls = parseImageUrlLines(payload.urlFallback);
-    let uploadWarning: string | undefined;
-    if (files.length || extraUrls.length) {
-      const { failures } = await uploadPropertyGallery(
-        propertyId,
-        files,
-        payload.gallery.primaryIndex,
-        publish ? 'public_listing' : 'private',
-        extraUrls,
+    let propertyId: string | null = null;
+    try {
+      const { isMarketingVideoProductEnabled } = await import('../../lib/productCapabilities');
+      const {
+        upsertPropertyMarketingListing,
+        ensurePrimaryMarketingUnit,
+        uploadMarketingListingImage,
+      } = await import('../../lib/services/marketingListingService');
+      const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
+      const formPayload = propertyFormToPayload(
+        {
+          ...payload.form,
+          featured: publish,
+          visibility: publish ? 'public' : 'private',
+        },
+        user.id,
       );
-      if (failures.length) {
-        uploadWarning = `הנכס נוצר, אך ${failures.length} תמונות לא הועלו. פתחו את הנכס והשלימו העלאה.`;
+      const listingType = formPayload.status === 'for_rent' ? 'rent' : 'sale';
+      propertyId = await createProperty(formPayload);
+      const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
+      const extraUrls = parseImageUrlLines(payload.urlFallback);
+      let uploadWarning: string | undefined;
+      if (files.length || extraUrls.length) {
+        const { failures } = await uploadPropertyGallery(
+          propertyId,
+          files,
+          payload.gallery.primaryIndex,
+          publish ? 'public_listing' : 'private',
+          extraUrls,
+        );
+        if (failures.length) {
+          uploadWarning = `הנכס נוצר, אך ${failures.length} תמונות לא הועלו. פתחו את הנכס והשלימו העלאה.`;
+        }
       }
-    }
-    if (publish) {
-      const now = new Date().toISOString();
-      await updateProperty(propertyId, {
-        auction_sale_consent_at: formPayload.status === 'for_sale' ? now : null,
-        auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
-      });
-    }
-    if (isMarketingVideoProductEnabled() && formPayload.status === 'for_sale') {
+      if (publish) {
+        const now = new Date().toISOString();
+        await updateProperty(propertyId, {
+          auction_sale_consent_at: formPayload.status === 'for_sale' ? now : null,
+          auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
+        });
+      }
+      const unitId = publish ? await ensurePrimaryMarketingUnit(propertyId) : null;
+      const askPrice = payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null;
       const listing = await upsertPropertyMarketingListing({
         propertyId,
-        listingType: 'sale',
+        unitId,
+        listingType,
         title: payload.form.title,
         description: payload.form.description,
-        askPrice: payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null,
+        askPrice: Number.isFinite(askPrice) ? askPrice : null,
         lifecycleStatus: publish ? 'published' : 'draft',
         city: payload.form.city,
         address: payload.form.address,
       });
-      let order = 0;
-      for (const item of payload.videos.items) {
-        if (item.status !== 'pending' || !item.file) continue;
-        await uploadMarketingListingVideo({
-          listingId: listing.id,
-          file: item.file,
-          title: item.title,
-          description: item.description,
-          videoRole: item.videoRole,
-          reelPrimary: item.reelPrimary,
-          sortOrder: order++,
-        });
+      let imgOrder = 0;
+      for (const file of files) {
+        try {
+          await uploadMarketingListingImage(listing.id, file, imgOrder++);
+        } catch {
+          uploadWarning = uploadWarning ?? 'חלק מתמונות המודעה לא הועלו לגלריה הציבורית.';
+        }
       }
+      if (isMarketingVideoProductEnabled()) {
+        let order = 0;
+        for (const item of payload.videos.items) {
+          if (item.status !== 'pending' || !item.file) continue;
+          await uploadMarketingListingVideo({
+            listingId: listing.id,
+            file: item.file,
+            title: item.title,
+            description: item.description,
+            videoRole: item.videoRole,
+            reelPrimary: item.reelPrimary,
+            sortOrder: order++,
+          });
+        }
+      }
+      if (uploadWarning) {
+        toast({ variant: 'warning', title: 'נשמר עם אזהרה', description: uploadWarning });
+      } else {
+        closeAfterSuccess('property', closeQuickAdd);
+      }
+      if (uploadWarning) closeQuickAdd();
+    } catch (e) {
+      const face = toUserFacingError(e, { savedPartially: Boolean(propertyId) });
+      console.warn('[marketing-property-create]', face.debugCode, e);
+      throw new Error(face.message);
     }
-    if (uploadWarning) {
-      toast({ variant: 'warning', title: 'נשמר עם אזהרה', description: uploadWarning });
-    } else {
-      closeAfterSuccess('property', closeQuickAdd);
-    }
-    if (uploadWarning) closeQuickAdd();
   };
 
   const handleManagedPropertyCreate = async (
