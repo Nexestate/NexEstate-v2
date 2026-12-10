@@ -20,7 +20,7 @@
 | #70 | `28e5151` | Wave A — wizards, uploader |
 | #71 | `4f022d1` | P0 private media, auction consent |
 | #72 | `e34b5ca` | Auction wizard, integrations UI, workspaces tail |
-| #73 | _(pending)_ | סגירה: partial upload, unpublish media, סקריפטים, docs |
+| #73 | `83337c6` | סגירה: partial upload, unpublish media, verify scripts, docs |
 
 ## בדיקות אוטומטיות
 
