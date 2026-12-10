@@ -13,7 +13,11 @@ import { ClientPropertyMatchList } from './ClientPropertyMatchList';
 import type { CrmActivityItem } from '../../lib/services/crmActivityService';
 import type { ClientListingMatchExplanation } from '../../lib/clientMatchExplain';
 import type { ClientListingOfferRow } from '../../lib/services/clientListingOfferService';
-import { parseClientMatchingPreferences } from '../../lib/clientMatchingPreferences';
+import {
+  CLIENT_LISTING_SEARCH_SCOPE_LABELS,
+  parseClientMatchingPreferences,
+  type ClientListingSearchScope,
+} from '../../lib/clientMatchingPreferences';
 import { Button } from '../ui/Button';
 import { Pencil } from 'lucide-react';
 
@@ -25,6 +29,8 @@ type Props = {
   clientMatches: ClientListingMatchExplanation[];
   clientMatchesLoading: boolean;
   clientOffers: ClientListingOfferRow[];
+  matchScope: ClientListingSearchScope;
+  onMatchScopeChange: (scope: ClientListingSearchScope) => void;
   onRefreshMatches: () => void;
   onMarkListingOffered: (listingId: string) => void;
   onDismissOffer: (offerId: string) => void;
@@ -77,6 +83,8 @@ export function CrmClientWorkspacePanel({
   clientMatches,
   clientMatchesLoading,
   clientOffers,
+  matchScope,
+  onMatchScopeChange,
   onRefreshMatches,
   onMarkListingOffered,
   onDismissOffer,
@@ -218,6 +226,26 @@ export function CrmClientWorkspacePanel({
           />
           <DetailRow label="חדרים מינימום" value={client.min_rooms ?? '—'} />
           <DetailRow label={'שטח מינימום (מ"ר)'} value={client.min_area ?? '—'} />
+          <div className="space-y-2 pt-2">
+            <label className="text-sm font-medium">היקף חיפוש התאמות</label>
+            <select
+              aria-label="היקף חיפוש התאמות"
+              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
+              value={matchScope}
+              onChange={(e) => onMatchScopeChange(e.target.value as ClientListingSearchScope)}
+            >
+              {(Object.entries(CLIENT_LISTING_SEARCH_SCOPE_LABELS) as [ClientListingSearchScope, string][]).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
+            </select>
+            <p className="text-meta text-xs text-muted-foreground">
+              חיפוש ציבורי מציג רק מידע שאושר לפרסום במרקטפלייס.
+            </p>
+          </div>
           <div className="pt-3">
             <Button type="button" size="sm" variant="outline" onClick={onRefreshMatches}>
               חיפוש מחדש לפי העדפות
@@ -228,6 +256,26 @@ export function CrmClientWorkspacePanel({
 
       {panel === 'offers' ? (
         <PageSection variant="plain" title="נכסים שהוצעו / מתאימים">
+          <div className="mb-4 space-y-2">
+            <label className="text-sm font-medium">היקף חיפוש</label>
+            <select
+              aria-label="היקף חיפוש התאמות"
+              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
+              value={matchScope}
+              onChange={(e) => onMatchScopeChange(e.target.value as ClientListingSearchScope)}
+            >
+              {(Object.entries(CLIENT_LISTING_SEARCH_SCOPE_LABELS) as [ClientListingSearchScope, string][]).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
+            </select>
+            <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onRefreshMatches}>
+              חיפוש מחדש לפי העדפות
+            </Button>
+          </div>
           {clientOffers.filter((o) => o.status === 'offered').length > 0 ? (
             <p className="text-meta mb-3 text-xs text-muted-foreground">
               {clientOffers.filter((o) => o.status === 'offered').length} נכסים סומנו כהוצעו ללקוח
