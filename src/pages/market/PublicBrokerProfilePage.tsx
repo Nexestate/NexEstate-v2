@@ -8,10 +8,12 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import {
+  fetchPublicBrokerListings,
   fetchPublicBrokerProfileBySlug,
   submitBrokerProfileLead,
   type PublicBrokerProfile,
 } from '../../lib/services/brokerPublicProfileService';
+import { formatListingPrice } from '../../lib/utils';
 
 export function PublicBrokerProfilePage() {
   const { slug = '' } = useParams();
@@ -19,6 +21,9 @@ export function PublicBrokerProfilePage() {
   const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [listings, setListings] = useState<
+    Awaited<ReturnType<typeof fetchPublicBrokerListings>>
+  >([]);
 
   useEffect(() => {
     if (!slug) {
@@ -38,10 +43,16 @@ export function PublicBrokerProfilePage() {
       profile.headline?.trim() ||
       profile.bio?.slice(0, 140) ||
       'פרופיל מתווך ב-NexEstate';
+    if (profile.show_active_listings) {
+      void fetchPublicBrokerListings(profile.broker_user_id, 12).then(setListings);
+    } else {
+      setListings([]);
+    }
     return setPublicPageMeta({
       title,
       description,
       canonicalPath: `/agent/${profile.slug}`,
+      imageUrl: profile.avatar_url ?? profile.logo_url ?? profile.cover_url ?? null,
     });
   }, [profile]);
 
@@ -92,9 +103,22 @@ export function PublicBrokerProfilePage() {
   return (
     <PublicLayout>
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
+        {profile.cover_url ? (
+          <img src={profile.cover_url} alt="" className="h-40 w-full rounded-2xl object-cover" />
+        ) : null}
         <header className="space-y-2 text-center">
+          {profile.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt=""
+              className="mx-auto h-24 w-24 rounded-full border-4 border-background object-cover"
+            />
+          ) : null}
           <p className="text-meta text-xs">פרופיל מתווך</p>
           <h1 className="text-2xl font-bold">{displayName}</h1>
+          {profile.license_number_public ? (
+            <p className="text-meta text-xs">רישיון תיווך: {profile.license_number_public}</p>
+          ) : null}
           {profile.headline ? <p className="text-muted-foreground">{profile.headline}</p> : null}
           <div className="flex flex-wrap justify-center gap-2 pt-2">
             {profile.specialties.map((s) => (
@@ -131,6 +155,13 @@ export function PublicBrokerProfilePage() {
               <Share2 className="h-4 w-4" />
               שיתוף
             </Button>
+            {profile.website_url ? (
+              <a href={profile.website_url} target="_blank" rel="noreferrer">
+                <Button type="button" variant="outline" size="sm">
+                  אתר
+                </Button>
+              </a>
+            ) : null}
           </div>
         </header>
 
@@ -152,19 +183,29 @@ export function PublicBrokerProfilePage() {
         )}
 
         {profile.show_active_listings ? (
-          <Card>
-            <CardContent className="flex items-center justify-between gap-4 pt-6">
-              <div>
-                <p className="font-medium">נכסים פעילים</p>
-                <p className="text-meta text-xs">מודעות שפורסמו בנאמנות על ידי המתווך</p>
-              </div>
-              <Link to={`/market`}>
-                <Button type="button" variant="outline" size="sm">
-                  לשוק הנכסים
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">נכסים פעילים</h2>
+            {listings.length === 0 ? (
+              <p className="text-sm text-muted-foreground">אין מודעות מפורסמות כרגע.</p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {listings.map((l) => (
+                  <li key={l.id}>
+                    <Link
+                      to={`/market/listing/${l.id}`}
+                      className="block rounded-xl border border-border/80 p-3 hover:bg-muted/40"
+                    >
+                      <p className="font-medium">{l.title}</p>
+                      <p className="text-meta text-xs">{l.city}</p>
+                      <p className="text-sm font-semibold text-primary">
+                        {formatListingPrice(l.asking_price, { perMonth: l.listing_type === 'rent' })}
+                      </p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         ) : null}
 
         <Card>

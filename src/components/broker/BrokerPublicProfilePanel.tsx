@@ -5,6 +5,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { slugifyBrokerPublicSlug } from '../../lib/services/brokerPublicProfileService';
 import {
   fetchMyBrokerPublicProfile,
+  uploadBrokerPublicMedia,
   upsertMyBrokerPublicProfile,
 } from '../../lib/services/brokerPublicProfileService';
 import { Button } from '../ui/Button';
@@ -17,6 +18,12 @@ export function BrokerPublicProfilePanel() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     slug: '',
+    trade_name: '',
+    license_number_public: '',
+    website_url: '',
+    avatar_storage_path: null as string | null,
+    logo_storage_path: null as string | null,
+    cover_storage_path: null as string | null,
     headline: '',
     bio: '',
     specialties: '',
@@ -37,6 +44,12 @@ export function BrokerPublicProfilePanel() {
         if (!row) return;
         setForm({
           slug: row.slug,
+          trade_name: row.trade_name ?? '',
+          license_number_public: row.license_number_public ?? '',
+          website_url: row.website_url ?? '',
+          avatar_storage_path: row.avatar_storage_path,
+          logo_storage_path: row.logo_storage_path,
+          cover_storage_path: row.cover_storage_path,
           headline: row.headline ?? '',
           bio: row.bio ?? '',
           specialties: row.specialties.join(', '),
@@ -59,6 +72,12 @@ export function BrokerPublicProfilePanel() {
     try {
       const row = await upsertMyBrokerPublicProfile({
         slug: form.slug,
+        trade_name: form.trade_name,
+        license_number_public: form.license_number_public,
+        website_url: form.website_url,
+        avatar_storage_path: form.avatar_storage_path,
+        logo_storage_path: form.logo_storage_path,
+        cover_storage_path: form.cover_storage_path,
         headline: form.headline,
         bio: form.bio,
         specialties: form.specialties
@@ -112,6 +131,68 @@ export function BrokerPublicProfilePanel() {
         <p className="text-meta text-xs">
           פרטי חשבון (טלפון/אימייל פרטיים) לא יועתקו אוטומטית. מלאו רק מה שמותר לפרסום.
         </p>
+        <Input
+          label="שם מסחרי"
+          value={form.trade_name}
+          onChange={(e) => setForm((f) => ({ ...f, trade_name: e.target.value }))}
+        />
+        <Input
+          label="מספר רישיון (לפרסום)"
+          value={form.license_number_public}
+          onChange={(e) => setForm((f) => ({ ...f, license_number_public: e.target.value }))}
+        />
+        <Input
+          label="אתר אינטרנט"
+          value={form.website_url}
+          onChange={(e) => setForm((f) => ({ ...f, website_url: e.target.value }))}
+        />
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label>
+            תמונת פרופיל
+            <input
+              type="file"
+              accept="image/*"
+              className="block text-xs"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                void uploadBrokerPublicMedia(f, 'avatar').then((path) =>
+                  setForm((s) => ({ ...s, avatar_storage_path: path })),
+                );
+              }}
+            />
+          </label>
+          <label>
+            לוגו
+            <input
+              type="file"
+              accept="image/*"
+              className="block text-xs"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                void uploadBrokerPublicMedia(f, 'logo').then((path) =>
+                  setForm((s) => ({ ...s, logo_storage_path: path })),
+                );
+              }}
+            />
+          </label>
+          <label>
+            קאבר
+            <input
+              type="file"
+              accept="image/*"
+              className="block text-xs"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                void uploadBrokerPublicMedia(f, 'cover').then((path) =>
+                  setForm((s) => ({ ...s, cover_storage_path: path })),
+                );
+              }}
+            />
+          </label>
+        </div>
         <Input
           label="כתובת פרופיל (באנגלית)"
           value={form.slug}

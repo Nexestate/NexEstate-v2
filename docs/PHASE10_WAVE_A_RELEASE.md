@@ -5,6 +5,8 @@
 **Feature branch tip:** `0af3cfd`  
 **Supabase project:** `ynpdtbgmbunntckqmcaf` only — apply **pending** migrations below (no blanket unrelated push).
 
+**Production status (2026-12-10):** `20261220100000`, `20261220110000`, `20261220120000` applied via `node scripts/production-apply-sql.mjs` + ledger verified.
+
 ## Migrations (order)
 
 1. `20261220100000_marketing_listing_videos.sql`
@@ -31,6 +33,22 @@ Enable after schema is live and Preview smoke passes:
 - `VITE_ENABLE_PROPERTY_REELS=true`
 
 Without flags, `/reels` shows a disabled empty state; upload UI hidden.
+
+### Vercel manual steps (owner)
+
+1. Project `nexestate_v2` → Settings → Environment Variables → **Production**
+2. Set `VITE_ENABLE_MARKETING_VIDEO` = `true`
+3. Set `VITE_ENABLE_PROPERTY_REELS` = `true`
+4. Deploy → confirm deployment SHA matches `main` HEAD
+5. Smoke: `/reels`, `/market`, `/market/listing/<uuid>` (read-only), `/agent/<slug>` (after Wave B publish)
+
+### Next migration (Wave B complete)
+
+`20261220130000_wave_b_crm_account_video_quota.sql` — apply via:
+
+```bash
+node scripts/production-apply-sql.mjs 20261220130000 supabase/migrations/20261220130000_wave_b_crm_account_video_quota.sql
+```
 
 ## QA completed (local)
 

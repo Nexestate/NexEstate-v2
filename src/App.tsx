@@ -54,6 +54,7 @@ import { CalculatorPage } from './pages/market/CalculatorPage';
 import { DealsPage } from './pages/market/DealsPage';
 import { MarketPage } from './pages/market/MarketPage';
 import { PropertyReelsPage } from './pages/market/PropertyReelsPage';
+import { PublicAgencyProfilePage } from './pages/market/PublicAgencyProfilePage';
 import { PublicBrokerProfilePage } from './pages/market/PublicBrokerProfilePage';
 import { PublicMarketingListingPage } from './pages/market/PublicMarketingListingPage';
 import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
@@ -76,6 +77,7 @@ export function App() {
       <Route path="/market/listing/:id" element={<PublicMarketingListingPage />} />
       <Route path="/reels" element={<PropertyReelsPage />} />
       <Route path="/agent/:slug" element={<PublicBrokerProfilePage />} />
+      <Route path="/agency/:slug" element={<PublicAgencyProfilePage />} />
       <Route path="/auctions" element={<AuctionsPublicPage />} />
       <Route path="/deals" element={<DealsPage />} />
       <Route path="/players" element={<PlayersPage />} />

@@ -1,4 +1,5 @@
 import { Bell, CreditCard, Globe, Lock, Palette, Shield, User } from 'lucide-react';
+import { AgencyPublicProfilePanel } from '../../components/broker/AgencyPublicProfilePanel';
 import { BrokerPublicProfilePanel } from '../../components/broker/BrokerPublicProfilePanel';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -405,7 +406,12 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
               </div>
             )}
 
-            {active === 'public_profile' && variant !== 'buyer' && <BrokerPublicProfilePanel />}
+            {active === 'public_profile' && variant !== 'buyer' && (
+              <div className="space-y-6">
+                <BrokerPublicProfilePanel />
+                <AgencyPublicProfilePanel />
+              </div>
+            )}
 
             {active === 'billing' && variant !== 'buyer' && (
               <div className="space-y-6">
