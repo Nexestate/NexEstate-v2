@@ -34,6 +34,8 @@ verify_jwt = true
 [functions.notify-share]
 verify_jwt = true
 
+[functions.save-integration-connection]
+
 [functions.generate-agreement-pdf]
 verify_jwt = true
 

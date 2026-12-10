@@ -14,18 +14,11 @@ import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { useSigningLinks } from '../../hooks/useSigningLinks';
 import type { SigningLink } from '../../types/domain';
-import { SIGNING_STATUS_LABELS } from '../../types/domain';
+import { presentSigningLink } from '../../lib/signingLinkPresentation';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
-
-const STATUS_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'outline'> = {
-  pending: 'outline',
-  sent: 'primary',
-  signed: 'success',
-  expired: 'warning',
-};
 
 export function AgreementsPage() {
   const { openQuickAdd } = useQuickAdd();
@@ -202,7 +195,7 @@ export function AgreementsPage() {
               <TableHead>נכס</TableHead>
               <TableHead>סוג</TableHead>
               <TableHead>עמלה</TableHead>
-              <TableHead>סטטוס</TableHead>
+              <TableHead>מצב</TableHead>
               <TableHead>פעולות</TableHead>
             </TableRow>
           </TableHeader>
@@ -226,14 +219,25 @@ export function AgreementsPage() {
                   {link.commission_percent != null ? `${link.commission_percent}%` : '—'}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={STATUS_VARIANT[link.status] ?? 'outline'}>
-                    {SIGNING_STATUS_LABELS[link.status]}
-                  </Badge>
-                  {link.signed_at && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(link.signed_at).toLocaleDateString('he-IL')}
-                    </p>
-                  )}
+                  {(() => {
+                    const p = presentSigningLink(link);
+                    return (
+                      <div className="space-y-1">
+                        <Badge variant={p.lifecycleVariant}>{p.lifecycleLabel}</Badge>
+                        {p.sendLabel ? (
+                          <p className="text-xs text-muted-foreground">{p.sendLabel}</p>
+                        ) : null}
+                        {p.pdfLabel ? (
+                          <p className="text-xs text-muted-foreground">{p.pdfLabel}</p>
+                        ) : null}
+                        {link.signed_at ? (
+                          <p className="text-xs text-muted-foreground">
+                            חתום: {new Date(link.signed_at).toLocaleDateString('he-IL')}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">

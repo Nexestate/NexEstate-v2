@@ -299,9 +299,14 @@ export function CreateSigningLinkModal({
     setPdfLoading(true);
     setPdfError(null);
     try {
-      const url = await generateAgreementPdf(created.linkId);
+      const url = await generateAgreementPdf(created.linkId, { preview: created.status !== 'signed' });
       if (url) setPdfUrl(url);
-      else setPdfError('הפקת המסמך אינה זמינה כרגע. ניתן לנסות שוב לאחר חתימת הלקוח.');
+      else
+        setPdfError(
+          created.status === 'signed'
+            ? 'הפקת המסמך החתום נכשלה — נסו שוב מאוחר יותר.'
+            : 'הפקת תצוגה מקדימה אינה זמינה כרגע.',
+        );
     } catch {
       setPdfError('הפקת המסמך נכשלה');
     } finally {
@@ -361,7 +366,7 @@ export function CreateSigningLinkModal({
                 className="flex-1 sm:flex-none"
               >
                 <FileDown className="h-4 w-4" />
-                {pdfLoading ? 'מפיק מסמך…' : 'הפקת PDF'}
+                {pdfLoading ? 'מפיק מסמך…' : 'תצוגה מקדימה (PDF)'}
               </Button>
             ) : null}
             {onSendEmail && created.clientEmail && (

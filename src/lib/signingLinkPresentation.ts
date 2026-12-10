@@ -1,0 +1,67 @@
+import type { SigningLink } from '../types/domain';
+import { isBrokerageDraftLink } from './services/brokerageAgreementDraftService';
+
+export type SigningChipVariant = 'outline' | 'primary' | 'success' | 'warning' | 'destructive';
+
+export type SigningPresentation = {
+  lifecycleLabel: string;
+  lifecycleVariant: SigningChipVariant;
+  sendLabel: string | null;
+  pdfLabel: string | null;
+  isDraft: boolean;
+  isSigned: boolean;
+};
+
+/** User-facing status chips — derived from DB fields only. */
+export function presentSigningLink(link: SigningLink & { sent_at?: string | null }): SigningPresentation {
+  if (isBrokerageDraftLink(link)) {
+    return {
+      lifecycleLabel: 'טיוטה',
+      lifecycleVariant: 'outline',
+      sendLabel: null,
+      pdfLabel: 'טיוטה — ללא מסמך סופי',
+      isDraft: true,
+      isSigned: false,
+    };
+  }
+
+  const now = Date.now();
+  const expired = link.expires_at ? new Date(link.expires_at).getTime() < now : false;
+  const signed = link.status === 'signed' || Boolean(link.signed_at);
+
+  let lifecycleLabel = 'ממתין לחתימה';
+  let lifecycleVariant: SigningChipVariant = 'outline';
+  if ((link.status as string) === 'cancelled') {
+    lifecycleLabel = 'בוטל';
+    lifecycleVariant = 'destructive';
+  } else if (signed) {
+    lifecycleLabel = 'נחתם';
+    lifecycleVariant = 'success';
+  } else if (expired || link.status === 'expired') {
+    lifecycleLabel = 'פג תוקף';
+    lifecycleVariant = 'warning';
+  } else if (link.status === 'sent') {
+    lifecycleLabel = 'נשלח לחתימה';
+    lifecycleVariant = 'primary';
+  }
+
+  let sendLabel: string | null = null;
+  if (link.sent_at) sendLabel = 'נשלח במייל';
+  else if (link.status === 'sent') sendLabel = 'סומן כנשלח';
+
+  let pdfLabel: string | null = null;
+  if (signed) {
+    pdfLabel = link.pdf_url ? 'PDF חתום — מוכן להורדה' : 'PDF בהפקה';
+  } else {
+    pdfLabel = 'הסכם טרם נחתם — PDF חתום יופק לאחר חתימה';
+  }
+
+  return {
+    lifecycleLabel,
+    lifecycleVariant,
+    sendLabel,
+    pdfLabel,
+    isDraft: false,
+    isSigned: signed,
+  };
+}
