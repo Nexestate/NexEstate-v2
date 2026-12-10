@@ -18,7 +18,9 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **PR #71** | `4f022d1` — P0 private media, auction consent, auctions KPI |
 | **PR #72** | `e34b5ca` — auctions wizard, bidding gate, payment adapters, workspaces |
 | **PR #73** | `83337c6` — Phase 9 closure: partial upload, unpublish media, verify scripts |
-| **Vercel Production** | `83337c6` — GitHub Production deployment + bundle markers PASS |
+| **PR #75** | _(pending)_ — local bootstrap, storage 18/18, gallery E2E, release readiness |
+| **Vercel Production** | `83337c6`+ — verify-production-phase9 PASS |
+| **Local bootstrap** | `local-db-full-bootstrap.mjs` **39/39**; media security **18/18**; auction **6/6** |
 | **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Migrations (Phase 9)** | `20261210400000`–`20261210420000` |
