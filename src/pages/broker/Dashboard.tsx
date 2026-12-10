@@ -2,7 +2,6 @@ import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { BROKER_NAV, getMobileNavVariant, getNavSectionsForRole } from '../../config/navigation';
 import { useBrokerSidebarData } from '../../hooks/useBrokerSidebarData';
 import { useAuth } from '../../contexts/AuthContext';
-import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 import { useEffect } from 'react';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { clearTenantMessagingMockStorage } from '../../lib/tenantMessagingCleanup';
@@ -20,15 +19,13 @@ export function BrokerDashboard() {
   const mobileNav = user ? getMobileNavVariant(user.role) : 'broker';
 
   return (
-    <RentDisplayProvider userId={user?.id}>
-      <DashboardLayout
-        sections={sections}
-        managedProperties={managedProperties}
-        managedPropertiesLoading={loading}
-        sharedProperties={sharedProperties}
-        mobileNav={mobileNav}
-        notificationsPath="/broker/notifications"
-      />
-    </RentDisplayProvider>
+    <DashboardLayout
+      sections={sections}
+      managedProperties={managedProperties}
+      managedPropertiesLoading={loading}
+      sharedProperties={sharedProperties}
+      mobileNav={mobileNav}
+      notificationsPath="/broker/notifications"
+    />
   );
 }

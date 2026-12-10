@@ -18,8 +18,9 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **PR #71** | `4f022d1` — P0 private media, auction consent, auctions KPI |
 | **PR #72** | `e34b5ca` — auctions wizard, bidding gate, payment adapters, workspaces |
 | **PR #73** | `83337c6` — Phase 9 closure: partial upload, unpublish media, verify scripts |
-| **PR #75** | _(pending)_ — local bootstrap, storage 18/18, gallery E2E, release readiness |
-| **Vercel Production** | `83337c6`+ — verify-production-phase9 PASS |
+| **PR #75** | `0dbf29a` — local bootstrap, storage 18/18, gallery E2E, release readiness |
+| **PR #76** | _(this branch)_ — Buyer RentDisplay fix, portfolio overview, KPI drill-down E2E |
+| **Vercel Production** | `0dbf29a` — verify-production-phase9 PASS; לעדכן אחרי merge #76 |
 | **Local bootstrap** | `local-db-full-bootstrap.mjs` **39/39**; media security **18/18**; auction **6/6** |
 | **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
@@ -104,9 +105,22 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **CRM** | `convertLeadToClient`, migration `converted_client_id`, activity timeline (tasks + linked leads) |
 | **Integration scripts** | `set-integration-encryption-key.mjs`, `audit-integration-credentials.mjs`, `local-integration-encrypt-roundtrip.mjs` |
 
+## Final release gate (Dec 10 — post #75)
+
+| Gate | Result |
+|------|--------|
+| Buyer P0 crash | **FIXED** — `RentDisplayProvider` on `DashboardLayout`; **18/18** buyer visual |
+| Broker portfolio / KPI | סקירת תיק + `?property=` + ניווט KPI; **3/3** Playwright |
+| Vitest | **146/146** |
+| phase8-visual-core | **196/196** (chromium + webkit, 320–1440, light/dark) |
+| Admin/Landing screenshots | **9/9** `phase8-visual-admin-landing` |
+| GO Marketing & AI | **GO** — see `RELEASE_READINESS_DEC2026.md` |
+
 ## נותר
 
 - ~~הגדרת `INTEGRATION_CREDENTIALS_KEY` בפרוד~~ + roundtrip מקומי — **בוצע**; Webhooks Morning עדיין backlog
+- ~~Buyer visual 18/18~~ — **בוצע** (#76)
+- ~~Portfolio overview owner UAT~~ — **בוצע** (#76); אימות חוזר בפרוד אחרי deploy
 - Production smoke מחובר + אימות Vercel SHA ≥ `ce623ec`
 - Design System רוחבי על כל המסכים ברשימת Phase 7
 - Mobile UX + צילומי מסך Playwright (ללא PII ב-Git)
