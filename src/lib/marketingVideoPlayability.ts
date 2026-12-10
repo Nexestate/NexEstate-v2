@@ -1,12 +1,17 @@
 /** בדיקת נגינה בדפדפן לפני הצגת הצלחת העלאה (לא המרה בשרת). */
 
-const PLAYABILITY_TIMEOUT_MS = 12_000;
+const PLAYABILITY_TIMEOUT_MS = 20_000;
+
+function videoLooksPlayable(video: HTMLVideoElement): boolean {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return true;
+  return Number.isFinite(video.duration) && video.duration > 0;
+}
 
 export async function probeVideoFilePlayable(file: File): Promise<boolean> {
   if (typeof document === 'undefined') return true;
   return new Promise((resolve) => {
     const video = document.createElement('video');
-    video.preload = 'metadata';
+    video.preload = 'auto';
     video.muted = true;
     video.playsInline = true;
     const url = URL.createObjectURL(file);
@@ -20,10 +25,14 @@ export async function probeVideoFilePlayable(file: File): Promise<boolean> {
       resolve(ok);
     };
     const timer = window.setTimeout(() => finish(false), PLAYABILITY_TIMEOUT_MS);
-    video.onloadedmetadata = () => {
+    const signalOk = () => {
+      if (!videoLooksPlayable(video)) return;
       window.clearTimeout(timer);
-      finish(Number.isFinite(video.duration) && video.duration > 0);
+      finish(true);
     };
+    video.onloadedmetadata = signalOk;
+    video.onloadeddata = signalOk;
+    video.oncanplay = signalOk;
     video.onerror = () => {
       window.clearTimeout(timer);
       finish(false);
