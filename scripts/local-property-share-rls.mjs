@@ -102,9 +102,19 @@ async function run() {
   check('edit_can_insert_unit', !editUnitIns.error);
 
   // Marketing (edit-only in migration)
-  const mkt = await editP.client.from('marketing_listings').insert({ property_id: prop.id, manager_id: editP.id }).select('id').single();
+  const mktPayload = {
+    property_id: prop.id,
+    listing_type: 'sale',
+    title: `Share QA ${suffix}`,
+    lifecycle_status: 'draft',
+    created_by: editP.id,
+  };
+  const mkt = await editP.client.from('marketing_listings').insert(mktPayload).select('id').single();
   check('edit_can_create_marketing', !mkt.error, mkt.error?.message ?? '');
-  const viewMktIns = await viewP.client.from('marketing_listings').insert({ property_id: prop.id, manager_id: viewP.id }).select('id');
+  const viewMktIns = await viewP.client
+    .from('marketing_listings')
+    .insert({ ...mktPayload, title: `View try ${suffix}`, created_by: viewP.id })
+    .select('id');
   check('view_cannot_create_marketing', (viewMktIns.data ?? []).length === 0 || !!viewMktIns.error);
 
   // Finance (admin share only — from finance shares script)
@@ -144,7 +154,13 @@ async function run() {
   await admin.from('billing_charges').delete().eq('id', charge.id);
   await admin.from('leases').delete().eq('id', lease.id);
   await admin.from('tenants').delete().eq('id', tenant.id);
-  if (mkt.data?.id) await admin.from('marketing_listings').delete().eq('id', mkt.data.id).catch(() => {});
+  if (mkt.data?.id) {
+    try {
+      await admin.from('marketing_listings').delete().eq('id', mkt.data.id);
+    } catch {
+      /* ignore */
+    }
+  }
   await admin.from('property_units').delete().eq('property_id', prop.id);
   await admin.from('property_shares').delete().eq('property_id', prop.id);
   await admin.from('properties').delete().eq('id', prop.id);

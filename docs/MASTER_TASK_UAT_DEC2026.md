@@ -1,14 +1,15 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: Phase 5 in progress — Dec 10 2026_
+_Last updated: Phase 6 — Dec 10 2026_
 
 ## Production baseline
 
 | Item | Value |
 |------|--------|
-| **PR #62 merged** | `29be591` — finance share RLS, brokerage finalize, managed_meta, RTL wizards |
-| **Prior #61** | `5029193` |
-| **Vercel Production** | אחרי merge #62 — לאמת SHA ב-Vercel Dashboard (מקור: `main` @ `29be591`) |
+| **PR #62** | `29be591` |
+| **PR #63** | `4efcccc` — PDF preview, integration Edge, glossary |
+| **PR #64** | Phase 6 — אבטחת אינטגרציות, 11/11 shares, E2E brokerage local |
+| **Vercel Production** | לאמת SHA לאחר merge #64 ב-Vercel Dashboard |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Edge (Dec 10)** | `generate-agreement-pdf` (preview/signed), `save-integration-connection` |
 
@@ -18,7 +19,9 @@ _Last updated: Phase 5 in progress — Dec 10 2026_
 |------|--------|
 | `local-finance-ledger.mjs` | **54/54** |
 | `local-finance-shares-rls.mjs` | **14/14** |
-| `local-property-share-rls.mjs` | **10/11** local (marketing insert schema); core view/edit/admin matrix **PASS** |
+| `local-property-share-rls.mjs` | **11/11** |
+| `local-integration-security.mjs` | **4/4** |
+| `e2e-brokerage-signing-local.mjs` | draft→finalize→sign **PASS** (local) |
 
 **Live UI smoke:** עדיין ידני — לא מספיק HTTP 200 של דף הבית.
 
@@ -30,7 +33,18 @@ _Last updated: Phase 5 in progress — Dec 10 2026_
 - `business_integration_connections`
 - `ProcessFlowSteps` on brokerage + managed wizards
 
-## Phase 5 (#63 WIP)
+## Phase 6 — Integration security (shipped in #64)
+
+| Item | Detail |
+|------|--------|
+| **Encryption** | AES-256-GCM envelope ב-Edge; מפתח: `INTEGRATION_CREDENTIALS_KEY` (Supabase Secret) |
+| **Save blocked** | בלי מפתח הצפנה — **503** (אין שמירת מפתחות אמיתיים) |
+| **REST** | אין SELECT ל-`credentials_encrypted` ל-`authenticated`; view עם `security_invoker` + סינון `manager_id` |
+| **Audit** | `integration_connection_audit` |
+| **Disconnect / rotate** | Edge actions + audit |
+| **Sandbox/Prod** | Production חסום אלא אם `INTEGRATION_ALLOW_PRODUCTION=true` |
+
+## Phase 5 (#63)
 
 | Area | Status |
 |------|--------|

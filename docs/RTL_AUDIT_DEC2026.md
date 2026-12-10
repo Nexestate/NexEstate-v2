@@ -10,6 +10,8 @@ _Process flow direction: Hebrew horizontal wizards run **right → left** (`Proc
 | Brokerage | Agreement wizard | `ProcessFlowSteps` + active step (#62) |
 | Managed property | Create/edit wizard | `ProcessFlowSteps` (#62) |
 | Brokerage | Success modal | Back/continue labels; PDF preview label |
+| Signing | `SignPage` | באנר «טרם נחתם»; הודעות שגיאה בעברית |
+| Integrations | Settings hub | כפתור בדיקה Sandbox ללא שמירה |
 
 ## Verified patterns (spot-check)
 

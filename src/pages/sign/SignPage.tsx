@@ -69,7 +69,7 @@ export function SignPage() {
       if (result.pdfUrl) setPdfUrl(result.pdfUrl);
       setSigned(true);
     } else {
-      setError('שגיאה בשמירת החתימה. נסה שוב.');
+        setError('לא הצלחנו לשמור את החתימה. בדקו את החיבור ונסו שוב.');
     }
   };
 
@@ -144,6 +144,9 @@ export function SignPage() {
               <FileSignature className="h-6 w-6 text-primary" />
             </div>
             <CardTitle>הסכם תיווך</CardTitle>
+            <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              מסמך זה טרם נחתם — החתימה דיגיטלית תיצור הסכם מחייב
+            </p>
             <p className="text-sm text-muted-foreground">
               {link?.agreement_type === 'exclusive' ? 'הסכם בלעדיות' : 'הסכם תיווך רגיל'}
               {link?.commission_percent && ` • עמלה ${link.commission_percent}%`}
