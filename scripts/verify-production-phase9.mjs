@@ -10,7 +10,6 @@ import { NEXESTATE_PROJECT_REF } from './lib/nexestate-project.mjs';
 
 const SITE = 'https://www.nexestate.co';
 const SUPABASE_URL = `https://${NEXESTATE_PROJECT_REF}.supabase.co`;
-const EXPECTED_MIN_SHA_PREFIXES = ['e34b5ca', 'a266ef6'];
 
 let fail = 0;
 const pass = (l) => console.log(`PASS ${l}`);
@@ -52,9 +51,9 @@ async function main() {
   else failLine('git origin/main');
 
   const depSha = await githubProdDeployment();
-  if (depSha) {
-    const ok = EXPECTED_MIN_SHA_PREFIXES.some((p) => depSha.startsWith(p));
-    (ok ? pass : failLine)(`github production deployment ${depSha.slice(0, 7)}`);
+  if (depSha && mainSha) {
+    const aligned = depSha.slice(0, 7) === mainSha.slice(0, 7);
+    (aligned ? pass : failLine)(`github production deployment ${depSha.slice(0, 7)} (main ${mainSha.slice(0, 7)})`);
   } else failLine('github production deployment (gh api)');
 
   const bundle = await bundleMarkers();
