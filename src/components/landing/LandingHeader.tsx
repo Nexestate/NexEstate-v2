@@ -3,6 +3,7 @@ import {
   Calculator,
   Calendar,
   ChevronDown,
+  Film,
   HardHat,
   Heart,
   LayoutDashboard,
@@ -47,6 +48,7 @@ interface NavItem {
 
 const NAV_LINKS: NavItem[] = [
   { to: '/market', label: 'שוק נכסים', icon: LayoutGrid },
+  { to: '/reels', label: 'סרטוני נכסים', icon: Film },
   {
     label: 'המכירות',
     icon: Sparkles,

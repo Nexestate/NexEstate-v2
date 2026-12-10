@@ -53,6 +53,9 @@ import { AuctionsPublicPage } from './pages/market/AuctionsPublicPage';
 import { CalculatorPage } from './pages/market/CalculatorPage';
 import { DealsPage } from './pages/market/DealsPage';
 import { MarketPage } from './pages/market/MarketPage';
+import { PropertyReelsPage } from './pages/market/PropertyReelsPage';
+import { PublicBrokerProfilePage } from './pages/market/PublicBrokerProfilePage';
+import { PublicMarketingListingPage } from './pages/market/PublicMarketingListingPage';
 import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
 import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
@@ -70,6 +73,9 @@ export function App() {
         }
       />
       <Route path="/market" element={<MarketPage />} />
+      <Route path="/market/listing/:id" element={<PublicMarketingListingPage />} />
+      <Route path="/reels" element={<PropertyReelsPage />} />
+      <Route path="/agent/:slug" element={<PublicBrokerProfilePage />} />
       <Route path="/auctions" element={<AuctionsPublicPage />} />
       <Route path="/deals" element={<DealsPage />} />
       <Route path="/players" element={<PlayersPage />} />

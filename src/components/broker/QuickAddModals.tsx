@@ -110,6 +110,9 @@ export function QuickAddModals() {
   const handleMarketingPropertyCreate = async (payload: MarketingPropertyWizardSubmit) => {
     if (!user) throw new Error('not auth');
     const publish = payload.intent === 'publish';
+    const { isMarketingVideoProductEnabled } = await import('../../lib/productCapabilities');
+    const { upsertPropertyMarketingListing } = await import('../../lib/services/marketingListingService');
+    const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
     const formPayload = propertyFormToPayload(
       {
         ...payload.form,
@@ -140,6 +143,31 @@ export function QuickAddModals() {
         auction_sale_consent_at: formPayload.status === 'for_sale' ? now : null,
         auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
       });
+    }
+    if (isMarketingVideoProductEnabled() && formPayload.status === 'for_sale') {
+      const listing = await upsertPropertyMarketingListing({
+        propertyId,
+        listingType: 'sale',
+        title: payload.form.title,
+        description: payload.form.description,
+        askPrice: payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null,
+        lifecycleStatus: publish ? 'published' : 'draft',
+        city: payload.form.city,
+        address: payload.form.address,
+      });
+      let order = 0;
+      for (const item of payload.videos.items) {
+        if (item.status !== 'pending' || !item.file) continue;
+        await uploadMarketingListingVideo({
+          listingId: listing.id,
+          file: item.file,
+          title: item.title,
+          description: item.description,
+          videoRole: item.videoRole,
+          reelPrimary: item.reelPrimary,
+          sortOrder: order++,
+        });
+      }
     }
     if (uploadWarning) {
       toast({ variant: 'warning', title: 'נשמר עם אזהרה', description: uploadWarning });

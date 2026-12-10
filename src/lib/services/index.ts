@@ -75,9 +75,21 @@ export {
 export {
   fetchUnitMarketingListing,
   upsertUnitMarketingListing,
+  upsertPropertyMarketingListing,
   setMarketingListingLifecycle,
   uploadMarketingListingImage,
 } from './marketingListingService';
+export {
+  fetchMarketingListingVideos,
+  uploadMarketingListingVideo,
+  deleteMarketingListingVideo,
+  revokeMarketingListingVideos,
+} from './marketingListingVideoService';
+export {
+  fetchPublicMarketingListing,
+  fetchPublicListingVideos,
+  fetchPublicReelsFeed,
+} from './publicMarketingService';
 export {
   fetchTasks,
   fetchTasksForClient,
