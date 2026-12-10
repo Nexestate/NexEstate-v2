@@ -1,6 +1,8 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 import { morningAdapter } from '../_shared/morning-adapter.ts';
+import { icountAdapter } from '../_shared/icount-adapter.ts';
+import { sumitAdapter } from '../_shared/sumit-adapter.ts';
 import {
   encryptCredentials,
   encryptionConfigured,
@@ -167,6 +169,16 @@ Deno.serve(async (req: Request) => {
           ? { ok: true, detail: r.detail }
           : { ok: false, detail: r.detail, code: r.code };
       }
+    } else if (slug === 'icount') {
+      const r = await icountAdapter.testConnection(creds, credEnv === 'production' ? 'production' : 'sandbox');
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
+    } else if (slug === 'sumit') {
+      const r = await sumitAdapter.testConnection(creds);
+      testResult = r.ok
+        ? { ok: true, detail: r.detail }
+        : { ok: false, detail: r.detail, code: r.code };
     }
 
     await writeAudit(admin, {

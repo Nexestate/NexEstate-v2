@@ -61,7 +61,7 @@ export const PROVIDERS: ProviderEntry[] = [
     name: 'iCount',
     category: 'accounting',
     docsUrl: 'https://apiv3.icount.co.il/',
-    stage: 'coming_soon',
+    stage: 'mock_local',
     capabilities: [
       { key: 'api_v3', label: 'API v3', doc: 'documented' },
       { key: 'sandbox', label: 'סביבת Sandbox', doc: 'not_verified' },
@@ -71,7 +71,7 @@ export const PROVIDERS: ProviderEntry[] = [
     slug: 'sumit',
     name: 'SUMIT',
     category: 'accounting',
-    stage: 'coming_soon',
+    stage: 'mock_local',
     capabilities: [{ key: 'documents_api', label: 'חשבוניות וסליקה משולבות', doc: 'not_verified' }],
   },
   {

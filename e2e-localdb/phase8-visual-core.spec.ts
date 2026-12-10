@@ -21,6 +21,8 @@ const ROUTES = [
   { path: '/broker/properties', file: 'property-workspace-list' },
   { path: '/broker/agreements', file: 'agreements' },
   { path: '/broker/settings', file: 'settings' },
+  { path: '/broker/tasks', file: 'tasks' },
+  { path: '/broker/reports', file: 'reports' },
 ] as const;
 
 test.describe.configure({ mode: 'serial' });
@@ -38,18 +40,10 @@ for (const route of ROUTES) {
         const broker = await createUser('broker', `p8-${suffix()}`);
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.emulateMedia({ colorScheme: scheme });
+        await page.addInitScript((themeKey) => {
+          localStorage.setItem('nexestate-theme', themeKey);
+        }, scheme);
         await loginViaUi(page, broker.email);
-        if (scheme === 'light') {
-          await page.evaluate(() => {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('nexestate.theme', 'light');
-          });
-        } else {
-          await page.evaluate(() => {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('nexestate.theme', 'dark');
-          });
-        }
         await page.goto(route.path);
         await page.waitForLoadState('domcontentloaded');
         await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });

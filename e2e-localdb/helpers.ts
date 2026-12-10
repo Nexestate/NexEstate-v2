@@ -38,7 +38,14 @@ export async function createUser(role: 'broker' | 'buyer', tag: string) {
   const client = anonClient();
   const si = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (si.error) throw si.error;
-  return { email, id: si.data.user!.id, client };
+  const id = si.data.user!.id;
+  await serviceClient().from('profiles').upsert({
+    id,
+    email,
+    full_name: `${role} ${tag}`,
+    role,
+  });
+  return { email, id, client };
 }
 
 export async function loginViaUi(page: Page, email: string, opts?: { resetSession?: boolean }) {

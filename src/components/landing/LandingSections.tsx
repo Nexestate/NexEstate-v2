@@ -26,6 +26,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
+import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { cn, formatCurrency } from '../../lib/utils';
 import { AnimatedSearchInput } from './AnimatedSearchInput';
 import { DashboardMockup } from './DashboardMockup';
@@ -330,7 +331,7 @@ export function CategoriesSection() {
             <p className="mt-1.5 text-sm text-muted-foreground">בחר קטגוריה והתחל לחפש</p>
           </div>
           <Link to="/market" className="hidden text-sm text-primary transition-colors hover:underline sm:block">
-            לכל הנכסים ←
+            <ForwardLinkText>לכל הנכסים</ForwardLinkText>
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
@@ -378,7 +379,7 @@ export function RecentDealsSection() {
             <p className="mt-1.5 text-sm text-muted-foreground">נתונים אמיתיים מרשם המקרקעין</p>
           </div>
           <Link to="/deals" className="hidden text-sm font-medium text-primary transition-colors hover:underline sm:block">
-            לכל העסקאות ←
+            <ForwardLinkText>לכל העסקאות</ForwardLinkText>
           </Link>
         </div>
         <div className="landing-cards-container rounded-2xl border border-primary/15 p-4 sm:p-5">
@@ -421,7 +422,7 @@ export function AuctionsSection() {
             <p className="mt-1.5 text-sm text-muted-foreground">הזדמנויות עם טיימר חי</p>
           </div>
           <Link to="/auctions" className="hidden text-sm text-warning transition-colors hover:underline sm:block">
-            כל המכרזים ←
+            <ForwardLinkText>כל המכרזים</ForwardLinkText>
           </Link>
         </div>
         <div className="landing-cards-container rounded-2xl border border-warning/20 p-4 sm:p-5">
