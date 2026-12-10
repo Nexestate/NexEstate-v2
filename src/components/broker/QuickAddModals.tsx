@@ -131,6 +131,7 @@ export function QuickAddModals() {
     <>
       <CreateSigningLinkModal
         open={state.type === 'agreement'}
+        resumeDraftId={state.brokerageDraftId}
         onClose={closeQuickAdd}
         onSubmit={handleAgreementCreate}
         onSendEmail={(ctx) =>

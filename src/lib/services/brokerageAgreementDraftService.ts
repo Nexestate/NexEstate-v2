@@ -99,6 +99,29 @@ export async function saveBrokerageAgreementDraft(input: {
   return { id: data.id as string };
 }
 
+export async function fetchBrokerageDraftById(
+  brokerId: string,
+  draftId: string,
+): Promise<(BrokerageDraftEnvelope & { draftId: string }) | null> {
+  if (isDemoMode() || !supabase) return null;
+  const { data, error } = await supabase
+    .from('signing_links')
+    .select('id, broker_id, hidden_details')
+    .eq('id', draftId)
+    .eq('broker_id', brokerId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const env = parseBrokerageDraft(data.hidden_details as string);
+  if (!env) return null;
+  return { ...env, draftId: data.id as string };
+}
+
+export async function deleteBrokerageDraft(brokerId: string, draftId: string): Promise<void> {
+  if (isDemoMode() || !supabase) return;
+  const { error } = await supabase.from('signing_links').delete().eq('id', draftId).eq('broker_id', brokerId);
+  if (error) throw new Error(error.message);
+}
+
 export async function fetchBrokerageDrafts(brokerId: string): Promise<SigningLink[]> {
   if (isDemoMode() || !supabase) return [];
   const { data, error } = await supabase

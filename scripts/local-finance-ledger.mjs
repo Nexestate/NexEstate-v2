@@ -119,6 +119,15 @@ async function run() {
   const { data: vatCharge } = await admin.from('billing_charges').select('amount, amount_basis').eq('lease_id', vatLease.id).single();
   check('vat_lease_net_rent_payable_gross', vatNet.data === 1 && Number(vatCharge?.amount) === 1180 && vatCharge?.amount_basis === 'net', JSON.stringify(vatCharge));
   await admin.from('billing_charges').delete().eq('lease_id', vatLease.id);
+  await admin.from('leases').update({ monthly_rent_amount_basis: 'gross', monthly_rent: 1180 }).eq('id', vatLease.id);
+  const vatGross = await a.client.rpc('finance_generate_rent_charges', { p_lease_id: vatLease.id, p_from: vatFrom, p_to: vatFrom });
+  const { data: grossCharge } = await admin.from('billing_charges').select('amount, amount_basis').eq('lease_id', vatLease.id).single();
+  check(
+    'vat_lease_gross_no_double_vat',
+    vatGross.data === 1 && Number(grossCharge?.amount) === 1180 && grossCharge?.amount_basis === 'gross',
+    JSON.stringify(grossCharge),
+  );
+  await admin.from('billing_charges').delete().eq('lease_id', vatLease.id);
   await admin.from('leases').delete().eq('id', vatLease.id);
 
   const { data: rentCharges } = await a.client

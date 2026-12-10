@@ -11,7 +11,8 @@ _Last updated: P0 finance prod hotfix (20261210100000) — Dec 10 2026_
 | **תיקון DB** | מיגרציה `20261210100000_finance_authenticated_grants.sql` — GRANTים ממוקדים לטבלאות הכספים + `lease_payments` SELECT; הוחל ב-`ynpdtbgmbunntckqmcaf`. |
 | **Frontend** | KPI ללא ₪0 מטעה בכשלון; `FinancePanelError` + ניסיון חוזר; הודעות 42501/42P01 בעברית; אבחון למנהל. |
 | **PR** | [#60](https://github.com/Nexestate/NexEstate-v2/pull/60) מוזג ל-`main` (`980334f` merge commit chain). DB grants הוחלו לפני מיזוג; Frontend ב-Vercel Production לאחר merge. |
-| **בדיקות RLS** | `scripts/local-finance-ledger.mjs`: 52/53 PASS (כולל `direct_receipt_insert_denied`, `direct_allocation_insert_denied`, `rls_other_manager_*`, `anon_*`). |
+| **בדיקות RLS** | `local-finance-ledger.mjs` **54/54**; `local-finance-shares-rls.mjs` **11/11** (שותף view — ללא כתיבה; מדיניות קריאה לשותף עדיין לא מורחבת ב-RLS פיננסי). |
+| **מע״מ** | שורש כשל `vat_*`: RPC ישן 4-פרמטרים (`p_rent_includes_vat`) בלוקאל; פרוד כבר 3-פרמטרים. מיגרציה `20261210120000` idempotent + בדיקת `vat_lease_gross_no_double_vat`. |
 | **היסטוריית מיגרציה** | רק `20261210100000` נוסף אחרי `20261209233300` בפרוד (ראו `scripts/finance-prod-migration-verify.sql`). |
 
 ## Release #59 (`942f05d`)

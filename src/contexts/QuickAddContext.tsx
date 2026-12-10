@@ -15,11 +15,13 @@ export type QuickAddType =
 export interface QuickAddState {
   type: QuickAddType | null;
   propertyId?: string;
+  /** Resume server-stored brokerage agreement draft (signing_links row). */
+  brokerageDraftId?: string;
 }
 
 interface QuickAddContextValue {
   state: QuickAddState;
-  openQuickAdd: (type: QuickAddType, options?: { propertyId?: string }) => void;
+  openQuickAdd: (type: QuickAddType, options?: { propertyId?: string; brokerageDraftId?: string }) => void;
   closeQuickAdd: () => void;
 }
 
@@ -28,8 +30,12 @@ const QuickAddContext = createContext<QuickAddContextValue | null>(null);
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<QuickAddState>({ type: null });
 
-  const openQuickAdd = useCallback((type: QuickAddType, options?: { propertyId?: string }) => {
-    setState({ type, propertyId: options?.propertyId });
+  const openQuickAdd = useCallback((type: QuickAddType, options?: { propertyId?: string; brokerageDraftId?: string }) => {
+    setState({
+      type,
+      propertyId: options?.propertyId,
+      brokerageDraftId: options?.brokerageDraftId,
+    });
   }, []);
 
   const closeQuickAdd = useCallback(() => {
