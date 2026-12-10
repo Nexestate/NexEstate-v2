@@ -1,0 +1,71 @@
+# Phase 10 — Marketing & AI Platform (Master Plan)
+
+**Baseline:** Production `ffe47e5` (PR #76) · Release GO from Final Stabilization.  
+**Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
+
+## Principles
+
+- **Managed vs marketing:** נכס מנוהל פרטי; פרסום ציבורי רק `marketing_listings` ב-`lifecycle_status = published` (לא `featured` בלבד).
+- **Media:** bucket חדש `marketing-listing-videos` — **לא** `property-images` legacy.
+- **AI / תשלום:** כל ספק בתשלום (AI, CDN, transcoding) — אישור מפורש לפני הפעלה.
+- **Feature flags:** `VITE_ENABLE_MARKETING_VIDEO`, `VITE_ENABLE_PROPERTY_REELS`.
+
+## Architecture (media)
+
+| Layer | Choice |
+|-------|--------|
+| DB | `marketing_listing_videos`, `marketing_listing_events` |
+| Storage | `marketing-listing-videos` (private bucket, RLS כמו תמונות מודעה) |
+| Public read | `marketing_listing_is_published()` + `can_manage_marketing_listing()` |
+| URLs | `createSignedUrl` (2h) לציבור ולבעלים |
+| Unpublish | `revoke_marketing_listing_videos(listing_id)` |
+| Limits | 8 סרטונים · 80MB · MP4/WebM/MOV בלבד |
+
+**עלויות פוטנציאליות (לא מופעל):** transcoding (Mux/Cloudflare Stream), CDN ייעודי, AI video — מתועד ב-Wave E; אין שדרוג תוכנית Supabase אוטומטי.
+
+## Waves & acceptance
+
+### Wave A — Property Video & Reels (מימוש ראשון)
+
+| Deliverable | Acceptance |
+|-------------|------------|
+| העלאת סרטון במודעה | Unit modal + אשף נכס לשיווק (מכירה) · progress/error/retry |
+| גלריה ציבורית | `/market/listing/:id` — תמונות + וידאו, ללא autoplay audio |
+| פיד Reels | `/reels` — מודעות מפורסמות עם `vertical`/`reel_primary` בלבד |
+| אנליטיקה בסיס | `record_marketing_listing_event` + dedupe 24h per session |
+| QA | Vitest · Playwright local · RLS script · bootstrap migration |
+
+### Wave B — Public broker profiles
+
+- `/broker/:slug`, משרד תיווך, טופס ליד → CRM, opt-in בלבד.
+
+### Wave C — Intelligent discovery
+
+- חיפוש מובנה + optional AI (אחרי אישור); אין חשיפת נכסים פרטיים.
+
+### Wave D — Marketing analytics dashboard
+
+- צפיות, וידאו, לידים, המרות — נתונים אמיתיים בלבד.
+
+### Wave E — AI Video Studio
+
+- ארכיטקטורה + flags; יצירה מטעה אסורה; קרדיטים עתידיים.
+
+### Wave F — SEO / AEO / Marketplace
+
+- URLs, schema, sitemap — מידע ציבורי בלבד.
+
+## Open items (from stabilization — not reopened)
+
+- Legacy `property-images` public-read migration plan.
+- Visual PDF audit (6 samples).
+- Admin dark/WebKit matrix extension.
+- Live auctions / real payments.
+
+## Wave A PR checklist
+
+1. Migration `20261220100000_marketing_listing_videos.sql`
+2. UI + services (this branch)
+3. `node scripts/local-db-full-bootstrap.mjs`
+4. Vitest + Playwright `phase10-marketing-video.spec.ts`
+5. PR → CI → merge → `verify-production-phase9` (flags off בפרוד עד אישור)

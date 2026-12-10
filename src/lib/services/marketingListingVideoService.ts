@@ -1,0 +1,180 @@
+import type { MarketingVideoRole } from '../marketingVideoRules';
+import { MARKETING_VIDEO_BUCKET, validateMarketingVideoFile } from '../marketingVideoRules';
+import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
+
+export type MarketingListingVideoRow = {
+  id: string;
+  listing_id: string;
+  storage_path: string;
+  poster_storage_path: string | null;
+  title: string | null;
+  description: string | null;
+  video_role: MarketingVideoRole;
+  sort_order: number;
+  file_size_bytes: number | null;
+  mime_type: string | null;
+  duration_seconds: number | null;
+  status: 'uploading' | 'ready' | 'failed';
+  error_message: string | null;
+  reel_primary: boolean;
+};
+
+function mapVideo(row: Record<string, unknown>): MarketingListingVideoRow {
+  return {
+    id: row.id as string,
+    listing_id: row.listing_id as string,
+    storage_path: row.storage_path as string,
+    poster_storage_path: (row.poster_storage_path as string | null) ?? null,
+    title: (row.title as string | null) ?? null,
+    description: (row.description as string | null) ?? null,
+    video_role: row.video_role as MarketingVideoRole,
+    sort_order: Number(row.sort_order ?? 0),
+    file_size_bytes: row.file_size_bytes != null ? Number(row.file_size_bytes) : null,
+    mime_type: (row.mime_type as string | null) ?? null,
+    duration_seconds: row.duration_seconds != null ? Number(row.duration_seconds) : null,
+    status: row.status as MarketingListingVideoRow['status'],
+    error_message: (row.error_message as string | null) ?? null,
+    reel_primary: Boolean(row.reel_primary),
+  };
+}
+
+function sanitizeName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+export async function fetchMarketingListingVideos(listingId: string): Promise<MarketingListingVideoRow[]> {
+  if (isDemoMode()) return [];
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('marketing_listing_videos')
+    .select('*')
+    .eq('listing_id', listingId)
+    .order('sort_order', { ascending: true });
+  if (error?.code === '42P01' || error?.code === 'PGRST205') return [];
+  throwIfError(error);
+  return (data ?? []).map((r) => mapVideo(r as Record<string, unknown>));
+}
+
+export function marketingListingVideoPublicUrl(storagePath: string): string {
+  if (isDemoMode()) return '/demo-images/placeholder.jpg';
+  const client = requireSupabase();
+  const { data } = client.storage.from(MARKETING_VIDEO_BUCKET).getPublicUrl(storagePath);
+  return data.publicUrl;
+}
+
+/** נגיש גם לאנונימיים למודעות מפורסמות דרך מדיניות storage. */
+export function marketingListingVideoSrc(storagePath: string): string {
+  return marketingListingVideoPublicUrl(storagePath);
+}
+
+export type UploadMarketingVideoInput = {
+  listingId: string;
+  file: File;
+  posterFile?: File | null;
+  title?: string;
+  description?: string;
+  videoRole?: MarketingVideoRole;
+  reelPrimary?: boolean;
+  sortOrder?: number;
+};
+
+export async function uploadMarketingListingVideo(
+  input: UploadMarketingVideoInput,
+): Promise<MarketingListingVideoRow> {
+  if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
+  const err = validateMarketingVideoFile(input.file);
+  if (err) throw new ServiceError(err, 'VALIDATION');
+  const client = requireSupabase();
+  const ext = input.file.name.split('.').pop()?.toLowerCase() || 'mp4';
+  const storagePath = `${input.listingId}/${crypto.randomUUID()}.${ext}`;
+  const { data: rowInsert, error: insErr } = await client
+    .from('marketing_listing_videos')
+    .insert({
+      listing_id: input.listingId,
+      storage_path: storagePath,
+      title: input.title?.trim() || null,
+      description: input.description?.trim() || null,
+      video_role: input.videoRole ?? 'primary',
+      reel_primary: Boolean(input.reelPrimary),
+      sort_order: input.sortOrder ?? 0,
+      file_size_bytes: input.file.size,
+      mime_type: input.file.type || `video/${ext}`,
+      status: 'uploading',
+    })
+    .select('*')
+    .single();
+  throwIfError(insErr);
+  const videoId = (rowInsert as { id: string }).id;
+
+  try {
+    const { error: upErr } = await client.storage.from(MARKETING_VIDEO_BUCKET).upload(storagePath, input.file, {
+      upsert: false,
+      contentType: input.file.type || 'video/mp4',
+    });
+    if (upErr) throw upErr;
+
+    let posterPath: string | null = null;
+    if (input.posterFile && input.posterFile.type.startsWith('image/')) {
+      posterPath = `${input.listingId}/${videoId}-poster.${sanitizeName(input.posterFile.name.split('.').pop() || 'jpg')}`;
+      const { error: pErr } = await client.storage.from(MARKETING_VIDEO_BUCKET).upload(posterPath, input.posterFile, {
+        upsert: true,
+        contentType: input.posterFile.type,
+      });
+      if (pErr) posterPath = null;
+    }
+
+    const { data: updated, error: updErr } = await client
+      .from('marketing_listing_videos')
+      .update({
+        status: 'ready',
+        poster_storage_path: posterPath,
+        error_message: null,
+      })
+      .eq('id', videoId)
+      .select('*')
+      .single();
+    throwIfError(updErr);
+    return mapVideo(updated as Record<string, unknown>);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'העלאה נכשלה';
+    await client.storage.from(MARKETING_VIDEO_BUCKET).remove([storagePath]);
+    await client.from('marketing_listing_videos').update({ status: 'failed', error_message: message }).eq('id', videoId);
+    throw new ServiceError(message, 'UPLOAD_FAILED');
+  }
+}
+
+export async function deleteMarketingListingVideo(videoId: string): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('marketing_listing_videos')
+    .select('storage_path, poster_storage_path')
+    .eq('id', videoId)
+    .maybeSingle();
+  throwIfError(error);
+  if (!data) return;
+  const paths = [data.storage_path as string];
+  if (data.poster_storage_path) paths.push(data.poster_storage_path as string);
+  await client.storage.from(MARKETING_VIDEO_BUCKET).remove(paths);
+  await client.from('marketing_listing_videos').delete().eq('id', videoId);
+}
+
+export async function reorderMarketingListingVideos(
+  listingId: string,
+  orderedIds: string[],
+): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  await Promise.all(
+    orderedIds.map((id, index) =>
+      client.from('marketing_listing_videos').update({ sort_order: index }).eq('id', id).eq('listing_id', listingId),
+    ),
+  );
+}
+
+export async function revokeMarketingListingVideos(listingId: string): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { error } = await client.rpc('revoke_marketing_listing_videos', { p_listing_id: listingId });
+  throwIfError(error);
+}

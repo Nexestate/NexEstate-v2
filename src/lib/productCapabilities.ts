@@ -33,3 +33,13 @@ export function isFinanceLedgerEnabled(): boolean {
 export function isTenantSharePrintEnabled(): boolean {
   return true;
 }
+
+/** Phase 10 — סרטוני מודעות + גלריה ציבורית (Wave A). */
+export function isMarketingVideoProductEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_MARKETING_VIDEO');
+}
+
+/** Phase 10 — פיד Reels ציבורי. */
+export function isPropertyReelsFeedEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_PROPERTY_REELS');
+}

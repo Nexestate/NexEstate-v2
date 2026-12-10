@@ -14,10 +14,15 @@ import {
   type PropertyImageUploaderValue,
   parseImageUrlLines,
 } from '../ui/PropertyImageUploader';
+import {
+  PropertyVideoUploader,
+  type PropertyVideoUploaderValue,
+} from './PropertyVideoUploader';
+import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
 import { propertyFormToPayload, type PropertyFormValues } from './PropertyFormModal';
 import { sanitizePrice } from '../../lib/validation';
 
-const STEPS = ['סוג עסקה', 'מיקום ומאפיינים', 'מחיר ותיאור', 'תמונות', 'סיכום'] as const;
+const BASE_STEPS = ['סוג עסקה', 'מיקום ומאפיינים', 'מחיר ותיאור', 'תמונות', 'סיכום'] as const;
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
@@ -27,6 +32,7 @@ export type MarketingPublishIntent = 'draft' | 'publish';
 export type MarketingPropertyWizardSubmit = {
   form: PropertyFormValues;
   gallery: PropertyImageUploaderValue;
+  videos: PropertyVideoUploaderValue;
   urlFallback: string;
   intent: MarketingPublishIntent;
 };
@@ -59,12 +65,20 @@ const EMPTY_FORM: PropertyFormValues = {
 };
 
 const EMPTY_GALLERY: PropertyImageUploaderValue = { items: [], primaryIndex: 0 };
+const EMPTY_VIDEOS: PropertyVideoUploaderValue = { items: [], primaryIndex: 0 };
 
 export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props) {
+  const videoEnabled = isMarketingVideoProductEnabled();
+  const STEPS = videoEnabled
+    ? (['סוג עסקה', 'מיקום ומאפיינים', 'מחיר ותיאור', 'תמונות', 'סרטונים', 'סיכום'] as const)
+    : BASE_STEPS;
+  const summaryStep = STEPS.length - 1;
+  const videosStep = videoEnabled ? 4 : -1;
   const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PropertyFormValues>(EMPTY_FORM);
   const [gallery, setGallery] = useState<PropertyImageUploaderValue>(EMPTY_GALLERY);
+  const [videos, setVideos] = useState<PropertyVideoUploaderValue>(EMPTY_VIDEOS);
   const [urlFallback, setUrlFallback] = useState('');
   const [intent, setIntent] = useState<MarketingPublishIntent>('draft');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -74,6 +88,7 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
     if (!open) return;
     setForm(EMPTY_FORM);
     setGallery(EMPTY_GALLERY);
+    setVideos(EMPTY_VIDEOS);
     setUrlFallback('');
     setIntent('draft');
     setStep(0);
@@ -137,6 +152,7 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
       await onSubmit({
         form,
         gallery,
+        videos,
         urlFallback,
         intent: publishIntent,
       });
@@ -240,7 +256,11 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
           />
         )}
 
-        {step === 4 && summary && (
+        {videoEnabled && step === videosStep ? (
+          <PropertyVideoUploader value={videos} onChange={setVideos} disabled={saving} />
+        ) : null}
+
+        {step === summaryStep && summary && (
           <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-4 text-sm">
             <p>
               <span className="text-muted-foreground">כותרת:</span> {form.title}
@@ -262,6 +282,12 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
                 ? ` + ${parseImageUrlLines(urlFallback).length} קישורים`
                 : ''}
             </p>
+            {videoEnabled ? (
+              <p>
+                <span className="text-muted-foreground">סרטונים:</span> {videos.items.filter((v) => v.status === 'pending').length}{' '}
+                להעלאה
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="button" variant="outline" disabled={saving} onClick={() => void handleSave('draft')}>
                 שמירת טיוטה

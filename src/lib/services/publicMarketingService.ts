@@ -1,0 +1,185 @@
+import type { MarketingVideoRole } from '../marketingVideoRules';
+import { MARKETING_VIDEO_BUCKET } from '../marketingVideoRules';
+import { resolveMarketingStorageUrl } from './marketingMediaUrls';
+import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
+
+const IMAGE_BUCKET = 'marketing-listing-images';
+
+export type PublicMarketingListing = {
+  id: string;
+  listing_type: 'sale' | 'rent';
+  title: string;
+  description: string | null;
+  city: string | null;
+  address: string | null;
+  area_sqm: number | null;
+  floor: number | null;
+  asking_price: number | null;
+  cover_image_path: string | null;
+  published_at: string | null;
+};
+
+export type PublicMarketingVideo = {
+  id: string;
+  listing_id: string;
+  src: string;
+  posterSrc: string | null;
+  title: string | null;
+  video_role: MarketingVideoRole;
+  reel_primary: boolean;
+};
+
+export type ReelFeedItem = PublicMarketingListing & {
+  video: PublicMarketingVideo;
+  broker_name?: string | null;
+};
+
+async function coverUrl(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  return resolveMarketingStorageUrl(path, IMAGE_BUCKET, 7200);
+}
+
+export async function fetchPublicMarketingListing(
+  listingId: string,
+): Promise<PublicMarketingListing | null> {
+  if (isDemoMode()) return null;
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('public_marketing_listings')
+    .select('*')
+    .eq('id', listingId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as Record<string, unknown>;
+  return {
+    id: row.id as string,
+    listing_type: row.listing_type as 'sale' | 'rent',
+    title: row.title as string,
+    description: (row.description as string | null) ?? null,
+    city: (row.city as string | null) ?? null,
+    address: (row.address as string | null) ?? null,
+    area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
+    floor: row.floor != null ? Number(row.floor) : null,
+    asking_price: row.asking_price != null ? Number(row.asking_price) : null,
+    cover_image_path: (row.cover_image_path as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+  };
+}
+
+export async function fetchPublicListingImages(
+  listingId: string,
+): Promise<Array<{ id: string; src: string; sort_order: number }>> {
+  if (isDemoMode()) return [];
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('public_marketing_listing_images')
+    .select('id, storage_path, sort_order')
+    .eq('listing_id', listingId)
+    .order('sort_order', { ascending: true });
+  if (error?.code === '42P01' || error?.code === 'PGRST205') return [];
+  throwIfError(error);
+  const rows: Array<{ id: string; src: string; sort_order: number }> = [];
+  for (const row of data ?? []) {
+    const r = row as Record<string, unknown>;
+    rows.push({
+      id: r.id as string,
+      sort_order: Number(r.sort_order ?? 0),
+      src: await resolveMarketingStorageUrl(r.storage_path as string, IMAGE_BUCKET, 7200),
+    });
+  }
+  return rows;
+}
+
+export async function fetchPublicListingVideos(listingId: string): Promise<PublicMarketingVideo[]> {
+  if (isDemoMode()) return [];
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('public_marketing_listing_videos')
+    .select('*')
+    .eq('listing_id', listingId)
+    .order('sort_order', { ascending: true });
+  if (error?.code === '42P01' || error?.code === 'PGRST205') return [];
+  throwIfError(error);
+  const out: PublicMarketingVideo[] = [];
+  for (const row of data ?? []) {
+    const r = row as Record<string, unknown>;
+    const storagePath = r.storage_path as string;
+    const poster = (r.poster_storage_path as string | null) ?? null;
+    out.push({
+      id: r.id as string,
+      listing_id: r.listing_id as string,
+      src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, 7200),
+      posterSrc: poster ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, 7200) : null,
+      title: (r.title as string | null) ?? null,
+      video_role: r.video_role as MarketingVideoRole,
+      reel_primary: Boolean(r.reel_primary),
+    });
+  }
+  return out;
+}
+
+export async function fetchPublicReelsFeed(limit = 24): Promise<ReelFeedItem[]> {
+  if (isDemoMode()) return [];
+  const client = requireSupabase();
+  const { data: videos, error } = await client
+    .from('public_marketing_listing_videos')
+    .select('*')
+    .or('reel_primary.eq.true,video_role.eq.vertical')
+    .order('sort_order', { ascending: true })
+    .limit(limit);
+  if (error || !videos?.length) return [];
+
+  const listingIds = [...new Set(videos.map((v) => (v as { listing_id: string }).listing_id))];
+  const { data: listings, error: lErr } = await client
+    .from('public_marketing_listings')
+    .select('*')
+    .in('id', listingIds);
+  throwIfError(lErr);
+  const listingMap = new Map(
+    (listings ?? []).map((l) => {
+      const row = l as Record<string, unknown>;
+      return [
+        row.id as string,
+        {
+          id: row.id as string,
+          listing_type: row.listing_type as 'sale' | 'rent',
+          title: row.title as string,
+          description: (row.description as string | null) ?? null,
+          city: (row.city as string | null) ?? null,
+          address: (row.address as string | null) ?? null,
+          area_sqm: row.area_sqm != null ? Number(row.area_sqm) : null,
+          floor: row.floor != null ? Number(row.floor) : null,
+          asking_price: row.asking_price != null ? Number(row.asking_price) : null,
+          cover_image_path: (row.cover_image_path as string | null) ?? null,
+          published_at: (row.published_at as string | null) ?? null,
+        } satisfies PublicMarketingListing,
+      ];
+    }),
+  );
+
+  const items: ReelFeedItem[] = [];
+  for (const raw of videos) {
+    const v = raw as Record<string, unknown>;
+    const listing = listingMap.get(v.listing_id as string);
+    if (!listing) continue;
+    const storagePath = v.storage_path as string;
+    const poster = (v.poster_storage_path as string | null) ?? null;
+    const posterSrc =
+      poster != null
+        ? await resolveMarketingStorageUrl(poster, MARKETING_VIDEO_BUCKET, 7200)
+        : await coverUrl(listing.cover_image_path);
+    items.push({
+      ...listing,
+      video: {
+        id: v.id as string,
+        listing_id: v.listing_id as string,
+        src: await resolveMarketingStorageUrl(storagePath, MARKETING_VIDEO_BUCKET, 7200),
+        posterSrc,
+        title: (v.title as string | null) ?? listing.title,
+        video_role: v.video_role as MarketingVideoRole,
+        reel_primary: Boolean(v.reel_primary),
+      },
+    });
+  }
+  return items;
+}

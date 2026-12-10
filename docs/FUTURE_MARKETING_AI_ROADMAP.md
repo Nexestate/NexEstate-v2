@@ -1,6 +1,6 @@
 # NexEstate — Marketing & AI (Future Phase)
 
-**Status:** תיעוד בלבד — לא בפיתוח במסגרת Master Task הנוכחי.
+**Status:** Phase 10 פעיל — ראה `docs/PHASE10_MARKETING_AI_MASTER_PLAN.md` (Wave A במימוש).
 
 ## עקרונות
 

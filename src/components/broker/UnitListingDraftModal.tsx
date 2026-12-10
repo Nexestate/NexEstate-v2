@@ -16,7 +16,13 @@ import {
   upsertUnitMarketingListing,
   uploadMarketingListingImage,
 } from '../../lib/services/marketingListingService';
+import { uploadMarketingListingVideo } from '../../lib/services/marketingListingVideoService';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
+import {
+  PropertyVideoUploader,
+  type PropertyVideoUploaderValue,
+} from '../property/PropertyVideoUploader';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 
 type Props = {
@@ -36,6 +42,8 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
   const [publishConfirm, setPublishConfirm] = useState(false);
   const [galleryInput, setGalleryInput] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [videos, setVideos] = useState<PropertyVideoUploaderValue>({ items: [], primaryIndex: 0 });
+  const videoProductOn = isMarketingVideoProductEnabled();
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +115,29 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
     if (imageFile) {
       await uploadMarketingListingImage(row.id, imageFile);
       setImageFile(null);
+    }
+    if (videoProductOn) {
+      let order = 0;
+      for (const item of videos.items) {
+        if (item.status !== 'pending') continue;
+        try {
+          await uploadMarketingListingVideo({
+            listingId: row.id,
+            file: item.file,
+            posterFile: item.posterFile,
+            title: item.title,
+            description: item.description,
+            videoRole: item.videoRole,
+            reelPrimary: item.reelPrimary,
+            sortOrder: order++,
+          });
+        } catch (uploadErr) {
+          throw uploadErr;
+        }
+      }
+      if (videos.items.some((i) => i.status === 'pending')) {
+        setVideos({ items: [], primaryIndex: 0 });
+      }
     }
     setListingId(row.id);
     const next: UnitListingDraft = {
@@ -309,6 +340,11 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
                 onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
               />
             </label>
+            {videoProductOn ? (
+              <div className="sm:col-span-2">
+                <PropertyVideoUploader value={videos} onChange={setVideos} disabled={saving} />
+              </div>
+            ) : null}
             <label className="space-y-1 text-sm sm:col-span-2">
               <span className="text-muted-foreground">גלריה (קישורי תמונה, שורה לכל תמונה)</span>
               <textarea

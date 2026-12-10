@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_TENANT_DOCUMENTS?: string;
   /** Finance Phase B ledger — requires finance draft migrations; off in production. */
   readonly VITE_ENABLE_FINANCE_LEDGER?: string;
+  readonly VITE_ENABLE_MARKETING_VIDEO?: string;
+  readonly VITE_ENABLE_PROPERTY_REELS?: string;
   readonly VITE_ENABLE_LEASE_RENEWAL_ATOMIC?: string;
 }
 

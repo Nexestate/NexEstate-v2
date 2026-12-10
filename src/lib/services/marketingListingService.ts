@@ -142,10 +142,71 @@ export async function setMarketingListingLifecycle(
 ): Promise<MarketingListingRow> {
   if (isDemoMode()) throw new ServiceError('DEMO', 'DEMO');
   const client = requireSupabase();
+  if (lifecycleStatus === 'removed') {
+    const { revokeMarketingListingVideos } = await import('./marketingListingVideoService');
+    await revokeMarketingListingVideos(listingId);
+  }
   const { data, error } = await client
     .from('marketing_listings')
     .update({ lifecycle_status: lifecycleStatus, updated_at: new Date().toISOString() })
     .eq('id', listingId)
+    .select('*')
+    .single();
+  throwIfError(error);
+  return mapRow(data as Record<string, unknown>);
+}
+
+export async function upsertPropertyMarketingListing(input: {
+  propertyId: string;
+  listingType: 'sale' | 'rent';
+  title: string;
+  description: string;
+  askPrice: number | null;
+  lifecycleStatus: MarketingLifecycleStatus;
+  city?: string | null;
+  address?: string | null;
+}): Promise<MarketingListingRow> {
+  if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
+  const client = requireSupabase();
+  const { data: existing } = await client
+    .from('marketing_listings')
+    .select('*')
+    .eq('property_id', input.propertyId)
+    .is('unit_id', null)
+    .eq('listing_type', input.listingType)
+    .not('lifecycle_status', 'eq', 'removed')
+    .maybeSingle();
+
+  const payload = {
+    property_id: input.propertyId,
+    unit_id: null,
+    listing_type: input.listingType,
+    lifecycle_status: input.lifecycleStatus,
+    title: input.title.trim(),
+    description: input.description.trim() || null,
+    marketing_city: input.city ?? null,
+    marketing_address: input.address ?? null,
+    asking_price: input.askPrice,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (existing) {
+    const { data, error } = await client
+      .from('marketing_listings')
+      .update(payload)
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+    throwIfError(error);
+    return mapRow(data as Record<string, unknown>);
+  }
+
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  const { data, error } = await client
+    .from('marketing_listings')
+    .insert({ ...payload, created_by: user?.id ?? null })
     .select('*')
     .single();
   throwIfError(error);
