@@ -16,7 +16,8 @@ _Last updated: Phase 9 — Dec 10 2026_
 | **PR #69** | `a11986a` — RTL tail, docs |
 | **PR #70** | `28e5151` — Phase 9 Wave A: wizards, images, auctions |
 | **PR #71** | `4f022d1` — P0 private media, auction consent, auctions KPI |
-| **PR #72** | _(pending)_ — auctions wizard, bidding gate, integrations adapters |
+| **PR #72** | `e34b5ca` — auctions wizard, bidding gate, payment adapters, workspaces |
+| **Vercel Production** | מאומת ≥ `e34b5ca` אחרי #72 |
 | **Vercel Production** | מאומת אחרי כל merge — ראה `PHASE9_PROGRESS_DEC2026.md` |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Migrations (Phase 9)** | `20261210400000`–`20261210420000` |
