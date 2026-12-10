@@ -1,4 +1,4 @@
-import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
+import { Check, Copy, FileDown, Mail, MessageCircle } from 'lucide-react';
 import { SIGNING_STATUS_LABELS, type SigningLink } from '../../types/domain';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
@@ -8,7 +8,12 @@ import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { fetchClients } from '../../lib/services';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { BrokerageAgreementSteps, brokerageExtraDefaults } from './BrokerageAgreementSteps';
-import { fetchBrokerageDraftById, saveBrokerageAgreementDraft } from '../../lib/services/brokerageAgreementDraftService';
+import {
+  fetchBrokerageDraftById,
+  finalizeBrokerageAgreementDraft,
+  saveBrokerageAgreementDraft,
+} from '../../lib/services/brokerageAgreementDraftService';
+import { generateAgreementPdf } from '../../lib/services/edgeFunctions';
 import {
   validateEmail,
   validateName,
@@ -71,9 +76,18 @@ interface CreateSigningLinkModalProps {
   resumeDraftId?: string | null;
   onSubmit: (values: SigningLinkFormValues) => Promise<SigningLinkCreateResult | void>;
   onSendEmail?: (ctx: SigningLinkCreateResult) => Promise<{ sent: boolean; error?: string; providerDetail?: string }>;
+  /** Refresh agreements list after finalize/create. */
+  onLinkCreated?: () => void;
 }
 
-export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit, onSendEmail }: CreateSigningLinkModalProps) {
+export function CreateSigningLinkModal({
+  open,
+  onClose,
+  resumeDraftId,
+  onSubmit,
+  onSendEmail,
+  onLinkCreated,
+}: CreateSigningLinkModalProps) {
   const { user } = useAuth();
   const [form, setForm] = useState(DEFAULTS);
   const [extra, setExtra] = useState(brokerageExtraDefaults);
@@ -89,6 +103,9 @@ export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit,
   const [emailAdminDetail, setEmailAdminDetail] = useState<string | null>(null);
   const [serverDraftId, setServerDraftId] = useState<string | null>(null);
   const [serverDraftMsg, setServerDraftMsg] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -217,10 +234,29 @@ export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit,
           wizard_version: 2,
         }),
       };
-      const result = await onSubmit(payload);
+      const result =
+        serverDraftId && user?.id
+          ? await (async () => {
+              const fin = await finalizeBrokerageAgreementDraft({
+                brokerId: user.id,
+                brokerName: user.full_name,
+                draftId: serverDraftId,
+                form: payload,
+                extra,
+              });
+              return {
+                token: fin.token,
+                linkId: fin.id,
+                clientEmail: payload.client_email.trim(),
+                clientName: payload.client_name.trim(),
+                status: fin.status,
+              } satisfies SigningLinkCreateResult;
+            })()
+          : await onSubmit(payload);
       if (result?.token) {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         setCreated(result);
+        onLinkCreated?.();
       } else {
         onClose();
       }
@@ -258,6 +294,21 @@ export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit,
     setCreated((c) => (c ? { ...c, status: c.status === 'pending' ? 'sent' : c.status } : c));
   };
 
+  const requestPreviewPdf = async () => {
+    if (!created || isDemoMode()) return;
+    setPdfLoading(true);
+    setPdfError(null);
+    try {
+      const url = await generateAgreementPdf(created.linkId);
+      if (url) setPdfUrl(url);
+      else setPdfError('הפקת המסמך אינה זמינה כרגע. ניתן לנסות שוב לאחר חתימת הלקוח.');
+    } catch {
+      setPdfError('הפקת המסמך נכשלה');
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
   if (created) {
     const statusLabel = SIGNING_STATUS_LABELS[created.status] ?? created.status;
     return (
@@ -288,7 +339,31 @@ export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit,
               אם שליחת המייל אינה זמינה, השתמשו בהעתקת הקישור או ב-WhatsApp — לא יסומן כנשלח עד שהמייל אומת.
             </p>
           ) : null}
+          {pdfError ? <p className="text-sm text-destructive">{pdfError}</p> : null}
+          {pdfUrl ? (
+            <a
+              href={pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+            >
+              <FileDown className="h-4 w-4" />
+              הורדת PDF
+            </a>
+          ) : null}
           <div className="flex flex-wrap gap-2">
+            {!isDemoMode() ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pdfLoading}
+                onClick={() => void requestPreviewPdf()}
+                className="flex-1 sm:flex-none"
+              >
+                <FileDown className="h-4 w-4" />
+                {pdfLoading ? 'מפיק מסמך…' : 'הפקת PDF'}
+              </Button>
+            ) : null}
             {onSendEmail && created.clientEmail && (
               <Button
                 type="button"
@@ -348,7 +423,11 @@ export function CreateSigningLinkModal({ open, onClose, resumeDraftId, onSubmit,
         />
         {errors.form ? <p className="mt-2 text-sm text-destructive">{errors.form}</p> : null}
         {serverDraftMsg ? <p className="mt-2 text-sm text-primary">{serverDraftMsg}</p> : null}
-        {saving ? <p className="mt-2 text-sm text-muted-foreground">יוצר קישור…</p> : null}
+        {saving ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {serverDraftId ? 'מסיים הסכם ומפיק קישור…' : 'יוצר קישור…'}
+          </p>
+        ) : null}
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
           <Button
             type="button"

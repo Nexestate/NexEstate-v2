@@ -47,3 +47,15 @@ export function parseManagedMeta(description: string | null | undefined): Manage
     return null;
   }
 }
+
+/** Prefer `properties.managed_meta` when present; fall back to legacy embed in description. */
+export function resolveManagedMeta(
+  description: string | null | undefined,
+  managedMetaColumn?: unknown,
+): ManagedPropertyMeta | null {
+  if (managedMetaColumn && typeof managedMetaColumn === 'object') {
+    const keys = Object.keys(managedMetaColumn as object);
+    if (keys.length > 0) return managedMetaColumn as ManagedPropertyMeta;
+  }
+  return parseManagedMeta(description);
+}

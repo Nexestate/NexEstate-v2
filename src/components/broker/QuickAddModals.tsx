@@ -134,6 +134,7 @@ export function QuickAddModals() {
         resumeDraftId={state.brokerageDraftId}
         onClose={closeQuickAdd}
         onSubmit={handleAgreementCreate}
+        onLinkCreated={() => void fetchLinks()}
         onSendEmail={(ctx) =>
           emailSigningLink({
             id: ctx.linkId,

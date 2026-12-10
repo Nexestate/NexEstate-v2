@@ -1,4 +1,5 @@
 import type { SigningLink } from '../../types/domain';
+import { AGREEMENT_TYPE_LABELS } from '../constants';
 import { supabase } from '../supabase';
 import { isDemoMode, requireSupabase } from './serviceHelpers';
 import type { SigningLinkFormValues } from '../../components/property/CreateSigningLinkModal';
@@ -120,6 +121,115 @@ export async function deleteBrokerageDraft(brokerId: string, draftId: string): P
   if (isDemoMode() || !supabase) return;
   const { error } = await supabase.from('signing_links').delete().eq('id', draftId).eq('broker_id', brokerId);
   if (error) throw new Error(error.message);
+}
+
+function generateSigningToken(length = 12): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+function buildFinalDocumentTitle(form: SigningLinkFormValues): string {
+  const agreementType = form.agreement_type || 'exclusive';
+  const typeLabel = AGREEMENT_TYPE_LABELS[agreementType] ?? agreementType;
+  let title = `הסכם ${typeLabel} — ${form.client_name.trim()}`;
+  const propertyDescription = form.property_description.trim();
+  if (propertyDescription) {
+    title += ` · ${propertyDescription.slice(0, 60)}${propertyDescription.length > 60 ? '…' : ''}`;
+  }
+  return title;
+}
+
+function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: string): string {
+  return JSON.stringify({
+    vat_mode: extra.vat_mode,
+    commission_rent_months: extra.commission_rent_months,
+    wizard_version: 2,
+    finalized_from_draft: draftId,
+    finalized_at: new Date().toISOString(),
+  });
+}
+
+/** Convert server draft row to live signing link (same id — no duplicate insert). Idempotent if already finalized. */
+export async function finalizeBrokerageAgreementDraft(input: {
+  brokerId: string;
+  brokerName?: string | null;
+  draftId: string;
+  form: SigningLinkFormValues;
+  extra: typeof brokerageExtraDefaults;
+}): Promise<{ id: string; token: string; status: SigningLink['status']; alreadyFinalized: boolean }> {
+  if (isDemoMode()) {
+    return {
+      id: input.draftId,
+      token: generateSigningToken(),
+      status: 'pending',
+      alreadyFinalized: false,
+    };
+  }
+  const client = requireSupabase();
+  const { data: row, error: fetchErr } = await client
+    .from('signing_links')
+    .select('id, token, hidden_details, status, signed_at')
+    .eq('id', input.draftId)
+    .eq('broker_id', input.brokerId)
+    .maybeSingle();
+  if (fetchErr || !row) throw new Error('טיוטה לא נמצאה');
+
+  if (!parseBrokerageDraft(row.hidden_details as string)) {
+    const token = String(row.token ?? '');
+    if (token.startsWith('draft-')) throw new Error('טיוטה פגומה — פנו לתמיכה');
+    return {
+      id: row.id as string,
+      token,
+      status: (row.status as SigningLink['status']) ?? 'pending',
+      alreadyFinalized: true,
+    };
+  }
+  if (row.signed_at) throw new Error('לא ניתן לשנות הסכם שכבר נחתם');
+
+  const clientEmail = input.form.client_email.trim();
+  if (!clientEmail || clientEmail.includes('@draft.nexestate.local')) {
+    throw new Error('נדרשת כתובת אימייל ללקוח לפני הפקת ההסכם');
+  }
+
+  const validDays = Number(input.form.valid_days) || 30;
+  const token = generateSigningToken();
+  const update = {
+    client_name: input.form.client_name.trim(),
+    client_phone: input.form.client_phone.trim(),
+    recipient_email: clientEmail,
+    client_email: clientEmail,
+    agreement_type: input.form.agreement_type || 'exclusive',
+    deal_type: input.form.deal_type || 'sale',
+    commission_percent: Number(input.form.commission_percent) || 2,
+    commission_type: input.form.commission_type || 'percentage',
+    minimum_commission: input.form.minimum_commission ? Number(input.form.minimum_commission) : null,
+    valid_days: validDays,
+    payment_days: Number(input.form.payment_days) || 3,
+    expires_at: new Date(Date.now() + validDays * 86_400_000).toISOString(),
+    property_description: input.form.property_description.trim(),
+    exact_address: input.form.exact_address.trim(),
+    property_address: input.form.exact_address.trim(),
+    show_address_before_signing: input.form.show_address_before_signing,
+    price: input.form.price ? Number(input.form.price) : null,
+    hidden_details: buildFinalizedHidden(input.extra, input.draftId),
+    broker_name: input.brokerName ?? null,
+    document_title: buildFinalDocumentTitle(input.form),
+    token,
+    status: 'pending' as const,
+  };
+
+  const { error } = await client
+    .from('signing_links')
+    .update(update)
+    .eq('id', input.draftId)
+    .eq('broker_id', input.brokerId)
+    .is('signed_at', null);
+  if (error) throw new Error(error.message);
+  return { id: input.draftId, token, status: 'pending', alreadyFinalized: false };
 }
 
 export async function fetchBrokerageDrafts(brokerId: string): Promise<SigningLink[]> {

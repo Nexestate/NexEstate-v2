@@ -227,6 +227,7 @@ export type PropertyInsert = {
   lat?: number | null;
   lng?: number | null;
   description?: string | null;
+  managed_meta?: Record<string, unknown>;
   featured?: boolean;
   broker_id: string;
 };
