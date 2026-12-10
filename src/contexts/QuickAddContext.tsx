@@ -10,7 +10,8 @@ export type QuickAddType =
   | 'unit'
   | 'tenant'
   | 'lease'
-  | 'payment';
+  | 'payment'
+  | 'auction';
 
 export interface QuickAddState {
   type: QuickAddType | null;

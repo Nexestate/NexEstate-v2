@@ -154,12 +154,21 @@ export function PropertyDetailPage() {
 
   const handleEdit = async (
     values: import('../../components/property/ManagedPropertyCreateWizard').ManagedPropertyWizardValues,
+    media: import('../../components/property/ManagedPropertyCreateWizard').ManagedPropertyWizardMedia,
   ) => {
     if (!user || !id) throw new Error('not auth');
-    const payload = managedWizardToInsert(values, user.id);
+    const withUrls = { ...values, imageUrlsText: media.urlFallback || values.imageUrlsText };
+    const payload = managedWizardToInsert(withUrls, user.id);
     const rest: Partial<typeof payload> = { ...payload };
     delete rest.broker_id;
     await updateProperty(id, sanitizeManagedPropertyUpdate(rest));
+    const { uploadPropertyGallery } = await import('../../lib/services');
+    const { parseImageUrlLines } = await import('../../components/ui/PropertyImageUploader');
+    const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
+    const extraUrls = parseImageUrlLines(media.urlFallback);
+    if (files.length || extraUrls.length) {
+      await uploadPropertyGallery(user.id, id, files, media.gallery.primaryIndex, extraUrls);
+    }
     reload();
   };
 

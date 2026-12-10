@@ -140,8 +140,9 @@ export function Sidebar({
                       {item.addNew && (
                         <button
                           type="button"
-                          aria-label={`הוסף ${item.label}`}
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary hover:bg-primary/20"
+                          title={item.addNewLabel ?? `הוסף ${item.label}`}
+                          aria-label={item.addNewLabel ?? `הוסף ${item.label}`}
+                          className="grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary hover:bg-primary/20 touch-manipulation"
                           onClick={(e) => handleQuickAdd(e, item.addNew as QuickAddType)}
                         >
                           <Plus className="h-3.5 w-3.5" />

@@ -51,8 +51,8 @@ export async function getSignedContractUrl(path: string, expiresIn = 3600): Prom
   return data.signedUrl;
 }
 
-/** Upload property image and append path to properties.images in DB. */
-export async function uploadPropertyImage(
+/** Upload single file to storage only (no DB append). */
+export async function uploadPropertyImageToStorage(
   userId: string,
   propertyId: string,
   file: File,
@@ -67,10 +67,49 @@ export async function uploadPropertyImage(
 
   const { error: uploadError } = await client.storage
     .from(STORAGE_BUCKETS.propertyImages)
-    .upload(path, file, { upsert: false, contentType: file.type });
+    .upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
   throwIfError(uploadError);
 
-  const publicUrl = getPropertyImagePublicUrl(path);
+  return getPropertyImagePublicUrl(path);
+}
+
+/** Replace properties.images array (order = gallery, index 0 = cover). */
+export async function setPropertyImages(propertyId: string, imageUrls: string[]): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { error } = await client.from('properties').update({ images: imageUrls }).eq('id', propertyId);
+  throwIfError(error);
+}
+
+/** Upload gallery after property row exists; places primary image first. */
+export async function uploadPropertyGallery(
+  userId: string,
+  propertyId: string,
+  files: File[],
+  primaryIndex: number,
+  extraUrls: string[] = [],
+): Promise<string[]> {
+  const pending = files.filter((_, i) => files[i]);
+  const urls: string[] = [];
+  for (const file of pending) {
+    urls.push(await uploadPropertyImageToStorage(userId, propertyId, file));
+  }
+  if (primaryIndex > 0 && primaryIndex < urls.length) {
+    const [cover] = urls.splice(primaryIndex, 1);
+    urls.unshift(cover);
+  }
+  const all = [...urls, ...extraUrls];
+  if (all.length) await setPropertyImages(propertyId, all);
+  return all;
+}
+
+/** Upload property image and append path to properties.images in DB. */
+export async function uploadPropertyImage(
+  userId: string,
+  propertyId: string,
+  file: File,
+): Promise<string> {
+  const publicUrl = await uploadPropertyImageToStorage(userId, propertyId, file);
   await appendPropertyImage(propertyId, publicUrl);
   return publicUrl;
 }

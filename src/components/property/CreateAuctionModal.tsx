@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { validateRequired, validatePositiveNumber, sanitizePrice } from '../../lib/validation';
+import { Gavel } from 'lucide-react';
 
 export interface AuctionFormValues {
   title: string;
@@ -13,6 +15,7 @@ export interface AuctionFormValues {
   starts_at: string;
   ends_at: string;
   property_id: string;
+  publish: boolean;
 }
 
 interface CreateAuctionModalProps {
@@ -20,6 +23,8 @@ interface CreateAuctionModalProps {
   onClose: () => void;
   onSubmit: (values: AuctionFormValues) => Promise<void>;
   propertyOptions?: { id: string; title: string }[];
+  loading?: boolean;
+  onAddMarketingProperty?: () => void;
 }
 
 const EMPTY: AuctionFormValues = {
@@ -31,6 +36,7 @@ const EMPTY: AuctionFormValues = {
   starts_at: '',
   ends_at: '',
   property_id: '',
+  publish: true,
 };
 
 export function CreateAuctionModal({
@@ -38,17 +44,25 @@ export function CreateAuctionModal({
   onClose,
   onSubmit,
   propertyOptions = [],
+  loading = false,
+  onAddMarketingProperty,
 }: CreateAuctionModalProps) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  const set = (key: keyof AuctionFormValues, value: string) => {
+  useEffect(() => {
+    if (open) {
+      setForm(EMPTY);
+      setErrors({});
+    }
+  }, [open]);
+
+  const set = (key: keyof AuctionFormValues, value: string | boolean) => {
     setForm((f) => ({ ...f, [key]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runSave = async (publish: boolean) => {
     const next: Record<string, string> = {};
     const t = validateRequired(form.title, 'כותרת');
     if (!t.isValid) next.title = t.error!;
@@ -59,12 +73,15 @@ export function CreateAuctionModal({
     if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
       next.ends_at = 'תאריך סיום חייב להיות אחרי ההתחלה';
     }
+    if (publish && !form.property_id) {
+      next.property_id = 'לפרסום מכרז יש לבחור נכס המאושר למכירה פומבית';
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
 
     setSaving(true);
     try {
-      await onSubmit(form);
+      await onSubmit({ ...form, publish });
       setForm(EMPTY);
       onClose();
     } catch {
@@ -74,8 +91,13 @@ export function CreateAuctionModal({
     }
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSave(true);
+  };
+
   return (
-    <Modal open={open} onClose={onClose} title="מכרז חדש">
+    <Modal open={open} onClose={onClose} title="יצירת מכרז חדש">
       <form onSubmit={handleSubmit} className="space-y-3">
         <Input
           label="כותרת"
@@ -84,21 +106,33 @@ export function CreateAuctionModal({
           required
           error={errors.title}
         />
-        {propertyOptions.length > 0 && (
+        {loading ? (
+          <p className="text-sm text-muted-foreground">טוען נכסים מתאימים…</p>
+        ) : propertyOptions.length === 0 ? (
+          <EmptyState
+            icon={Gavel}
+            title="אין כרגע נכסים המתאימים למכירה פומבית"
+            description="פרסמו מודעת שיווק לנכס (מכירה או השכרה) ואז חזרו ליצירת מכרז."
+            actionLabel={onAddMarketingProperty ? 'הוספת נכס לשיווק' : undefined}
+            onAction={onAddMarketingProperty}
+          />
+        ) : (
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">נכס</label>
+            <label className="text-sm font-medium">נכס למכרז *</label>
             <select
               className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
               value={form.property_id}
               onChange={(e) => set('property_id', e.target.value)}
+              required={form.publish}
             >
-              <option value="">— ללא —</option>
+              <option value="">בחרו נכס…</option>
               {propertyOptions.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
                 </option>
               ))}
             </select>
+            {errors.property_id ? <p className="text-xs text-destructive">{errors.property_id}</p> : null}
           </div>
         )}
         <div className="space-y-1.5">
@@ -111,19 +145,19 @@ export function CreateAuctionModal({
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Input
-            label="מחיר התחלה"
+            label="מחיר פתיחה"
             value={form.start_price}
             onChange={(e) => set('start_price', sanitizePrice(e.target.value))}
             required
             error={errors.start_price}
           />
           <Input
-            label="מחיר מינימום"
+            label="מחיר סף (אם נתמך)"
             value={form.reserve_price}
             onChange={(e) => set('reserve_price', sanitizePrice(e.target.value))}
           />
           <Input
-            label="קפיצה מינימלית"
+            label="תוספת מינימלית להצעה"
             value={form.min_increment}
             onChange={(e) => set('min_increment', sanitizePrice(e.target.value))}
           />
@@ -147,9 +181,20 @@ export function CreateAuctionModal({
           />
         </div>
         {errors.form && <p className="text-sm text-destructive">{errors.form}</p>}
-        <Button type="submit" className="w-full" disabled={saving}>
-          {saving ? 'יוצר...' : 'צור מכרז'}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            disabled={saving}
+            onClick={() => void runSave(false)}
+          >
+            שמירת טיוטה
+          </Button>
+          <Button type="submit" className="flex-1" disabled={saving}>
+            {saving ? 'שומר...' : 'פרסום מכרז'}
+          </Button>
+        </div>
       </form>
     </Modal>
   );
