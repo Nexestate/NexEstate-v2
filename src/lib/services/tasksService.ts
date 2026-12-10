@@ -15,14 +15,18 @@ export async function fetchTasksForClient(userId: string, clientId: string, limi
     .order('due_date', { ascending: true })
     .limit(limit);
   throwIfError(error);
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    priority: row.priority,
-    due_date: row.due_date ?? undefined,
-    created_at: row.created_at,
-  }));
+  return (data ?? []).map(mapTaskRow);
+}
+
+function mapTaskRow(row: Record<string, unknown>): Task {
+  return {
+    id: row.id as string,
+    title: row.title as string,
+    status: row.status as Task['status'],
+    priority: row.priority as Task['priority'],
+    due_date: (row.due_date as string | null) ?? undefined,
+    created_at: row.created_at as string,
+  };
 }
 
 export async function fetchTasksForProperty(userId: string, propertyId: string, limit = 8): Promise<Task[]> {

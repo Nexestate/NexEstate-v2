@@ -10,6 +10,7 @@ type Props = {
 export function KpiActiveFilterBar({ label, onClear, className }: Props) {
   return (
     <p
+      id="kpi-active-filter-bar"
       className={`flex flex-wrap items-center gap-2 text-sm text-muted-foreground ${className ?? ''}`}
       role="status"
     >

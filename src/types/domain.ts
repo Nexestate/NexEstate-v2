@@ -125,6 +125,7 @@ export interface Lead {
   source?: string;
   interest?: string;
   notes?: string;
+  converted_client_id?: string;
   created_at: string;
 }
 
@@ -272,6 +273,7 @@ export interface PendingInviteRow {
   created_at: string;
 }
 
+/** `won` — ליד שהפך ללקוח או נסגר בהצלחה */
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   new: 'חדש',
   contacted: 'נוצר קשר',

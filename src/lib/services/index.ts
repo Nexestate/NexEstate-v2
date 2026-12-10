@@ -18,7 +18,18 @@ export { saveUnitOnboarding } from './unitOnboardingService';
 export type { UnitOnboardingSubmit, UnitOccupancyMode } from './unitOnboardingService';
 export type { UnitInsert, UnitUpdate } from './unitsService';
 export type { PropertyInsert } from './propertiesService';
-export { fetchLeads, fetchClients, createLead, createClient, updateClient, updateLead, updateLeadStatus } from './leadsService';
+export {
+  fetchLeads,
+  fetchClients,
+  createLead,
+  createClient,
+  convertLeadToClient,
+  updateClient,
+  updateLead,
+  updateLeadStatus,
+} from './leadsService';
+export { fetchClientActivity, fetchLeadActivity } from './crmActivityService';
+export type { CrmActivityItem, CrmActivityKind } from './crmActivityService';
 export type { ClientPayload } from './leadsService';
 export {
   findMatchesForClient,
