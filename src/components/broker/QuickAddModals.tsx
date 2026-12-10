@@ -157,7 +157,7 @@ export function QuickAddModals() {
       });
       let order = 0;
       for (const item of payload.videos.items) {
-        if (item.status !== 'pending') continue;
+        if (item.status !== 'pending' || !item.file) continue;
         await uploadMarketingListingVideo({
           listingId: listing.id,
           file: item.file,

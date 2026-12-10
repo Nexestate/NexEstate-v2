@@ -91,7 +91,7 @@ export function BrokerPublicProfilePanel() {
       toast({
         title: 'שמירה נכשלה',
         description: e instanceof Error ? e.message : 'נסו שוב',
-        variant: 'destructive',
+        variant: 'error',
       });
     } finally {
       setSaving(false);

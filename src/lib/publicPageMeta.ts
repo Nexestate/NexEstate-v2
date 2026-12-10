@@ -14,8 +14,6 @@ export function setPublicPageMeta(input: PublicPageMetaInput): () => void {
   const ogDescSel = 'meta[property="og:description"]';
   const ogUrlSel = 'meta[property="og:url"]';
   const ogImageSel = 'meta[property="og:image"]';
-  const canonicalSel = 'link[rel="canonical"]';
-
   const ensureMeta = (selector: string, attr: 'name' | 'property', key: string) => {
     let el = document.head.querySelector(selector) as HTMLMetaElement | null;
     if (!el) {
