@@ -25,6 +25,7 @@ export {
   createClient,
   convertLeadToClient,
   findClientsByPhone,
+  fetchLeadsForClient,
   updateClient,
   updateLead,
   updateLeadStatus,

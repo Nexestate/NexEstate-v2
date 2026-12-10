@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, FileSignature, FileText, Wrench } from 'lucide-react';
+import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   agreementsFilterHref,
@@ -73,7 +74,7 @@ export function AttentionList({
                 <p className="text-lg font-semibold">{action.title}</p>
                 <p className="text-meta mt-0.5">{action.detail}</p>
               </div>
-              <span className="shrink-0 text-sm font-semibold text-primary">פתח ←</span>
+              <ForwardLinkText className="shrink-0 text-sm font-semibold text-primary">פתח</ForwardLinkText>
             </Link>
           );
         })}
@@ -110,7 +111,7 @@ export function OverviewFacts({
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>סקירה כללית</CardTitle>
           <Link to={`/broker/properties/${property.id}?tab=units`} className="text-sm text-primary hover:underline">
-            כל היחידות ←
+            <ForwardLinkText>כל היחידות</ForwardLinkText>
           </Link>
         </CardHeader>
         <CardContent>
@@ -202,7 +203,7 @@ export function OverviewFacts({
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>שוכרים פעילים</CardTitle>
           <Link to={`/broker/properties/${property.id}?tab=tenants`} className="text-sm text-primary hover:underline">
-            כל השוכרים ←
+            <ForwardLinkText>כל השוכרים</ForwardLinkText>
           </Link>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -262,7 +263,7 @@ export function OverviewFacts({
                 </Badge>
               </div>
               <Link to={`/broker/payments?property=${property.id}`} className="text-sm text-primary hover:underline">
-                לכל התשלומים ←
+                <ForwardLinkText>לכל התשלומים</ForwardLinkText>
               </Link>
             </>
           ) : (
@@ -274,7 +275,7 @@ export function OverviewFacts({
                 className="py-4 sm:flex-1"
               />
               <Link to={`/broker/payments?property=${property.id}`} className="text-sm text-primary hover:underline">
-                לכל התשלומים ←
+                <ForwardLinkText>לכל התשלומים</ForwardLinkText>
               </Link>
             </>
           )}

@@ -1,4 +1,5 @@
-import { Building2, ChevronLeft, ChevronRight, Phone, User } from 'lucide-react';
+import { Building2, Phone, User } from 'lucide-react';
+import { DirectionalChevron } from '../ui/DirectionalIcon';
 import { Link } from 'react-router-dom';
 import { EntityLinkButton } from './EntityLinkButton';
 import { Badge } from '../ui/Badge';
@@ -258,7 +259,7 @@ export function TenantCrmTable({
             disabled={safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}
           >
-            <ChevronRight className="h-4 w-4" />
+            <DirectionalChevron direction="back" className="h-4 w-4" />
             הקודם
           </Button>
           <span className="text-sm text-muted-foreground">
@@ -272,7 +273,7 @@ export function TenantCrmTable({
             onClick={() => onPageChange(safePage + 1)}
           >
             הבא
-            <ChevronLeft className="h-4 w-4" />
+            <DirectionalChevron direction="forward" className="h-4 w-4" />
           </Button>
         </div>
       )}

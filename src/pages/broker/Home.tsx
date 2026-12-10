@@ -22,6 +22,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { PageSection } from '../../components/ui/PageSection';
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
@@ -240,7 +241,9 @@ export function BrokerHome() {
                 >
                   <h3 className="font-semibold">{property.title}</h3>
                   <p className="text-meta">{property.city}</p>
-                  <p className="mt-2 text-sm text-primary">צפייה בנכס ←</p>
+                  <p className="mt-2 text-sm text-primary">
+                    <ForwardLinkText>צפייה בנכס</ForwardLinkText>
+                  </p>
                 </Link>
               ))}
             </CardContent>

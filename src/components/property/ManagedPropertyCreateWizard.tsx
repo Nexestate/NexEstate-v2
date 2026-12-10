@@ -1,4 +1,5 @@
-import { Building2, ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import { Building2, Save } from 'lucide-react';
+import { DirectionalChevron } from '../ui/DirectionalIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
@@ -597,14 +598,14 @@ export function ManagedPropertyCreateWizard({
           <div className="flex gap-2">
             {step > 0 ? (
               <Button type="button" variant="outline" onClick={goBack} disabled={saving}>
-                <ChevronRight className="h-4 w-4" />
+                <DirectionalChevron direction="back" className="h-4 w-4" />
                 הקודם
               </Button>
             ) : null}
             {step < STEPS.length - 1 ? (
               <Button type="button" onClick={goNext}>
                 הבא
-                <ChevronLeft className="h-4 w-4" />
+                <DirectionalChevron direction="forward" className="h-4 w-4" />
               </Button>
             ) : (
               <Button type="button" onClick={() => void handleCreate()} disabled={saving}>
