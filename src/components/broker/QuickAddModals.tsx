@@ -152,7 +152,10 @@ export function QuickAddModals() {
           auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
         });
       }
-      const unitId = publish ? await ensurePrimaryMarketingUnit(propertyId) : null;
+      const unitId =
+        publish || listingType === 'rent'
+          ? await ensurePrimaryMarketingUnit(propertyId)
+          : null;
       const askPrice = payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null;
       const listing = await upsertPropertyMarketingListing({
         propertyId,
