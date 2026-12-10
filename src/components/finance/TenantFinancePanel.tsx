@@ -36,7 +36,10 @@ import { RecordReceiptModal } from './RecordReceiptModal';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
 import { TenantFinanceInstrumentsSection } from './TenantFinanceInstrumentsSection';
 import { FinancePanelError } from './FinancePanelError';
+import { FinancePartialLoadBanner } from './FinancePartialLoadBanner';
+import { FinanceDateRangeFilters } from './FinanceFilterFields';
 import { formatFinanceKpiAmount } from '../../lib/finance/displayMoney';
+import type { FinanceLedgerPart } from '../../lib/services/financeLedgerService';
 
 type Props = {
   tenantId: string;
@@ -62,7 +65,9 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [balance, setBalance] = useState<FinanceTenantBalance | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown | null>(null);
-  const loadFailed = Boolean(error) && !loading;
+  const [partialErrors, setPartialErrors] = useState<FinanceLedgerPart[]>([]);
+  const balanceLoadFailed =
+    partialErrors.includes('balance') || (Boolean(error) && !loading && !charges.length && !receipts.length);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,7 +130,10 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       setReceipts(data.receipts);
       setChecks(data.checks);
       setBalance(data.balance);
+      setPartialErrors(data.errors.map((e) => e.part));
+      setError(null);
     } catch (e) {
+      setPartialErrors([]);
       setError(e);
     } finally {
       setLoading(false);
@@ -231,7 +239,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={AlertCircle}
           color="#ef4444"
           label="חוב פתוח (לתשלום עד היום)"
-          value={formatFinanceKpiAmount(balance?.debt_amount, { loading, loadFailed })}
+          value={formatFinanceKpiAmount(balance?.debt_amount, { loading, loadFailed: balanceLoadFailed })}
           loading={loading}
           active={financeFocus === 'debt'}
           onClick={() =>
@@ -245,7 +253,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={CalendarClock}
           color="#f59e0b"
           label="חיובים עתידיים"
-          value={formatFinanceKpiAmount(balance?.upcoming_amount, { loading, loadFailed })}
+          value={formatFinanceKpiAmount(balance?.upcoming_amount, { loading, loadFailed: balanceLoadFailed })}
           loading={loading}
           active={financeFocus === 'upcoming'}
           onClick={() =>
@@ -259,7 +267,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={Wallet}
           color="#10b981"
           label="זיכוי לשוכר"
-          value={formatFinanceKpiAmount(balance?.credit_amount, { loading, loadFailed })}
+          value={formatFinanceKpiAmount(balance?.credit_amount, { loading, loadFailed: balanceLoadFailed })}
           loading={loading}
           active={financeFocus === 'credit'}
           onClick={() =>
@@ -273,7 +281,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={PiggyBank}
           color="#3b82f6"
           label="פיקדונות"
-          value={formatFinanceKpiAmount(balance?.deposits_held, { loading, loadFailed })}
+          value={formatFinanceKpiAmount(balance?.deposits_held, { loading, loadFailed: balanceLoadFailed })}
           loading={loading}
           active={financeFocus === 'deposits'}
           onClick={() =>
@@ -284,6 +292,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           }
         />
       </StatCardGrid>
+      {partialErrors.length > 0 && !error ? <FinancePartialLoadBanner parts={partialErrors} /> : null}
       <div data-testid="tenant-finance-balance" className="sr-only">
         {JSON.stringify(balance ?? {})}
       </div>
@@ -313,9 +322,14 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2" data-testid="tenant-finance-filters">
-        <input type="date" className={FINANCE_FIELD_CLASS} value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)} aria-label="מתאריך" />
-        <input type="date" className={FINANCE_FIELD_CLASS} value={filterTo} onChange={(e) => setFilterTo(e.target.value)} aria-label="עד תאריך" />
+      <div className="flex flex-wrap items-end gap-2" data-testid="tenant-finance-filters">
+        <FinanceDateRangeFilters
+          from={filterFrom}
+          to={filterTo}
+          onFromChange={setFilterFrom}
+          onToChange={setFilterTo}
+          className="flex-1 min-w-0"
+        />
         <select className={FINANCE_FIELD_CLASS} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="סוג חיוב">
           <option value="">כל סוגי החיוב</option>
           {(Object.keys(CHARGE_CATEGORY_LABELS) as (keyof typeof CHARGE_CATEGORY_LABELS)[]).map((k) => (

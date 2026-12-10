@@ -329,14 +329,23 @@ export function PropertyDetailPage() {
       {tab === 'tenants' && id && <PropertyTenantsSection propertyId={id} view="tenants" />}
       {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
       {tab === 'payments' && id && (
-        <div className="space-y-6">
+        <div className="workspace-tab-content space-y-8">
           {isFinanceLedgerEnabled() ? (
-            <>
+            <section className="space-y-3 rounded-2xl border border-border/80 bg-card/50 p-4 sm:p-5">
+              <h2 className="text-lg font-semibold">כרטסת פיננסית</h2>
+              <p className="text-meta text-xs leading-relaxed">
+                חיובים, תקבולים ומונים — לא כוללים את רשומות תשלומי השכירות ההיסטוריים מטבלת lease_payments.
+              </p>
               <PropertyFinancePanel propertyId={id} />
-              <p className="text-meta text-xs">למטה: תשלומי שכירות היסטוריים (מודול קיים).</p>
-            </>
+            </section>
           ) : null}
-          <ManagedPaymentsSection propertyId={id} />
+          <section className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-card/30 p-4 sm:p-5">
+            <h2 className="text-lg font-semibold">תשלומי שכירות היסטוריים</h2>
+            <p className="text-meta text-xs leading-relaxed">
+              מודול lease_payments הקיים — נפרד מהכרטסת הפיננסית וללא כפל ספירה מול חיובים בכרטסת.
+            </p>
+            <ManagedPaymentsSection propertyId={id} />
+          </section>
         </div>
       )}
       {tab === 'documents' && id && <PropertyDocumentsSection propertyId={id} />}

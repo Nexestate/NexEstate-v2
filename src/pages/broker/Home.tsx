@@ -125,7 +125,10 @@ export function BrokerHome() {
       fetchTasks(user.id),
       fetchSigningLinks(user.id),
       fetchLeases(user.id),
-      fetchPayments(),
+      fetchPayments().catch((err) => {
+        console.warn('[BrokerHome] payments load failed', err);
+        return [] as Awaited<ReturnType<typeof fetchPayments>>;
+      }),
     ]).then(([s, { properties: props }, t, l, leaseRows, paymentRows]) => {
       setStats(s);
       setProperties(props);
