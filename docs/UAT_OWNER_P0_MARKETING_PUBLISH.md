@@ -31,7 +31,10 @@
 | `npm run build` | PASS |
 | Playwright localdb `marketing-property-wizard.spec.ts` | Run with local stack: `npx playwright test -c playwright.localdb.config.ts marketing-property-wizard` |
 | Prod migration | `node scripts/production-apply-sql.mjs 20261220140000 supabase/migrations/20261220140000_properties_created_by_guard.sql` (after PR merge) |
-| Production SHA | _Fill after merge + Vercel deploy_ |
+| Production SHA (post P0) | **`4579698`** — merge PR #79; migration `20261220140000` applied to `ynpdtbgmbunntckqmcaf` |
+| Playwright localdb | **5/5** `marketing-property-wizard.spec.ts` |
+| Security (local) | **5/5** `scripts/local-properties-created-by-security.mjs` |
+| Bootstrap local | **45/45** `scripts/local-db-full-bootstrap.mjs` |
 
 ## P1 (separate PRs)
 

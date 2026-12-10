@@ -181,6 +181,15 @@ export function QuickAddModals() {
           ? await ensurePrimaryMarketingUnit(propertyId)
           : null;
       const askPrice = payload.form.price ? Number(payload.form.price.replace(/,/g, '')) : null;
+      const vatMode =
+        payload.marketingAttributes.vatIncluded === true
+          ? 'including'
+          : payload.marketingAttributes.vatIncluded === false
+            ? 'excluding'
+            : null;
+      const publicAddress = payload.marketingAttributes.showExactAddress
+        ? payload.form.address
+        : payload.neighborhood || payload.form.city;
       const listing = await upsertPropertyMarketingListing({
         propertyId,
         unitId,
@@ -190,7 +199,14 @@ export function QuickAddModals() {
         askPrice: Number.isFinite(askPrice) ? askPrice : null,
         lifecycleStatus: publish ? 'published' : 'draft',
         city: payload.form.city,
-        address: payload.form.address,
+        address: publicAddress,
+        region: payload.region || null,
+        neighborhood: payload.neighborhood || null,
+        marketingAreaSqm: payload.marketingAttributes.builtAreaSqm ?? null,
+        marketingFloor: payload.marketingAttributes.floor ?? null,
+        vatMode,
+        availableFrom: payload.marketingAttributes.availableFrom ?? null,
+        attributes: payload.marketingAttributes,
       });
       listingId = listing.id;
       let imgOrder = 0;

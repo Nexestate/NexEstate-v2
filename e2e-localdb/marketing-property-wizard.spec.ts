@@ -23,7 +23,8 @@ async function fillCoreSteps(
   await page.getByRole('button', { name: 'המשך' }).click();
   await page.getByLabel(/^עיר/).fill(opts.city);
   await page.getByRole('button', { name: 'המשך' }).click();
-  await page.getByLabel(/מחיר/).fill(opts.price);
+  await page.getByRole('button', { name: 'המשך' }).click();
+  await page.getByLabel(/מחיר מבוקש|שכירות חודשית/).fill(opts.price);
   await page.getByRole('button', { name: 'המשך' }).click();
 }
 

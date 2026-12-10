@@ -167,6 +167,13 @@ export async function upsertPropertyMarketingListing(input: {
   lifecycleStatus: MarketingLifecycleStatus;
   city?: string | null;
   address?: string | null;
+  region?: string | null;
+  neighborhood?: string | null;
+  marketingAreaSqm?: number | null;
+  marketingFloor?: number | null;
+  vatMode?: 'including' | 'excluding' | 'exempt' | null;
+  availableFrom?: string | null;
+  attributes?: Record<string, unknown>;
 }): Promise<MarketingListingRow> {
   if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
   const client = requireSupabase();
@@ -190,7 +197,14 @@ export async function upsertPropertyMarketingListing(input: {
     description: input.description.trim() || null,
     marketing_city: input.city ?? null,
     marketing_address: input.address ?? null,
+    marketing_region: input.region ?? null,
+    marketing_neighborhood: input.neighborhood ?? null,
+    marketing_area_sqm: input.marketingAreaSqm ?? null,
+    marketing_floor: input.marketingFloor ?? null,
     asking_price: input.askPrice,
+    vat_mode: input.vatMode ?? null,
+    available_from: input.availableFrom ?? null,
+    attributes: input.attributes ?? {},
     updated_at: new Date().toISOString(),
   };
 
