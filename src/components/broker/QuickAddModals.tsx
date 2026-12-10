@@ -46,7 +46,7 @@ import {
 } from '../property/MarketingPropertyCreateWizard';
 import { propertyFormToPayload } from '../property/PropertyFormModal';
 import { parseImageUrlLines } from '../ui/PropertyImageUploader';
-import { toUserFacingError } from '../../lib/userFacingErrors';
+import { MarketingSubmitError, toUserFacingError } from '../../lib/userFacingErrors';
 import { AuctionQuickAddModal } from './AuctionQuickAddModal';
 import { TenantOnboardingModal } from './TenantOnboardingModal';
 import {
@@ -111,7 +111,8 @@ export function QuickAddModals() {
   const handleMarketingPropertyCreate = async (payload: MarketingPropertyWizardSubmit) => {
     if (!user) throw new Error('not auth');
     const publish = payload.intent === 'publish';
-    let propertyId: string | null = null;
+    let propertyId: string | null = payload.resumePropertyId ?? null;
+    let listingId: string | null = payload.resumeListingId ?? null;
     try {
       const { isMarketingVideoProductEnabled } = await import('../../lib/productCapabilities');
       const {
@@ -120,6 +121,7 @@ export function QuickAddModals() {
         uploadMarketingListingImage,
       } = await import('../../lib/services/marketingListingService');
       const { uploadMarketingListingVideo } = await import('../../lib/services/marketingListingVideoService');
+      const { requireSupabase } = await import('../../lib/services/serviceHelpers');
       const formPayload = propertyFormToPayload(
         {
           ...payload.form,
@@ -129,7 +131,29 @@ export function QuickAddModals() {
         user.id,
       );
       const listingType = formPayload.status === 'for_rent' ? 'rent' : 'sale';
-      propertyId = await createProperty(formPayload);
+      if (propertyId) {
+        const client = requireSupabase();
+        const { data: owned, error: ownErr } = await client
+          .from('properties')
+          .select('id')
+          .eq('id', propertyId)
+          .eq('broker_id', user.id)
+          .maybeSingle();
+        if (ownErr || !owned) {
+          throw new MarketingSubmitError('לא נמצא נכס להמשך. נסו שוב או פנו לתמיכה.');
+        }
+        await updateProperty(propertyId, {
+          title: formPayload.title,
+          city: formPayload.city,
+          address: formPayload.address,
+          price: formPayload.price,
+          visibility: formPayload.visibility,
+          featured: formPayload.featured,
+          status: formPayload.status,
+        });
+      } else {
+        propertyId = await createProperty(formPayload);
+      }
       const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
       const extraUrls = parseImageUrlLines(payload.urlFallback);
       let uploadWarning: string | undefined;
@@ -168,6 +192,7 @@ export function QuickAddModals() {
         city: payload.form.city,
         address: payload.form.address,
       });
+      listingId = listing.id;
       let imgOrder = 0;
       for (const file of files) {
         try {
@@ -200,7 +225,10 @@ export function QuickAddModals() {
     } catch (e) {
       const face = toUserFacingError(e, { savedPartially: Boolean(propertyId) });
       console.warn('[marketing-property-create]', face.debugCode, e);
-      throw new Error(face.message);
+      throw new MarketingSubmitError(face.message, {
+        propertyId: propertyId ?? undefined,
+        listingId: listingId ?? undefined,
+      });
     }
   };
 

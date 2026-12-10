@@ -11,15 +11,40 @@ SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
-  IF NEW.created_by IS NULL THEN
-    NEW.created_by := auth.uid();
+  IF auth.uid() IS NULL THEN
+  IF coalesce(auth.jwt() ->> 'role', '') = 'service_role' THEN
+      IF NEW.created_by IS NULL OR NEW.broker_id IS NULL THEN
+        RAISE EXCEPTION 'properties_service_role_requires_ids' USING ERRCODE = 'P0001';
+      END IF;
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'properties_auth_required' USING ERRCODE = 'P0001';
   END IF;
-  IF NEW.broker_id IS NULL AND auth.uid() IS NOT NULL THEN
-    NEW.broker_id := auth.uid();
+
+  NEW.created_by := auth.uid();
+
+  IF NOT public.is_admin() THEN
+    IF NEW.broker_id IS NOT NULL AND NEW.broker_id IS DISTINCT FROM auth.uid() THEN
+      RAISE EXCEPTION 'properties_broker_id_forbidden' USING ERRCODE = 'P0001';
+    END IF;
+    IF NEW.broker_id IS NULL THEN
+      NEW.broker_id := auth.uid();
+    END IF;
+    IF NEW.owner_id IS NOT NULL AND NEW.owner_id IS DISTINCT FROM auth.uid() THEN
+      RAISE EXCEPTION 'properties_owner_id_forbidden' USING ERRCODE = 'P0001';
+    END IF;
+    IF NEW.owner_id IS NULL THEN
+      NEW.owner_id := NEW.broker_id;
+    END IF;
+  ELSE
+    IF NEW.broker_id IS NULL THEN
+      NEW.broker_id := auth.uid();
+    END IF;
+    IF NEW.owner_id IS NULL AND NEW.broker_id IS NOT NULL THEN
+      NEW.owner_id := NEW.broker_id;
+    END IF;
   END IF;
-  IF NEW.owner_id IS NULL AND NEW.broker_id IS NOT NULL THEN
-    NEW.owner_id := NEW.broker_id;
-  END IF;
+
   RETURN NEW;
 END;
 $$;

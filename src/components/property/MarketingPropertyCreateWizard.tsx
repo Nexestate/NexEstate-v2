@@ -21,6 +21,7 @@ import {
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
 import { propertyFormToPayload, type PropertyFormValues } from './PropertyFormModal';
 import { sanitizePrice } from '../../lib/validation';
+import { MarketingSubmitError } from '../../lib/userFacingErrors';
 
 const BASE_STEPS = ['סוג עסקה', 'מיקום ומאפיינים', 'מחיר ותיאור', 'תמונות', 'סיכום'] as const;
 
@@ -35,6 +36,8 @@ export type MarketingPropertyWizardSubmit = {
   videos: PropertyVideoUploaderValue;
   urlFallback: string;
   intent: MarketingPublishIntent;
+  resumePropertyId?: string | null;
+  resumeListingId?: string | null;
 };
 
 type Props = {
@@ -83,6 +86,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
   const [intent, setIntent] = useState<MarketingPublishIntent>('draft');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [resumePropertyId, setResumePropertyId] = useState<string | null>(null);
+  const [resumeListingId, setResumeListingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -93,6 +98,8 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
     setIntent('draft');
     setStep(0);
     setErrors({});
+    setResumePropertyId(null);
+    setResumeListingId(null);
   }, [open]);
 
   const setField = <K extends keyof PropertyFormValues>(key: K, value: PropertyFormValues[K]) => {
@@ -155,9 +162,15 @@ export function MarketingPropertyCreateWizard({ open, onClose, onSubmit }: Props
         videos,
         urlFallback,
         intent: publishIntent,
+        resumePropertyId,
+        resumeListingId,
       });
       onClose();
     } catch (e) {
+      if (e instanceof MarketingSubmitError && e.resume?.propertyId) {
+        setResumePropertyId(e.resume.propertyId);
+        if (e.resume.listingId) setResumeListingId(e.resume.listingId);
+      }
       const msg = (e as Error).message || 'לא הצלחנו לשמור את המודעה. נסו שוב.';
       setErrors({ form: msg });
     } finally {

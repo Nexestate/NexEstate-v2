@@ -1,5 +1,16 @@
 import { ServiceError } from './services/serviceHelpers';
 
+/** שגיאת שליחת אשף שיווק — מחזירה מזהים להמשך מאותה רשומה (לא ליצור נכס כפול). */
+export class MarketingSubmitError extends Error {
+  readonly resume?: { propertyId?: string; listingId?: string };
+
+  constructor(message: string, resume?: { propertyId?: string; listingId?: string }) {
+    super(message);
+    this.name = 'MarketingSubmitError';
+    this.resume = resume;
+  }
+}
+
 /** ממפה שגיאות טכניות להודעות בעברית — ללא חשיפת PostgreSQL/RLS למשתמש. */
 
 export type UserFacingFailure = {
