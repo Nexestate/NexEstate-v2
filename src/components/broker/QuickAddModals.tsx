@@ -121,14 +121,18 @@ export function QuickAddModals() {
     const propertyId = await createProperty(formPayload);
     const files = payload.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(payload.urlFallback);
+    let uploadWarning: string | undefined;
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(
+      const { failures } = await uploadPropertyGallery(
         propertyId,
         files,
         payload.gallery.primaryIndex,
         publish ? 'public_listing' : 'private',
         extraUrls,
       );
+      if (failures.length) {
+        uploadWarning = `הנכס נוצר, אך ${failures.length} תמונות לא הועלו. פתחו את הנכס והשלימו העלאה.`;
+      }
     }
     if (publish) {
       const now = new Date().toISOString();
@@ -137,7 +141,12 @@ export function QuickAddModals() {
         auction_rent_consent_at: formPayload.status === 'for_rent' ? now : null,
       });
     }
-    closeAfterSuccess('property', closeQuickAdd);
+    if (uploadWarning) {
+      toast({ variant: 'warning', title: 'נשמר עם אזהרה', description: uploadWarning });
+    } else {
+      closeAfterSuccess('property', closeQuickAdd);
+    }
+    if (uploadWarning) closeQuickAdd();
   };
 
   const handleManagedPropertyCreate = async (
@@ -149,8 +158,18 @@ export function QuickAddModals() {
     const propertyId = await createProperty(managedWizardToInsert(withUrls, user.id));
     const files = media.gallery.items.filter((i) => i.status === 'pending').map((i) => i.file);
     const extraUrls = parseImageUrlLines(media.urlFallback);
+    let uploadWarning: string | undefined;
     if (files.length || extraUrls.length) {
-      await uploadPropertyGallery(propertyId, files, media.gallery.primaryIndex, 'private', extraUrls);
+      const { failures } = await uploadPropertyGallery(
+        propertyId,
+        files,
+        media.gallery.primaryIndex,
+        'private',
+        extraUrls,
+      );
+      if (failures.length) {
+        uploadWarning = `הנכס נוצר, אך ${failures.length} תמונות לא הועלו. פתחו את כרטיס הנכס והשלימו העלאה.`;
+      }
     }
     for (const row of values.accessRows) {
       if (!row.email.trim()) continue;
@@ -164,6 +183,9 @@ export function QuickAddModals() {
       });
     }
     notifyEntityCreated('property');
+  if (uploadWarning) {
+    toast({ variant: 'warning', title: 'הנכס נשמר', description: uploadWarning });
+  }
     return propertyId;
   };
 

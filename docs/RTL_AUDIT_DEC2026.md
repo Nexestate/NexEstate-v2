@@ -22,9 +22,15 @@ _Process flow direction: Hebrew horizontal wizards run **right → left** (`Proc
 | `ProcessFlowSteps` | `ChevronLeft` between steps |
 | Brokerage wizard | «הקודם» / «המשך» + `ProcessFlowSteps` |
 
-## Backlog (not audited this pass)
+## Phase 9 final
 
-- `SignPage` copy-only review
+| Area | Status |
+|------|--------|
+| `SignPage` | `dir="rtl"` + `lang="he"` על כל מצבי הדף |
+| מכירות פומביות | אשף 3 שלבים, תוויות מתוכנן (לא «פעיל») |
+| אינטגרציות | טקסט ללא «מחובר» לפני אימות |
+
+## Backlog (not audited this pass)
 - Finance modals, lease renewal, tenant/unit onboarding
 - `PropertyCard` market «←» glyph
 - `NotificationsPage` buyer links
