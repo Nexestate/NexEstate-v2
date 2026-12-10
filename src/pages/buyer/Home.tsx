@@ -1,10 +1,12 @@
 import { Building2, Eye, Heart, Pencil, Share2, TrendingUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { StatCard } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
+import { KpiSection } from '../../components/dashboard/KpiSection';
 import { useBuyerSharedProperties } from '../../hooks/useBuyerSharedProperties';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,18 +42,18 @@ export function BuyerHome() {
         <p className="text-sm text-muted-foreground">נכסים ששותפו איתך</p>
       </div>
 
-      <StatCardGrid className="lg:grid-cols-3">
+      <KpiSection gridClassName="lg:grid-cols-3">
         <StatCard label="נכסים ששותפו" value={properties.length} icon={Share2} color="#8b5cf6" to="/buyer/shared" />
         <StatCard label="מועדפים" value={favoritesCount} icon={Heart} color="#ef4444" to="/buyer/favorites" />
         <StatCard label="התראות חדשות" value={unreadNotifications} icon={TrendingUp} color="#f59e0b" to="/buyer/notifications" />
-      </StatCardGrid>
+      </KpiSection>
 
       {properties.length > 0 ? (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">נכסים ששותפו איתך</CardTitle>
             <Link to="/buyer/shared" className="text-sm text-primary hover:underline">
-              הכל ←
+              <ForwardLinkText>הכל</ForwardLinkText>
             </Link>
           </CardHeader>
           <CardContent>
@@ -82,7 +84,7 @@ export function BuyerHome() {
                     to={`/buyer/shared/${property.id}`}
                     className="mt-3 inline-flex text-sm text-primary hover:underline"
                   >
-                    צפייה בנכס ←
+                    <ForwardLinkText>צפייה בנכס</ForwardLinkText>
                   </Link>
                 </div>
               ))}

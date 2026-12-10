@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
+import { StatCard } from '../../components/dashboard/StatCard';
+import { KpiSection } from '../../components/dashboard/KpiSection';
+import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
@@ -81,26 +83,20 @@ export function AdminHome() {
         <p className="text-sm text-muted-foreground">סקירה כללית של הפלטפורמה</p>
       </div>
 
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
+      <KpiSection gridClassName="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label='סה"כ משתמשים' value={stats.totalUsers} icon={Users} color="#3b82f6" to="/admin/users" />
         <StatCard label='סה"כ נכסים' value={stats.totalProperties} icon={Building2} color="#10b981" to="/admin/properties" />
         <StatCard label="משתמשים חדשים היום" value={stats.newUsersToday} icon={Users} color="#f59e0b" to="/admin/users" />
         <StatCard label="נכסים שנדחו" value={stats.rejectedProperties} icon={XCircle} color="#ef4444" to="/admin/rejected" />
-      </StatCardGrid>
-
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="נכסים חדשים היום" value={stats.newPropertiesToday} icon={Home} color="#f59e0b" to="/admin/properties" />
         <StatCard label="מושעים" value={stats.suspendedUsers} icon={Clock} color="#f59e0b" to="/admin/users" />
         <StatCard label="נכסים מאושרים" value={stats.approvedProperties} icon={CheckCircle} color="#10b981" to="/admin/properties" />
         <StatCard label="נכסים ממתינים" value={stats.pendingProperties} icon={Clock} color="#f59e0b" to="/admin/pending" />
-      </StatCardGrid>
-
-      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="שיתופי נכסים פעילים" value={stats.activeShares} icon={Home} color="#8b5cf6" to="/admin/shares" />
         <StatCard label="פניות חדשות" value={stats.openSupportTickets} icon={Bell} color="#ef4444" to="/admin/support" />
         <StatCard label="מאושרים היום" value={stats.approvedToday} icon={CheckCircle} color="#10b981" to="/admin/approved" />
         <StatCard label="דחויים היום" value={stats.rejectedToday} icon={XCircle} color="#ef4444" to="/admin/rejected" />
-      </StatCardGrid>
+      </KpiSection>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -164,7 +160,7 @@ export function AdminHome() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">ממתינים לאישור</CardTitle>
             <Link to="/admin/pending" className="text-sm text-primary hover:underline">
-              הכל ←
+              <ForwardLinkText>הכל</ForwardLinkText>
             </Link>
           </CardHeader>
           <CardContent>
@@ -187,7 +183,7 @@ export function AdminHome() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">משתמשים אחרונים</CardTitle>
             <Link to="/admin/users" className="text-sm text-primary hover:underline">
-              הכל ←
+              <ForwardLinkText>הכל</ForwardLinkText>
             </Link>
           </CardHeader>
           <CardContent>

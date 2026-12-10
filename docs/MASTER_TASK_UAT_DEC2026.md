@@ -1,6 +1,6 @@
 # Master Task — Production UAT (Dec 2026)
 
-_Last updated: Phase 8 Wave A — Dec 10 2026_
+_Last updated: Phase 8 release — Dec 10 2026_
 
 ## Production baseline
 
@@ -10,7 +10,9 @@ _Last updated: Phase 8 Wave A — Dec 10 2026_
 | **PR #63** | `4efcccc` — PDF preview, integration Edge, glossary |
 | **PR #64** | Phase 6 — אבטחת אינטגרציות, 11/11 shares, E2E brokerage local |
 | **PR #65** | `a31d031` — אינטגרציות, CRM, design tokens |
-| **Vercel Production** | **אומת** deployment SHA `a31d031` (Dec 10 2026) |
+| **PR #66** | `ee90ed8` — Wave A KPI, lead convert modal, visual specs |
+| **PR #67** | `7b6ffa4` — RPC convert, CRM workspace, visual artifacts |
+| **Vercel Production** | **אומת** deployment SHA `7b6ffa4` (Dec 10 2026, success) |
 | **Supabase** | `ynpdtbgmbunntckqmcaf` |
 | **Edge (Dec 10)** | `generate-agreement-pdf` (preview/signed), `save-integration-connection` |
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { Client, Lead } from '../../types/domain';
+import type { Client, Lead, SigningLink } from '../../types/domain';
+import { SIGNING_STATUS_LABELS } from '../../types/domain';
 import { CLIENT_TYPE_LABELS } from '../../types/domain';
 import type { PropertyKind } from '../../types/domain';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
-import { fetchClientActivity, fetchLeadsForClient } from '../../lib/services';
+import { fetchClientActivity, fetchLeadsForClient, fetchSigningLinksForClient } from '../../lib/services';
 import { MoneyText } from '../ui/MoneyText';
 import { PageSection } from '../ui/PageSection';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
@@ -14,7 +15,7 @@ import type { ScoredMatch, MatchProperty } from '../../lib/matching';
 import { Button } from '../ui/Button';
 import { Pencil } from 'lucide-react';
 
-type Panel = 'overview' | 'preferences' | 'links' | 'activity';
+type Panel = 'overview' | 'preferences' | 'offers' | 'agreements' | 'links' | 'activity';
 
 type Props = {
   client: Client;
@@ -40,6 +41,8 @@ function TabsRow({ value, onChange }: { value: Panel; onChange: (v: Panel) => vo
   const items: { id: Panel; label: string }[] = [
     { id: 'overview', label: 'סקירה' },
     { id: 'preferences', label: 'העדפות' },
+    { id: 'offers', label: 'נכסים מוצעים' },
+    { id: 'agreements', label: 'הסכמים' },
     { id: 'links', label: 'לידים' },
     { id: 'activity', label: 'פעילות' },
   ];
@@ -77,6 +80,8 @@ export function CrmClientWorkspacePanel({
   const [leadsLoading, setLeadsLoading] = useState(false);
   const [activityItems, setActivityItems] = useState<CrmActivityItem[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [clientAgreements, setClientAgreements] = useState<SigningLink[]>([]);
+  const [agreementsLoading, setAgreementsLoading] = useState(false);
 
   useEffect(() => {
     if (panel !== 'activity') return;
@@ -84,6 +89,15 @@ export function CrmClientWorkspacePanel({
     void fetchClientActivity(userId, userId, client).then((rows) => {
       setActivityItems(rows);
       setActivityLoading(false);
+    });
+  }, [panel, userId, client]);
+
+  useEffect(() => {
+    if (panel !== 'agreements') return;
+    setAgreementsLoading(true);
+    void fetchSigningLinksForClient(userId, client).then((rows) => {
+      setClientAgreements(rows);
+      setAgreementsLoading(false);
     });
   }, [panel, userId, client]);
 
@@ -173,14 +187,44 @@ export function CrmClientWorkspacePanel({
           />
           <DetailRow label="חדרים מינימום" value={client.min_rooms ?? '—'} />
           <DetailRow label={'שטח מינימום (מ"ר)'} value={client.min_area ?? '—'} />
-          <div className="mt-4">
-            <p className="text-section-title mb-2">נכסים מתאימים</p>
-            {clientMatchesLoading ? (
-              <p className="text-sm text-muted-foreground">טוען התאמות…</p>
-            ) : (
-              <PropertyMatchList matches={clientMatches} />
-            )}
-          </div>
+        </PageSection>
+      ) : null}
+
+      {panel === 'offers' ? (
+        <PageSection variant="plain" title="נכסים שהוצעו / מתאימים">
+          {clientMatchesLoading ? (
+            <p className="text-sm text-muted-foreground">טוען התאמות…</p>
+          ) : clientMatches.length === 0 ? (
+            <p className="text-sm text-muted-foreground">אין התאמות לפי העדפות הלקוח. עדכנו תקציב ואזורים בעריכת הלקוח.</p>
+          ) : (
+            <PropertyMatchList matches={clientMatches} />
+          )}
+        </PageSection>
+      ) : null}
+
+      {panel === 'agreements' ? (
+        <PageSection variant="plain" title="הסכמי תיווך">
+          {agreementsLoading ? (
+            <p className="text-sm text-muted-foreground">טוען הסכמים…</p>
+          ) : clientAgreements.length === 0 ? (
+            <p className="text-sm text-muted-foreground">אין הסכמי חתימה משויכים ללקוח זה.</p>
+          ) : (
+            <ul className="space-y-2">
+              {clientAgreements.map((a) => (
+                <li key={a.id} className="rounded-xl border border-border px-3 py-2 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{a.property_description ?? a.property_title ?? 'הסכם תיווך'}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {SIGNING_STATUS_LABELS[a.status] ?? a.status}
+                    </span>
+                  </div>
+                  {a.signed_at ? (
+                    <p className="text-meta mt-1 text-xs">נחתם {new Date(a.signed_at).toLocaleDateString('he-IL')}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </PageSection>
       ) : null}
 

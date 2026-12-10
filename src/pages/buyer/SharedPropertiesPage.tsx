@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { useBuyerSharedProperties } from '../../hooks/useBuyerSharedProperties';
 
 const PERMISSION_LABELS = { view: 'צפייה', edit: 'עריכה', admin: 'מנהל' } as const;
@@ -57,10 +58,10 @@ export function SharedPropertiesPage() {
                 </p>
               )}
               <Link
-                to={`/broker/properties/${property.id}`}
+                to={`/buyer/shared/${property.id}`}
                 className="mt-2 inline-flex text-sm font-medium text-primary hover:underline"
               >
-                צפייה בנכס ←
+                <ForwardLinkText>צפייה בנכס</ForwardLinkText>
               </Link>
             </CardContent>
           </Card>

@@ -1,6 +1,7 @@
 import { ExternalLink, Plug, ShieldCheck } from 'lucide-react';
 import { useIntegrationConnections } from '../../hooks/useIntegrationConnections';
 import { MorningIntegrationPanel } from './MorningIntegrationPanel';
+import { IntegrationCredentialsPanel } from './IntegrationCredentialsPanel';
 import {
   PROVIDER_CATEGORY_LABELS,
   PROVIDER_STAGE_LABELS,
@@ -32,13 +33,10 @@ export function IntegrationsHub() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {providers.map((p) => {
               const status = providerStatus(p);
-              const live = p.slug === 'morning' ? bySlug('morning') : undefined;
-              const morningConnected = live?.status === 'connected';
-              const badgeLabel =
-                p.slug === 'morning' && morningConnected
-                  ? 'מחובר בחשבון שלך'
-                  : PROVIDER_STAGE_LABELS[status];
-              const badgeVariant = p.slug === 'morning' && morningConnected ? 'success' : 'outline';
+              const live = ['morning', 'icount', 'sumit'].includes(p.slug) ? bySlug(p.slug) : undefined;
+              const isConnected = live?.status === 'connected';
+              const badgeLabel = isConnected ? 'מחובר בחשבון שלך' : PROVIDER_STAGE_LABELS[status];
+              const badgeVariant = isConnected ? 'success' : 'outline';
               return (
                 <li key={p.slug} className="rounded-xl border border-border p-3" data-provider={p.slug}>
                   <div className="flex items-center justify-between gap-2">
@@ -66,6 +64,27 @@ export function IntegrationsHub() {
                   {p.slug === 'morning' &&
                   (status === 'active' || status === 'sandbox_tested' || status === 'mock_local') ? (
                     <MorningIntegrationPanel connection={bySlug('morning')} onChanged={() => void refresh()} />
+                  ) : null}
+                  {p.slug === 'icount' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="icount"
+                      title="חיבור iCount (Sandbox)"
+                      connection={bySlug('icount')}
+                      onChanged={() => void refresh()}
+                      fields={[
+                        { key: 'company_id', label: 'מזהה חברה (cid)' },
+                        { key: 'api_key', label: 'מפתח API', secret: true },
+                      ]}
+                    />
+                  ) : null}
+                  {p.slug === 'sumit' && status === 'mock_local' ? (
+                    <IntegrationCredentialsPanel
+                      providerSlug="sumit"
+                      title="חיבור SUMIT"
+                      connection={bySlug('sumit')}
+                      onChanged={() => void refresh()}
+                      fields={[{ key: 'api_key', label: 'מפתח API', secret: true }]}
+                    />
                   ) : null}
                   {p.docsUrl ? (
                     <a

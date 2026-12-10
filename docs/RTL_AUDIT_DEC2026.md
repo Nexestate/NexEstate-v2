@@ -1,37 +1,31 @@
-# RTL Audit — Dec 2026 (in progress)
+# RTL Audit — Dec 2026
 
 _Process flow direction: Hebrew horizontal wizards run **right → left** (`ProcessFlowSteps`). Directional chevrons only where they indicate flow._
 
-## Completed in code (this release)
+## Completed in code (Phase 8)
 
-| Area | Screen / component | Change |
-|------|-------------------|--------|
-| Finance | Property meters | `ProcessFlowSteps` (#61) |
-| Brokerage | Agreement wizard | `ProcessFlowSteps` + active step (#62) |
-| Managed property | Create/edit wizard | `ProcessFlowSteps` (#62) |
-| Brokerage | Success modal | Back/continue labels; PDF preview label |
-| Signing | `SignPage` | באנר «טרם נחתם»; הודעות שגיאה בעברית |
-| Integrations | Settings hub | כפתור בדיקה Sandbox ללא שמירה |
+| Area | Change |
+|------|--------|
+| Broker dashboard | `ForwardLinkText` on property links |
+| Property workspace panels | `ForwardLinkText` on section links |
+| Buyer home / shared list | `ForwardLinkText`, fixed shared detail path |
+| Admin home | `ForwardLinkText` on «הכל» links |
+| Landing sections | `ForwardLinkText` on market/deals/auctions links |
+| Managed property wizard | `DirectionalChevron` on step nav |
+| Tenant CRM table | `DirectionalChevron` pagination |
 
-## Verified patterns (spot-check)
+## Verified patterns
 
-| Area | Finding | Action |
-|------|---------|--------|
-| Managed wizard | «הקודם» uses `ChevronRight`, «הבא» uses `ChevronLeft` | OK for RTL |
-| `ProcessFlowSteps` | `ChevronLeft` between steps, RTL flex | OK |
+| Area | Status |
+|------|--------|
+| `BackButton` | `ArrowRight` — correct for RTL back |
+| `ProcessFlowSteps` | `ChevronLeft` between steps |
+| Brokerage wizard | «הקודם» / «המשך» + `ProcessFlowSteps` |
 
-## Still to audit (Phase 5 backlog)
+## Backlog (not audited this pass)
 
-- `LeaseRenewalModal` (single panel — labels only)
-- `SignPage` / public signing
-- `UnitOnboardingModal`, `TenantEditModal`
-- Unit/property marketing modals
-- Finance panels (`TenantFinancePanel`, `PropertyFinancePanel`)
-- CRM: Clients, Leads, Tasks, Kanban
-- Reports, Settings, Integrations hub
-- Admin / Buyer dashboards
-- Public landing (hero, categories, footer)
-
-## Mobile widths to capture
-
-320, 360, 390, 430, 768, 1024, 1440 — see `e2e/responsive-shell.spec.ts` + screenshot pass (planned).
+- `SignPage` copy-only review
+- Finance modals, lease renewal, tenant/unit onboarding
+- `PropertyCard` market «←» glyph
+- `NotificationsPage` buyer links
+- `DashboardMockup` marketing mock

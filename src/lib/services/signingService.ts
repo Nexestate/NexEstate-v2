@@ -141,3 +141,19 @@ export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[
 
   return (data ?? []).map((row) => mapSigningRow(row));
 }
+
+/** Agreements for a CRM client (match phone, email, or name — same broker). */
+export async function fetchSigningLinksForClient(
+  brokerId: string,
+  client: { full_name: string; phone?: string; email?: string },
+): Promise<SigningLink[]> {
+  const links = await fetchSigningLinks(brokerId);
+  const phone = client.phone?.replace(/\D/g, '') ?? '';
+  const email = client.email?.trim().toLowerCase() ?? '';
+  return links.filter((l) => {
+    if (email && l.client_email?.trim().toLowerCase() === email) return true;
+    const lp = l.client_phone?.replace(/\D/g, '') ?? '';
+    if (phone && lp && phone === lp) return true;
+    return l.client_name.trim() === client.full_name.trim();
+  });
+}
