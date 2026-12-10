@@ -137,7 +137,10 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const allowSyntheticSave = Deno.env.get('INTEGRATION_QA_ALLOW_SYNTHETIC_SAVE') === 'true';
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const isLocalStack = /127\.0\.0\.1|localhost/.test(supabaseUrl);
+    const allowSyntheticSave =
+      isLocalStack && Deno.env.get('INTEGRATION_QA_ALLOW_SYNTHETIC_SAVE') === 'true';
 
     if (!body.test_only && isSyntheticQaCredentials(creds) && !allowSyntheticSave) {
       return jsonResponse(

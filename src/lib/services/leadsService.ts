@@ -240,36 +240,32 @@ export async function findClientsByPhone(brokerId: string, phone: string): Promi
   return (data ?? []).map((row) => mapClientRow(row as Record<string, unknown>));
 }
 
-async function finalizeLeadConversion(
-  brokerId: string,
-  leadId: string,
-  clientId: string,
-): Promise<{ clientId: string; created: boolean; alreadyConverted?: boolean }> {
+export async function fetchLeadsForClient(brokerId: string, clientId: string): Promise<Lead[]> {
+  if (isDemoMode()) {
+    return DEMO_LEADS.filter((l) => l.converted_client_id === clientId);
+  }
   const db = requireSupabase();
-  const { data: updated, error } = await db
+  const { data, error } = await db
     .from('leads')
-    .update({
-      converted_client_id: clientId,
-      status: 'won',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', leadId)
+    .select('*, properties(title)')
     .eq('broker_id', brokerId)
-    .is('converted_client_id', null)
-    .select('id')
-    .maybeSingle();
+    .eq('converted_client_id', clientId)
+    .order('created_at', { ascending: false });
   throwIfError(error);
-  if (updated) return { clientId, created: false };
-
-  const { data: row } = await db
-    .from('leads')
-    .select('converted_client_id')
-    .eq('id', leadId)
-    .eq('broker_id', brokerId)
-    .maybeSingle();
-  const existing = row?.converted_client_id as string | null;
-  if (existing) return { clientId: existing, created: false, alreadyConverted: true };
-  throw new ServiceError('לא ניתן להשלים את ההמרה. נסו שוב.');
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    broker_id: row.broker_id,
+    property_id: row.property_id ?? undefined,
+    property_title: (row.properties as { title?: string } | null)?.title,
+    full_name: row.full_name,
+    phone: row.phone,
+    email: (row.email as string | null) ?? undefined,
+    status: row.status as LeadStatus,
+    source: row.source ?? undefined,
+    notes: (row.notes as string | null) ?? undefined,
+    converted_client_id: (row.converted_client_id as string | null) ?? undefined,
+    created_at: row.created_at,
+  }));
 }
 
 export async function convertLeadToClient(
@@ -304,45 +300,15 @@ export async function convertLeadToClient(
   }
 
   const db = requireSupabase();
-  const { data: leadRow, error: leadErr } = await db
-    .from('leads')
-    .select('*')
-    .eq('id', leadId)
-    .eq('broker_id', brokerId)
-    .maybeSingle();
-  throwIfError(leadErr);
-  if (!leadRow) throw new ServiceError('ליד לא נמצא');
-
-  const priorClientId = leadRow.converted_client_id as string | null;
-  if (priorClientId) return { clientId: priorClientId, created: false };
-
-  let clientId: string;
-  let created = false;
-
-  if (options.mode === 'link') {
-    const { data: clientRow } = await db
-      .from('clients')
-      .select('id')
-      .eq('id', options.clientId)
-      .eq('broker_id', brokerId)
-      .maybeSingle();
-    if (!clientRow) throw new ServiceError('לקוח לא נמצא או שאין הרשאה');
-    clientId = options.clientId;
-  } else {
-    clientId = await createClient(brokerId, {
-      full_name: leadRow.full_name as string,
-      type: 'buyer',
-      phone: (leadRow.phone as string) || undefined,
-      email: (leadRow.email as string | null) ?? undefined,
-      source: (leadRow.source as string | null) ?? 'המרה מליד',
-      notes: (leadRow.notes as string | null) ?? undefined,
-      linked_property_id: (leadRow.property_id as string | null) ?? undefined,
-    });
-    created = true;
-  }
-
-  await finalizeLeadConversion(brokerId, leadId, clientId);
-  return { clientId, created };
+  const { data, error } = await db.rpc('convert_lead_to_client', {
+    p_lead_id: leadId,
+    p_mode: options.mode === 'link' ? 'link' : 'new',
+    p_client_id: options.mode === 'link' ? options.clientId : null,
+  });
+  throwIfError(error);
+  const payload = data as { client_id?: string; created?: boolean } | null;
+  if (!payload?.client_id) throw new ServiceError('המרת הליד נכשלה');
+  return { clientId: payload.client_id, created: Boolean(payload.created) };
 }
 
 export async function updateLead(

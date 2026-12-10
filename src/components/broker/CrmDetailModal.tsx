@@ -18,11 +18,8 @@ import {
 } from '../../lib/services';
 import type { CrmActivityItem } from '../../lib/services';
 import type { LeadMatchResult } from '../../lib/services';
-import { formatCurrency } from '../../lib/utils';
-import { PROPERTY_KIND_LABELS } from '../../lib/constants';
-import type { Client, Lead, LeadStatus, PropertyKind, Task, TaskStatus } from '../../types/domain';
+import type { Client, Lead, LeadStatus, Task, TaskStatus } from '../../types/domain';
 import {
-  CLIENT_TYPE_LABELS,
   LEAD_STATUS_COLORS,
   LEAD_STATUS_LABELS,
   TASK_PRIORITY_LABELS,
@@ -38,6 +35,7 @@ import { ClientFormModal } from './ClientFormModal';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
 import { CrmActivityTimeline } from './CrmActivityTimeline';
 import { ConvertLeadChoiceModal } from './ConvertLeadChoiceModal';
+import { CrmClientWorkspacePanel } from './CrmClientWorkspacePanel';
 import { LeadFormModal, TaskFormModal } from './QuickAddModals';
 
 export type CrmDetailView =
@@ -374,96 +372,18 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
           </div>
         )}
 
-        {localView.kind === 'client' && (
-          <div className="space-y-4">
-            <CrmPanelTabs value={crmPanel} onChange={setCrmPanel} />
-            {crmPanel === 'activity' ? (
-              <CrmActivityTimeline items={activityItems} loading={activityLoading} />
-            ) : (
-              <>
-            <DetailRow label="שם" value={localView.data.full_name} />
-            <DetailRow label="סוג" value={CLIENT_TYPE_LABELS[localView.data.type]} />
-            <DetailRow
-              label="טלפון"
-              value={
-                localView.data.phone ? (
-                  <a href={`tel:${localView.data.phone}`} className="text-primary hover:underline">
-                    {localView.data.phone}
-                  </a>
-                ) : (
-                  '—'
-                )
-              }
-            />
-            <DetailRow
-              label="אימייל"
-              value={
-                localView.data.email ? (
-                  <a href={`mailto:${localView.data.email}`} className="text-primary hover:underline">
-                    {localView.data.email}
-                  </a>
-                ) : (
-                  '—'
-                )
-              }
-            />
-            <DetailRow
-              label="תקציב"
-              value={
-                localView.data.budget_min && localView.data.budget_max
-                  ? `${formatCurrency(localView.data.budget_min)} – ${formatCurrency(localView.data.budget_max)}`
-                  : '—'
-              }
-            />
-            <DetailRow label="ערים" value={localView.data.preferred_cities?.join(', ')} />
-            <DetailRow
-              label="סוגי נכס"
-              value={
-                localView.data.preferred_kinds?.length
-                  ? localView.data.preferred_kinds
-                      .map((k) => PROPERTY_KIND_LABELS[k as PropertyKind] ?? k)
-                      .join(', ')
-                  : '—'
-              }
-            />
-            <DetailRow label="חדרים מינ." value={localView.data.min_rooms ?? '—'} />
-            <DetailRow label={'שטח מינ. (מ"ר)'} value={localView.data.min_area ?? '—'} />
-            <DetailRow label="מקור" value={localView.data.source} />
-            <DetailRow label="הערות" value={localView.data.notes} />
-            <DetailRow label="תאריך" value={formatDate(localView.data.created_at)} />
-
-            {isDemandClientType(localView.data.type) && (
-              <div className="rounded-xl border border-border p-4">
-                <p className="mb-3 text-sm font-medium">נכסים מתאימים</p>
-                {clientMatchesLoading ? (
-                  <p className="text-sm text-muted-foreground">טוען התאמות...</p>
-                ) : (
-                  <PropertyMatchList matches={clientMatches} />
-                )}
-              </div>
-            )}
-
-            {user?.id ? (
-              <CrmLinkedTasks
-                userId={user.id}
-                clientId={localView.data.id}
-                onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
-              />
-            ) : null}
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setTaskAddOpen(true)}>
-                משימה מקושרת
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>
-                <Pencil className="h-4 w-4" />
-                עריכה
-              </Button>
-            </div>
-              </>
-            )}
-          </div>
-        )}
+        {localView.kind === 'client' && user?.id ? (
+          <CrmClientWorkspacePanel
+            client={localView.data}
+            userId={user.id}
+            clientMatches={clientMatches}
+            clientMatchesLoading={clientMatchesLoading}
+            onEdit={() => setEditOpen(true)}
+            onAddTask={() => setTaskAddOpen(true)}
+            onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
+            onOpenLead={(lead) => setLocalView({ kind: 'lead', data: lead })}
+          />
+        ) : null}
 
         {localView.kind === 'task' && (
           <div className="space-y-4">

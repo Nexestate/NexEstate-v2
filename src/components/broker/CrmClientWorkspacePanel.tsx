@@ -1,0 +1,219 @@
+import { useEffect, useState } from 'react';
+import type { Client, Lead } from '../../types/domain';
+import { CLIENT_TYPE_LABELS } from '../../types/domain';
+import type { PropertyKind } from '../../types/domain';
+import { PROPERTY_KIND_LABELS } from '../../lib/constants';
+import { fetchClientActivity, fetchLeadsForClient } from '../../lib/services';
+import { MoneyText } from '../ui/MoneyText';
+import { PageSection } from '../ui/PageSection';
+import { CrmLinkedTasks } from './CrmLinkedTasks';
+import { CrmActivityTimeline } from './CrmActivityTimeline';
+import { PropertyMatchList } from './MatchResultsList';
+import type { CrmActivityItem } from '../../lib/services/crmActivityService';
+import type { ScoredMatch, MatchProperty } from '../../lib/matching';
+import { Button } from '../ui/Button';
+import { Pencil } from 'lucide-react';
+
+type Panel = 'overview' | 'preferences' | 'links' | 'activity';
+
+type Props = {
+  client: Client;
+  userId: string;
+  clientMatches: ScoredMatch<MatchProperty>[];
+  clientMatchesLoading: boolean;
+  onEdit: () => void;
+  onAddTask: () => void;
+  onOpenTask: (task: import('../../types/domain').Task) => void;
+  onOpenLead: (lead: Lead) => void;
+};
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border py-2.5 last:border-0">
+      <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
+      <span className="text-end text-sm font-medium">{value ?? '—'}</span>
+    </div>
+  );
+}
+
+function TabsRow({ value, onChange }: { value: Panel; onChange: (v: Panel) => void }) {
+  const items: { id: Panel; label: string }[] = [
+    { id: 'overview', label: 'סקירה' },
+    { id: 'preferences', label: 'העדפות' },
+    { id: 'links', label: 'לידים' },
+    { id: 'activity', label: 'פעילות' },
+  ];
+  return (
+    <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
+      {items.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          className={`min-h-10 rounded-xl px-3 text-sm font-medium ${
+            value === t.id ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted/60'
+          }`}
+          onClick={() => onChange(t.id)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CrmClientWorkspacePanel({
+  client,
+  userId,
+  clientMatches,
+  clientMatchesLoading,
+  onEdit,
+  onAddTask,
+  onOpenTask,
+  onOpenLead,
+}: Props) {
+  const [panel, setPanel] = useState<Panel>('overview');
+  const [linkedLeads, setLinkedLeads] = useState<Lead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+  const [activityItems, setActivityItems] = useState<CrmActivityItem[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  useEffect(() => {
+    if (panel !== 'activity') return;
+    setActivityLoading(true);
+    void fetchClientActivity(userId, userId, client).then((rows) => {
+      setActivityItems(rows);
+      setActivityLoading(false);
+    });
+  }, [panel, userId, client]);
+
+  useEffect(() => {
+    if (panel !== 'links') return;
+    setLeadsLoading(true);
+    void fetchLeadsForClient(userId, client.id).then((rows) => {
+      setLinkedLeads(rows);
+      setLeadsLoading(false);
+    });
+  }, [panel, userId, client.id]);
+
+  return (
+    <div className="space-y-4">
+      <TabsRow value={panel} onChange={setPanel} />
+
+      {panel === 'activity' ? (
+        <CrmActivityTimeline items={activityItems} loading={activityLoading} />
+      ) : null}
+
+      {panel === 'overview' ? (
+        <PageSection variant="plain" title="פרטי התקשרות">
+          <DetailRow label="שם" value={client.full_name} />
+          <DetailRow label="סוג" value={CLIENT_TYPE_LABELS[client.type]} />
+          <DetailRow
+            label="טלפון"
+            value={
+              client.phone ? (
+                <a href={`tel:${client.phone}`} className="text-link hover:underline">
+                  {client.phone}
+                </a>
+              ) : (
+                '—'
+              )
+            }
+          />
+          <DetailRow
+            label="אימייל"
+            value={
+              client.email ? (
+                <a href={`mailto:${client.email}`} className="text-link hover:underline">
+                  {client.email}
+                </a>
+              ) : (
+                '—'
+              )
+            }
+          />
+          <DetailRow label="מקור" value={client.source} />
+          <DetailRow label="הערות" value={client.notes} />
+          <div className="flex flex-wrap gap-2 pt-3">
+            <Button type="button" size="sm" onClick={onAddTask}>
+              משימה חדשה
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+              <Pencil className="h-4 w-4" />
+              עריכה
+            </Button>
+          </div>
+        </PageSection>
+      ) : null}
+
+      {panel === 'preferences' ? (
+        <PageSection variant="plain" title="העדפות חיפוש">
+          <DetailRow
+            label="תקציב"
+            value={
+              client.budget_min && client.budget_max ? (
+                <span className="inline-flex items-center gap-1" dir="ltr">
+                  <MoneyText amount={client.budget_min} compact />
+                  <span>–</span>
+                  <MoneyText amount={client.budget_max} compact />
+                </span>
+              ) : (
+                '—'
+              )
+            }
+          />
+          <DetailRow label="ערים מועדפות" value={client.preferred_cities?.join(', ')} />
+          <DetailRow
+            label="סוגי נכס"
+            value={
+              client.preferred_kinds?.length
+                ? client.preferred_kinds.map((k) => PROPERTY_KIND_LABELS[k as PropertyKind] ?? k).join(', ')
+                : '—'
+            }
+          />
+          <DetailRow label="חדרים מינימום" value={client.min_rooms ?? '—'} />
+          <DetailRow label={'שטח מינימום (מ"ר)'} value={client.min_area ?? '—'} />
+          <div className="mt-4">
+            <p className="text-section-title mb-2">נכסים מתאימים</p>
+            {clientMatchesLoading ? (
+              <p className="text-sm text-muted-foreground">טוען התאמות…</p>
+            ) : (
+              <PropertyMatchList matches={clientMatches} />
+            )}
+          </div>
+        </PageSection>
+      ) : null}
+
+      {panel === 'links' ? (
+        <PageSection variant="plain" title="לידים מקושרים">
+          {leadsLoading ? (
+            <p className="text-sm text-muted-foreground">טוען לידים…</p>
+          ) : linkedLeads.length === 0 ? (
+            <p className="text-sm text-muted-foreground">אין לידים שקושרו ללקוח זה.</p>
+          ) : (
+            <ul className="space-y-2">
+              {linkedLeads.map((lead) => (
+                <li key={lead.id}>
+                  <button
+                    type="button"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-start text-sm hover:bg-muted/40"
+                    onClick={() => onOpenLead(lead)}
+                  >
+                    <span className="font-medium">{lead.full_name}</span>
+                    {lead.property_title ? (
+                      <span className="text-meta block text-xs">{lead.property_title}</span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PageSection>
+      ) : null}
+
+      {panel === 'overview' ? (
+        <CrmLinkedTasks userId={userId} clientId={client.id} onOpenTask={onOpenTask} />
+      ) : null}
+    </div>
+  );
+}
