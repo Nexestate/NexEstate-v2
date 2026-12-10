@@ -54,6 +54,28 @@ export default {
       metadata: { outDir: OUT, tag: 'webkit-mobile-dark' },
     },
     {
+      name: 'chromium-mobile-dark',
+      use: {
+        ...base.use,
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+        colorScheme: 'dark',
+        isMobile: true,
+        hasTouch: true,
+      },
+      metadata: { outDir: OUT, tag: 'chromium-mobile-dark' },
+    },
+    {
+      name: 'webkit-desktop-dark',
+      use: {
+        ...base.use,
+        browserName: 'webkit',
+        viewport: { width: 1280, height: 900 },
+        colorScheme: 'dark',
+      },
+      metadata: { outDir: OUT, tag: 'webkit-desktop-dark' },
+    },
+    {
       name: 'webkit-desktop-light',
       use: {
         ...base.use,

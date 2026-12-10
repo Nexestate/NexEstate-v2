@@ -275,6 +275,14 @@ export function QuickAddModals() {
         }
       }
       if (isMarketingVideoProductEnabled()) {
+        const pendingVideoFiles = payload.videos.items
+          .filter((i) => i.status === 'pending' && i.file)
+          .map((i) => i.file!);
+        if (publish && pendingVideoFiles.length) {
+          const { assertVideoFilesPlayableForPublish } = await import('../../lib/marketingVideoPlayability');
+          const playBlock = await assertVideoFilesPlayableForPublish(pendingVideoFiles);
+          if (playBlock) throw new MarketingSubmitError(playBlock);
+        }
         if (isEdit) {
           await syncMarketingListingVideosFromWizard(
             listing.id,

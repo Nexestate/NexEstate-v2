@@ -33,7 +33,10 @@ test.describe('Marketing wizard visual matrix (7 steps)', () => {
   });
 
   test('commercial store flow screenshots', async ({ page }, testInfo) => {
-    test.skip(!testInfo.project.name.startsWith('chromium-desktop'), 'commercial matrix on desktop chromium only');
+    test.skip(
+      !testInfo.project.name.includes('desktop'),
+      'commercial matrix on desktop chromium/webkit only',
+    );
     const tag = testInfo.project.name;
     await applyTheme(page, 'light');
     const broker = await createUser('broker', `com-${suffix()}`);
@@ -53,7 +56,7 @@ test.describe('Marketing wizard visual matrix (7 steps)', () => {
   });
 
   test('edit existing listing screenshots', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chromium-desktop-light', 'edit flow once per matrix');
+    test.skip(!testInfo.project.name.endsWith('desktop-light'), 'edit flow per desktop light project');
     const tag = 'chromium-desktop-light-edit';
     await applyTheme(page, 'light');
     const admin = serviceClient();
