@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { useEffect, useId } from 'react';
+import { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useOverlayEscape } from '../../hooks/useOverlayEscape';
 import { cn } from '../../lib/utils';
 import { Button } from './Button';
 
@@ -26,21 +27,13 @@ export function SlidePanel({
 }: SlidePanelProps) {
   useBodyScrollLock(open);
   const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const layerRef = useOverlayEscape<HTMLDivElement>(open, onClose);
 
   if (!open) return null;
 
   // Same portal layer as Modal: a panel opened from a modal (e.g. tenant details → edit) must stack above it.
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex justify-end">
+    <div ref={layerRef} data-overlay-layer className="fixed inset-0 z-[100] flex justify-end">
       {closeOnBackdrop ? (
         <button type="button" aria-label="סגור" className="absolute inset-0 overlay-blur" onClick={onClose} />
       ) : (
