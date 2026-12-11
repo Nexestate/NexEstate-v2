@@ -47,13 +47,16 @@ test.describe('Marketing wizard 7-step screenshots', () => {
       await page.goto('/broker/marketing-listings');
       await page.getByRole('button', { name: 'מודעה חדשה' }).click();
       await page.getByLabel(/כותרת המודעה/).fill('וידאו');
-      for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'המשך' }).click();
+      await page.getByRole('button', { name: 'המשך' }).click();
+      await page.getByLabel('עיר / יישוב *').fill('חיפה');
+      await page.getByRole('button', { name: 'המשך' }).click();
+      await page.getByRole('button', { name: 'המשך' }).click();
       await page.getByLabel(/שכירות חודשית|מחיר מבוקש/).fill('100');
       await page.getByRole('button', { name: 'המשך' }).click();
       await page.getByRole('button', { name: 'המשך' }).click();
       await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[5]}.png`, fullPage: true });
       await page.getByRole('button', { name: 'המשך' }).click();
-      await expect(page.getByText('תצוגה מקדימה').or(page.getByRole('button', { name: 'פרסום מודעה' }))).toBeVisible();
+      await expect(page.getByRole('button', { name: 'פרסום מודעה' })).toBeVisible();
       await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[6]}.png`, fullPage: true });
     });
   }

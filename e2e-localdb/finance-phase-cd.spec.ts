@@ -16,7 +16,7 @@ test.describe.serial('finance Phase C/D UI→DB', () => {
     broker = await createUser('broker', `fm-${tag}`);
     const { data: prop } = await admin
       .from('properties')
-      .insert({ title: `נכס מונים ${tag}`, broker_id: broker.id, owner_id: broker.id, visibility: 'private', featured: false, price: 1 })
+      .insert({ title: `נכס מונים ${tag}`, broker_id: broker.id, owner_id: broker.id, created_by: broker.id, visibility: 'private', featured: false, price: 1 })
       .select('id')
       .single();
     propertyId = prop!.id;
@@ -63,7 +63,7 @@ test.describe.serial('finance Phase C/D UI→DB', () => {
     const meters = page.getByTestId('property-meters-section');
     await expect(meters).toBeVisible();
 
-    await meters.locator('input[placeholder="מספר מונה"]').fill(`WM-${tag}`);
+    await meters.getByLabel('מספר מונה').fill(`WM-${tag}`);
     await meters.getByRole('button', { name: 'מונה' }).click();
     await expect.poll(async () => {
       const { data: m } = await admin.from('property_meters').select('unit_id').eq('property_id', propertyId).eq('meter_number', `WM-${tag}`).single();
@@ -71,12 +71,12 @@ test.describe.serial('finance Phase C/D UI→DB', () => {
     }).toBe(unitId);
 
     await meters.getByRole('button', { name: 'קריאה חדשה' }).click();
-    await meters.locator('input[placeholder="קודם"]').fill('10');
-    await meters.locator('input[placeholder="נוכחי"]').fill('25');
-    await meters.locator('input[placeholder="תעריף ליחידה"]').fill('2');
-    await meters.getByRole('button', { name: 'שמור טיוטה' }).click();
+    await meters.getByLabel('קריאה קודמת', { exact: true }).fill('10');
+    await meters.getByLabel('קריאה חדשה', { exact: true }).fill('25');
+    await meters.getByLabel('תעריף ליחידה', { exact: true }).fill('2');
+    await meters.getByRole('button', { name: 'שמירת קריאה' }).click();
 
-    await meters.getByRole('button', { name: 'אשר לפני חיוב' }).click();
+    await meters.getByRole('button', { name: 'אישור צריכה' }).click();
     await expect(meters.getByTestId('meter-charge-btn')).toBeVisible();
     await meters.getByTestId('meter-charge-btn').click();
     await expect(meters.getByText('חויב').first()).toBeVisible({ timeout: 15_000 });

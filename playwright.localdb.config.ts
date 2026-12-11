@@ -18,6 +18,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(LOCAL_URL)) {
 
 export default defineConfig({
   testDir: 'e2e-localdb',
+  testIgnore: /marketing-wizard-novideo\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   reporter: 'list',

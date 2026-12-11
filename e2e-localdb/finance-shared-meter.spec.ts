@@ -8,7 +8,7 @@ test('shared meter: equal split UI→DB for 2 units', async ({ page }) => {
   const broker = await createUser('broker', `shm-${tag}`);
   const { data: prop } = await admin
     .from('properties')
-    .insert({ title: `משותף ${tag}`, broker_id: broker.id, owner_id: broker.id, visibility: 'private', featured: false, price: 1 })
+    .insert({ title: `משותף ${tag}`, broker_id: broker.id, owner_id: broker.id, created_by: broker.id, visibility: 'private', featured: false, price: 1 })
     .select('id')
     .single();
   const unitIds = [];
@@ -34,14 +34,14 @@ test('shared meter: equal split UI→DB for 2 units', async ({ page }) => {
   await page.goto(`/broker/properties/${prop!.id}?tab=payments`);
   const meters = page.getByTestId('property-meters-section');
   await meters.locator('input[type="checkbox"]').check();
-  await meters.locator('input[placeholder="מספר מונה"]').fill(`SH-${tag}`);
+  await meters.getByLabel('מספר מונה').fill(`SH-${tag}`);
   await meters.getByRole('button', { name: 'מונה' }).click();
   await meters.getByRole('button', { name: 'קריאה חדשה' }).click();
-  await meters.locator('input[placeholder="קודם"]').fill('0');
-  await meters.locator('input[placeholder="נוכחי"]').fill('20');
-  await meters.locator('input[placeholder="תעריף ליחידה"]').fill('10');
-  await meters.getByRole('button', { name: 'שמור טיוטה' }).click();
-  await meters.getByRole('button', { name: 'אשר לפני חיוב' }).click();
+  await meters.getByLabel('קריאה קודמת', { exact: true }).fill('0');
+  await meters.getByLabel('קריאה חדשה', { exact: true }).fill('20');
+  await meters.getByLabel('תעריף ליחידה', { exact: true }).fill('10');
+  await meters.getByRole('button', { name: 'שמירת קריאה' }).click();
+  await meters.getByRole('button', { name: 'אישור צריכה' }).click();
   const alloc = meters.getByTestId('meter-shared-allocation');
   await alloc.locator('select').selectOption('equal');
   await alloc.getByRole('button', { name: 'חשב חלוקה' }).click();

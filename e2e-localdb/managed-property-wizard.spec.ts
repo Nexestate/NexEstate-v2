@@ -11,7 +11,7 @@ test.describe('Managed property wizard UI → DB', () => {
     await loginViaUi(page, email);
     await page.goto('/broker/properties');
     await page.getByRole('button', { name: 'נכס חדש' }).first().click();
-    await expect(page.getByText('אשף נכס מנוהל')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'הוספת נכס מנוהל' })).toBeVisible();
 
     const title = `אשף QA ${tag}`;
     await page.getByLabel('שם הנכס *').fill(title);
