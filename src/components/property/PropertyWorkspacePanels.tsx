@@ -311,9 +311,7 @@ export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; p
         <EmptyState
           icon={FileSignature}
           title="אין הסכמי חתימה"
-          description="צרו קישור חתימה דיגיטלי לשוכר או לקונה."
-          actionLabel="הסכם חדש"
-          onAction={() => openQuickAdd('agreement', { propertyId })}
+          description="השתמשו בכפתור «הסכם חדש» למעלה ליצירת קישור חתימה דיגיטלי."
         />
       ) : (
         links.map((link) => (

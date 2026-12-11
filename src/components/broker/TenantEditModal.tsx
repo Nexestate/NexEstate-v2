@@ -286,6 +286,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
           monthly_rent: Number(row.monthlyRent),
           include_vat: row.includeVat,
           vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : null,
+          amount_includes_vat: row.amountIncludesVat,
           deposit: row.deposit ? Number(row.deposit) : undefined,
           payment_method: row.paymentMethod,
         });
@@ -303,6 +304,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             monthly_rent: Number(row.monthlyRent),
             include_vat: row.includeVat,
             vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : undefined,
+            amount_includes_vat: row.amountIncludesVat,
             deposit: row.deposit ? Number(row.deposit) : undefined,
             payment_method: row.paymentMethod,
           });

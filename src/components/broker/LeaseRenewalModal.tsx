@@ -77,6 +77,12 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         monthly_rent: Number(monthlyRent),
         include_vat: lease.include_vat === true,
         vat_rate: lease.vat_rate ?? undefined,
+        amount_includes_vat:
+          lease.monthly_rent_amount_basis === 'net' ?
+            false
+          : lease.monthly_rent_amount_basis === 'gross' ?
+            true
+          : undefined,
         close_previous: closePrevious,
       });
       notifyEntityCreated('lease');

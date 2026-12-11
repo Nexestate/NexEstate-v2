@@ -12,10 +12,31 @@ import {
   LEASE_RENEWAL_DISABLED_MESSAGE,
   RENEWAL_FINANCE_COMBINED_BLOCKED_MESSAGE,
 } from '../leaseRenewalWrite';
+import { rentAmountBasisForLeaseStorage, type FinanceRentAmountBasis } from '../rentVat';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
 import { releaseUnitOccupancy, updateUnit } from './unitsService';
+
+type LeaseVatInput = {
+  include_vat?: boolean;
+  vat_rate?: number;
+  /** UI: entered amount includes VAT when include_vat is true. Defaults true (owner gross prices). */
+  amount_includes_vat?: boolean;
+  monthly_rent_amount_basis?: FinanceRentAmountBasis;
+};
+
+function leaseVatColumns(input: LeaseVatInput) {
+  const includeVat = input.include_vat === true;
+  const monthly_rent_amount_basis =
+    input.monthly_rent_amount_basis ??
+    rentAmountBasisForLeaseStorage(includeVat, input.amount_includes_vat ?? true);
+  return {
+    include_vat: includeVat,
+    vat_rate: includeVat ? input.vat_rate ?? null : null,
+    monthly_rent_amount_basis,
+  };
+}
 
 type TenantLeaseContext = {
   property_id?: string;
@@ -69,6 +90,7 @@ export type CreateTenantWithLeaseInput = {
   monthly_rent: number;
   include_vat?: boolean;
   vat_rate?: number;
+  amount_includes_vat?: boolean;
   payment_method?: PaymentMethod;
   deposit?: number;
   pending_document_names?: string[];
@@ -93,6 +115,8 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
     is_active: row.is_active as boolean,
     include_vat: (row.include_vat as boolean | null) ?? undefined,
     vat_rate: (row.vat_rate as number | null) ?? undefined,
+    monthly_rent_amount_basis:
+      (row.monthly_rent_amount_basis as Lease['monthly_rent_amount_basis']) ?? undefined,
     payment_method: (row.payment_method as PaymentMethod | null) ?? undefined,
   };
 }
@@ -552,8 +576,7 @@ export async function createTenantWithLease(
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
-      include_vat: input.include_vat === true,
-      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      ...leaseVatColumns(input),
       deposit: input.deposit ?? null,
       payment_method: input.payment_method ?? null,
       is_active: true,
@@ -582,6 +605,7 @@ export type AttachTenantToUnitInput = {
   monthly_rent: number;
   include_vat?: boolean;
   vat_rate?: number;
+  amount_includes_vat?: boolean;
   deposit?: number;
   payment_method?: PaymentMethod;
 };
@@ -624,8 +648,7 @@ export async function attachTenantToUnit(userId: string, input: AttachTenantToUn
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
-      include_vat: input.include_vat === true,
-      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      ...leaseVatColumns(input),
       deposit: input.deposit ?? null,
       payment_method: input.payment_method ?? null,
       is_active: true,
@@ -654,6 +677,7 @@ export async function createLease(
     end_date: string;
     include_vat?: boolean;
     vat_rate?: number;
+    amount_includes_vat?: boolean;
   },
 ): Promise<string> {
   const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === payload.property_id)?.title;
@@ -683,8 +707,7 @@ export async function createLease(
       monthly_rent: payload.monthly_rent,
       start_date: payload.start_date,
       end_date: payload.end_date,
-      include_vat: payload.include_vat === true,
-      vat_rate: payload.include_vat === true ? payload.vat_rate ?? null : null,
+      ...leaseVatColumns(payload),
       is_active: true,
     })
     .select('id')
@@ -705,6 +728,7 @@ export type RenewalLeaseInput = {
   monthly_rent: number;
   include_vat?: boolean;
   vat_rate?: number;
+  amount_includes_vat?: boolean;
   /** When true, marks the previous lease inactive (history preserved). */
   close_previous?: boolean;
 };
@@ -815,8 +839,7 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
       start_date: input.start_date,
       end_date: input.end_date,
       monthly_rent: input.monthly_rent,
-      include_vat: input.include_vat === true,
-      vat_rate: input.include_vat === true ? input.vat_rate ?? null : null,
+      ...leaseVatColumns(input),
       is_active: newIsActive,
     })
     .select('id')
@@ -1007,6 +1030,7 @@ export type LeaseUpdatePayload = {
   payment_method?: PaymentMethod;
   include_vat?: boolean;
   vat_rate?: number | null;
+  amount_includes_vat?: boolean;
 };
 
 export async function updateLease(id: string, payload: LeaseUpdatePayload): Promise<void> {
@@ -1016,7 +1040,26 @@ export async function updateLease(id: string, payload: LeaseUpdatePayload): Prom
     return;
   }
   const client = requireSupabase();
-  const { error } = await client.from('leases').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', id);
+  const {
+    amount_includes_vat: amountIncludesVat,
+    include_vat: includeVatPatch,
+    vat_rate: vatRatePatch,
+    ...rest
+  } = payload;
+  const update: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
+  if (includeVatPatch !== undefined || amountIncludesVat !== undefined) {
+    Object.assign(
+      update,
+      leaseVatColumns({
+        include_vat: includeVatPatch,
+        vat_rate: vatRatePatch ?? undefined,
+        amount_includes_vat: amountIncludesVat,
+      }),
+    );
+  } else if (vatRatePatch !== undefined) {
+    update.vat_rate = vatRatePatch;
+  }
+  const { error } = await client.from('leases').update(update).eq('id', id);
   throwIfError(error);
 }
 

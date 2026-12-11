@@ -1,0 +1,1 @@
+SELECT has_table_privilege('authenticated', 'public.marketing_listings', 'SELECT') AS auth_sel;

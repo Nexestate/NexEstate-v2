@@ -8,6 +8,9 @@ export const STANDARD_VAT_RATE_IL = 18;
 /** How `monthly_rent` is stored for VAT-enabled contracts. */
 export type RentAmountBasis = 'net' | 'gross' | 'uncertain';
 
+/** DB enum `finance_rent_amount_basis` on leases.monthly_rent_amount_basis */
+export type FinanceRentAmountBasis = 'net' | 'gross' | 'unknown';
+
 export type RentVatTerms = {
   includeVat: boolean;
   vatRate: number;
@@ -23,7 +26,26 @@ export type RentVatSource = {
   vat_rate?: number | null;
   /** When set on lease row (future column); overrides inference. */
   monthly_rent_includes_vat?: boolean | null;
+  /** Authoritative basis from leases.monthly_rent_amount_basis when not unknown. */
+  monthly_rent_amount_basis?: FinanceRentAmountBasis | null;
 };
+
+/** Persisted basis for new/updated leases (finance rent charges require non-unknown when VAT applies). */
+export function rentAmountBasisForLeaseStorage(
+  includeVat: boolean,
+  amountIncludesVat: boolean,
+): FinanceRentAmountBasis {
+  if (!includeVat) return 'gross';
+  return amountIncludesVat ? 'gross' : 'net';
+}
+
+function basisFromFinanceColumn(
+  basis: FinanceRentAmountBasis | null | undefined,
+): RentAmountBasis | null {
+  if (basis === 'gross') return 'gross';
+  if (basis === 'net') return 'net';
+  return null;
+}
 
 /**
  * Infer whether `monthly_rent` on a VAT-liable contract is stored gross or net.
@@ -36,6 +58,8 @@ export function inferRentAmountBasis(
   unitMonthlyRent?: number | null,
 ): RentAmountBasis {
   if (source.include_vat !== true) return 'gross';
+  const fromDb = basisFromFinanceColumn(source.monthly_rent_amount_basis);
+  if (fromDb) return fromDb;
   if (source.monthly_rent_includes_vat === true) return 'gross';
   if (source.monthly_rent_includes_vat === false) return 'net';
 

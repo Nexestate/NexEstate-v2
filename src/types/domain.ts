@@ -219,6 +219,7 @@ export interface Lease {
   vat_rate?: number | null;
   /** Optional DB column (future): whether monthly_rent includes VAT. */
   monthly_rent_includes_vat?: boolean | null;
+  monthly_rent_amount_basis?: 'net' | 'gross' | 'unknown' | null;
   payment_method?: PaymentMethod;
 }
 

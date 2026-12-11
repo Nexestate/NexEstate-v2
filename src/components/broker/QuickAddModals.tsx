@@ -920,6 +920,7 @@ interface LeaseFormModalProps {
     end_date: string;
     include_vat?: boolean;
     vat_rate?: number;
+    amount_includes_vat?: boolean;
   }) => Promise<void>;
   title?: string;
 }
@@ -975,6 +976,7 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
         end_date: endDate,
         include_vat: includeVat,
         vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+        amount_includes_vat: amountIncludesVat,
       });
       setTenantName('');
       setMonthlyRent('');
