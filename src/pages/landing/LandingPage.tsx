@@ -5,14 +5,31 @@ import {
   AuctionsSection,
   CategoriesSection,
   CtaSection,
+  FAQ,
   FaqSection,
   FeaturesSection,
   HeroSection,
   RecentDealsSection,
 } from '../../components/landing/LandingSections';
+import { setPublicPageMeta } from '../../lib/publicPageMeta';
+import { faqJsonLd, siteJsonLd } from '../../lib/publicStructuredData';
+
+const LANDING_DESCRIPTION =
+  'פלטפורמת נדל״ן לשוק הישראלי: מודעות למכירה ולהשכרה, מכירות פומביות, ולמתווכים — CRM, חתימה דיגיטלית וניהול שוכרים במקום אחד.';
 
 export function LandingPage() {
   const { hash } = useLocation();
+
+  useEffect(
+    () =>
+      setPublicPageMeta({
+        title: 'NexEstate — מצא. פרסם. סגור עסקה.',
+        description: LANDING_DESCRIPTION,
+        canonicalPath: '/',
+        jsonLd: [...siteJsonLd(window.location.origin), faqJsonLd(FAQ)],
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!hash) return;

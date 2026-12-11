@@ -45,6 +45,9 @@ verify_jwt = false
 [functions.get-signing-link]
 verify_jwt = false
 
+[functions.public-sitemap]
+verify_jwt = false
+
 [functions.init-payment-session]
 verify_jwt = false
 

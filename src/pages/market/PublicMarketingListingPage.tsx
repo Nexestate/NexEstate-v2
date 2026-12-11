@@ -8,6 +8,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { recordMarketingListingEvent } from '../../lib/marketingAnalytics';
+import { publicCanonicalUrl, setPublicPageMeta } from '../../lib/publicPageMeta';
+import { listingJsonLd } from '../../lib/publicStructuredData';
 import {
   fetchPublicListingImages,
   fetchPublicListingVideos,
@@ -33,6 +35,8 @@ export function PublicMarketingListingPage() {
     attributes: Record<string, unknown> | null;
     areaSqm: number | null;
     floor: number | null;
+    askingPrice: number | null;
+    publishedAt: string | null;
   } | null>(null);
   const [images, setImages] = useState<{ id: string; src: string }[]>([]);
   const [videos, setVideos] = useState<Awaited<ReturnType<typeof fetchPublicListingVideos>>>([]);
@@ -66,6 +70,8 @@ export function PublicMarketingListingPage() {
         attributes: listing.attributes,
         areaSqm: listing.area_sqm,
         floor: listing.floor,
+        askingPrice: listing.asking_price,
+        publishedAt: listing.published_at,
       });
       const gallery = await fetchPublicListingImages(id);
       setImages(gallery.map((g) => ({ id: g.id, src: g.src })));
@@ -77,6 +83,33 @@ export function PublicMarketingListingPage() {
       setLoading(false);
     })();
   }, [id]);
+
+  useEffect(() => {
+    if (!id || !meta) return;
+    const path = `/market/listing/${id}`;
+    const where = [meta.neighborhood, meta.city].filter(Boolean).join(', ');
+    const fallbackDescription = `${title} — ${meta.type}${where ? ` ב${where}` : ''}. ${meta.price}`;
+    const shareImage = images.find((img) => !img.src.includes('token='))?.src ?? null;
+    return setPublicPageMeta({
+      title: `${title}${meta.city ? ` | ${meta.city}` : ''} | NexEstate`,
+      description: description?.slice(0, 160) || fallbackDescription,
+      canonicalPath: path,
+      imageUrl: shareImage,
+      jsonLd: listingJsonLd({
+        url: publicCanonicalUrl(path),
+        title,
+        description,
+        listingType: meta.listingType,
+        price: meta.askingPrice,
+        city: meta.city,
+        region: meta.region,
+        neighborhood: meta.neighborhood,
+        areaSqm: meta.areaSqm,
+        imageUrl: shareImage,
+        publishedAt: meta.publishedAt,
+      }),
+    });
+  }, [id, meta, title, description, images]);
 
   return (
     <PublicLayout>

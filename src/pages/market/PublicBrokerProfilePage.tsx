@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PublicLeadForm } from '../../components/market/PublicLeadForm';
-import { setPublicPageMeta } from '../../lib/publicPageMeta';
+import { publicCanonicalUrl, setPublicPageMeta } from '../../lib/publicPageMeta';
+import { agentJsonLd } from '../../lib/publicStructuredData';
 import {
   fetchPublicBrokerListings,
   fetchPublicBrokerProfileBySlug,
@@ -45,11 +46,23 @@ export function PublicBrokerProfilePage() {
     } else {
       setListings([]);
     }
+    const path = `/agent/${profile.slug}`;
+    const imageUrl = profile.avatar_url ?? profile.logo_url ?? profile.cover_url ?? null;
     return setPublicPageMeta({
       title,
       description,
-      canonicalPath: `/agent/${profile.slug}`,
-      imageUrl: profile.avatar_url ?? profile.logo_url ?? profile.cover_url ?? null,
+      canonicalPath: path,
+      imageUrl,
+      jsonLd: agentJsonLd({
+        url: publicCanonicalUrl(path),
+        name: profile.display_name ?? profile.trade_name ?? 'מתווך',
+        description: profile.headline ?? profile.bio,
+        imageUrl,
+        telephone: profile.phone_public,
+        email: profile.email_public,
+        areaServed: profile.service_areas,
+        sameAs: profile.website_url,
+      }),
     });
   }, [profile]);
 

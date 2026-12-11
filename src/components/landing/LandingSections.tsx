@@ -5,12 +5,10 @@ import {
   Building2,
   ChevronDown,
   Clock,
-  Facebook,
   Factory,
   FileSignature,
   Gavel,
   Home,
-  Linkedin,
   Mail,
   MapPin,
   Phone,
@@ -19,9 +17,7 @@ import {
   Store,
   TreePine,
   TrendingUp,
-  Twitter,
   Users,
-  Youtube,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -139,7 +135,7 @@ const SERVICE_TABS = [
   },
 ] as const;
 
-const FAQ = [
+export const FAQ = [
   {
     q: 'איך מפרסמים נכס?',
     a: 'נרשמים כמתווך (או מוכר פרטי), מוסיפים נכס מהדשבורד עם תמונות ופרטים, ובוחרים בין פרסום לשוק הציבורי, off-market, או מכירה פומבית.',
@@ -163,12 +159,6 @@ const FAQ = [
 ];
 
 const FOOTER_LINKS: Record<string, { label: string; to: string }[]> = {
-  חברה: [
-    { label: 'אודות', to: '/' },
-    { label: 'צוות', to: '/players' },
-    { label: 'בלוג', to: '/' },
-    { label: 'קריירה', to: '/' },
-  ],
   'שירותי האתר': [
     { label: 'שוק נכסים', to: '/market' },
     { label: 'מכירות פומביות', to: '/auctions' },
@@ -176,12 +166,12 @@ const FOOTER_LINKS: Record<string, { label: string; to: string }[]> = {
     { label: 'מחירים', to: '/prices' },
     { label: 'מפת עסקאות', to: '/deals' },
     { label: 'הזדמנויות', to: '/opportunities' },
+    { label: 'שחקני שוק', to: '/players' },
   ],
   עזרה: [
     { label: 'מרכז תמיכה', to: '/login' },
     { label: 'שאלות נפוצות', to: '/#faq' },
     { label: 'צור קשר', to: 'mailto:info@nexestate.co' },
-    { label: 'מדריכים', to: '/market' },
     { label: 'תנאי שימוש', to: '/terms' },
     { label: 'מדיניות פרטיות', to: '/privacy' },
   ],
@@ -583,13 +573,6 @@ export function CtaSection() {
 }
 
 export function LandingFooter() {
-  const social = [
-    { label: 'Facebook', icon: Facebook, href: '#' },
-    { label: 'LinkedIn', icon: Linkedin, href: '#' },
-    { label: 'YouTube', icon: Youtube, href: '#' },
-    { label: 'Twitter', icon: Twitter, href: '#' },
-  ];
-
   return (
     <footer className="border-t border-border/50 bg-card/20 px-4 py-14">
       <div className="mx-auto max-w-7xl">
@@ -604,22 +587,10 @@ export function LandingFooter() {
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               פלטפורמת הנדל&quot;ן המתקדמת בישראל — שוק נכסים, CRM, חתימה דיגיטלית, ניהול שוכרים ומכירות פומביות במקום אחד.
             </p>
-            <div className="mt-5 flex gap-2.5">
-              {social.map(({ label, icon: Icon, href }) => (
-                <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-border/60 text-muted-foreground transition-all hover:border-primary hover:text-primary"
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
           </div>
 
           {Object.entries(FOOTER_LINKS).map(([title, links]) => (
-            <div key={title} className="lg:col-span-2">
+            <div key={title} className="lg:col-span-3">
               <h4 className="mb-4 text-sm font-bold">{title}</h4>
               <ul className="space-y-2.5">
                 {links.map((link) => (

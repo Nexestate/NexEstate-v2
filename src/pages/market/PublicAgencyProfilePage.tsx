@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PublicLeadForm } from '../../components/market/PublicLeadForm';
-import { setPublicPageMeta } from '../../lib/publicPageMeta';
+import { publicCanonicalUrl, setPublicPageMeta } from '../../lib/publicPageMeta';
+import { agentJsonLd } from '../../lib/publicStructuredData';
 import {
   fetchPublicAgencyProfileBySlug,
   submitAgencyProfileLead,
@@ -26,12 +27,25 @@ export function PublicAgencyProfilePage() {
 
   useEffect(() => {
     if (!profile) return;
+    const path = `/agency/${profile.slug}`;
+    const imageUrl = profile.logo_url ?? profile.cover_url ?? null;
     return setPublicPageMeta({
       title: profile.seo_title?.trim() || `${profile.agency_name} | NexEstate`,
       description:
         profile.seo_description?.trim() || profile.headline?.trim() || profile.bio?.slice(0, 140) || '',
-      canonicalPath: `/agency/${profile.slug}`,
-      imageUrl: profile.logo_url ?? profile.cover_url ?? null,
+      canonicalPath: path,
+      imageUrl,
+      jsonLd: agentJsonLd({
+        url: publicCanonicalUrl(path),
+        name: profile.agency_name,
+        description: profile.headline ?? profile.bio,
+        imageUrl,
+        telephone: profile.phone_public,
+        email: profile.email_public,
+        areaServed: profile.service_areas,
+        sameAs: profile.website_url,
+        isOrganization: true,
+      }),
     });
   }, [profile]);
 

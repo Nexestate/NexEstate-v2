@@ -1,60 +1,88 @@
-/** Metadata / Open Graph בסיסי לעמודים ציבוריים (Wave B–F). */
+/** Metadata / Open Graph / JSON-LD לעמודים ציבוריים (Wave B–F). */
 
 export type PublicPageMetaInput = {
   title: string;
   description?: string | null;
-  canonicalPath?: string;
+  /** `null` = no canonical/og:url at all (e.g. URLs that carry a secret token). */
+  canonicalPath?: string | null;
   imageUrl?: string | null;
+  /** e.g. 'noindex, nofollow' for token pages. */
+  robots?: string;
+  /** schema.org object(s), rendered as application/ld+json. */
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[] | null;
 };
 
-export function setPublicPageMeta(input: PublicPageMetaInput): () => void {
-  const prevTitle = document.title;
-  const descriptionSel = 'meta[name="description"]';
-  const ogTitleSel = 'meta[property="og:title"]';
-  const ogDescSel = 'meta[property="og:description"]';
-  const ogUrlSel = 'meta[property="og:url"]';
-  const ogImageSel = 'meta[property="og:image"]';
-  const ensureMeta = (selector: string, attr: 'name' | 'property', key: string) => {
-    let el = document.head.querySelector(selector) as HTMLMetaElement | null;
-    if (!el) {
-      el = document.createElement('meta');
-      el.setAttribute(attr, key);
-      document.head.appendChild(el);
-    }
-    return el;
-  };
+const JSON_LD_ID = 'public-page-jsonld';
 
-  const ensureLink = (rel: string) => {
-    let el = document.head.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
-    if (!el) {
-      el = document.createElement('link');
-      el.rel = rel;
+export function publicCanonicalUrl(path: string, origin: string = window.location.origin): string {
+  return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+/**
+ * Sets page metadata and returns a cleanup that restores every tag it touched, so SPA
+ * navigation never leaves a stale canonical/og:url pointing at the previous page.
+ */
+export function setPublicPageMeta(input: PublicPageMetaInput): () => void {
+  const restores: (() => void)[] = [];
+  const prevTitle = document.title;
+  restores.push(() => {
+    document.title = prevTitle;
+  });
+
+  const setTag = (tag: 'meta' | 'link', keyAttr: string, key: string, valueAttr: string, value: string) => {
+    let el = document.head.querySelector(`${tag}[${keyAttr}="${key}"]`) as HTMLElement | null;
+    if (el) {
+      const prev = el.getAttribute(valueAttr);
+      const node = el;
+      restores.push(() => {
+        if (prev == null) node.removeAttribute(valueAttr);
+        else node.setAttribute(valueAttr, prev);
+      });
+    } else {
+      el = document.createElement(tag);
+      el.setAttribute(keyAttr, key);
       document.head.appendChild(el);
+      const node = el;
+      restores.push(() => node.remove());
     }
-    return el;
+    el.setAttribute(valueAttr, value);
   };
 
   document.title = input.title;
-
-  const desc = input.description?.trim() || '';
-  if (desc) {
-    ensureMeta(descriptionSel, 'name', 'description').content = desc;
-    ensureMeta(ogDescSel, 'property', 'og:description').content = desc;
-  }
-  ensureMeta(ogTitleSel, 'property', 'og:title').content = input.title;
-
   const canonical =
-    input.canonicalPath != null
-      ? `${window.location.origin}${input.canonicalPath.startsWith('/') ? input.canonicalPath : `/${input.canonicalPath}`}`
-      : window.location.href;
-  ensureMeta(ogUrlSel, 'property', 'og:url').content = canonical;
-  ensureLink('canonical').href = canonical;
+    input.canonicalPath === null
+      ? null
+      : input.canonicalPath != null
+        ? publicCanonicalUrl(input.canonicalPath)
+        : window.location.href.split('#')[0]!;
 
+  const desc = input.description?.trim();
+  if (desc) {
+    setTag('meta', 'name', 'description', 'content', desc);
+    setTag('meta', 'property', 'og:description', 'content', desc);
+  }
+  setTag('meta', 'property', 'og:title', 'content', input.title);
+  if (canonical) {
+    setTag('meta', 'property', 'og:url', 'content', canonical);
+    setTag('link', 'rel', 'canonical', 'href', canonical);
+  }
   if (input.imageUrl) {
-    ensureMeta(ogImageSel, 'property', 'og:image').content = input.imageUrl;
+    setTag('meta', 'property', 'og:image', 'content', input.imageUrl);
+    setTag('meta', 'name', 'twitter:card', 'content', 'summary_large_image');
+  }
+  if (input.robots) setTag('meta', 'name', 'robots', 'content', input.robots);
+
+  if (input.jsonLd) {
+    document.getElementById(JSON_LD_ID)?.remove();
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.id = JSON_LD_ID;
+    script.textContent = JSON.stringify(input.jsonLd).replace(/</g, '\\u003c');
+    document.head.appendChild(script);
+    restores.push(() => script.remove());
   }
 
   return () => {
-    document.title = prevTitle;
+    for (const restore of restores.reverse()) restore();
   };
 }

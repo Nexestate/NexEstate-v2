@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /broker/
+Disallow: /admin/
+Disallow: /buyer/
+Disallow: /developer/
+Disallow: /owner/
+Disallow: /investor/
+Disallow: /manager/
+Disallow: /partner/
+Disallow: /dashboard
+Disallow: /sign/
+Disallow: /auth/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://www.nexestate.co/sitemap.xml
