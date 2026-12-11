@@ -345,8 +345,11 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground">יחידה וחוזה</h3>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">יחידה בנכס</label>
+            <label htmlFor="tenant-onboarding-unit" className="text-sm font-medium">
+              יחידה בנכס
+            </label>
             <select
+              id="tenant-onboarding-unit"
               className={SELECT_CLASS}
               value={unitId}
               onChange={(e) => setUnitId(e.target.value)}

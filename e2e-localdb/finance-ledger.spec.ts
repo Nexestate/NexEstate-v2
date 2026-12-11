@@ -16,7 +16,7 @@ test.describe.serial('finance ledger UI→DB (Supabase Local)', () => {
     broker = await createUser('broker', `fin-${tag}`);
     const { data: prop, error } = await admin
       .from('properties')
-      .insert({ title: `בניין כספים ${tag}`, address: 'רחוב הכספים 1', city: 'חיפה', broker_id: broker.id, owner_id: broker.id, price: 1, visibility: 'private', featured: false })
+      .insert({ title: `בניין כספים ${tag}`, address: 'רחוב הכספים 1', city: 'חיפה', broker_id: broker.id, owner_id: broker.id, created_by: broker.id, price: 1, visibility: 'private', featured: false })
       .select('id')
       .single();
     if (error) throw error;

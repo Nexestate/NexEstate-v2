@@ -42,7 +42,8 @@ test.describe('Responsive shell', () => {
     await expect(drawerLogout).not.toBeInViewport();
     await page.getByRole('button', { name: 'תפריט' }).click();
     await expect(drawerLogout).toBeInViewport();
-    await page.locator('button.overlay-blur').click();
+    // The open drawer covers the overlay centre (RTL: drawer on the right) — click the exposed edge.
+    await page.locator('button.overlay-blur').click({ position: { x: 20, y: 400 } });
     await expect(drawerLogout).not.toBeInViewport();
     await assertNoHorizontalOverflow(page);
   });

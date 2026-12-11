@@ -729,6 +729,7 @@ export type RenewalLeaseInput = {
   include_vat?: boolean;
   vat_rate?: number;
   amount_includes_vat?: boolean;
+  monthly_rent_amount_basis?: FinanceRentAmountBasis;
   /** When true, marks the previous lease inactive (history preserved). */
   close_previous?: boolean;
 };
