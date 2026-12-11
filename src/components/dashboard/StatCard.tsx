@@ -42,9 +42,9 @@ export function StatCard({
           'cursor-pointer hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15 focus-within:ring-2 focus-within:ring-primary/40',
       )}
     >
-      <CardContent className="flex h-full items-center gap-3 py-4 sm:gap-4 sm:py-5 lg:py-6">
+      <CardContent className="flex h-full items-center gap-3 py-4 max-[399px]:flex-col max-[399px]:items-start max-[399px]:gap-2 sm:gap-4 sm:py-5 lg:py-6">
         <span
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-white/10"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-white/10 max-[399px]:h-10 max-[399px]:w-10 max-[399px]:rounded-xl"
           style={{ backgroundColor: `${color}28`, color }}
         >
           <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
