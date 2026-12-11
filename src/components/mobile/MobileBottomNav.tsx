@@ -18,6 +18,7 @@ import {
   Target,
   Users,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -26,6 +27,7 @@ import { usePropertyNavContext } from '../../hooks/usePropertyNavContext';
 import { isPropertySubNavActive, propertyNavHref } from '../../lib/propertyNav';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 type NavVariant = 'broker' | 'buyer' | 'admin' | 'partner';
 
@@ -162,12 +164,24 @@ export function MobileBottomNav({ variant }: MobileBottomNavProps) {
       )}
 
       {moreOpen && config.more && (
-        <div className="fixed inset-x-4 bottom-20 z-50 rounded-3xl border border-border/90 bg-detail-panel p-5 shadow-2xl lg:hidden">
-          <div className="mb-3 flex items-center justify-between">
+        <div
+          role="dialog"
+          aria-label="תפריט נוסף"
+          className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto overscroll-contain rounded-3xl border border-border/90 bg-detail-panel p-4 shadow-2xl lg:hidden"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
             <span className="font-semibold">עוד</span>
-            <button type="button" onClick={() => setMoreOpen(false)} className="text-muted-foreground">
-              ✕
-            </button>
+            <div className="flex items-center gap-2">
+              <ThemeToggle size="sm" />
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="סגירת התפריט"
+                className="grid h-10 w-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
           <ul className="grid grid-cols-3 gap-2">
             {config.more.map((item) => {

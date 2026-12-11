@@ -10,7 +10,7 @@ const widths = [320, 360, 390, 430] as const;
 
 export default defineConfig({
   testDir: 'e2e-localdb',
-  testMatch: /owner-uat-signing-mobile\.spec\.ts/,
+  testMatch: /owner-uat-(signing-mobile|tabs-localization)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   reporter: 'list',

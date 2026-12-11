@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openMobileNav, seedDemoSession } from './helpers';
+import { openMobileNav, seedDemoSession, toggleTheme } from './helpers';
 
 const PROPERTY_TABS = ['סקירה', 'יחידות', 'שוכרים', 'חוזים', 'תשלומים', 'מסמכים'] as const;
 
@@ -91,9 +91,8 @@ test.describe('Property-centric QA', () => {
   test('theme toggle on portfolio page', async ({ page }) => {
     await page.goto('/broker/properties');
     const html = page.locator('html');
-    const toggle = page.getByRole('button', { name: /עבור למצב/ });
     const before = await html.evaluate((el) => el.classList.contains('dark'));
-    await toggle.click();
+    await toggleTheme(page);
     await expect
       .poll(async () => html.evaluate((el) => el.classList.contains('dark')))
       .not.toBe(before);

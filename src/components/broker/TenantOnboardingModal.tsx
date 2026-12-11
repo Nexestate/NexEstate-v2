@@ -20,6 +20,7 @@ import {
 } from '../../types/domain';
 import { validateEmail, validateName, validatePhone, validatePositiveNumber, validateRequired, sanitizePhone } from '../../lib/validation';
 import { Button } from '../ui/Button';
+import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
 import { SlidePanel } from '../ui/SlidePanel';
 
@@ -436,21 +437,13 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
           </p>
           <ul className="space-y-3">
             {requiredDocs.map((doc) => (
-              <li key={doc.id} className="space-y-1">
-                <label className="text-sm font-medium">{doc.label}</label>
-                <input
-                  type="file"
+              <li key={doc.id}>
+                <FileInputButton
+                  label={doc.label}
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  className="block w-full text-sm text-muted-foreground file:me-3 file:rounded-lg file:border-0 file:bg-primary/15 file:px-3 file:py-2 file:text-sm file:font-medium file:text-primary"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    setDocFiles((prev) => {
-                      const next = { ...prev };
-                      if (file) next[doc.id] = file;
-                      else delete next[doc.id];
-                      return next;
-                    });
-                  }}
+                  hint="PDF או תמונה"
+                  mode="select"
+                  onSelect={(file) => setDocFiles((prev) => ({ ...prev, [doc.id]: file }))}
                 />
               </li>
             ))}

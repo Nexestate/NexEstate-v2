@@ -28,9 +28,13 @@ export async function seedDemoSession(page: Page) {
   await expect(page).toHaveURL(/\/broker/);
 }
 
+/** Header toggle on ≥sm; on phones the toggle lives in the bottom-nav «עוד» sheet. */
 export async function toggleTheme(page: Page) {
-  const toggle = page.getByRole('button', { name: /עבור למצב/ });
-  await toggle.click();
+  const toggle = page.getByRole('button', { name: /עבור למצב/ }).filter({ visible: true });
+  if ((await toggle.count()) === 0) {
+    await page.getByRole('button', { name: 'עוד', exact: true }).filter({ visible: true }).last().click();
+  }
+  await page.getByRole('button', { name: /עבור למצב/ }).filter({ visible: true }).first().click();
 }
 
 export async function assertNoHorizontalOverflow(page: Page) {
