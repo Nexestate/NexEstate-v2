@@ -150,7 +150,7 @@ export {
   fetchAdminDashboardStats,
   fetchRoleDistribution,
   fetchRecentUsers,
-  fetchPendingReviews,
+  roleLabel,
 } from './adminStatsService';
 export { fetchAdminProfiles } from './adminUsersService';
 export { fetchAdminPropertyShares } from './adminSharesService';
@@ -163,7 +163,7 @@ export {
   updateSupportTicketStatus,
 } from './supportTicketsService';
 export type { SupportTicket, SupportTicketStatus } from './supportTicketsService';
-export type { AdminDashboardStats, RoleDistributionItem } from './adminStatsService';
+export type { AdminDashboardStats, DailyActivity, RoleDistributionItem } from './adminStatsService';
 
 export {
   STORAGE_BUCKETS,
