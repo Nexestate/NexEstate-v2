@@ -24,7 +24,7 @@
 | [#89](https://github.com/Nexestate/NexEstate-v2/pull/89) | גלישת לשוניות, קבצים וולידציה בעברית, כותרת מובייל, צפיפות כרטיסים | `814844d` | אומת (bundle) |
 | [#90](https://github.com/Nexestate/NexEstate-v2/pull/90) | אינטגרציות — לשונית ייעודית, לוגואים רשמיים, סטטוס מאומת בלבד | `4619dee` | אומת (bundle) |
 | [#91](https://github.com/Nexestate/NexEstate-v2/pull/91) | מע״מ — ללא סיווג שקט של `unknown`; עריכת שוכר מעל פרטי שוכר; E2E ₪4,500 | `5c99070` | אומת (bundle) |
-| [#92](https://github.com/Nexestate/NexEstate-v2/pull/92) | Escape לשכבה העליונה; כרטיסי KPI וכותרות ב-320px; h1 יחיד בעמוד נכס | `c0f92f5` | ראה סעיף «אימות פרודקשן» |
+| [#92](https://github.com/Nexestate/NexEstate-v2/pull/92) | Escape לשכבה העליונה; כרטיסי KPI וכותרות ב-320px; h1 יחיד בעמוד נכס | `c0f92f5` | אומת (bundle) |
 
 ## מלאי מסכים
 
