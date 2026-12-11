@@ -5,7 +5,7 @@ import { PublicLayout } from '../../components/layout/PublicLayout';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Input } from '../../components/ui/Input';
+import { PublicLeadForm } from '../../components/market/PublicLeadForm';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import {
   fetchPublicBrokerListings,
@@ -18,9 +18,6 @@ import { formatListingPrice } from '../../lib/utils';
 export function PublicBrokerProfilePage() {
   const { slug = '' } = useParams();
   const [profile, setProfile] = useState<PublicBrokerProfile | null | undefined>(undefined);
-  const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
   const [listings, setListings] = useState<
     Awaited<ReturnType<typeof fetchPublicBrokerListings>>
   >([]);
@@ -55,25 +52,6 @@ export function PublicBrokerProfilePage() {
       imageUrl: profile.avatar_url ?? profile.logo_url ?? profile.cover_url ?? null,
     });
   }, [profile]);
-
-  const onSubmitLead = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile) return;
-    setError('');
-    try {
-      await submitBrokerProfileLead({
-        brokerUserId: profile.broker_user_id,
-        name: form.name,
-        phone: form.phone,
-        email: form.email,
-        message: form.message,
-        sourceSlug: profile.slug,
-      });
-      setSent(true);
-    } catch {
-      setError('שליחת הפנייה נכשלה. נסו שוב.');
-    }
-  };
 
   if (profile === undefined) {
     return (
@@ -211,37 +189,18 @@ export function PublicBrokerProfilePage() {
         <Card>
           <CardContent className="space-y-4 pt-6">
             <h2 className="font-semibold">פנייה למתווך</h2>
-            {sent ? (
-              <p className="text-sm text-success">הפנייה נשלחה. המתווך יחזור אליכם בהקדם.</p>
-            ) : (
-              <form className="space-y-3" onSubmit={(e) => void onSubmitLead(e)}>
-                <Input
-                  required
-                  placeholder="שם מלא"
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                />
-                <Input
-                  placeholder="טלפון"
-                  value={form.phone}
-                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                />
-                <Input
-                  type="email"
-                  placeholder="אימייל"
-                  value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                />
-                <textarea
-                  className="min-h-24 w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm"
-                  placeholder="הודעה"
-                  value={form.message}
-                  onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                />
-                {error ? <p className="text-sm text-destructive">{error}</p> : null}
-                <Button type="submit">שליחה</Button>
-              </form>
-            )}
+            <PublicLeadForm
+              onSubmit={(v) =>
+                submitBrokerProfileLead({
+                  brokerUserId: profile.broker_user_id,
+                  name: v.name,
+                  phone: v.phone,
+                  email: v.email,
+                  message: v.message,
+                  sourceSlug: profile.slug,
+                })
+              }
+            />
           </CardContent>
         </Card>
       </div>

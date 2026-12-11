@@ -12,6 +12,7 @@ import {
   LazyLandingPage,
   LazyLeadsPage,
   LazyLeasesPage,
+  LazyMarketingPerformancePage,
   LazyMyPropertiesPage,
   LazyPaymentsPage,
   LazyProfilePage,
@@ -117,6 +118,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazyMyPropertiesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="marketing-performance"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyMarketingPerformancePage />
               </Suspense>
             }
           />

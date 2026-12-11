@@ -75,12 +75,12 @@ test.describe('Owner UAT — tabs overflow and localization (ru-RU browser)', ()
     await expect(page.getByText(`משרד ${tag}`)).toBeVisible({ timeout: 15_000 });
     expect(await page.locator('body').innerText()).not.toMatch(CYRILLIC);
     await page.getByRole('button', { name: 'שליחה' }).click();
-    const msg = await page.getByPlaceholder('שם מלא').evaluate((el) => (el as HTMLInputElement).validationMessage);
+    const msg = await page.getByLabel('שם מלא').evaluate((el) => (el as HTMLInputElement).validationMessage);
     expect(msg).toBe('יש למלא שדה זה');
-    await page.getByPlaceholder('שם מלא').fill('בדיקה');
-    await page.getByPlaceholder('אימייל').fill('not-an-email');
+    await page.getByLabel('שם מלא').fill('בדיקה');
+    await page.getByLabel('אימייל').fill('not-an-email');
     await page.getByRole('button', { name: 'שליחה' }).click();
-    const emailMsg = await page.getByPlaceholder('אימייל').evaluate((el) => (el as HTMLInputElement).validationMessage);
+    const emailMsg = await page.getByLabel('אימייל').evaluate((el) => (el as HTMLInputElement).validationMessage);
     expect(emailMsg).toBe('כתובת האימייל אינה תקינה');
   });
 

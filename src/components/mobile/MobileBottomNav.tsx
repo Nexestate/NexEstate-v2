@@ -1,5 +1,6 @@
 import {
   Activity,
+  BarChart3,
   Bell,
   Building2,
   ClipboardList,
@@ -47,6 +48,7 @@ const BROKER_MAIN: NavItem[] = [
 
 const BROKER_MORE: NavItem[] = [
   { label: 'לשיווק', to: '/broker/marketing-listings', icon: Home },
+  { label: 'ביצועי שיווק', to: '/broker/marketing-performance', icon: BarChart3 },
   { label: 'דוחות', to: '/broker/reports', icon: FileText },
   { label: 'לקוחות', to: '/broker/clients', icon: Users },
   { label: 'לידים', to: '/broker/leads', icon: Target },
