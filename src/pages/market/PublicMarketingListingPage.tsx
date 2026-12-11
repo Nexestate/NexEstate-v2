@@ -3,13 +3,16 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { MarketingListingMediaGallery } from '../../components/market/MarketingListingMediaGallery';
+import { PublicLeadForm } from '../../components/market/PublicLeadForm';
 import { Button } from '../../components/ui/Button';
+import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { recordMarketingListingEvent } from '../../lib/marketingAnalytics';
 import {
   fetchPublicListingImages,
   fetchPublicListingVideos,
   fetchPublicMarketingListing,
+  submitMarketingListingLead,
 } from '../../lib/services/publicMarketingService';
 import { formatListingPrice } from '../../lib/utils';
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
@@ -33,6 +36,7 @@ export function PublicMarketingListingPage() {
   } | null>(null);
   const [images, setImages] = useState<{ id: string; src: string }[]>([]);
   const [videos, setVideos] = useState<Awaited<ReturnType<typeof fetchPublicListingVideos>>>([]);
+  const [contactOpen, setContactOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -109,13 +113,37 @@ export function PublicMarketingListingPage() {
               />
             ) : null}
             {description ? <p className="text-sm leading-relaxed text-foreground/90">{description}</p> : null}
-            <Button
-              type="button"
-              className="w-full sm:w-auto"
-              onClick={() => id && void recordMarketingListingEvent(id, 'contact')}
-            >
-              יצירת קשר
-            </Button>
+            {contactOpen && id ? (
+              <Card>
+                <CardContent className="space-y-4 pt-6">
+                  <h2 className="font-semibold">פנייה על הנכס</h2>
+                  <p className="text-meta text-xs">הפרטים יועברו למתווך המפרסם בלבד, לצורך חזרה אליכם בנוגע למודעה זו.</p>
+                  <PublicLeadForm
+                    requirePhone
+                    onSubmit={(v) =>
+                      submitMarketingListingLead({
+                        listingId: id,
+                        name: v.name,
+                        phone: v.phone,
+                        email: v.email,
+                        message: v.message,
+                      })
+                    }
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              <Button
+                type="button"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  setContactOpen(true);
+                  if (id) void recordMarketingListingEvent(id, 'contact');
+                }}
+              >
+                יצירת קשר
+              </Button>
+            )}
           </>
         )}
       </div>

@@ -79,6 +79,26 @@ export async function fetchPublicMarketingListing(
   return mapPublicMarketingListingRow(data as Record<string, unknown>);
 }
 
+/** Creates a real CRM lead for the listing's broker (deduped per phone for 24h server-side). */
+export async function submitMarketingListingLead(input: {
+  listingId: string;
+  name: string;
+  phone: string;
+  email?: string;
+  message?: string;
+}): Promise<void> {
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { error } = await client.rpc('submit_marketing_listing_lead', {
+    p_listing_id: input.listingId,
+    p_full_name: input.name,
+    p_phone: input.phone,
+    p_email: input.email || null,
+    p_message: input.message || null,
+  });
+  throwIfError(error);
+}
+
 export async function fetchPublicListingImages(
   listingId: string,
 ): Promise<Array<{ id: string; src: string; sort_order: number }>> {

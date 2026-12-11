@@ -40,6 +40,7 @@ export const BROKER_NAV: NavSection[] = [
     title: 'שיווק ותיווך',
     items: [
       { to: '/broker/marketing-listings', label: 'נכסים לשיווק', icon: Home, addNew: 'marketing_property' },
+      { to: '/broker/marketing-performance', label: 'ביצועי שיווק', icon: BarChart3 },
       {
         to: '/broker/auctions',
         label: 'מכירות פומביות',

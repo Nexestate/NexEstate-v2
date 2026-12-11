@@ -32,8 +32,8 @@ test.describe('Phase 10 Wave B — public profiles', () => {
     });
     await page.goto(`/agent/${slug}`);
     await expect(page.getByText(`משרד ${tag}`)).toBeVisible({ timeout: 15_000 });
-    await page.getByPlaceholder('שם מלא').fill('לקוח סינתטי');
-    await page.getByPlaceholder('טלפון').fill('0501234567');
+    await page.getByLabel('שם מלא').fill('לקוח סינתטי');
+    await page.getByLabel('טלפון').fill('0501234567');
     await page.getByRole('button', { name: 'שליחה' }).click();
     await expect(page.getByText(/נשלחה/)).toBeVisible({ timeout: 10_000 });
     const { data: leads } = await admin

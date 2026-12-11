@@ -5,7 +5,7 @@ import { PublicLayout } from '../../components/layout/PublicLayout';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Input } from '../../components/ui/Input';
+import { PublicLeadForm } from '../../components/market/PublicLeadForm';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import {
   fetchPublicAgencyProfileBySlug,
@@ -16,9 +16,6 @@ import {
 export function PublicAgencyProfilePage() {
   const { slug = '' } = useParams();
   const [profile, setProfile] = useState<PublicAgencyProfile | null | undefined>(undefined);
-  const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
-  const [sent, setSent] = useState(false);
-
   useEffect(() => {
     if (!slug) {
       setProfile(null);
@@ -115,35 +112,19 @@ export function PublicAgencyProfilePage() {
         <Card>
           <CardContent className="space-y-3 pt-6">
             <h2 className="font-semibold">פנייה למשרד</h2>
-            {sent ? (
-              <p className="text-sm text-success">הפנייה נשלחה.</p>
-            ) : (
-              <form
-                className="space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitAgencyProfileLead({
-                    agencyProfileId: profile.id,
-                    name: form.name,
-                    phone: form.phone,
-                    email: form.email,
-                    message: form.message,
-                    sourceSlug: profile.slug,
-                  }).then(() => setSent(true));
-                }}
-              >
-                <Input required placeholder="שם" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                <Input placeholder="טלפון" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                <Input type="email" placeholder="אימייל" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                <textarea
-                  className="min-h-24 w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm"
-                  placeholder="הודעה"
-                  value={form.message}
-                  onChange={(e) => setForm({ ...form, message: e.target.value })}
-                />
-                <Button type="submit">שליחה</Button>
-              </form>
-            )}
+            <PublicLeadForm
+              successMessage="הפנייה נשלחה. המשרד יחזור אליכם בהקדם."
+              onSubmit={(v) =>
+                submitAgencyProfileLead({
+                  agencyProfileId: profile.id,
+                  name: v.name,
+                  phone: v.phone,
+                  email: v.email,
+                  message: v.message,
+                  sourceSlug: profile.slug,
+                })
+              }
+            />
           </CardContent>
         </Card>
       </div>

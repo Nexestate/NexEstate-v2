@@ -1,5 +1,4 @@
 import { isDemoMode, requireSupabase } from './services/serviceHelpers';
-import { isMarketingVideoProductEnabled } from './productCapabilities';
 
 export type MarketingListingEventType =
   | 'listing_view'
@@ -33,7 +32,7 @@ export async function recordMarketingListingEvent(
   eventType: MarketingListingEventType,
   metadata?: Record<string, unknown>,
 ): Promise<void> {
-  if (isDemoMode() || !isMarketingVideoProductEnabled()) return;
+  if (isDemoMode()) return;
   try {
     const client = requireSupabase();
     await client.rpc('record_marketing_listing_event', {
