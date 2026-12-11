@@ -45,6 +45,8 @@ describe('isRenewalFinanceCombinedAllowed', () => {
     vi.stubEnv('VITE_ENABLE_FINANCE_LEDGER', 'true');
     vi.stubEnv('VITE_ENABLE_LEASE_RENEWAL_ATOMIC', '');
     vi.stubEnv('VITE_QA_DEMO', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'http://127.0.0.1:54421');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'local-test-anon-key');
     const { isRenewalFinanceCombinedAllowed } = await import('./leaseRenewalWrite');
     expect(isRenewalFinanceCombinedAllowed()).toBe(false);
   });

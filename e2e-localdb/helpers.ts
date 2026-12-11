@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
@@ -48,6 +49,15 @@ export async function createUser(role: 'broker' | 'buyer', tag: string) {
   return { email, id, client };
 }
 
+/** Local stack only: the role-escalation trigger blocks API promotion, so promote via the local DB container. */
+export function promoteLocalAdmin(userId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error(`invalid user id: ${userId}`);
+  execSync(
+    `docker exec supabase_db_nexestate-v2 psql -U postgres -c "set session_replication_role=replica; update public.profiles set role='admin' where id='${userId}';"`,
+    { stdio: 'pipe' },
+  );
+}
+
 export async function loginViaUi(page: Page, email: string, opts?: { resetSession?: boolean }) {
   await page.context().clearCookies();
   if (opts?.resetSession) {
@@ -62,7 +72,7 @@ export async function loginViaUi(page: Page, email: string, opts?: { resetSessio
   await page.getByPlaceholder('your@email.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
-  await page.waitForURL(/\/broker|\/buyer|\/dashboard/, { timeout: 20_000 });
+  await page.waitForURL(/\/broker|\/buyer|\/admin|\/dashboard/, { timeout: 20_000 });
 }
 
 /** Minimal valid PNG (1x1). */
