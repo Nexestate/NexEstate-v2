@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openMobileNav, seedDemoSession } from './helpers';
+import { openMobileNav, seedDemoSession, toggleTheme } from './helpers';
 
 test.describe('Broker demo navigation (local QA)', () => {
   test.beforeEach(async ({ page }) => {
@@ -28,11 +28,9 @@ test.describe('Broker demo navigation (local QA)', () => {
 
   test('theme toggle switches document class', async ({ page }) => {
     await page.goto('/broker');
-    const toggle = page.getByRole('button', { name: /עבור למצב/ });
-    await expect(toggle).toBeVisible();
     const html = page.locator('html');
     const before = await html.evaluate((el) => el.classList.contains('dark'));
-    await toggle.click();
+    await toggleTheme(page);
     await expect
       .poll(async () => html.evaluate((el) => el.classList.contains('dark')))
       .not.toBe(before);

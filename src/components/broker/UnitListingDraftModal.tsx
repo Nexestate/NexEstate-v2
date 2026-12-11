@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
+import { FileInputButton } from '../ui/FileInputButton';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useToast } from '../../contexts/ToastContext';
@@ -403,15 +404,14 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
                 onChange={(e) => setDraft((d) => ({ ...d, availableFrom: e.target.value }))}
               />
             </label>
-            <label className="space-y-1 text-sm sm:col-span-2">
-              <span className="text-muted-foreground">העלאת תמונה לגלריה</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="block w-full text-sm"
-                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <FileInputButton
+              className="sm:col-span-2"
+              label="העלאת תמונה לגלריה"
+              accept="image/*"
+              hint="התמונה תועלה בעת השמירה"
+              mode="select"
+              onSelect={(file) => setImageFile(file)}
+            />
             {videoProductOn ? (
               <div className="sm:col-span-2">
                 <PropertyVideoUploader

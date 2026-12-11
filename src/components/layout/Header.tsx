@@ -28,17 +28,14 @@ export function Header({
 
   return (
     <header
-      className={cn(
-        'flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4',
-        className,
-      )}
+      className={cn('flex w-full min-w-0 items-center justify-between gap-2 sm:items-start sm:gap-4', className)}
     >
-      <div className="flex min-w-0 w-full items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:items-start sm:gap-3">
         {onMenuClick && (
           <Button
             variant="outline"
             size="icon"
-            className="mt-0.5 shrink-0 lg:hidden"
+            className="shrink-0 max-sm:h-10 max-sm:w-10 sm:mt-0.5 lg:hidden"
             onClick={onMenuClick}
             aria-label="תפריט"
           >
@@ -48,28 +45,35 @@ export function Header({
         <div className="min-w-0 flex-1">
           {pageTitle ? (
             <>
-              <h1 className="text-page-title whitespace-normal break-words leading-snug text-foreground">
+              <h1
+                className="text-page-title leading-snug text-foreground max-sm:truncate max-sm:text-xl sm:whitespace-normal sm:break-words"
+                title={pageTitle}
+              >
                 {pageTitle}
               </h1>
               {pageSubtitle ? (
-                <p className="text-meta mt-1 whitespace-normal break-words text-muted-foreground">
+                <p className="text-meta mt-0.5 text-muted-foreground max-sm:truncate max-sm:text-xs sm:mt-1 sm:whitespace-normal sm:break-words">
                   {pageSubtitle}
                 </p>
               ) : null}
             </>
           ) : (
-            <h1 className="text-section-title text-foreground">שלום, {firstName}</h1>
+            <h1 className="text-section-title truncate text-foreground">שלום, {firstName}</h1>
           )}
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-stretch sm:self-center">
-        <ThemeToggle />
-        {meta.showRentVat ? <RentDisplayToggle className="max-sm:py-1.5 max-sm:text-[11px]" /> : null}
+      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 sm:self-center">
+        <ThemeToggle className="max-sm:hidden" />
+        {meta.showRentVat ? <RentDisplayToggle className="max-sm:px-2 max-sm:py-1.5 max-sm:text-[11px]" /> : null}
         <Link to={notificationsPath} aria-label={unread > 0 ? `${unread} התראות שלא נקראו` : 'התראות'}>
           <Button
             variant="outline"
             size="icon"
-            className={cn('relative border-border/80 bg-card/80', unread > 0 && 'border-destructive/40')}
+            tabIndex={-1}
+            className={cn(
+              'relative border-border/80 bg-card/80 max-sm:h-10 max-sm:w-10',
+              unread > 0 && 'border-destructive/40',
+            )}
           >
             <Bell className="h-5 w-5" />
             {unread > 0 && (

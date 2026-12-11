@@ -20,6 +20,7 @@ import {
   type PropertySubNavSection,
 } from '../../lib/propertyNav';
 import { cn } from '../../lib/utils';
+import { StickyWorkspaceNav } from '../ui/StickyWorkspaceNav';
 
 const ICONS: Record<PropertySubNavSection, typeof Home> = {
   overview: Building2,
@@ -84,21 +85,26 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
         className,
       )}
     >
-      <nav aria-label="ניווט נכס">
-        <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card/60 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {PROPERTY_PRIMARY_SUBNAV.map((id) => {
+      <div className="flex items-center gap-1.5">
+        <StickyWorkspaceNav
+          sticky={false}
+          className="min-w-0 flex-1 py-0"
+          ariaLabel="ניווט נכס"
+          items={PROPERTY_PRIMARY_SUBNAV.map((id) => {
             const to = propertySubNavUrl(id, propertyId);
-            const Icon = ICONS[id];
-            const active = isPropertySubNavActive(pathname, search, to, id === 'overview');
-            return (
-              <Link key={id} to={to} className={tabClass(active)} aria-current={active ? 'page' : undefined}>
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                <span>{LABELS[id]}</span>
-              </Link>
-            );
+            return {
+              type: 'link' as const,
+              key: id,
+              label: LABELS[id],
+              to,
+              icon: ICONS[id],
+              resolveActive: (ctx: { pathname: string; search: string }) =>
+                isPropertySubNavActive(ctx.pathname, ctx.search, to, id === 'overview'),
+            };
           })}
+        />
 
-        <div className="relative shrink-0" ref={moreRef}>
+        <div className="relative shrink-0 rounded-2xl border border-border/80 bg-card/60 p-1" ref={moreRef}>
           <button
             type="button"
             className={cn(tabClass(moreActive), 'gap-1')}
@@ -143,8 +149,7 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
             </div>
           ) : null}
         </div>
-        </div>
-      </nav>
+      </div>
     </div>
   );
 }

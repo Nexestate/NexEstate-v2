@@ -10,6 +10,7 @@ import {
 } from '../../lib/services/brokerPublicProfileService';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardTitle } from '../ui/Card';
+import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
 
 export function BrokerPublicProfilePanel() {
@@ -146,53 +147,36 @@ export function BrokerPublicProfilePanel() {
           value={form.website_url}
           onChange={(e) => setForm((f) => ({ ...f, website_url: e.target.value }))}
         />
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label>
-            תמונת פרופיל
-            <input
-              type="file"
-              accept="image/*"
-              className="block text-xs"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                void uploadBrokerPublicMedia(f, 'avatar').then((path) =>
-                  setForm((s) => ({ ...s, avatar_storage_path: path })),
-                );
-              }}
-            />
-          </label>
-          <label>
-            לוגו
-            <input
-              type="file"
-              accept="image/*"
-              className="block text-xs"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                void uploadBrokerPublicMedia(f, 'logo').then((path) =>
-                  setForm((s) => ({ ...s, logo_storage_path: path })),
-                );
-              }}
-            />
-          </label>
-          <label>
-            קאבר
-            <input
-              type="file"
-              accept="image/*"
-              className="block text-xs"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                void uploadBrokerPublicMedia(f, 'cover').then((path) =>
-                  setForm((s) => ({ ...s, cover_storage_path: path })),
-                );
-              }}
-            />
-          </label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <FileInputButton
+            label="תמונת פרופיל"
+            accept="image/*"
+            hasExisting={Boolean(form.avatar_storage_path)}
+            onSelect={async (f) => {
+              const path = await uploadBrokerPublicMedia(f, 'avatar');
+              setForm((s) => ({ ...s, avatar_storage_path: path }));
+            }}
+          />
+          <FileInputButton
+            label="לוגו"
+            accept="image/*"
+            hasExisting={Boolean(form.logo_storage_path)}
+            onSelect={async (f) => {
+              const path = await uploadBrokerPublicMedia(f, 'logo');
+              setForm((s) => ({ ...s, logo_storage_path: path }));
+            }}
+          />
+          <FileInputButton
+            label="תמונת כיסוי"
+            accept="image/*"
+            hasExisting={Boolean(form.cover_storage_path)}
+            onSelect={async (f) => {
+              const path = await uploadBrokerPublicMedia(f, 'cover');
+              setForm((s) => ({ ...s, cover_storage_path: path }));
+            }}
+          />
         </div>
+        <p className="text-meta text-xs">התמונות נשמרות בפרופיל לאחר «שמירת טיוטה» או «פרסום פרופיל».</p>
         <Input
           label="כתובת פרופיל (באנגלית)"
           value={form.slug}

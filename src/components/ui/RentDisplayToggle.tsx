@@ -18,7 +18,10 @@ export function RentDisplayToggle({ className }: { className?: string }) {
         onChange={(e) => setShowIncludingVat(e.target.checked)}
         aria-label="כולל מע״מ"
       />
-      <span className="whitespace-nowrap">{modeLabel}</span>
+      <span className="whitespace-nowrap max-[379px]:hidden">{modeLabel}</span>
+      <span className="hidden whitespace-nowrap max-[379px]:inline" aria-hidden>
+        מע״מ
+      </span>
     </label>
   );
 }

@@ -10,6 +10,7 @@ import {
 import { slugifyBrokerPublicSlug } from '../../lib/services/brokerPublicProfileService';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardTitle } from '../ui/Card';
+import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
 
 export function AgencyPublicProfilePanel() {
@@ -117,20 +118,27 @@ export function AgencyPublicProfilePanel() {
         <Input label="שם המשרד" value={form.agency_name} onChange={(e) => setForm({ ...form, agency_name: e.target.value })} />
         <Input label="כתובת (slug)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
         <Input label="כותרת" value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} />
-        <textarea
-          className="min-h-24 w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm"
-          value={form.bio}
-          onChange={(e) => setForm({ ...form, bio: e.target.value })}
-        />
-        <div className="flex flex-wrap gap-2">
-          <label className="text-sm">
-            לוגו
-            <input type="file" accept="image/*" className="block text-xs" onChange={(e) => e.target.files?.[0] && void onImage(e.target.files[0], 'logo')} />
-          </label>
-          <label className="text-sm">
-            קאבר
-            <input type="file" accept="image/*" className="block text-xs" onChange={(e) => e.target.files?.[0] && void onImage(e.target.files[0], 'cover')} />
-          </label>
+        <label className="block space-y-1.5">
+          <span className="block text-sm font-medium">תיאור המשרד</span>
+          <textarea
+            className="min-h-24 w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm"
+            value={form.bio}
+            onChange={(e) => setForm({ ...form, bio: e.target.value })}
+          />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FileInputButton
+            label="לוגו המשרד"
+            accept="image/*"
+            hasExisting={Boolean(form.logo_storage_path)}
+            onSelect={(f) => onImage(f, 'logo')}
+          />
+          <FileInputButton
+            label="תמונת כיסוי"
+            accept="image/*"
+            hasExisting={Boolean(form.cover_storage_path)}
+            onSelect={(f) => onImage(f, 'cover')}
+          />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save(false)}>

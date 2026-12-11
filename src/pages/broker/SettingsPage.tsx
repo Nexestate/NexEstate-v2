@@ -256,9 +256,9 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
         </nav>
 
         <Card className="flex-1">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-            {errorDetail && (
+            {errorDetail && (user.role === 'admin' || user.role === 'superadmin') && (
               <p className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive/90 break-all">
                 {errorDetail}
               </p>
