@@ -56,6 +56,10 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
   const futureStart = renewalStartIsFuture(startDate);
   const willClosePrevious = effectiveClosePrevious(closePrevious, startDate);
   const dateError = validateRenewalDateRange(startDate, endDate);
+  const basisUnverified =
+    lease.include_vat === true &&
+    lease.monthly_rent_amount_basis !== 'gross' &&
+    lease.monthly_rent_amount_basis !== 'net';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +87,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           : lease.monthly_rent_amount_basis === 'gross' ?
             true
           : undefined,
+        monthly_rent_amount_basis: basisUnverified ? 'unknown' : undefined,
         close_previous: closePrevious,
       });
       notifyEntityCreated('lease');
@@ -142,6 +147,12 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
         )}
 
         <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} required />
+        {basisUnverified ? (
+          <p className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
+            בסיס המע״מ של החוזה הנוכחי לא אומת. החוזה החדש יישמר באותו מצב — יש לסווג אותו (כולל / ללא מע״מ) לפני הפקת
+            חיובים.
+          </p>
+        ) : null}
         <Input label="תאריך התחלה" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
         <Input label="תאריך סיום" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
 

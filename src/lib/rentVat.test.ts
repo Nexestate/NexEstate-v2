@@ -7,6 +7,7 @@ import {
   inferRentAmountBasis,
   leaseDisplayTerms,
   netFromGross,
+  rentAmountCaption,
   rentVatStorageKey,
   resolveRentVatTerms,
   roundMoney,
@@ -166,5 +167,25 @@ describe('rentVat', () => {
     });
     expect(displayRentAmount(1000, terms, true)).toBe(1180);
     expect(displayRentAmount(1000, terms, false)).toBe(1000);
+  });
+
+  it('historical 17% net lease converts at its own rate', () => {
+    const terms = leaseDisplayTerms({ include_vat: true, vat_rate: 17, monthly_rent: 1000, monthly_rent_amount_basis: 'net' });
+    expect(displayRentAmount(1000, terms, true)).toBe(1170);
+  });
+
+  it('unknown basis with a rent that merely differs from the unit rent stays uncertain (shown as stored)', () => {
+    const lease = { include_vat: true, vat_rate: 18, monthly_rent: 4200, monthly_rent_amount_basis: 'unknown' as const };
+    expect(inferRentAmountBasis(4200, lease, 4500)).toBe('uncertain');
+    const terms = leaseDisplayTerms(lease, 4500);
+    expect(displayRentAmount(4200, terms, true)).toBe(4200);
+    expect(displayRentAmount(4200, terms, false)).toBe(4200);
+    expect(rentAmountCaption(terms, true)).toMatch(/יש לאמת/);
+  });
+
+  it('unknown basis keeps strong evidence: unit = rent + VAT → net; rent = unit → gross', () => {
+    const lease = { include_vat: true, vat_rate: 18, monthly_rent_amount_basis: 'unknown' as const };
+    expect(inferRentAmountBasis(1000, lease, 1180)).toBe('net');
+    expect(inferRentAmountBasis(4500, lease, 4500)).toBe('gross');
   });
 });

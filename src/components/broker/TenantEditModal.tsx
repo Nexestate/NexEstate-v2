@@ -47,6 +47,9 @@ export type LeaseEditRow = {
   includeVat: boolean;
   amountIncludesVat: boolean;
   vatRate: string;
+  /** Stored basis is `unknown`; it is only written once the user picks one (`basisConfirmed`). */
+  basisUnverified?: boolean;
+  basisConfirmed?: boolean;
 };
 
 export type TenantEditValues = {
@@ -140,6 +143,10 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             l.include_vat === true && l.vat_rate != null ?
               String(l.vat_rate)
             : defaultNewLeaseVatRateString(),
+          basisUnverified:
+            l.include_vat === true &&
+            l.monthly_rent_amount_basis !== 'gross' &&
+            l.monthly_rent_amount_basis !== 'net',
         };
       }),
     );
@@ -280,13 +287,18 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
         if (row.unitId && lease.unit_id !== row.unitId) {
           await reassignLeaseUnit(row.leaseId, row.unitId);
         }
+        const keepUnknownBasis = row.includeVat && row.basisUnverified && !row.basisConfirmed;
         await updateLease(row.leaseId, {
           start_date: row.startDate,
           end_date: row.endDate,
           monthly_rent: Number(row.monthlyRent),
-          include_vat: row.includeVat,
-          vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : null,
-          amount_includes_vat: row.amountIncludesVat,
+          ...(keepUnknownBasis
+            ? { vat_rate: Number(row.vatRate) || STANDARD_VAT_RATE_IL }
+            : {
+                include_vat: row.includeVat,
+                vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : null,
+                amount_includes_vat: row.amountIncludesVat,
+              }),
           deposit: row.deposit ? Number(row.deposit) : undefined,
           payment_method: row.paymentMethod,
         });
@@ -503,11 +515,13 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   onIncludeVatChange={(value) => updateLeaseRow(row.leaseId, { includeVat: value })}
                   amountIncludesVat={row.amountIncludesVat}
                   onAmountIncludesVatChange={(value) =>
-                    updateLeaseRow(row.leaseId, { amountIncludesVat: value })
+                    updateLeaseRow(row.leaseId, { amountIncludesVat: value, basisConfirmed: true })
                   }
                   vatRate={row.vatRate}
                   onVatRateChange={(value) => updateLeaseRow(row.leaseId, { vatRate: value })}
                   vatRateError={errors[`vat_${row.leaseId}`]}
+                  basisUnverified={row.basisUnverified}
+                  basisConfirmed={row.basisConfirmed}
                 />
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">אמצעי תשלום</label>

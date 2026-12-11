@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { cn } from '../../lib/utils';
 import { Button } from './Button';
@@ -24,6 +25,7 @@ export function SlidePanel({
   closeOnBackdrop = true,
 }: SlidePanelProps) {
   useBodyScrollLock(open);
+  const titleId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -36,8 +38,9 @@ export function SlidePanel({
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+  // Same portal layer as Modal: a panel opened from a modal (e.g. tenant details → edit) must stack above it.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex justify-end">
       {closeOnBackdrop ? (
         <button type="button" aria-label="סגור" className="absolute inset-0 overlay-blur" onClick={onClose} />
       ) : (
@@ -46,7 +49,7 @@ export function SlidePanel({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-labelledby="slide-panel-title"
+        aria-labelledby={titleId}
         className={cn(
           'relative z-10 flex h-full w-full max-w-md flex-col border-s border-border/90 bg-detail-panel shadow-2xl',
           'before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-gradient-to-b before:from-primary before:to-success',
@@ -54,7 +57,7 @@ export function SlidePanel({
         )}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border/80 px-6 py-5">
-          <h2 id="slide-panel-title" className="text-section-title">
+          <h2 id={titleId} className="text-section-title">
             {title}
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="סגור">
@@ -64,6 +67,7 @@ export function SlidePanel({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">{children}</div>
         {footer && <div className="shrink-0 border-t border-border/80 px-6 py-5">{footer}</div>}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

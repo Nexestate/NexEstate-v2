@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   displayRentAmount,
   rentDisplayModeLabel,
@@ -18,6 +19,10 @@ type LeaseVatFieldsProps = {
   vatRate: string;
   onVatRateChange: (value: string) => void;
   vatRateError?: string;
+  /** Stored basis is `unknown`: require an explicit choice instead of pre-filling one. */
+  basisUnverified?: boolean;
+  /** The user has explicitly chosen a basis for an unverified lease in this form. */
+  basisConfirmed?: boolean;
 };
 
 function termsForPreview(
@@ -75,10 +80,14 @@ export function LeaseVatFields({
   vatRate,
   onVatRateChange,
   vatRateError,
+  basisUnverified = false,
+  basisConfirmed = false,
 }: LeaseVatFieldsProps) {
+  const radioName = useId();
   const parsed = Number(monthlyRent);
   const terms = termsForPreview(includeVat, vatRate, amountIncludesVat);
-  const showPreview = monthlyRent.trim() && Number.isFinite(parsed) && parsed > 0;
+  const basisOpen = includeVat && basisUnverified && !basisConfirmed;
+  const showPreview = monthlyRent.trim() && Number.isFinite(parsed) && parsed > 0 && !basisOpen;
 
   return (
     <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-4">
@@ -93,15 +102,43 @@ export function LeaseVatFields({
       </label>
       {includeVat && (
         <>
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary"
-              checked={amountIncludesVat}
-              onChange={(e) => onAmountIncludesVatChange(e.target.checked)}
-            />
-            הסכום שהוזן למעלה כולל מע״מ
-          </label>
+          {basisUnverified ? (
+            <fieldset className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+              <legend className="px-1 text-sm font-medium text-warning">בסיס המע״מ של חוזה זה לא אומת</legend>
+              <p className="text-xs text-muted-foreground">
+                {basisConfirmed
+                  ? 'הסיווג שבחרתם יישמר בלחיצה על «שמור». ודאו שהוא תואם לחוזה החתום.'
+                  : 'לא ידוע אם הסכום השמור כולל מע״מ. הוא יישמר כפי שהוא, ללא סיווג, עד שתבחרו לפי החוזה החתום.'}
+              </p>
+              <div className="flex flex-wrap gap-4">
+                {[
+                  { value: true, label: 'כולל מע״מ' },
+                  { value: false, label: 'ללא מע״מ' },
+                ].map((opt) => (
+                  <label key={opt.label} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name={radioName}
+                      className="h-4 w-4 border-border text-primary"
+                      checked={basisConfirmed && amountIncludesVat === opt.value}
+                      onChange={() => onAmountIncludesVatChange(opt.value)}
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border text-primary"
+                checked={amountIncludesVat}
+                onChange={(e) => onAmountIncludesVatChange(e.target.checked)}
+              />
+              הסכום שהוזן למעלה כולל מע״מ
+            </label>
+          )}
           <div className="space-y-1.5">
             <Input
               label="שיעור מע״מ (%)"

@@ -70,7 +70,7 @@ export function inferRentAmountBasis(
       const impliedGross = grossFromNet(monthlyRent, rate);
       if (Math.abs(impliedGross - unitMonthlyRent) < 0.05) return 'net';
     }
-    if (Math.abs(monthlyRent - unitMonthlyRent) >= 0.02) return 'net';
+    // A rent that merely differs from the unit rent is not evidence of either basis.
   }
 
   const fractional = roundMoney(Math.abs(monthlyRent % 1));
