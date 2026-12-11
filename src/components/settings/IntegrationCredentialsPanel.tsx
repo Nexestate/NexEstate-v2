@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
-import { Badge } from '../ui/Badge';
+import { DisconnectIntegrationButton } from './DisconnectIntegrationButton';
 import {
   disconnectIntegration,
   saveIntegrationConnection,
@@ -13,13 +13,14 @@ export type CredentialField = { key: string; label: string; secret?: boolean };
 
 type Props = {
   providerSlug: string;
+  providerName: string;
   title: string;
   fields: CredentialField[];
   connection?: IntegrationConnectionPublic;
   onChanged: () => void;
 };
 
-export function IntegrationCredentialsPanel({ providerSlug, title, fields, connection, onChanged }: Props) {
+export function IntegrationCredentialsPanel({ providerSlug, providerName, title, fields, connection, onChanged }: Props) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map((f) => [f.key, ''])),
   );
@@ -97,36 +98,44 @@ export function IntegrationCredentialsPanel({ providerSlug, title, fields, conne
         : 'text-muted-foreground';
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-border bg-card/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{title}</span>
-        <Badge variant={isConnected ? 'success' : 'outline'}>{isConnected ? 'מחובר' : 'לא מחובר'}</Badge>
-      </div>
+    <div className="space-y-3 rounded-xl border border-border bg-card/50 p-4">
+      <p className="text-sm font-medium">{title}</p>
+      {isConnected ? (
+        <p className="text-xs text-muted-foreground">פרטי התחברות שמורים. הזינו אותם מחדש כדי לבדוק או להחליף.</p>
+      ) : null}
       {fields.map((f) => (
-        <div key={f.key} className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">{f.label}</label>
-          <Input
-            type={f.secret ? 'password' : 'text'}
-            value={values[f.key] ?? ''}
-            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-            autoComplete="off"
-          />
-        </div>
+        <Input
+          key={f.key}
+          id={`${providerSlug}-${f.key}`}
+          label={f.label}
+          type={f.secret ? 'password' : 'text'}
+          value={values[f.key] ?? ''}
+          onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+          autoComplete={f.secret ? 'new-password' : 'off'}
+          dir="ltr"
+        />
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => void runTest()}>
-          {busy === 'test' ? 'בודק…' : 'בדיקת Sandbox'}
+        <Button type="button" size="sm" variant="outline" className="min-h-10" disabled={busy !== null} onClick={() => void runTest()}>
+          {busy === 'test' ? 'בודק…' : 'בדיקת חיבור (Sandbox)'}
         </Button>
-        <Button type="button" size="sm" disabled={busy !== null} onClick={() => void runSave()}>
-          {busy === 'save' ? 'שומר…' : 'שמירה מוצפנת'}
+        <Button type="button" size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void runSave()}>
+          {busy === 'save' ? 'שומר…' : isConnected ? 'החלפת פרטים' : 'שמירה מוצפנת'}
         </Button>
         {isConnected ? (
-          <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void runDisconnect()}>
-            ניתוק
-          </Button>
+          <DisconnectIntegrationButton
+            providerName={providerName}
+            busy={busy === 'disconnect'}
+            disabled={busy !== null}
+            onConfirm={() => void runDisconnect()}
+          />
         ) : null}
       </div>
-      {message ? <p className={`text-xs ${messageClass}`}>{message.text}</p> : null}
+      {message ? (
+        <p role="status" className={`text-xs ${messageClass}`}>
+          {message.text}
+        </p>
+      ) : null}
     </div>
   );
 }

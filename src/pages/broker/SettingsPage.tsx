@@ -1,7 +1,8 @@
-import { Bell, CreditCard, Globe, Lock, Palette, Shield, User } from 'lucide-react';
+import { Bell, CreditCard, Globe, Lock, Palette, Plug, Shield, User } from 'lucide-react';
 import { AgencyPublicProfilePanel } from '../../components/broker/AgencyPublicProfilePanel';
 import { BrokerPublicProfilePanel } from '../../components/broker/BrokerPublicProfilePanel';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getAuthErrorDisplay } from '../../lib/authErrors';
@@ -38,7 +39,11 @@ const TABS = [
 ];
 
 const BILLING_TAB = { id: 'billing', label: 'גבייה וחשבוניות', icon: CreditCard };
+const INTEGRATIONS_TAB = { id: 'integrations', label: 'אינטגרציות', icon: Plug };
 const PUBLIC_PROFILE_TAB = { id: 'public_profile', label: 'פרופיל שיווקי', icon: Globe };
+
+/** The support form lives in the privacy tab. */
+const TAB_ALIASES: Record<string, string> = { support: 'privacy' };
 
 interface SettingsPageProps {
   variant?: 'broker' | 'buyer' | 'admin';
@@ -48,6 +53,7 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   useSetPageHeader('הגדרות', 'פרופיל, אבטחה והעדפות תצוגה');
   const { user, updateProfile, updatePassword } = useAuth();
   const { theme, setTheme } = useTheme();
+  const [searchParams] = useSearchParams();
   const [active, setActive] = useState('profile');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -92,7 +98,14 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   const tabs =
     variant === 'buyer'
       ? TABS
-      : [...TABS.slice(0, 3), BILLING_TAB, PUBLIC_PROFILE_TAB, ...TABS.slice(3)];
+      : [...TABS.slice(0, 3), BILLING_TAB, INTEGRATIONS_TAB, PUBLIC_PROFILE_TAB, ...TABS.slice(3)];
+
+  const requestedTab = searchParams.get('tab');
+  useEffect(() => {
+    if (!requestedTab) return;
+    const id = TAB_ALIASES[requestedTab] ?? requestedTab;
+    if (tabs.some((t) => t.id === id)) setActive(id);
+  }, [requestedTab, variant]);
 
   const selectTab = (id: string) => {
     setActive(id);
@@ -460,10 +473,22 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                   {saved ? 'נשמר!' : saving ? 'שומר...' : 'שמור פרטי גבייה'}
                 </Button>
 
-                <div className="space-y-3 border-t border-border pt-6">
-                  <CardTitle className="text-base">אינטגרציות</CardTitle>
-                  <IntegrationsHub />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => selectTab('integrations')}
+                  className="flex w-full items-center gap-2 rounded-xl border border-border p-4 text-start text-sm transition-colors hover:border-primary/40"
+                >
+                  <Plug className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <span className="flex-1">חיבור ספקי חשבוניות וסליקה (Morning, iCount ועוד) מתבצע בלשונית «אינטגרציות»</span>
+                </button>
+              </div>
+            )}
+
+            {active === 'integrations' && variant !== 'buyer' && (
+              <div className="space-y-4">
+                <CardTitle className="text-base">אינטגרציות</CardTitle>
+                <p className="text-sm text-muted-foreground">חיבור ספקי חשבוניות וסליקה לחשבון שלך.</p>
+                <IntegrationsHub />
               </div>
             )}
 

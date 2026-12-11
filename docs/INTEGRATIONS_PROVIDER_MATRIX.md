@@ -113,3 +113,33 @@ Credentials: רק בצד שרת (Edge / טבלת חיבורים מוצפנת) �
 ## 6. בדיקות QA מתוכננות (Mock)
 
 ראה מפרט המאסטר §24 — webhook כפול, סכום לא תואם, ספק מנותק, הפרדת לקוחות. מתבצע לאחר `mock_local` adapters ו-Finance Phase B מקומי.
+---
+
+## 7. נכסי מותג (לוגואים) — public/integrations/
+
+כל לוגו נלקח מהאתר הרשמי של הספק עצמו (favicon / app icon / לוגו שמוגש מהדומיין שלו), ללא שינוי, ומוצג על משטח לבן כדי לשמור על קריאות במצב כהה.
+
+| קובץ | ספק | מקור |
+|------|-----|------|
+| morning.png | Morning (חשבונית ירוקה) | greeninvoice.co.il — favicon 192px |
+| icount.svg | iCount | icount.co.il — avicount.svg |
+| sumit.png | SUMIT | sumit.co.il — webclip (CDN של האתר) |
+| grow.svg | GROW (Meshulam) | grow.business — logo-icon.svg |
+| cardcom.svg | Cardcom | cardcom.solutions — avicon-cardcom.svg |
+| payplus.png | PayPlus | payplus.co.il — payplus-apple-icon.png |
+| 	ranzila.webp | Tranzila | tranzila.com — 	ranzila-logo-paytech.webp |
+
+הלוגואים משמשים לזיהוי הספק בלבד ואינם מרמזים על שותפות או חיבור פעיל.
+
+## 8. מצבי תצוגה בכרטיס אינטגרציה
+
+נגזרים ב-deriveIntegrationState (src/lib/integrations/integrationPresentation.ts) רק מנתוני שרת:
+
+| מצב | תנאי |
+|-----|------|
+| בקרוב | providerStatus = coming_soon (כולל ctive/sandbox_tested ללא evidence) |
+| לא מחובר | אין שורה, או disconnected ללא שגיאה |
+| שגיאת חיבור | status = 'error' או last_error קיים |
+| מחובר · Sandbox | connected + credentials_environment = 'sandbox' + נבדק ב-90 הימים האחרונים |
+| מחובר | connected + production + נבדק ב-90 הימים האחרונים |
+| נדרשת פעולה | connected ללא last_tested_at או בדיקה ישנה מ-90 יום |

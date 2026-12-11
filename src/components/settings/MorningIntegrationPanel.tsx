@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
-import { Badge } from '../ui/Badge';
+import { DisconnectIntegrationButton } from './DisconnectIntegrationButton';
 import {
   disconnectIntegration,
   saveIntegrationConnection,
@@ -89,34 +89,30 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
         : 'text-muted-foreground';
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-border bg-card/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">חיבור Morning (Sandbox)</span>
-        <Badge variant={isConnected ? 'success' : 'outline'}>
-          {isConnected ? 'מחובר' : 'לא מחובר'}
-        </Badge>
-      </div>
+    <div className="space-y-3 rounded-xl border border-border bg-card/50 p-4">
+      <p className="text-sm font-medium">פרטי התחברות (Sandbox)</p>
       {connection?.last_tested_at ? (
         <p className="text-xs text-muted-foreground">
           בדיקה אחרונה:{' '}
           {new Date(connection.last_tested_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}
         </p>
       ) : null}
-      {connection?.last_error ? (
-        <p className="text-xs text-destructive">{connection.last_error}</p>
-      ) : null}
 
       <div className="space-y-2">
-        <label className="text-meta block text-xs">מזהה לקוח (Client ID)</label>
         <Input
+          id="morning-client-id"
+          label="מזהה לקוח (Client ID)"
+          dir="ltr"
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
           autoComplete="off"
           placeholder={isConnected ? 'הזינו מזהה חדש להחלפה' : 'מ-Morning / חשבונית ירוקה'}
           className="min-h-11"
         />
-        <label className="text-meta block text-xs">סיסמת API</label>
         <Input
+          id="morning-client-secret"
+          label="סיסמת API"
+          dir="ltr"
           type="password"
           value={clientSecret}
           onChange={(e) => setClientSecret(e.target.value)}
@@ -128,22 +124,18 @@ export function MorningIntegrationPanel({ connection, onChanged }: Props) {
 
       <div className="flex flex-wrap gap-2 pt-1">
         <Button type="button" variant="outline" size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void runTest()}>
-          {busy === 'test' ? 'בודק…' : 'בדיקה מול Sandbox'}
+          {busy === 'test' ? 'בודק…' : 'בדיקת חיבור (Sandbox)'}
         </Button>
         <Button type="button" size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void runSave()}>
           {busy === 'save' ? 'שומר…' : isConnected ? 'החלף מפתחות' : 'שמור חיבור'}
         </Button>
         {isConnected ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-10"
+          <DisconnectIntegrationButton
+            providerName="Morning"
+            busy={busy === 'disconnect'}
             disabled={busy !== null}
-            onClick={() => void runDisconnect()}
-          >
-            {busy === 'disconnect' ? 'מנתק…' : 'נתק'}
-          </Button>
+            onConfirm={() => void runDisconnect()}
+          />
         ) : null}
       </div>
       {message ? <p className={`text-xs ${messageClass}`}>{message.text}</p> : null}
