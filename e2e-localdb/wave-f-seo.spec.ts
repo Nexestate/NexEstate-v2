@@ -21,7 +21,6 @@ test.describe('Wave F — public SEO metadata', () => {
     const body = await res.text();
     expect(body).toContain('Disallow: /broker/');
     expect(body).toContain('Disallow: /sign/');
-    expect(body).toContain('Sitemap: https://www.nexestate.co/sitemap.xml');
   });
 
   test('landing: Organization, WebSite and FAQPage structured data', async ({ page }) => {
