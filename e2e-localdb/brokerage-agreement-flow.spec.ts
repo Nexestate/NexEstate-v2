@@ -1,24 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { createUser, loginViaUi, suffix } from './helpers';
 
-/**
- * Brokerage wizard smoke (local/demo). Full finalize requires Supabase local schema.
- */
 test.describe('Brokerage agreement wizard', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.evaluate(() => {
-      localStorage.setItem(
-        'nexestate.demoSession',
-        JSON.stringify({
-          user: {
-            id: 'demo-broker',
-            email: 'demo@nexestate.local',
-            full_name: 'מתווך דמו',
-            role: 'broker',
-          },
-        }),
-      );
-    });
+    const broker = await createUser('broker', `agr-${suffix()}`);
+    await loginViaUi(page, broker.email);
     await page.goto('/broker/agreements');
   });
 

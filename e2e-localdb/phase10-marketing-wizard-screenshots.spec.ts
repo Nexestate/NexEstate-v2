@@ -11,9 +11,8 @@ test('marketing wizard + public listing screenshots', async ({ page }) => {
   await page.getByLabel(/כותרת המודעה/).fill(`צילום ${tag}`);
   await page.getByRole('button', { name: 'המשך' }).click();
   await page.getByLabel('עיר / יישוב *').fill('תל אביב');
-  await page.getByRole('button', { name: 'המשך' }).click();
   await page.screenshot({ path: 'docs/screenshots/phase10/marketing-wizard-location.png', fullPage: true });
   await page.getByRole('button', { name: 'המשך' }).click();
-  await page.screenshot({ path: 'docs/screenshots/phase10/marketing-wizard-attributes.png', fullPage: true });
   await expect(page.getByText('מאפיינים לבחירה')).toBeVisible();
+  await page.screenshot({ path: 'docs/screenshots/phase10/marketing-wizard-attributes.png', fullPage: true });
 });

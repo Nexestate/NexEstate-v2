@@ -15,6 +15,7 @@ test.describe('Unit marketing UI → Supabase Local', () => {
         city: 'תל אביב',
         broker_id: brokerId,
         owner_id: brokerId,
+        created_by: brokerId,
         price: 1,
         visibility: 'private',
         kind: 'apartment',

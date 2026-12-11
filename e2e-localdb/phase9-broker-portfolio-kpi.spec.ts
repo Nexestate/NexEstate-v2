@@ -10,6 +10,7 @@ async function insertManagedProperty(admin: ReturnType<typeof serviceClient>, br
       city: 'תל אביב',
       broker_id: brokerId,
       owner_id: brokerId,
+      created_by: brokerId,
       price: 1,
       visibility: 'private',
       featured: false,
