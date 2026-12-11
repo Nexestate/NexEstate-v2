@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
+import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import { completeSigning, fetchSigningLink } from '../../lib/services';
 import type { SigningLink } from '../../types/domain';
 
@@ -22,6 +23,11 @@ export function SignPage() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [signature, setSignature] = useState<string | null>(null);
+
+  useEffect(
+    () => setPublicPageMeta({ title: 'חתימה דיגיטלית | NexEstate', canonicalPath: null, robots: 'noindex, nofollow' }),
+    [],
+  );
 
   useEffect(() => {
     if (!token) {

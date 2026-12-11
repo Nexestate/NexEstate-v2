@@ -77,6 +77,19 @@
 
 - URLs, schema, sitemap — מידע ציבורי בלבד.
 
+**סטטוס (דצמבר 2026):** בסיס בוצע.
+
+| נושא | יישום |
+|------|-------|
+| `robots.txt` | קודם הוחזר HTML של האפליקציה (200 `text/html`). כעת קובץ טקסט: חוסם `/broker/`, `/admin/`, `/sign/`, אזורי תפקידים ו-auth; מפנה ל-sitemap |
+| `sitemap.xml` | Edge Function `public-sitemap` (anon בלבד, מתצוגות `public_*`): עמודים סטטיים + מודעות מפורסמות + פרופילי מתווך/משרד מפורסמים. אומת מקומית (137 כתובות = ספירת התצוגות). **ממתין לאישור בעלים לפריסת Edge לפרודקשן** (ה-CLI דורש אישור משתמש). לאחר הפריסה: rewrite ב-`vercel.json` (`/sitemap.xml` → `https://ynpdtbgmbunntckqmcaf.supabase.co/functions/v1/public-sitemap`) ושורת `Sitemap:` ב-`robots.txt` |
+| Metadata | `setPublicPageMeta` משחזר את כל התגיות בעזיבת העמוד (קודם canonical/og:url נשארו של העמוד הקודם); ברירות מחדל ב-`index.html` |
+| JSON-LD | בית: `Organization` + `WebSite` + `FAQPage`; מודעה: `RealEstateListing` + `Offer` ב-ILS, **ללא כתובת רחוב**; מתווך/משרד: `RealEstateAgent` |
+| `/sign/:token` | `noindex, nofollow`, ללא canonical (לא חושפים טוקן) |
+| קישורים מזויפים | הוסרו מהפוטר: אודות/בלוג/קריירה (→ `/`), «מדריכים» (→ `/market`), אייקוני רשתות (`#`); «צוות» תוקן ל«שחקני שוק» |
+| QA | `wave-f-seo.spec.ts` 4/4 · Vitest |
+| מגבלה | SPA: סורקי תצוגה מקדימה ללא JS (WhatsApp/Facebook) רואים את ברירות המחדל של `index.html`. תצוגה מקדימה לכל מודעה דורשת prerender/Edge Middleware — שלב הבא |
+
 ## Open items (from stabilization — not reopened)
 
 - Legacy `property-images` public-read migration plan.
