@@ -259,6 +259,7 @@ export function UnitOnboardingModal({
           monthly_rent: Number(monthlyRent),
           include_vat: includeVat,
           vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+          amount_includes_vat: amountIncludesVat,
           deposit: deposit ? Number(deposit) : undefined,
           payment_method: paymentMethod,
         };
@@ -279,6 +280,7 @@ export function UnitOnboardingModal({
           monthly_rent: Number(monthlyRent),
           include_vat: includeVat,
           vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+          amount_includes_vat: amountIncludesVat,
           deposit: deposit ? Number(deposit) : undefined,
           payment_method: paymentMethod,
         };

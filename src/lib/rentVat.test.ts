@@ -143,4 +143,28 @@ describe('rentVat', () => {
     expect(withVat).toBe(1050);
     expect(withoutVat).toBe(stored);
   });
+
+  it('owner gross 1600/4500 never doubles VAT in gross mode', () => {
+    for (const amount of [1600, 4500]) {
+      const terms = leaseDisplayTerms({
+        include_vat: true,
+        vat_rate: 18,
+        monthly_rent: amount,
+        monthly_rent_amount_basis: 'gross',
+      });
+      expect(displayRentAmount(amount, terms, true)).toBe(amount);
+      expect(displayRentAmount(amount, terms, false)).toBe(netFromGross(amount, 18));
+    }
+  });
+
+  it('owner net 1000 at 18% displays 1180 gross', () => {
+    const terms = leaseDisplayTerms({
+      include_vat: true,
+      vat_rate: 18,
+      monthly_rent: 1000,
+      monthly_rent_amount_basis: 'net',
+    });
+    expect(displayRentAmount(1000, terms, true)).toBe(1180);
+    expect(displayRentAmount(1000, terms, false)).toBe(1000);
+  });
 });

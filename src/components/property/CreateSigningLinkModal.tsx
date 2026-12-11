@@ -401,7 +401,6 @@ export function CreateSigningLinkModal({
 
   return (
     <Modal open={open} onClose={onClose} title="הסכם עמלת תיווך — קישור לחתימה" size="lg">
-      <div className="max-h-[70vh] overflow-y-auto pe-1">
         <BrokerageAgreementSteps
           step={wizardStep}
           form={form}
@@ -459,7 +458,6 @@ export function CreateSigningLinkModal({
             שמור טיוטה בשרת
           </Button>
         </div>
-      </div>
     </Modal>
   );
 }

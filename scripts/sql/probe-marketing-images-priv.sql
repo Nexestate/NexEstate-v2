@@ -1,0 +1,1 @@
+SELECT has_table_privilege('authenticated', 'public.marketing_listing_images', 'SELECT') AS images_sel;

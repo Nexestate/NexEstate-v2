@@ -210,6 +210,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         monthly_rent: Number(monthlyRent),
         include_vat: includeVat,
         vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+        amount_includes_vat: amountIncludesVat,
         deposit: deposit ? Number(deposit) : undefined,
         payment_method: paymentMethod,
         pending_document_names,

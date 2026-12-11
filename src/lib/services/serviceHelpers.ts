@@ -36,7 +36,16 @@ export function requireSupabase(): SupabaseClient {
 
 /** Normalize Supabase errors into ServiceError. */
 export function throwIfError(error: { message: string; code?: string } | null): void {
-  if (error) {
-    throw new ServiceError(error.message, error.code);
+  if (!error) return;
+  const msg = error.message ?? '';
+  if (
+    error.code === '42501' ||
+    (/permission denied/i.test(msg) && /marketing_listing/i.test(msg))
+  ) {
+    throw new ServiceError(
+      'אין הרשאה לגשת למודעות השיווק. אם הבעיה נמשכת אחרי רענון, פנו לתמיכה.',
+      'PERMISSION',
+    );
   }
+  throw new ServiceError(msg, error.code);
 }

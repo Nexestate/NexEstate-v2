@@ -183,9 +183,7 @@ export function AgreementsPage() {
         <EmptyState
           icon={FileSignature}
           title="אין קישורי חתימה"
-          description="צור קישור חדש ושלוח ללקוח לחתימה דיגיטלית"
-          actionLabel="קישור חדש"
-          onAction={() => openQuickAdd('agreement')}
+          description="השתמשו בכפתור «קישור חדש» למעלה כדי ליצור קישור ולשלוח ללקוח לחתימה דיגיטלית."
         />
       ) : (
         <Table>
