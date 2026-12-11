@@ -49,6 +49,14 @@ test.describe('Owner UAT — tabs overflow and localization (ru-RU browser)', ()
     expect(main).not.toMatch(NATIVE_FILE_TEXT);
     expect(main).not.toMatch(CYRILLIC);
     await expect(page.getByText('לא נבחר קובץ').first()).toBeVisible();
+    const escapedPickers = await page.locator('main label:has(input[type="file"])').evaluateAll((labels) =>
+      labels.filter((l) => {
+        const row = l.parentElement!.getBoundingClientRect();
+        const r = l.getBoundingClientRect();
+        return r.left < row.left - 1 || r.right > row.right + 1;
+      }).length,
+    );
+    expect(escapedPickers, 'file picker buttons stay inside their tile').toBe(0);
     await page.screenshot({ path: `test-results/owner-uat-tabs/${info.project.name}-settings-public-profile.png`, fullPage: true });
   });
 

@@ -147,7 +147,7 @@ export function BrokerPublicProfilePanel() {
           value={form.website_url}
           onChange={(e) => setForm((f) => ({ ...f, website_url: e.target.value }))}
         />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 xl:grid-cols-3">
           <FileInputButton
             label="תמונת פרופיל"
             accept="image/*"
