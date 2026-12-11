@@ -284,25 +284,31 @@ export function QuickAddModals() {
           if (playBlock) throw new MarketingSubmitError(playBlock);
         }
         if (isEdit) {
-          await syncMarketingListingVideosFromWizard(
+          const videoWarn = await syncMarketingListingVideosFromWizard(
             listing.id,
             payload.videos,
             payload.initialRemoteVideoIds ?? [],
           );
+          uploadWarning = uploadWarning ?? videoWarn ?? undefined;
         } else {
-          let order = 0;
-          for (const item of payload.videos.items) {
-            if (item.status !== 'pending' || !item.file) continue;
-            await uploadMarketingListingVideo({
-              listingId: listing.id,
-              file: item.file,
-              title: item.title,
-              description: item.description,
-              videoRole: item.videoRole,
-              reelPrimary: item.reelPrimary,
-              sortOrder: order++,
-            });
-          }
+          const pendingVideos = payload.videos.items.filter((i) => i.status === 'pending' && i.file);
+          await Promise.all(
+            pendingVideos.map(async (item, sortOrder) => {
+              try {
+                await uploadMarketingListingVideo({
+                  listingId: listing.id,
+                  file: item.file!,
+                  title: item.title,
+                  description: item.description,
+                  videoRole: item.videoRole,
+                  reelPrimary: item.reelPrimary,
+                  sortOrder,
+                });
+              } catch {
+                uploadWarning = uploadWarning ?? 'חלק מהסרטונים לא הועלו.';
+              }
+            }),
+          );
         }
       }
       if (uploadWarning) {

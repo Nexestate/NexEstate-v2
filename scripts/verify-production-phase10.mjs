@@ -13,7 +13,12 @@ const WAVE_C_SQL = resolve('scripts/sql/verify-client-matching-wave-c.sql');
 
 const SITE = 'https://www.nexestate.co';
 const EXPECTED_MAIN_PREFIX = (process.env.EXPECTED_SHA ?? 'b58a6fd').slice(0, 7);
-const REQUIRED_MIGRATIONS = ['20261220140000', '20261220141000', '20261220160000'];
+const REQUIRED_MIGRATIONS = [
+  '20261220140000',
+  '20261220141000',
+  '20261220160000',
+  '20261221120000',
+];
 
 let fail = 0;
 const pass = (l) => console.log(`PASS ${l}`);

@@ -30,6 +30,8 @@ export type MarketingWizardEditBundle = {
 
 export async function fetchMarketingWizardEditBundle(listingId: string): Promise<MarketingWizardEditBundle> {
   if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
+  const { cleanupFailedMarketingListingVideos } = await import('./marketingListingVideoService');
+  await cleanupFailedMarketingListingVideos(listingId);
   const client = requireSupabase();
   const { data: listing, error: lErr } = await client
     .from('marketing_listings')
