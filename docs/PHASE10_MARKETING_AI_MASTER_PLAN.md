@@ -1,7 +1,6 @@
 # Phase 10 — Marketing & AI Platform (Master Plan)
 
-**Baseline:** `main` **`ab72ac7`** (PR #84 merge) · פרוד עדיין בפריסה — אימות מלא רק אחרי GitHub Production = `ab72ac7`.  
-**אחרון מאומת בפרוד:** **`157e32c`** (#83).  
+**Baseline:** `main` **`054d9a8`** (PR #85 Wave C+) · פרוד מאומת **`054d9a8`** · bundle `index-ulc_m0eb.js`.  
 **Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
 
 ## Principles
@@ -126,7 +125,13 @@
 | UI | כפתורי «השהיית פרסום» / «פרסום מחדש» ב-`MyPropertiesPage` |
 | מטריצה ויזואלית | פרויקטים נוספים + מסחרי WebKit desktop; עריכה ב-desktop-light (שני דפדפנים) |
 
-- נותרו לספרינט (PR נפרד): retry אחסון, החלפת סרטון, כשל חלקי מרובה קבצים, `removed` + revoke, כפילויות, מקביליות.
+### Media remainder (PR TBD · `phase10/marketing-media-remainder`)
+
+| בדיקה | תוצאה |
+|-------|--------|
+| `phase10-marketing-media-remainder.spec.ts` | **5/5 PASS** — retry, החלפה, יתומים, revoke+removed, מקביליות |
+| שירות | `storageUploadWithRetry`, `replaceMarketingListingVideo`, `cleanupFailed…`, כפילויות לפי כותרת+גודל |
+| מיגרציה | `20261221120000` — `revoke_marketing_listing_videos` בלי DML ישיר ל-`storage.objects` |
 
 ### המשך
 

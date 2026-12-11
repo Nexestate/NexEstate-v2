@@ -48,6 +48,8 @@ function newId() {
 export function PropertyVideoUploader({ value, onChange, disabled, className }: Props) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const replaceTargetRef = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const playabilityProbedRef = useRef<Set<string>>(new Set());
   const valueRef = useRef(value);
@@ -199,6 +201,36 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
             e.target.value = '';
           }}
         />
+        <input
+          ref={replaceRef}
+          type="file"
+          accept={MARKETING_VIDEO_ACCEPT}
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            const targetId = replaceTargetRef.current;
+            if (file && targetId) {
+              const previewUrl = URL.createObjectURL(file);
+              onChange({
+                ...value,
+                items: value.items.map((i) =>
+                  i.id === targetId
+                    ? {
+                        ...i,
+                        file,
+                        previewUrl,
+                        status: 'pending' as const,
+                        error: undefined,
+                        playabilityVerified: undefined,
+                      }
+                    : i,
+                ),
+              });
+            }
+            e.target.value = '';
+            replaceTargetRef.current = null;
+          }}
+        />
         <Button
           type="button"
           variant="outline"
@@ -259,6 +291,22 @@ export function PropertyVideoUploader({ value, onChange, disabled, className }: 
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </Button>
+                  {item.remoteId ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1"
+                      disabled={disabled}
+                      onClick={() => {
+                        replaceTargetRef.current = item.id;
+                        replaceRef.current?.click();
+                      }}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      החלפת קובץ
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"

@@ -400,12 +400,40 @@ export async function syncMarketingListingVideosFromWizard(
   listingId: string,
   videos: import('../../components/property/PropertyVideoUploader').PropertyVideoUploaderValue,
   initialRemoteIds: string[],
-): Promise<void> {
-  const { patchMarketingListingVideo, deleteMarketingListingVideo, uploadMarketingListingVideo } =
-    await import('./marketingListingVideoService');
+): Promise<string | null> {
+  const {
+    patchMarketingListingVideo,
+    deleteMarketingListingVideo,
+    uploadMarketingListingVideo,
+    replaceMarketingListingVideo,
+    cleanupFailedMarketingListingVideos,
+  } = await import('./marketingListingVideoService');
+  await cleanupFailedMarketingListingVideos(listingId);
+  const warnings: string[] = [];
   const kept = new Set<string>();
   let order = 0;
+  const uploads: Array<() => Promise<void>> = [];
+
   for (const item of videos.items) {
+    if (item.remoteId && item.file) {
+      const remoteId = item.remoteId;
+      const file = item.file;
+      kept.add(remoteId);
+      uploads.push(async () => {
+        try {
+          await replaceMarketingListingVideo(remoteId, file, {
+            title: item.title,
+            description: item.description,
+            videoRole: item.videoRole,
+            reelPrimary: item.reelPrimary,
+          });
+        } catch {
+          warnings.push('חלק מהסרטונים לא הוחלפו או הועלו.');
+        }
+      });
+      order++;
+      continue;
+    }
     if (item.remoteId) {
       kept.add(item.remoteId);
       await patchMarketingListingVideo(item.remoteId, {
@@ -419,17 +447,27 @@ export async function syncMarketingListingVideosFromWizard(
       continue;
     }
     if (item.status === 'pending' && item.file) {
-      await uploadMarketingListingVideo({
-        listingId,
-        file: item.file,
-        title: item.title,
-        description: item.description,
-        videoRole: item.videoRole,
-        reelPrimary: item.reelPrimary,
-        sortOrder: order++,
+      const file = item.file;
+      const sortOrder = order++;
+      uploads.push(async () => {
+        try {
+          await uploadMarketingListingVideo({
+            listingId,
+            file,
+            title: item.title,
+            description: item.description,
+            videoRole: item.videoRole,
+            reelPrimary: item.reelPrimary,
+            sortOrder,
+          });
+        } catch {
+          warnings.push('חלק מהסרטונים לא הועלו.');
+        }
       });
     }
   }
+  await Promise.all(uploads.map((run) => run()));
+
   for (const id of initialRemoteIds) {
     if (!kept.has(id)) await deleteMarketingListingVideo(id);
   }
@@ -441,6 +479,7 @@ export async function syncMarketingListingVideosFromWizard(
     }
     await patchMarketingListingVideo(primary.remoteId, { video_role: 'primary' });
   }
+  return warnings.length ? warnings[0]! : null;
 }
 
 export async function uploadMarketingListingImage(
