@@ -76,7 +76,7 @@ export function FileInputButton({
   return (
     <div className={cn('space-y-1.5', className)}>
       <span className="block text-sm font-medium text-foreground">{label}</span>
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-2.5">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 p-2.5">
         {isImage ? (
           <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
             {preview ? (
@@ -86,7 +86,7 @@ export function FileInputButton({
             )}
           </div>
         ) : null}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[6rem] flex-1">
           <p
             className={cn(
               'truncate text-xs',
