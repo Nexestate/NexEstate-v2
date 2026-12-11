@@ -1,0 +1,1076 @@
+[
+  {
+    "role": "anon",
+    "route": "/",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/market",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/market",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/reels",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/reels",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/agent/audit-07bc06",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/agent/audit-07bc06",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/agency/does-not-exist",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/agency/does-not-exist",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/auctions",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/auctions",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/login",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/login",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/register",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/register",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/forgot-password",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/forgot-password",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/sign/invalid-token",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /functions/v1/get-signing-link",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 404 /functions/v1/get-signing-link",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "anon",
+    "route": "/sign/invalid-token",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /functions/v1/get-signing-link",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 404 /functions/v1/get-signing-link",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "anon",
+    "route": "/terms",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "anon",
+    "route": "/terms",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": []
+  },
+  {
+    "role": "broker",
+    "route": "/broker",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/my-properties",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/my-properties",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/marketing-listings",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/marketing-listings",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/auctions",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/auctions",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/notifications",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/notifications",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/clients",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/clients",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/leads",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/leads",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/tasks",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/tasks",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/agreements",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/agreements",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/documents",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/documents",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/units",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/units",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/tenants",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/tenants",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/leases",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/leases",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/payments",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/payments",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/reports",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/reports",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/profile",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/profile",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/settings",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/settings",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=overview",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=overview",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=units",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=units",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=tenants",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=tenants",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=leases",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=leases",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=payments",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=payments",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=documents",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "broker",
+    "route": "/broker/properties/79485a6a-6d93-477c-880a-6fc3ae1bc6ce?tab=documents",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "HTTP 400 /rest/v1/property_units",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/properties",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/properties",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/users",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/users",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/shares",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_shares",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/shares",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "HTTP 400 /rest/v1/property_shares",
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/support",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/support",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/import",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/import",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/pending",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/pending",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/settings",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "admin",
+    "route": "/admin/settings",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/shared",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/shared",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/search",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/search",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/favorites",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/favorites",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/notifications",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/notifications",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/settings",
+    "width": 390,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "role": "buyer",
+    "route": "/buyer/settings",
+    "width": 1440,
+    "pageOverflowPx": 0,
+    "clipped": [],
+    "console": [
+      "HTTP 404 /rest/v1/rpc/claim_my_pending_invites",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  }
+]
