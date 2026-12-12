@@ -10,6 +10,7 @@ export const DEMO_PROFILE = {
 
 export async function openMobileNav(page: Page) {
   const menu = page.getByRole('button', { name: 'תפריט' });
+  await expect(page.locator('main')).toBeVisible();
   if (await menu.isVisible().catch(() => false)) {
     await menu.click();
     await expect(page.getByRole('complementary')).toBeVisible();
