@@ -306,7 +306,7 @@ export function PropertyDetailPage() {
 
       {tab === 'overview' && (
         <div className="space-y-8">
-          <div className="dashboard-section space-y-6">
+          <div className="dashboard-section section-flat-mobile space-y-6">
             <AttentionList actions={actions} propertyId={property.id} />
             <PropertyMarketingCard property={property} onUpdated={reload} />
             <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />

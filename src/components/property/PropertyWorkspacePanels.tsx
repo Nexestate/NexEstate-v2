@@ -55,7 +55,7 @@ export function AttentionList({
         {actions.map((action) => {
           if (action.tone === 'success') {
             return (
-              <div key={action.id} className="rounded-2xl border border-success/35 bg-card/60 p-5">
+              <div key={action.id}>
                 <p className="text-lg font-semibold">{action.title}</p>
                 <p className="text-meta mt-0.5">{action.detail}</p>
               </div>

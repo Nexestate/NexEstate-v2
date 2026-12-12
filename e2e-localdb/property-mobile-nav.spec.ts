@@ -96,6 +96,26 @@ test.describe.serial('Property mobile navigation — one property-level system (
     }
   });
 
+  test('overview cards are not nested three frames deep at 320px', async ({ page }) => {
+    test.skip(PHASE === 'before', 'assertions describe the fixed behaviour');
+    await loginViaUi(page, broker.email);
+    await open(page, 320);
+    const text = page.getByText('אין חריגות פתוחות');
+    await expect(text).toBeVisible();
+    const layout = await text.evaluate((el) => {
+      let frames = 0;
+      for (let n = el.parentElement; n && n.tagName !== 'MAIN'; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        const framed = parseFloat(s.borderTopWidth) > 0 && s.borderTopColor !== 'rgba(0, 0, 0, 0)' && parseFloat(s.paddingTop) > 0;
+        if (framed) frames++;
+      }
+      return { frames, width: el.getBoundingClientRect().width };
+    });
+    expect(layout.frames, 'framed ancestors around the overview status text').toBeLessThanOrEqual(1);
+    expect(layout.width).toBeGreaterThanOrEqual(220);
+    await page.screenshot({ path: `${OUT}/overview-nesting-320.png` });
+  });
+
   test('every property section is reachable with a clear active state at 320px', async ({ page }) => {
     test.skip(PHASE === 'before', 'assertions describe the fixed behaviour');
     await loginViaUi(page, broker.email);
