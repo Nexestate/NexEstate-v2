@@ -356,7 +356,6 @@ export function QuickAddModals() {
         email: row.email,
         permissionLevel: row.permission,
         sharedBy: user.id,
-        intendedRole: row.intendedRole,
         skipNotify: true,
       });
     }
