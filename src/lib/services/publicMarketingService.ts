@@ -153,35 +153,44 @@ export async function fetchPublicListingVideos(listingId: string): Promise<Publi
   return out;
 }
 
+/** Newest published listings scanned for a reel; bounded so the `in` filter stays a short URL. */
+const REELS_CANDIDATE_LISTINGS = 100;
+
 export async function fetchPublicReelsFeed(limit = 24): Promise<ReelFeedItem[]> {
   if (isDemoMode()) return [];
   const client = requireSupabase();
-  const { data: videos, error } = await client
-    .from('public_marketing_listing_videos')
-    .select('*')
-    .or('reel_primary.eq.true,video_role.eq.vertical')
-    .order('sort_order', { ascending: true })
-    .limit(limit);
-  if (error || !videos?.length) return [];
-
-  const listingIds = [...new Set(videos.map((v) => (v as { listing_id: string }).listing_id))];
   const { data: listings, error: lErr } = await client
     .from('public_marketing_listings')
     .select('*')
-    .in('id', listingIds);
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(REELS_CANDIDATE_LISTINGS);
   throwIfError(lErr);
-  const listingMap = new Map(
-    (listings ?? []).map((l) => {
-      const row = l as Record<string, unknown>;
-      return [row.id as string, mapPublicMarketingListingRow(row)];
-    }),
-  );
+  if (!listings?.length) return [];
 
-  const items: ReelFeedItem[] = [];
+  const { data: videos, error } = await client
+    .from('public_marketing_listing_videos')
+    .select('*')
+    .in(
+      'listing_id',
+      listings.map((l) => (l as { id: string }).id),
+    )
+    .or('reel_primary.eq.true,video_role.eq.vertical')
+    .order('reel_primary', { ascending: false })
+    .order('sort_order', { ascending: true });
+  if (error || !videos?.length) return [];
+
+  const reelByListing = new Map<string, Record<string, unknown>>();
   for (const raw of videos) {
     const v = raw as Record<string, unknown>;
-    const listing = listingMap.get(v.listing_id as string);
-    if (!listing) continue;
+    if (!reelByListing.has(v.listing_id as string)) reelByListing.set(v.listing_id as string, v);
+  }
+
+  const items: ReelFeedItem[] = [];
+  for (const row of listings) {
+    if (items.length >= limit) break;
+    const listing = mapPublicMarketingListingRow(row as Record<string, unknown>);
+    const v = reelByListing.get(listing.id);
+    if (!v) continue;
     const storagePath = v.storage_path as string;
     const poster = (v.poster_storage_path as string | null) ?? null;
     const posterSrc =
