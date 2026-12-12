@@ -97,4 +97,50 @@ test.describe.serial('UX — overlay stacking and 320px density (Supabase Local)
       await page.screenshot({ path: `${OUT}/${name}-320.png` });
     }
   });
+
+  test('fixed long property title wraps inside the header at 320–430px', async ({ page }) => {
+    const longTitle = 'מתחם מגורים ומסחר בהתחדשות־עירונית רחובות NEXESTATELONGUNBROKENTITLEFIXTURE0123456';
+    const { data: prop, error } = await admin
+      .from('properties')
+      .insert({
+        title: longTitle,
+        address: 'רחוב הכותרות 1',
+        city: 'רחובות',
+        broker_id: broker.id,
+        owner_id: broker.id,
+        created_by: broker.id,
+        price: 1,
+        visibility: 'private',
+        kind: 'apartment',
+      })
+      .select('id')
+      .single();
+    expect(error).toBeNull();
+    expect(prop?.id).toBeTruthy();
+
+    await loginViaUi(page, broker.email);
+    for (const width of [320, 375, 430]) {
+      await page.setViewportSize({ width, height: 760 });
+      await page.goto(`/broker/properties/${prop!.id}`);
+      const title = page.locator('header h1').first();
+      await expect(title).toHaveAttribute('title', longTitle);
+      const box = await title.evaluate((el) => ({
+        overflowX: el.scrollWidth - el.clientWidth,
+        right: el.getBoundingClientRect().right,
+        left: el.getBoundingClientRect().left,
+      }));
+      expect(box.overflowX, `${width}px: title overflows its box`).toBeLessThanOrEqual(1);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width + 1);
+      const crumbsOutside = await page.$$eval('nav[aria-label="פירורי לחם"] span, nav[aria-label="פירורי לחם"] a', (els, w) =>
+        els.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < -1 || r.right > w + 1 || el.scrollWidth > el.clientWidth + 1;
+        }).map((el) => el.textContent?.slice(0, 40)),
+      width);
+      expect(crumbsOutside, `${width}px: breadcrumb clipped`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: `${OUT}/long-title-${width}.png` });
+    }
+  });
 });

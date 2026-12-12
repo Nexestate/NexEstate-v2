@@ -46,7 +46,7 @@ export function Header({
           {pageTitle ? (
             <>
               <h1
-                className="text-page-title leading-snug text-foreground max-sm:line-clamp-2 max-sm:text-xl max-sm:leading-tight max-[379px]:text-lg sm:whitespace-normal sm:break-words"
+                className="text-page-title leading-snug text-foreground max-sm:line-clamp-2 max-sm:text-xl max-sm:leading-tight max-[379px]:text-lg wrap-anywhere sm:whitespace-normal"
                 title={pageTitle}
               >
                 {pageTitle}

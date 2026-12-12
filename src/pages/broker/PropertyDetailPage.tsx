@@ -252,7 +252,7 @@ export function PropertyDetailPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-workspace via-workspace/40 to-transparent" />
           <div className="absolute bottom-0 start-0 end-0 p-6">
-            <h2 className="text-display text-foreground drop-shadow-sm">{property.title}</h2>
+            <h2 className="text-display text-foreground drop-shadow-sm wrap-anywhere">{property.title}</h2>
             <p className="text-meta mt-1 flex items-center gap-1 text-foreground/90">
               <MapPin className="h-4 w-4" />
               {property.address}, {property.city}
