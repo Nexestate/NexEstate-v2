@@ -12,7 +12,10 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
   let stranger: User;
   let agencyMember: User;
   let admin: User;
+  let coManager: User;
   let propertyId = '';
+  let editorPropertyId = '';
+  let unitId = '';
   const title = `נכס בעלות ${tag}`;
 
   async function stored() {
@@ -29,6 +32,12 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     expect(await stored()).toMatchObject({ broker_id: owner.id, owner_id: owner.id, created_by: owner.id });
   }
 
+  function expectForbidden(error: { code?: string; message?: string } | null, reason: string, label = reason) {
+    expect(error, label).not.toBeNull();
+    expect(error!.code, label).toBe('42501');
+    expect(error!.message, label).toContain(reason);
+  }
+
   test.beforeAll(async () => {
     owner = await createUser('broker', `pog-own-${tag}`);
     viewer = await createUser('buyer', `pog-view-${tag}`);
@@ -36,6 +45,7 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     stranger = await createUser('broker', `pog-str-${tag}`);
     agencyMember = await createUser('broker', `pog-agm-${tag}`);
     admin = await createUser('broker', `pog-adm-${tag}`);
+    coManager = await createUser('broker', `pog-com-${tag}`);
     promoteLocalAdmin(admin.id);
 
     const { data: prop, error } = await service
@@ -60,8 +70,24 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     const { error: shareError } = await service.from('property_shares').insert([
       { property_id: propertyId, shared_by: owner.id, shared_with: viewer.id, permission_level: 'view' },
       { property_id: propertyId, shared_by: owner.id, shared_with: editor.id, permission_level: 'edit' },
+      { property_id: propertyId, shared_by: owner.id, shared_with: coManager.id, permission_level: 'admin' },
     ]);
     expect(shareError).toBeNull();
+
+    const { data: unit, error: unitError } = await service
+      .from('property_units')
+      .insert({ property_id: propertyId, broker_id: owner.id, unit_number: '1', unit_status: 'available', monthly_rent: 5000 })
+      .select('id')
+      .single();
+    expect(unitError).toBeNull();
+    unitId = unit!.id;
+    const { data: own, error: ownError } = await service
+      .from('properties')
+      .insert({ title: `נכס העורך ${tag}`, address: 'רחוב אחר 2', city: 'חיפה', broker_id: editor.id, owner_id: editor.id, created_by: editor.id, price: 1, visibility: 'private', kind: 'apartment' })
+      .select('id')
+      .single();
+    expect(ownError).toBeNull();
+    editorPropertyId = own!.id;
 
     const { data: agency, error: agencyError } = await service
       .from('agency_public_profiles')
@@ -79,7 +105,9 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     expect(memberError).toBeNull();
 
     const { data: shares } = await service.from('property_shares').select('permission_level').eq('property_id', propertyId);
-    expect((shares ?? []).map((s) => s.permission_level).sort()).toEqual(['edit', 'view']);
+    expect((shares ?? []).map((s) => s.permission_level).sort()).toEqual(['admin', 'edit', 'view']);
+    const { count: unitCount } = await service.from('property_units').select('id', { count: 'exact', head: true }).eq('property_id', propertyId);
+    expect(unitCount).toBe(1);
     const { data: adminProfile } = await service.from('profiles').select('role').eq('id', admin.id).single();
     expect(adminProfile!.role).toBe('admin');
     await expectOwnershipIntact();
@@ -94,13 +122,13 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     ];
     for (const patch of attempts) {
       const { error } = await editor.client.from('properties').update(patch).eq('id', propertyId);
-      expect(error, JSON.stringify(patch)).not.toBeNull();
+      expectForbidden(error, 'properties_ownership_change_forbidden', JSON.stringify(patch));
       await expectOwnershipIntact();
     }
     const { error: upsertError } = await editor.client
       .from('properties')
       .upsert({ id: propertyId, title, address: 'רחוב הבעלות 1', city: 'חיפה', price: 1, kind: 'apartment', broker_id: editor.id, owner_id: editor.id });
-    expect(upsertError).not.toBeNull();
+    expectForbidden(upsertError, 'properties_ownership_change_forbidden');
     await expectOwnershipIntact();
   });
 
@@ -113,9 +141,17 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     expect(error).toBeNull();
     expect(edited).toEqual([{ title: `${title} (עודכן)` }]);
 
-    for (const patch of [{ visibility: 'public' }, { featured: true }, { auction_sale_consent_at: new Date().toISOString() }]) {
-      const { error: publishError } = await editor.client.from('properties').update(patch).eq('id', propertyId);
-      expect(publishError, JSON.stringify(patch)).not.toBeNull();
+    const now = new Date().toISOString();
+    for (const [actor, patch] of [
+      [editor, { visibility: 'public' }],
+      [editor, { visibility: 'auction' }],
+      [editor, { featured: true }],
+      [editor, { auction_sale_consent_at: now }],
+      [editor, { auction_rent_consent_at: now }],
+      [coManager, { visibility: 'public', featured: true, status: 'for_sale' }],
+    ] as const) {
+      const { error: publishError } = await actor.client.from('properties').update(patch).eq('id', propertyId);
+      expectForbidden(publishError, 'properties_publish_forbidden', `${actor.email} ${JSON.stringify(patch)}`);
     }
     expect(await stored()).toMatchObject({ visibility: 'private', featured: false, auction_sale_consent_at: null });
 
@@ -126,6 +162,58 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     const { data: removed } = await editor.client.from('properties').delete().eq('id', propertyId).select('id');
     expect(removed ?? []).toEqual([]);
     await expectOwnershipIntact();
+  });
+
+  test('an editor cannot re-list a public property by flipping its status, but may reduce exposure', async () => {
+    expect((await service.from('properties').update({ visibility: 'public', featured: true, status: 'sold' }).eq('id', propertyId)).error).toBeNull();
+    const { error: relist } = await editor.client.from('properties').update({ status: 'for_sale' }).eq('id', propertyId);
+    expectForbidden(relist, 'properties_publish_forbidden');
+    const { error: reduce } = await editor.client.from('properties').update({ featured: false }).eq('id', propertyId);
+    expect(reduce).toBeNull();
+    expect(await stored()).toMatchObject({ visibility: 'public', featured: false });
+    expect((await service.from('properties').update({ visibility: 'private', status: 'for_rent' }).eq('id', propertyId)).error).toBeNull();
+  });
+
+  test('an editor edits units but cannot move them to their own property or delete them', async () => {
+    const { data: edited, error } = await editor.client.from('property_units').update({ monthly_rent: 5200 }).eq('id', unitId).select('monthly_rent');
+    expect(error).toBeNull();
+    expect(edited).toEqual([{ monthly_rent: 5200 }]);
+
+    const { error: moveError } = await editor.client.from('property_units').update({ property_id: editorPropertyId }).eq('id', unitId);
+    expectForbidden(moveError, 'property_unit_move_forbidden');
+    const { data: deleted } = await editor.client.from('property_units').delete().eq('id', unitId).select('id');
+    expect(deleted ?? []).toEqual([]);
+    const { data: unit } = await service.from('property_units').select('property_id').eq('id', unitId).single();
+    expect(unit!.property_id).toBe(propertyId);
+  });
+
+  test('marketing listings: editors draft under their own name; only the owner publishes', async () => {
+    const { data: draft, error } = await editor.client
+      .from('marketing_listings')
+      .insert({ property_id: propertyId, unit_id: unitId, listing_type: 'rent', lifecycle_status: 'draft', title: `מודעה ${tag}`, created_by: owner.id })
+      .select('id, created_by')
+      .single();
+    expect(error).toBeNull();
+    expect(draft!.created_by).toBe(editor.id);
+
+    const { error: forge } = await editor.client.from('marketing_listings').update({ created_by: owner.id }).eq('id', draft!.id);
+    expectForbidden(forge, 'marketing_listing_identity_immutable');
+    for (const actor of [editor, coManager]) {
+      const { error: publish } = await actor.client.from('marketing_listings').update({ lifecycle_status: 'published' }).eq('id', draft!.id);
+      expectForbidden(publish, 'marketing_listing_publish_forbidden', actor.email);
+    }
+    const { error: direct } = await editor.client
+      .from('marketing_listings')
+      .insert({ property_id: propertyId, unit_id: unitId, listing_type: 'rent', lifecycle_status: 'published', title: `מודעה ישירה ${tag}` });
+    expectForbidden(direct, 'marketing_listing_publish_forbidden');
+    const { data: leaked } = await anonClient().from('public_marketing_listings').select('id').ilike('title', `%${tag}%`);
+    expect(leaked ?? []).toEqual([]);
+
+    const { error: ownerPublish } = await owner.client.from('marketing_listings').update({ lifecycle_status: 'published' }).eq('id', draft!.id);
+    expect(ownerPublish).toBeNull();
+    const { data: visible } = await anonClient().from('public_marketing_listings').select('broker_user_id').eq('id', draft!.id);
+    expect(visible).toEqual([{ broker_user_id: editor.id }]);
+    expect((await service.from('marketing_listings').update({ lifecycle_status: 'removed' }).eq('id', draft!.id)).error).toBeNull();
   });
 
   test('viewer, unrelated broker, agency member and anonymous cannot change the property', async () => {
@@ -159,7 +247,7 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     expect(unpublishError).toBeNull();
 
     const { error: transferError } = await owner.client.from('properties').update({ owner_id: editor.id }).eq('id', propertyId);
-    expect(transferError).not.toBeNull();
+    expectForbidden(transferError, 'properties_ownership_change_forbidden');
     await expectOwnershipIntact();
   });
 
