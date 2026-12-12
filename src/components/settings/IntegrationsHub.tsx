@@ -34,14 +34,16 @@ export function IntegrationsHub() {
 
   const counts = useMemo(() => {
     let connected = 0;
+    let sandbox = 0;
     let attention = 0;
     let available = 0;
     for (const s of states.values()) {
-      if (s === 'connected' || s === 'sandbox') connected += 1;
+      if (s === 'connected') connected += 1;
+      else if (s === 'sandbox') sandbox += 1;
       else if (s === 'error' || s === 'action_required') attention += 1;
       else if (s === 'not_connected') available += 1;
     }
-    return { connected, attention, available };
+    return { connected, sandbox, attention, available };
   }, [states]);
 
   const openProvider = groups.flatMap(([, ps]) => ps).find((p) => p.slug === openSlug) ?? null;
@@ -72,6 +74,11 @@ export function IntegrationsHub() {
             <span className="rounded-full border border-success/40 bg-success/10 px-2.5 py-1 text-success">
               מחוברים: {counts.connected}
             </span>
+            {counts.sandbox > 0 ? (
+              <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-primary">
+                סביבת בדיקות: {counts.sandbox}
+              </span>
+            ) : null}
             <span className="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-warning">
               דורשים טיפול: {counts.attention}
             </span>
