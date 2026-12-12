@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 /**
@@ -8,7 +9,7 @@ import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
  */
 const DAY = 86_400_000;
 const PHASE = process.env.AUDIT_PHASE || 'after';
-const OUT = `docs/screenshots/audit/${PHASE}/integrations`;
+const OUT = evidencePath('audit', PHASE, 'integrations');
 
 test('integrations hub renders every display state from real rows', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });

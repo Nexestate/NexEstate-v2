@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { evidencePath } from './evidence';
 import { expect, test } from '@playwright/test';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 import {
@@ -8,7 +9,7 @@ import {
   openNewMarketingWizard,
 } from './wizard-visual-helpers';
 
-const OUT = join(process.cwd(), 'docs/screenshots/phase10/matrix');
+const OUT = join(process.cwd(), evidencePath('phase10', 'matrix'));
 
 test.describe('Marketing wizard visual matrix (7 steps)', () => {
   test.beforeAll(() => {
@@ -16,7 +17,7 @@ test.describe('Marketing wizard visual matrix (7 steps)', () => {
   });
 
   test('residential create flow screenshots', async ({ page }, testInfo) => {
-    const tag = testInfo.project.name;
+    const tag = testInfo.project.name || 'localdb-chromium';
     const theme = tag.includes('dark') ? 'dark' : 'light';
     await applyTheme(page, theme);
     const broker = await createUser('broker', `vis-${suffix()}`);

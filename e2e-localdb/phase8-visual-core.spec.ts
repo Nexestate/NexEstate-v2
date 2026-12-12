@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { createUser, loginViaUi, suffix } from './helpers';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { evidencePath } from './evidence';
 
-const OUT = join(process.cwd(), 'docs', 'screenshots', 'phase8');
+const OUT = join(process.cwd(), evidencePath('phase8'));
 
 const VIEWPORTS = [
   { name: '320', width: 320, height: 640 },

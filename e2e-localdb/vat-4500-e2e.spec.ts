@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 /**
@@ -7,7 +8,7 @@ import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
  * Covers: UI create → DB basis, cross-screen display in both VAT modes, edit persistence,
  * unknown basis never auto-classified, historical 17% rate, VAT-exempt lease, ledger charges, mobile widths.
  */
-const OUT = 'docs/screenshots/audit/after/vat';
+const OUT = evidencePath('audit', 'after', 'vat');
 const amount = (n: string) => new RegExp(n.replace(',', '[\\s,.]?'));
 const DOUBLE_VAT_4500 = /5[\s,.]?310/;
 
