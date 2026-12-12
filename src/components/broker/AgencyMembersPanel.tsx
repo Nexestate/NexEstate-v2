@@ -1,6 +1,6 @@
-import { UserPlus, Users } from "lucide-react";
-import { useCallback, useEffect, useId, useState } from "react";
-import { useToast } from "../../contexts/ToastContext";
+import { UserPlus, Users } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { useToast } from '../../contexts/ToastContext';
 import {
   AGENCY_ROLE_LABELS,
   AGENCY_STATUS_LABELS,
@@ -10,20 +10,19 @@ import {
   setAgencyMemberRole,
   type AgencyMember,
   type AgencyMemberRole,
-} from "../../lib/services/agencyMembershipService";
-import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
-import { Card, CardContent, CardTitle } from "../ui/Card";
-import { Input } from "../ui/Input";
+} from '../../lib/services/agencyMembershipService';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Card, CardContent, CardTitle } from '../ui/Card';
+import { Input } from '../ui/Input';
 
-const SELECT_CLASS =
-  "flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm";
+const SELECT_CLASS = 'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
 
 const STATUS_VARIANT = {
-  invited: "warning",
-  active: "success",
-  declined: "outline",
-  left: "outline",
+  invited: 'warning',
+  active: 'success',
+  declined: 'outline',
+  left: 'outline',
 } as const;
 
 type Props = {
@@ -32,16 +31,13 @@ type Props = {
   isOwner: boolean;
 };
 
-export function AgencyMembersPanel({
-  agencyProfileId,
-  agencyName,
-  isOwner,
-}: Props) {
+export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Props) {
   const { toast } = useToast();
   const roleId = useId();
+  const hintId = useId();
   const [members, setMembers] = useState<AgencyMember[] | null>(null);
-  const [slug, setSlug] = useState("");
-  const [role, setRole] = useState<AgencyMemberRole>("agent");
+  const [slug, setSlug] = useState('');
+  const [role, setRole] = useState<AgencyMemberRole>('agent');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -56,13 +52,13 @@ export function AgencyMembersPanel({
     setBusy(true);
     try {
       await action();
-      toast({ title: success, variant: "success" });
+      toast({ title: success, variant: 'success' });
       load();
     } catch (e) {
       toast({
-        title: "הפעולה נכשלה",
-        description: e instanceof Error ? e.message : "",
-        variant: "error",
+        title: 'הפעולה נכשלה',
+        description: e instanceof Error ? e.message : '',
+        variant: 'error',
       });
     } finally {
       setBusy(false);
@@ -73,8 +69,8 @@ export function AgencyMembersPanel({
     e.preventDefault();
     void run(async () => {
       await inviteAgencyMember(agencyProfileId, slug, role);
-      setSlug("");
-    }, "ההזמנה נשלחה. המתווך יופיע במשרד רק לאחר שיאשר.");
+      setSlug('');
+    }, 'ההזמנה נשלחה. המתווך יופיע במשרד רק לאחר שיאשר.');
   };
 
   return (
@@ -85,16 +81,13 @@ export function AgencyMembersPanel({
       </CardTitle>
       <CardContent className="mt-4 space-y-4">
         <p className="text-sm text-muted-foreground">
-          חברות במשרד משפיעה רק על הצגת המתווך בעמוד המשרד ועל התאמת לקוחות
-          לנכסים המפורסמים של המשרד. היא אינה נותנת גישה ללקוחות, ללידים, לנכסים
-          המנוהלים או לכספים של מתווכים אחרים.
+          חברות במשרד משפיעה רק על הצגת המתווך בעמוד המשרד ועל התאמת לקוחות לנכסים המפורסמים של המשרד. היא אינה נותנת
+          גישה ללקוחות, ללידים, לנכסים המנוהלים או לכספים של מתווכים אחרים.
         </p>
-        <form
-          onSubmit={invite}
-          className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
-        >
+        <form onSubmit={invite} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
           <Input
-            label="כתובת הפרופיל הציבורי של המתווך (אחרי /agent/)"
+            label="כתובת הפרופיל הציבורי של המתווך"
+            aria-describedby={hintId}
             placeholder="dana-cohen"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
@@ -113,47 +106,35 @@ export function AgencyMembersPanel({
               onChange={(e) => setRole(e.target.value as AgencyMemberRole)}
             >
               <option value="agent">{AGENCY_ROLE_LABELS.agent}</option>
-              {isOwner ? (
-                <option value="admin">{AGENCY_ROLE_LABELS.admin}</option>
-              ) : null}
+              {isOwner ? <option value="admin">{AGENCY_ROLE_LABELS.admin}</option> : null}
             </select>
           </div>
           <Button type="submit" disabled={busy} className="gap-2">
             <UserPlus className="h-4 w-4" />
             הזמנה
           </Button>
+          <p id={hintId} className="text-xs text-muted-foreground sm:col-span-3">
+            הכתובת שמופיעה אחרי <bdi dir="ltr">/agent/</bdi> בפרופיל הציבורי של המתווך. נדרש פרופיל מפורסם.
+          </p>
         </form>
 
         {members === null ? null : members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            עדיין אין מתווכים במשרד.
-          </p>
+          <p className="text-sm text-muted-foreground">עדיין אין מתווכים במשרד.</p>
         ) : (
-          <ul
-            className="divide-y divide-border rounded-xl border border-border"
-            aria-label="חברי המשרד"
-          >
+          <ul className="divide-y divide-border rounded-xl border border-border" aria-label="חברי המשרד">
             {members.map((m) => {
-              const canEdit = isOwner || m.role === "agent";
+              const canEdit = isOwner || m.role === 'agent';
               return (
-                <li
-                  key={m.brokerUserId}
-                  className="flex flex-wrap items-center gap-3 p-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{m.displayName}</p>
+                <li key={m.brokerUserId} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+                  <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                    <p className="break-words font-medium">{m.displayName}</p>
                     <p className="text-xs text-muted-foreground">
                       {AGENCY_ROLE_LABELS[m.role]}
-                      {m.status === "active" && !m.displayOnProfile
-                        ? " · לא מוצג בעמוד המשרד"
-                        : ""}
+                      {m.status === 'active' && !m.displayOnProfile ? ' · לא מוצג בעמוד המשרד' : ''}
                     </p>
                   </div>
-                  <Badge variant={STATUS_VARIANT[m.status]}>
-                    {AGENCY_STATUS_LABELS[m.status]}
-                  </Badge>
-                  {isOwner &&
-                  (m.status === "active" || m.status === "invited") ? (
+                  <Badge variant={STATUS_VARIANT[m.status]}>{AGENCY_STATUS_LABELS[m.status]}</Badge>
+                  {isOwner && (m.status === 'active' || m.status === 'invited') ? (
                     <select
                       aria-label={`תפקיד של ${m.displayName}`}
                       className="h-9 rounded-lg border border-border bg-muted/50 px-2 text-xs"
@@ -162,12 +143,8 @@ export function AgencyMembersPanel({
                       onChange={(e) =>
                         void run(
                           () =>
-                            setAgencyMemberRole(
-                              agencyProfileId,
-                              m.brokerUserId,
-                              e.target.value as AgencyMemberRole,
-                            ),
-                          "התפקיד עודכן",
+                            setAgencyMemberRole(agencyProfileId, m.brokerUserId, e.target.value as AgencyMemberRole),
+                          'התפקיד עודכן',
                         )
                       }
                     >
@@ -183,18 +160,11 @@ export function AgencyMembersPanel({
                       disabled={busy}
                       aria-label={`הסרת ${m.displayName} מהמשרד`}
                       onClick={() => {
-                        if (
-                          !window.confirm(`להסיר את ${m.displayName} מהמשרד?`)
-                        )
-                          return;
-                        void run(
-                          () =>
-                            removeAgencyMember(agencyProfileId, m.brokerUserId),
-                          "הוסר מהמשרד",
-                        );
+                        if (!window.confirm(`להסיר את ${m.displayName} מהמשרד?`)) return;
+                        void run(() => removeAgencyMember(agencyProfileId, m.brokerUserId), 'הוסר מהמשרד');
                       }}
                     >
-                      {m.status === "invited" ? "ביטול הזמנה" : "הסרה"}
+                      {m.status === 'invited' ? 'ביטול הזמנה' : 'הסרה'}
                     </Button>
                   ) : null}
                 </li>

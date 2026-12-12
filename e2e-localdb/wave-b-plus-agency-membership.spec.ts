@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { anonClient, createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 async function seedAgency(tag: string) {
@@ -30,6 +30,17 @@ async function seedAgency(tag: string) {
   expect(error).toBeNull();
   expect(agency?.id).toBeTruthy();
   return { owner, member, memberSlug, agencyId: agency!.id as string, agencySlug };
+}
+
+const SHOTS = 'docs/screenshots/audit/after/wave-b-plus';
+
+async function shoot(page: Page, anchor: Locator | null, name: string) {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (anchor) await anchor.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: !anchor });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
 }
 
 async function publicRoster(agencyId: string) {
@@ -121,6 +132,7 @@ test.describe('Wave B+ — agency membership with consent', () => {
     const roster = page.getByRole('list', { name: 'חברי המשרד' });
     await expect(roster.getByText(`מתווכת ${tag}`)).toBeVisible({ timeout: 10_000 });
     await expect(roster.getByText('ממתין לאישור')).toBeVisible();
+    await shoot(page, roster, 'owner-team-invited');
 
     await page.goto(`/agency/${agencySlug}`);
     await expect(page.getByRole('heading', { name: `משרד ${tag}` })).toBeVisible({ timeout: 15_000 });
@@ -131,6 +143,7 @@ test.describe('Wave B+ — agency membership with consent', () => {
     await page.getByRole('button', { name: 'פרופיל שיווקי' }).click();
     const invites = page.getByRole('list', { name: 'הזמנות וחברות במשרדים' });
     await expect(invites.getByText(`משרד ${tag}`)).toBeVisible({ timeout: 10_000 });
+    await shoot(page, invites, 'member-invite-pending');
     await invites.getByRole('button', { name: 'אישור הצטרפות' }).click();
     await expect(invites.getByRole('button', { name: 'עזיבת המשרד' })).toBeVisible({ timeout: 10_000 });
 
@@ -140,5 +153,6 @@ test.describe('Wave B+ — agency membership with consent', () => {
       'href',
       `/agent/${memberSlug}`,
     );
+    await shoot(page, null, 'public-office-team');
   });
 });
