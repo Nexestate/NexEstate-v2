@@ -77,38 +77,30 @@ export type NotifyShareResult = {
   emailId?: string;
 };
 
-export async function notifyShare(payload: {
-  recipientEmail: string;
-  recipientName?: string;
-  sharedByUserId: string;
-  entityType: string;
-  entityId: string;
-  entityName: string;
-  permissionLevel: string;
-  isInvitation?: boolean;
-  intendedRole?: string;
-}): Promise<NotifyShareResult> {
+/** The server derives recipient, property and sender from the named invite or share. */
+export async function notifyShare(payload: { inviteId: string } | { shareId: string }): Promise<NotifyShareResult> {
   if (isDemoMode()) {
     return { sent: true };
   }
 
-  const data = await invokeEdgeFunction<{
-    success?: boolean;
-    warning?: string;
-    error?: string;
-    emailId?: string;
-  }>('notify-share', payload);
-
-  if (data.success === false || data.warning) {
-    return { sent: false, error: data.warning || data.error || 'שליחת המייל נכשלה' };
+  try {
+    const data = await invokeEdgeFunction<{ success?: boolean; duplicate?: boolean }>('notify-share', payload);
+    if (data.duplicate) return { sent: false, error: NOTIFY_SHARE_ERRORS.duplicate };
+    return { sent: true };
+  } catch (err) {
+    const code = err instanceof ServiceError ? err.code : undefined;
+    return { sent: false, error: NOTIFY_SHARE_ERRORS[code ?? ''] ?? NOTIFY_SHARE_ERRORS.email_not_sent };
   }
-
-  if (data.error) {
-    return { sent: false, error: data.error };
-  }
-
-  return { sent: true, emailId: data.emailId };
 }
+
+const NOTIFY_SHARE_ERRORS: Record<string, string> = {
+  email_not_sent: 'שירות הדוא"ל אינו זמין כרגע',
+  duplicate: 'ההודעה כבר נשלחה בדקות האחרונות',
+  invalid_recipient: 'כתובת הדוא"ל של המוזמן אינה תקינה',
+  rate_limited: 'נשלחו יותר מדי הודעות. נסו שוב מאוחר יותר',
+  not_active: 'ההזמנה אינה פעילה (בוטלה או שפג תוקפה)',
+  not_authorized: 'אין הרשאה לשלוח הודעה עבור נכס זה',
+};
 
 export type SendSigningLinkEmailResult = {
   sent: boolean;

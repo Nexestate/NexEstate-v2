@@ -1,106 +1,67 @@
-export type NotifyShareBody = {
-  recipientEmail: string;
-  recipientName?: string;
-  sharedByUserId?: string;
-  entityType: string;
-  entityId: string;
-  entityName: string;
-  permissionLevel: string;
-  intendedRole?: string;
-  isInvitation?: boolean;
-  expiresAt?: string;
-  idempotencyKey?: string;
-};
+/** The client names an existing invite or share; everything else is read from the database. */
+export type NotifyTargetRef = { kind: 'invite' | 'share'; id: string };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Rate caps live in reserve_notify_share_delivery; only the idempotency window is computed here. */
+export const NOTIFY_LIMITS = {
+  targetCooldownMs: 10 * 60_000,
+} as const;
+
+export function parseNotifyRequest(body: unknown): NotifyTargetRef | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>;
+  if (Object.keys(b).some((key) => key !== 'inviteId' && key !== 'shareId')) return null;
+  const inviteId = typeof b.inviteId === 'string' ? b.inviteId : undefined;
+  const shareId = typeof b.shareId === 'string' ? b.shareId : undefined;
+  if (Boolean(inviteId) === Boolean(shareId)) return null;
+  const id = (inviteId ?? shareId)!;
+  if (!UUID_RE.test(id)) return null;
+  return { kind: inviteId ? 'invite' : 'share', id };
+}
+
+export function isActive(expiresAt: string | null | undefined, now = Date.now()): boolean {
+  return !expiresAt || Date.parse(expiresAt) > now;
+}
+
+/** One delivery per target per cooldown window; repeats inside the window are idempotent no-ops. */
+export function deliveryKey(ref: NotifyTargetRef, now = Date.now()): string {
+  return `${targetKeyPrefix(ref)}${Math.floor(now / NOTIFY_LIMITS.targetCooldownMs)}`;
+}
+
+export function targetKeyPrefix(ref: NotifyTargetRef): string {
+  return `${ref.kind}:${ref.id}:`;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function validateNotifyShareBody(body: NotifyShareBody): string | null {
-  if (!body.recipientEmail || !normalizeEmail(body.recipientEmail)) {
-    return 'Missing required fields';
-  }
-  if (!EMAIL_RE.test(normalizeEmail(body.recipientEmail))) {
-    return 'Invalid recipient email';
-  }
-  if (!body.entityId || !UUID_RE.test(body.entityId)) {
-    return 'Invalid entity id';
-  }
-  if (!body.entityName?.trim()) {
-    return 'Missing entity name';
-  }
-  if (!body.permissionLevel?.trim()) {
-    return 'Missing permission level';
-  }
-  const level = body.permissionLevel.trim().toLowerCase();
-  if (!['view', 'edit', 'admin'].includes(level)) {
-    return 'Invalid permission level';
-  }
-  return null;
+/** One bare address only: no display name, list separators or whitespace the provider could interpret. */
+export function isPlainEmail(email: string): boolean {
+  return email.length <= 254 && /^[^\s<>,;:"'()[\]\\@]+@[^\s<>,;:"'()[\]\\@]+\.[^\s<>,;:"'()[\]\\@]{2,}$/.test(email);
 }
 
-export function buildIdempotencyKey(actorId: string, body: NotifyShareBody): string {
-  if (body.idempotencyKey?.trim()) {
-    return `client:${body.idempotencyKey.trim()}`;
-  }
-  return [
-    actorId,
-    body.entityId,
-    normalizeEmail(body.recipientEmail),
-    body.isInvitation ? 'invite' : 'share',
-  ].join(':');
-}
-
-export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number };
-
-export class SlidingWindowRateLimiter {
-  private readonly hits = new Map<string, number[]>();
-
-  constructor(
-    private readonly maxHits: number,
-    private readonly windowMs: number,
-  ) {}
-
-  check(key: string, now = Date.now()): RateLimitResult {
-    const windowStart = now - this.windowMs;
-    const times = (this.hits.get(key) ?? []).filter((t) => t > windowStart);
-    if (times.length >= this.maxHits) {
-      const oldest = times[0] ?? now;
-      const retryAfterSec = Math.ceil((oldest + this.windowMs - now) / 1000);
-      return { allowed: false, retryAfterSec: Math.max(1, retryAfterSec) };
-    }
-    times.push(now);
-    this.hits.set(key, times);
-    return { allowed: true };
-  }
-}
-
-export class TtlIdempotencyCache {
-  private readonly seen = new Map<string, number>();
-
-  constructor(private readonly ttlMs: number) {}
-
-  /** Returns true if this is a new request; false if duplicate within TTL. */
-  register(key: string, now = Date.now()): boolean {
-    const prev = this.seen.get(key);
-    if (prev !== undefined && now - prev < this.ttlMs) {
-      return false;
-    }
-    this.seen.set(key, now);
-    if (this.seen.size > 5000) {
-      for (const [k, t] of this.seen) {
-        if (now - t > this.ttlMs) this.seen.delete(k);
-      }
-    }
-    return true;
-  }
-}
-
-export function detectImpersonationAttempt(body: NotifyShareBody, actorId: string): boolean {
-  if (!body.sharedByUserId) return false;
-  return body.sharedByUserId !== actorId;
+/**
+ * User-controlled text (property title, sender name, address) must not become a clickable link in mail
+ * clients that auto-link bare domains. Schemes are dropped and dots before a TLD-like run get a zero-width space.
+ */
+export function neutralizeLinks(value: string, maxLength: number): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/[a-z][a-z0-9+.-]*:\/\//gi, '')
+    .replace(/\bwww\./gi, 'www\u200B.')
+    .replace(/([\p{L}\p{N}-])\.(?=\p{L}{2,})/gu, '$1.\u200B')
+    .replace(/@/g, '@\u200B')
+    .trim()
+    .slice(0, maxLength);
 }

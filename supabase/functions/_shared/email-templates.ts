@@ -144,6 +144,9 @@ export function getShareAccessEmail(data: {
       <a href="${data.accessLink}" style="display:inline-block;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#ffffff;padding:14px 32px;border-radius:12px;text-decoration:none;font-weight:700;font-size:15px;">
         ${data.isInvitation ? 'אשר/י גישה והירשם' : 'כניסה למערכת'}
       </a>
+    </p>
+    <p style="margin:20px 0 0;text-align:right;font-size:12px;color:#94a3b8;">
+      אם אינך מכיר/ה את השולח/ת, אפשר להתעלם מהודעה זו. NexEstate לעולם לא תבקש סיסמה או פרטי תשלום במייל.
     </p>`,
   );
 }

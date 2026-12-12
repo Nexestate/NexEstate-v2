@@ -88,8 +88,8 @@ export function SharePropertyModal({
       return;
     }
 
-    setMessage(result.message ?? 'נשלח בהצלחה');
     resetForm();
+    setMessage(result.message ?? 'נשלח בהצלחה');
     await refresh();
   };
 

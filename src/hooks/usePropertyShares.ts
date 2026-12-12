@@ -136,7 +136,7 @@ export function usePropertyShares(propertyId: string | undefined) {
     permissionLevel: PermissionLevel,
     sharedBy: string,
     expiresAt?: string,
-    recipientName?: string,
+    _recipientName?: string,
     intendedRole?: string,
   ): Promise<ShareResult> => {
     if (isDemoMode()) {
@@ -154,12 +154,6 @@ export function usePropertyShares(propertyId: string | undefined) {
         .maybeSingle();
 
       if (userError || !userProfile) {
-        const { data: propertyData } = await supabase
-          .from('properties')
-          .select('title, address, city')
-          .eq('id', propertyId)
-          .single();
-
         const { data: existingInvite } = await supabase
           .from('pending_invites')
           .select('id')
@@ -172,43 +166,25 @@ export function usePropertyShares(propertyId: string | undefined) {
           return { success: false, error: 'כבר נשלחה הזמנה לכתובת זו' };
         }
 
-        const { error: inviteError } = await supabase.from('pending_invites').insert({
-          property_id: propertyId,
-          invited_by: sharedBy,
-          email: email.toLowerCase(),
-          permission_level: permissionLevel,
-          status: 'pending',
-          intended_role: intendedRole || 'partner',
-        });
+        const { data: invite, error: inviteError } = await supabase
+          .from('pending_invites')
+          .insert({
+            property_id: propertyId,
+            invited_by: sharedBy,
+            email: email.toLowerCase(),
+            permission_level: permissionLevel,
+            status: 'pending',
+            intended_role: intendedRole || 'partner',
+          })
+          .select('id')
+          .single();
 
-        if (inviteError) {
+        if (inviteError || !invite) {
           return { success: false, error: 'שגיאה ביצירת הזמנה' };
         }
 
         const { notifyShare } = await import('../lib/services/edgeFunctions');
-        let emailResult;
-        try {
-          emailResult = await notifyShare({
-            recipientEmail: email.toLowerCase(),
-            recipientName: recipientName || '',
-            sharedByUserId: sharedBy,
-            entityType: 'נכס',
-            entityId: propertyId,
-            entityName: propertyData?.title || 'נכס',
-            permissionLevel,
-            intendedRole: intendedRole || 'partner',
-            isInvitation: true,
-          });
-        } catch (err) {
-          await fetchShares();
-          return {
-            success: true,
-            isInvitation: true,
-            message: `ההזמנה נשמרה, אך המייל לא נשלח: ${
-              err instanceof Error ? err.message : 'בדוק deploy של notify-share'
-            }`,
-          };
-        }
+        const emailResult = await notifyShare({ inviteId: invite.id as string });
 
         await fetchShares();
 
@@ -216,7 +192,7 @@ export function usePropertyShares(propertyId: string | undefined) {
           return {
             success: true,
             isInvitation: true,
-            message: `ההזמנה נשמרה, אך המייל לא נשלח: ${emailResult.error ?? 'בדוק הגדרות Resend'}`,
+            message: `ההזמנה נשמרה, אך המייל לא נשלח: ${emailResult.error}`,
           };
         }
 
@@ -234,53 +210,31 @@ export function usePropertyShares(propertyId: string | undefined) {
         return { success: false, error: 'הנכס כבר משותף עם משתמש זה' };
       }
 
-      const { error: insertError } = await supabase.from('property_shares').insert({
-        property_id: propertyId,
-        shared_with: userProfile.id,
-        shared_by: sharedBy,
-        permission_level: permissionLevel,
-        expires_at: expiresAt || null,
-      });
+      const { data: share, error: insertError } = await supabase
+        .from('property_shares')
+        .insert({
+          property_id: propertyId,
+          shared_with: userProfile.id,
+          shared_by: sharedBy,
+          permission_level: permissionLevel,
+          expires_at: expiresAt || null,
+        })
+        .select('id')
+        .single();
 
-      if (insertError) {
+      if (insertError || !share) {
         return { success: false, error: 'שגיאה ביצירת שיתוף' };
       }
 
-      const { data: propertyData } = await supabase
-        .from('properties')
-        .select('title')
-        .eq('id', propertyId)
-        .single();
-
       const { notifyShare } = await import('../lib/services/edgeFunctions');
-      let emailResult;
-      try {
-        emailResult = await notifyShare({
-          recipientEmail: userProfile.email || email.toLowerCase(),
-          recipientName: userProfile.full_name || recipientName || '',
-          sharedByUserId: sharedBy,
-          entityType: 'נכס',
-          entityId: propertyId,
-          entityName: propertyData?.title || 'נכס',
-          permissionLevel,
-          isInvitation: false,
-        });
-      } catch (err) {
-        await fetchShares();
-        return {
-          success: true,
-          message: `הנכס שותף, אך המייל לא נשלח: ${
-            err instanceof Error ? err.message : 'בדוק deploy של notify-share'
-          }`,
-        };
-      }
+      const emailResult = await notifyShare({ shareId: share.id as string });
 
       await fetchShares();
 
       if (!emailResult.sent) {
         return {
           success: true,
-          message: `הנכס שותף, אך המייל לא נשלח: ${emailResult.error ?? 'בדוק הגדרות Resend'}`,
+          message: `הנכס שותף, אך המייל לא נשלח: ${emailResult.error}`,
         };
       }
 
@@ -355,46 +309,12 @@ export function usePropertyShares(propertyId: string | undefined) {
       return { success: false, error: 'המערכת לא מחוברת' };
     }
 
-    const { data: invite, error: inviteError } = await supabase
-      .from('pending_invites')
-      .select('*')
-      .eq('id', inviteId)
-      .eq('property_id', propertyId)
-      .maybeSingle();
-
-    if (inviteError || !invite) {
-      return { success: false, error: 'הזמנה לא נמצאה' };
+    const { notifyShare } = await import('../lib/services/edgeFunctions');
+    const emailResult = await notifyShare({ inviteId });
+    if (!emailResult.sent) {
+      return { success: false, error: emailResult.error };
     }
-
-    const { data: propertyData } = await supabase
-      .from('properties')
-      .select('title')
-      .eq('id', propertyId)
-      .single();
-
-    try {
-      const { notifyShare } = await import('../lib/services/edgeFunctions');
-      const emailResult = await notifyShare({
-        recipientEmail: invite.email,
-        recipientName: '',
-        sharedByUserId: invite.invited_by,
-        entityType: 'נכס',
-        entityId: propertyId,
-        entityName: propertyData?.title || 'נכס',
-        permissionLevel: invite.permission_level,
-        intendedRole: invite.intended_role,
-        isInvitation: true,
-      });
-
-      if (!emailResult.sent) {
-        return { success: false, error: emailResult.error ?? 'שליחת המייל נכשלה' };
-      }
-
-      return { success: true, message: 'הזמנה נשלחה שוב למייל' };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'שגיאה בשליחה חוזרת';
-      return { success: false, error: message };
-    }
+    return { success: true, message: 'הזמנה נשלחה שוב למייל' };
   };
 
   return {
