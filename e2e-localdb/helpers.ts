@@ -24,7 +24,7 @@ export function anonClient(): SupabaseClient {
 }
 
 export function suffix(): string {
-  return randomBytes(3).toString('hex');
+  return randomBytes(4).toString('hex');
 }
 
 /** Signs up through the public allowlisted flow (PR #34) and returns a signed-in client. */
@@ -35,10 +35,15 @@ export async function createUser(role: 'broker' | 'buyer', tag: string) {
     password: PASSWORD,
     options: { data: { full_name: `${role} ${tag}`, role } },
   });
-  if (signup.error) throw signup.error;
+  const alreadyRegistered = signup.error?.message.includes('already registered') ?? false;
+  if (signup.error && !alreadyRegistered) throw signup.error;
   const client = anonClient();
   const si = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (si.error) throw si.error;
+  // A retried sign-up whose first response was lost reports "already registered" for the account it just made.
+  if (alreadyRegistered && Date.now() - new Date(si.data.user!.created_at).getTime() > 120_000) {
+    throw signup.error;
+  }
   const id = si.data.user!.id;
   await serviceClient().from('profiles').upsert({
     id,
