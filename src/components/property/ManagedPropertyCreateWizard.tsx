@@ -37,7 +37,6 @@ const STEPS = [
 export type ManagedPropertyAccessRow = {
   email: string;
   permission: PermissionLevel;
-  intendedRole: 'owner' | 'manager' | 'partner';
 };
 
 export type ManagedPropertyWizardValues = {
@@ -350,7 +349,7 @@ export function ManagedPropertyCreateWizard({
   const addAccessRow = () => {
     setForm((f) => ({
       ...f,
-      accessRows: [...f.accessRows, { email: '', permission: 'view', intendedRole: 'partner' }],
+      accessRows: [...f.accessRows, { email: '', permission: 'view' }],
     }));
   };
 
@@ -525,7 +524,7 @@ export function ManagedPropertyCreateWizard({
         {step === 4 && (
           <div className="space-y-4">
             {form.accessRows.map((row, idx) => (
-              <div key={idx} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-3">
+              <div key={idx} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2">
                 <Input
                   label="אימייל"
                   value={row.email}
@@ -553,27 +552,11 @@ export function ManagedPropertyCreateWizard({
                     ))}
                   </select>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">תפקיד מיועד</label>
-                  <select
-                    className={SELECT_CLASS}
-                    value={row.intendedRole}
-                    onChange={(e) => {
-                      const rows = [...form.accessRows];
-                      rows[idx] = {
-                        ...row,
-                        intendedRole: e.target.value as ManagedPropertyAccessRow['intendedRole'],
-                      };
-                      setField('accessRows', rows);
-                    }}
-                  >
-                    <option value="owner">בעלים</option>
-                    <option value="manager">מנהל</option>
-                    <option value="partner">שותף</option>
-                  </select>
-                </div>
               </div>
             ))}
+            <p className="text-xs text-muted-foreground">
+              הגישה חלה על נכס זה בלבד. היא אינה משנה את סוג החשבון של המוזמן ואינה מעבירה בעלות.
+            </p>
             <Button type="button" variant="outline" onClick={addAccessRow}>
               הוסף גישה
             </Button>

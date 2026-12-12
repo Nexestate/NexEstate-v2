@@ -136,8 +136,6 @@ export function usePropertyShares(propertyId: string | undefined) {
     permissionLevel: PermissionLevel,
     sharedBy: string,
     expiresAt?: string,
-    _recipientName?: string,
-    intendedRole?: string,
   ): Promise<ShareResult> => {
     if (isDemoMode()) {
       return { success: true, isInvitation: true, message: 'הזמנה נשלחה (מצב דמו)' };
@@ -174,7 +172,6 @@ export function usePropertyShares(propertyId: string | undefined) {
             email: email.toLowerCase(),
             permission_level: permissionLevel,
             status: 'pending',
-            intended_role: intendedRole || 'partner',
           })
           .select('id')
           .single();
@@ -293,17 +290,6 @@ export function usePropertyShares(propertyId: string | undefined) {
     return { success: true };
   };
 
-  const updateInviteRole = async (inviteId: string, intendedRole: string) => {
-    if (isDemoMode() || !supabase) return { success: false, error: 'המערכת לא מחוברת' };
-    const { error: err } = await supabase
-      .from('pending_invites')
-      .update({ intended_role: intendedRole })
-      .eq('id', inviteId);
-    if (err) return { success: false, error: 'שגיאה בעדכון תפקיד' };
-    await fetchShares();
-    return { success: true };
-  };
-
   const resendInvite = async (inviteId: string) => {
     if (isDemoMode() || !supabase || !propertyId) {
       return { success: false, error: 'המערכת לא מחוברת' };
@@ -328,7 +314,6 @@ export function usePropertyShares(propertyId: string | undefined) {
     deleteInvite,
     cancelInvite,
     updateInvitePermission,
-    updateInviteRole,
     resendInvite,
     refresh: fetchShares,
   };

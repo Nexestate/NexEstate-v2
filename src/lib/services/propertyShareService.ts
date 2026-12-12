@@ -6,7 +6,6 @@ export type PropertyAccessInviteInput = {
   email: string;
   permissionLevel: PermissionLevel;
   sharedBy: string;
-  intendedRole?: string;
   recipientName?: string;
   /** When true, only DB invite/share — no outbound email (QA-safe). */
   skipNotify?: boolean;
@@ -48,7 +47,6 @@ export async function grantPropertyAccess(
       email,
       permission_level: input.permissionLevel,
       status: 'pending',
-      intended_role: input.intendedRole || 'partner',
     });
 
     if (inviteError) return { ok: false, error: 'שגיאה ביצירת הזמנה (בדוק הרשאות)' };

@@ -1,18 +1,9 @@
 import { Mail, Trash2, User } from 'lucide-react';
 import { useState } from 'react';
 import { PERMISSION_LABELS, type PermissionLevel } from '../../lib/permissions';
-import { ROLE_LABELS } from '../../lib/roles';
 import type { PendingInviteRow, PropertyShareRow } from '../../types/domain';
-import type { UserRole } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-
-const INTENDED_ROLE_LABELS: Record<string, string> = {
-  owner: ROLE_LABELS.owner,
-  manager: ROLE_LABELS.manager,
-  partner: ROLE_LABELS.partner,
-  buyer: ROLE_LABELS.buyer,
-};
 
 type ShareWithProfile = PropertyShareRow & {
   shared_with_profile?: {
@@ -169,13 +160,6 @@ export function PropertyShareAccessList({
                       <Badge variant="warning" className="text-[10px]">
                         ממתין להרשמה
                       </Badge>
-                      {invite.intended_role && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {INTENDED_ROLE_LABELS[invite.intended_role] ??
-                            ROLE_LABELS[invite.intended_role as UserRole] ??
-                            invite.intended_role}
-                        </Badge>
-                      )}
                     </div>
                   </div>
                 </div>

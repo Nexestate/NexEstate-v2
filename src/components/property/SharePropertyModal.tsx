@@ -36,18 +36,14 @@ export function SharePropertyModal({
     refresh,
   } = usePropertyShares(propertyId);
   const [email, setEmail] = useState('');
-  const [recipientName, setRecipientName] = useState('');
   const [permission, setPermission] = useState<PermissionLevel>('view');
-  const [role, setRole] = useState('partner');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   const resetForm = () => {
     setEmail('');
-    setRecipientName('');
     setPermission('view');
-    setRole('partner');
     setMessage('');
     setError('');
   };
@@ -76,9 +72,6 @@ export function SharePropertyModal({
       email,
       permission,
       user.id,
-      undefined,
-      recipientName || undefined,
-      role,
     );
 
     setSending(false);
@@ -112,15 +105,6 @@ export function SharePropertyModal({
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-
-          <Input
-            label="שם המוזמן (אופציונלי)"
-            type="text"
-            placeholder="ישראל ישראלי"
-            value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
-          />
-
           <div className="space-y-1.5">
             <label className="text-sm font-medium">רמת הרשאה</label>
             <div className="flex gap-2">
@@ -141,29 +125,18 @@ export function SharePropertyModal({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">תפקיד מיועד</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm"
-            >
-              <option value="partner">שותף</option>
-              <option value="manager">חברת ניהול</option>
-              <option value="owner">בעל נכס</option>
-              <option value="buyer">קונה / שוכר</option>
-            </select>
-          </div>
-
-          <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
-            {email ? (
-              <>
-                הזמנה תישלח ל-<Badge variant="primary">{email}</Badge> עם הרשאת{' '}
-                {PERMISSION_LABELS[permission]}
-              </>
-            ) : (
-              'המוזמן יקבל מייל עם קישור לצפייה בנכס'
-            )}
+          <div className="space-y-1 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
+            <p>
+              {email ? (
+                <>
+                  הזמנה תישלח ל-<Badge variant="primary">{email}</Badge> עם הרשאת{' '}
+                  {PERMISSION_LABELS[permission]}
+                </>
+              ) : (
+                'המוזמן יקבל מייל עם קישור לצפייה בנכס'
+              )}
+            </p>
+            <p>ההזמנה מעניקה גישה לנכס זה בלבד. היא אינה משנה את סוג החשבון של המוזמן ואינה מעבירה בעלות.</p>
           </div>
 
           {error && (
