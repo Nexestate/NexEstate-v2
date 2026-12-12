@@ -162,7 +162,7 @@ export function AgencyPublicProfilePanel() {
         </div>
       </CardContent>
     </Card>
-    {agencyId ? <AgencyMembersPanel agencyProfileId={agencyId} agencyName={form.agency_name} isOwner /> : null}
+    {agencyId ? <AgencyMembersPanel agencyProfileId={agencyId} agencyName={form.agency_name} isOwner isPublished={form.is_published} /> : null}
     </>
   );
 }

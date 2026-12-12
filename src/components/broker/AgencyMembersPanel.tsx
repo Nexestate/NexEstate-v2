@@ -29,9 +29,10 @@ type Props = {
   agencyProfileId: string;
   agencyName: string;
   isOwner: boolean;
+  isPublished: boolean;
 };
 
-export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Props) {
+export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner, isPublished }: Props) {
   const { toast } = useToast();
   const roleId = useId();
   const hintId = useId();
@@ -70,7 +71,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Pro
     void run(async () => {
       await inviteAgencyMember(agencyProfileId, slug, role);
       setSlug('');
-    }, 'ההזמנה נשלחה. המתווך יופיע במשרד רק לאחר שיאשר.');
+    }, 'ההזמנה נוצרה. היא תופיע אצל המתווך/ת בהגדרות › פרופיל שיווקי, וההצטרפות תתבצע רק לאחר אישור.');
   };
 
   return (
@@ -88,7 +89,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Pro
           <Input
             label="כתובת הפרופיל הציבורי של המתווך"
             aria-describedby={hintId}
-            placeholder="dana-cohen"
+            placeholder="לדוגמה: dana-cohen"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             required
@@ -117,6 +118,11 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Pro
             הכתובת שמופיעה אחרי <bdi dir="ltr">/agent/</bdi> בפרופיל הציבורי של המתווך. נדרש פרופיל מפורסם.
           </p>
         </form>
+        {!isPublished ? (
+          <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+            הצוות יוצג בעמוד המשרד רק לאחר פרסום פרופיל המשרד.
+          </p>
+        ) : null}
 
         {members === null ? null : members.length === 0 ? (
           <p className="text-sm text-muted-foreground">עדיין אין מתווכים במשרד.</p>
@@ -134,7 +140,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Pro
                     </p>
                   </div>
                   <Badge variant={STATUS_VARIANT[m.status]}>{AGENCY_STATUS_LABELS[m.status]}</Badge>
-                  {isOwner && (m.status === 'active' || m.status === 'invited') ? (
+                  {isOwner && m.status === 'active' ? (
                     <select
                       aria-label={`תפקיד של ${m.displayName}`}
                       className="h-9 rounded-lg border border-border bg-muted/50 px-2 text-xs"
@@ -158,13 +164,13 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner }: Pro
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      aria-label={`הסרת ${m.displayName} מהמשרד`}
                       onClick={() => {
                         if (!window.confirm(`להסיר את ${m.displayName} מהמשרד?`)) return;
-                        void run(() => removeAgencyMember(agencyProfileId, m.brokerUserId), 'הוסר מהמשרד');
+                        void run(() => removeAgencyMember(agencyProfileId, m.brokerUserId), 'הוסר/ה מהמשרד');
                       }}
                     >
                       {m.status === 'invited' ? 'ביטול הזמנה' : 'הסרה'}
+                      <span className="sr-only"> — {m.displayName}</span>
                     </Button>
                   ) : null}
                 </li>

@@ -62,7 +62,7 @@ export function MyAgencyMembershipsPanel() {
           </p>
           <ul className="space-y-3" aria-label="הזמנות וחברות במשרדים">
             {rows.map((m) => {
-              const display = showOnProfile[m.agencyProfileId] ?? true;
+              const display = showOnProfile[m.agencyProfileId] ?? false;
               return (
                 <li key={m.agencyProfileId} className="space-y-3 rounded-xl border border-border p-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +164,7 @@ export function MyAgencyMembershipsPanel() {
             agencyProfileId={m.agencyProfileId}
             agencyName={m.agencyName}
             isOwner={false}
+            isPublished={m.agencyIsPublished}
           />
         ))}
     </>

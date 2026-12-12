@@ -40,8 +40,8 @@ export const AGENCY_ROLE_LABELS: Record<AgencyMemberRole, string> = {
 export const AGENCY_STATUS_LABELS: Record<AgencyMemberStatus, string> = {
   invited: 'ממתין לאישור',
   active: 'פעיל',
-  declined: 'דחה',
-  left: 'עזב',
+  declined: 'ההזמנה נדחתה',
+  left: 'עזב/ה',
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -50,6 +50,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   already_member: 'המתווך כבר חבר במשרד או שהוזמן.',
   invalid_role: 'תפקיד לא תקין.',
   rate_limited: 'יותר מדי הזמנות ממתינות. בטלו הזמנות ישנות ונסו שוב.',
+  recently_declined: 'המתווך/ת דחו הזמנה מהמשרד ב-30 הימים האחרונים. אפשר להזמין שוב אחר כך.',
   invite_not_found: 'ההזמנה אינה זמינה עוד.',
   membership_not_found: 'החברות במשרד אינה זמינה עוד.',
 };
@@ -86,7 +87,10 @@ export async function inviteAgencyMember(
   if (isDemoMode()) throw new ServiceError('דמו', 'DEMO');
   const { error } = await requireSupabase().rpc('invite_agency_member', {
     p_agency_profile_id: agencyProfileId,
-    p_broker_slug: brokerSlug,
+    p_broker_slug: brokerSlug
+      .trim()
+      .replace(/^.*\/agent\//, '')
+      .replace(/[/?#].*$/, ''),
     p_role: role,
   });
   rpcError(error);

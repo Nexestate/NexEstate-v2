@@ -29,6 +29,7 @@ export function PublicAgencyProfilePage() {
   }, [slug]);
 
   useEffect(() => {
+    setTeam([]);
     if (!profile) return;
     let cancelled = false;
     void fetchPublicAgencyBrokers(profile.id)
@@ -148,7 +149,7 @@ export function PublicAgencyProfilePage() {
                 <li key={b.brokerUserId}>
                   <Link
                     to={`/agent/${b.slug}`}
-                    className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:border-primary/50"
+                    className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     {b.avatarUrl ? (
                       <img src={b.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
@@ -169,11 +170,13 @@ export function PublicAgencyProfilePage() {
             </ul>
           </section>
         ) : null}
-        <Link to="/market">
-          <Button type="button" variant="outline">
-            נכסים פעילים בשוק
-          </Button>
-        </Link>
+        <div>
+          <Link to="/market">
+            <Button type="button" variant="outline">
+              נכסים פעילים בשוק
+            </Button>
+          </Link>
+        </div>
         <Card>
           <CardContent className="space-y-3 pt-6">
             <h2 className="font-semibold">פנייה למשרד</h2>

@@ -21,9 +21,12 @@ BEGIN
   END IF;
 END $$;
 
+-- Existing consented_at values may have been written by the owner under the old
+-- FOR ALL policy, so they are not trusted: such rows return to 'invited' and the
+-- broker must accept again.
 UPDATE agency_public_broker_members
-SET status = 'active', responded_at = coalesce(responded_at, consented_at)
-WHERE consented_at IS NOT NULL AND status = 'invited';
+SET consented_at = NULL, display_on_profile = false, responded_at = NULL
+WHERE status = 'invited' AND (consented_at IS NOT NULL OR display_on_profile);
 
 CREATE INDEX IF NOT EXISTS idx_agency_members_broker ON agency_public_broker_members (broker_user_id);
 
@@ -32,7 +35,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM agency_public_profiles ap
@@ -63,14 +66,16 @@ CREATE OR REPLACE FUNCTION public.invite_agency_member(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_owner uuid;
   v_broker uuid;
   v_status text;
+  v_responded timestamptz;
   v_pending int;
+  v_rows int;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
   IF NOT public.agency_can_manage(p_agency_profile_id) THEN RAISE EXCEPTION 'not_allowed'; END IF;
@@ -84,9 +89,12 @@ BEGIN
   IF v_broker IS NULL THEN RAISE EXCEPTION 'broker_not_found'; END IF;
   IF v_broker = v_owner THEN RAISE EXCEPTION 'already_member'; END IF;
 
-  SELECT status INTO v_status FROM agency_public_broker_members
+  SELECT status, responded_at INTO v_status, v_responded FROM agency_public_broker_members
   WHERE agency_profile_id = p_agency_profile_id AND broker_user_id = v_broker;
   IF v_status IN ('active', 'invited') THEN RAISE EXCEPTION 'already_member'; END IF;
+  IF v_status = 'declined' AND v_responded > now() - interval '30 days' THEN
+    RAISE EXCEPTION 'recently_declined';
+  END IF;
 
   SELECT count(*) INTO v_pending FROM agency_public_broker_members
   WHERE agency_profile_id = p_agency_profile_id AND status = 'invited';
@@ -104,7 +112,10 @@ BEGIN
       display_on_profile = false,
       consented_at = NULL,
       responded_at = NULL,
-      created_at = now();
+      created_at = now()
+  WHERE agency_public_broker_members.status IN ('declined', 'left');
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows = 0 THEN RAISE EXCEPTION 'already_member'; END IF;
 END;
 $$;
 
@@ -116,7 +127,7 @@ CREATE OR REPLACE FUNCTION public.respond_agency_invite(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
@@ -136,7 +147,7 @@ CREATE OR REPLACE FUNCTION public.set_my_agency_display(p_agency_profile_id uuid
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
@@ -153,7 +164,7 @@ CREATE OR REPLACE FUNCTION public.leave_agency(p_agency_profile_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
@@ -170,7 +181,7 @@ CREATE OR REPLACE FUNCTION public.remove_agency_member(p_agency_profile_id uuid,
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_is_owner boolean;
@@ -196,7 +207,7 @@ CREATE OR REPLACE FUNCTION public.set_agency_member_role(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
@@ -210,7 +221,7 @@ BEGIN
   SET role = p_role
   WHERE agency_profile_id = p_agency_profile_id
     AND broker_user_id = p_broker_user_id
-    AND status IN ('invited', 'active');
+    AND status = 'active';
   IF NOT FOUND THEN RAISE EXCEPTION 'membership_not_found'; END IF;
 END;
 $$;
@@ -229,7 +240,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT m.agency_profile_id, ap.agency_name, ap.slug, ap.is_published,
          m.role, m.status, m.display_on_profile, m.created_at
@@ -254,7 +265,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF NOT public.agency_can_manage(p_agency_profile_id) THEN RAISE EXCEPTION 'not_allowed'; END IF;
@@ -278,7 +289,7 @@ RETURNS SETOF uuid
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   WITH my_agencies AS (
     SELECT id FROM agency_public_profiles WHERE owner_user_id = auth.uid()
