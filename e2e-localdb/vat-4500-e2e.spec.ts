@@ -23,6 +23,7 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
     gross: `שוכר ברוטו ${alpha}`,
     unknown: `שוכר בסיס לא ידוע ${alpha}`,
     historical: `שוכר היסטורי ${alpha}`,
+    net18: `שוכר נטו שמונה עשרה ${alpha}`,
     exempt: `שוכר פטור ${alpha}`,
   };
 
@@ -122,6 +123,12 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
       vat_rate: 17,
       monthly_rent_amount_basis: 'net',
     });
+    await seedLease(names.net18, await seedUnit('N', 1180, true), {
+      monthly_rent: 1000,
+      include_vat: true,
+      vat_rate: 18,
+      monthly_rent_amount_basis: 'net',
+    });
     await seedLease(names.exempt, await seedUnit('E', 4500, true), {
       monthly_rent: 4500,
       include_vat: false,
@@ -157,7 +164,9 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
     expect(lease.monthly_rent_amount_basis).toBe('gross');
   });
 
-  test('leases screen: gross mode ₪4,500, net mode ₪3,814; 17% net ₪1,000 → ₪1,170; exempt stays ₪4,500', async ({ page }) => {
+  test('leases screen: gross mode ₪4,500, net mode ₪3,814; 17% net ₪1,000 → ₪1,170; 18% net ₪1,000 → ₪1,180; exempt stays ₪4,500', async ({
+    page,
+  }) => {
     await loginViaUi(page, broker.email);
     await page.goto('/broker/leases');
     await page.getByPlaceholder(/חיפוש/).fill(alpha);
@@ -167,14 +176,16 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
     await setVatMode(page, true);
     await expect(row(names.gross)).toContainText(amount('4,500'));
     await expect(row(names.historical)).toContainText(amount('1,170'));
+    await expect(row(names.historical)).not.toContainText(amount('1,180'));
+    await expect(row(names.net18)).toContainText(amount('1,180'));
     await expect(row(names.exempt)).toContainText(amount('4,500'));
     await expect(main).not.toContainText(DOUBLE_VAT_4500);
-    await expect(main).not.toContainText(amount('1,180'));
     await page.screenshot({ path: `${OUT}/leases-gross-1280.png`, fullPage: true });
 
     await setVatMode(page, false);
     await expect(row(names.gross)).toContainText(amount('3,814'));
     await expect(row(names.historical)).toContainText(amount('1,000'));
+    await expect(row(names.net18)).toContainText(amount('1,000'));
     await expect(row(names.exempt)).toContainText(amount('4,500'));
     await page.screenshot({ path: `${OUT}/leases-net-1280.png`, fullPage: true });
     await setVatMode(page, true);
@@ -241,6 +252,32 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
       expect(c.amount_basis).toBe('gross');
       expect(Number(c.vat_rate)).toBe(18);
     }
+  });
+
+  test('ledger: ₪1,000 net at 18% generates ₪1,180 charges recorded as VAT-inclusive', async () => {
+    const lease = await leaseOf(names.net18);
+    const { data: n, error } = await broker.client.rpc('finance_generate_rent_charges', {
+      p_lease_id: lease.id,
+      p_from: `${year}-01-01`,
+      p_to: `${year}-02-28`,
+    });
+    expect(error).toBeNull();
+    expect(n).toBe(2);
+    const { data: charges, error: ce } = await admin
+      .from('billing_charges')
+      .select('amount, amount_basis, vat_rate')
+      .eq('lease_id', lease.id)
+      .eq('category', 'rent');
+    expect(ce).toBeNull();
+    expect(charges).toHaveLength(2);
+    for (const c of charges!) {
+      expect(Number(c.amount)).toBe(1180);
+      expect(c.amount_basis).toBe('gross');
+      expect(Number(c.vat_rate)).toBe(18);
+    }
+    const after = await leaseOf(names.net18);
+    expect(Number(after.monthly_rent)).toBe(1000);
+    expect(after.monthly_rent_amount_basis).toBe('net');
   });
 
   for (const width of [320, 360, 390, 430]) {
