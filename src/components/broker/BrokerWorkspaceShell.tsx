@@ -113,7 +113,7 @@ export function BrokerWorkspaceShell({
         </div>
       ) : null}
 
-      <div className="dashboard-section space-y-4">
+      <div className="dashboard-section section-flat-mobile space-y-4">
         {(search !== undefined && onSearchChange) || filters || showViewToggle ? (
           <FilterBar search={search ?? ''} onSearchChange={onSearchChange ?? noopSearch} placeholder={searchPlaceholder}>
             <div className="flex flex-wrap items-center gap-2">

@@ -226,6 +226,16 @@ html.dashboard-shell #root {
       0 20px 48px -28px rgb(7 18 34 / 0.5);
   }
 
+  /* Wrapper sections that only group cards drop their frame below sm, so cards are not nested three deep at 320px. */
+  @media (width < 40rem) {
+    .dashboard-section.section-flat-mobile {
+      padding: 0;
+      border-color: transparent;
+      background-color: transparent;
+      box-shadow: none;
+    }
+  }
+
   .skeleton-shimmer {
     background: linear-gradient(
       105deg,
