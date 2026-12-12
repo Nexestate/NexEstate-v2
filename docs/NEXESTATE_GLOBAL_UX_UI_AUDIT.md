@@ -32,6 +32,15 @@
 | [#96](https://github.com/Nexestate/NexEstate-v2/pull/96) | תיקון 10 קבצי בדיקה מיושנים; Local-DB 219/219 | `8544f90` | בדיקות בלבד |
 | [#97](https://github.com/Nexestate/NexEstate-v2/pull/97) | Wave D — אירועים אמיתיים, טופס פנייה במודעה, «ביצועי שיווק» | `18867b6` | RPC הוחל; אומת (bundle) |
 | [#98](https://github.com/Nexestate/NexEstate-v2/pull/98) | Wave F — robots.txt, JSON-LD, ניקוי metadata, noindex לחתימה, קישורי פוטר מתים | `9128ac0` | אומת (`robots.txt` `text/plain`; bundle) |
+| [#99](https://github.com/Nexestate/NexEstate-v2/pull/99) | מסמך ביקורת — שורות שחרור #93–#98 | `c15173a` | תיעוד |
+| [#101](https://github.com/Nexestate/NexEstate-v2/pull/101) | `sitemap.xml` דרך rewrite ל-`public-sitemap`, `application/xml` | `f16faf7` | אומת (8 כתובות סטטיות) |
+| [#100](https://github.com/Nexestate/NexEstate-v2/pull/100) | Wave B+ — חברות במשרד בהסכמה בלבד (RPC + UI) | `d65e2f7` | מיגרציה הוחלה; אומת בקריאה בלבד |
+| [#102](https://github.com/Nexestate/NexEstate-v2/pull/102) | מע״מ — רגרסיה 1,000 + 18% = 1,180; תווית `gross` לחיוב; דוח התאמה ל-29 חוזים | `23f2723` | פונקציה הוחלה (md5 זהה למקומי); 0 חיובים נוצרו |
+| [#103](https://github.com/Nexestate/NexEstate-v2/pull/103) | ריצות בדיקה לא משכתבות צילומים במעקב (`CAPTURE_EVIDENCE=1`) | `197d321` | בדיקות בלבד |
+| [#104](https://github.com/Nexestate/NexEstate-v2/pull/104) | כותרות ארוכות ב-320px: כותרת, פירורי לחם, כותרת שער | `d4e34d1` | אומת (bundle) |
+| [#106](https://github.com/Nexestate/NexEstate-v2/pull/106) | פיד Reels — המודעות החדשות קודם (היה 24 סרטונים שרירותיים) | `8156c30` | אומת (bundle) |
+| [#105](https://github.com/Nexestate/NexEstate-v2/pull/105) | ניווט נכס אחד במובייל; כותרת נכס בלשוניות שוכרים/חוזים; מגירה סגורה `inert`; יציבות בדיקות | `f5f34fd` | אומת (bundle; פריסת Production = `f5f34fd`) |
+| [#107](https://github.com/Nexestate/NexEstate-v2/pull/107) | אבטחה — שיתוף והזמנה מזויפים (`property_shares` / `pending_invites`) | — | בסקירה |
 
 ## מלאי מסכים
 
@@ -196,5 +205,7 @@
 | P2 | סטיית סכמה: אובייקטים קיימים בפרודקשן אך לא במיגרציות — `claim_my_pending_invites` (404 מקומי בכל ניווט), `tenants.unit_id` + FK + אינדקס (400 בעמודי שוכרים, מסמכים ולשוניות נכס), `property_shares.can_view/can_edit/can_share/notes` (400 ב-`/admin/shares`) | **נסגר ב-#94.** הפרודקשן לא השתנה מהותית (מיגרציה אידמפוטנטית). נותרו הבדלים שאינם משפיעים: עמודות נוספות ב-`leads` בפרודקשן |
 | P2 | `sitemap.xml` בפרודקשן מחזיר HTML | **נסגר:** Edge Function `public-sitemap` נפרסה באישור הבעלים; rewrite + `Sitemap:` ב-`robots.txt` |
 | P3 | תצוגה מקדימה בשיתוף (WhatsApp/Facebook) זהה לכל המודעות | SPA — דורש prerender/Edge Middleware |
-| P3 | בפרודקשן אין FK מ-`property_shares.shared_with/shared_by` ל-`profiles` (קיים מקומית) | שיתופים יתומים אפשריים; לא שונה — דורש בדיקת נתונים לפני הוספה |
+| P3 | בפרודקשן אין FK מ-`property_shares.shared_with/shared_by` ל-`profiles` (קיים מקומית) | נבדק בקריאה בלבד: 0 שורות, 0 יתומים. המלצות אילוצים ב-`PROPERTY_SHARES_INTEGRITY_AUDIT_20261212.md`; לא יושמו |
+| P0 | שיתוף/הזמנה מזויפים מעניקים גישה לנכס זר (נמצא בביקורת `property_shares`) | תיקון ב-#107; אין עדות לניצול בפרודקשן |
+| P2 | בעל שיתוף `edit` יכול לשנות `broker_id`/`owner_id` של נכס | המלצה; דורש בדיקת זרימות העברת בעלות |
 | — | בדיקות דמו לא יציבות ב-WebKit (מגירת סרגל צד) | «multi-property sidebar trees» שוחזר 1/3 גם ב-main (בדיקת נראות כפתור התפריט לפני רינדור המעטפת) — תוקן ב-`openMobileNav`, 8/8. שאר הבדיקות ייבדקו ברגרסיה הסופית |

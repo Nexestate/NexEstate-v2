@@ -1,6 +1,6 @@
 # Phase 10 — Marketing & AI Platform (Master Plan)
 
-**Baseline:** `main` **`054d9a8`** (PR #85 Wave C+) · פרוד מאומת **`054d9a8`** · bundle `index-ulc_m0eb.js`.  
+**Baseline:** `main` **`f5f34fd`** (PR #105) · Production = **`f5f34fd`** (GitHub Deployments, 12.12.2026) · bundle `index-ByUc-xNT.js`.  
 **Scope:** NexEstate only (`ynpdtbgmbunntckqmcaf`). No new Supabase projects, no paid transcoding/CDN without approval.
 
 ## Principles
@@ -57,7 +57,7 @@
 
 - צפיות, וידאו, לידים, המרות — נתונים אמיתיים בלבד.
 
-**סטטוס (דצמבר 2026):** בוצע — `/broker/marketing-performance` («ביצועי שיווק»).
+**סטטוס (12.12.2026):** **בוצע חלקית.** הבסיס ב-`/broker/marketing-performance` («ביצועי שיווק»). חסרים: השלמות וידאו ושיעור השלמה, מועדפים, צפיות ייחודיות אמיתיות, השוואה לתקופה קודמת, טווח מותאם, ביצועי משרד והמלצות. ראו `WAVE_D_ACCEPTANCE_REVIEW_20261212.md`.
 
 | נושא | יישום |
 |------|-------|
