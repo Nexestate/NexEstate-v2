@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { evidencePath } from './evidence';
 import { anonClient, createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
-const SHOTS = 'docs/screenshots/audit/after/wave-d';
+const SHOTS = evidencePath('audit', 'after', 'wave-d');
 
 test.describe('Wave D — real marketing performance', () => {
   test('view + contact click + lead flow, counted honestly and isolated per broker', async ({ page, browser }) => {

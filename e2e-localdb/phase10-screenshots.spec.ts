@@ -1,9 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { evidencePath } from './evidence';
 import { expect, test } from '@playwright/test';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
-const OUT = join(process.cwd(), 'docs', 'screenshots', 'phase10');
+const OUT = join(process.cwd(), evidencePath('phase10'));
 
 test.describe('Phase 10 screenshots (synthetic)', () => {
   test.beforeAll(() => {

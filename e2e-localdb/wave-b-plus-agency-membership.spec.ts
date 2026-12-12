@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { evidencePath } from './evidence';
 import { anonClient, createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 type Broker = Awaited<ReturnType<typeof createUser>> & { slug: string; name: string };
@@ -79,7 +80,7 @@ async function inviteAndAccept(
   expect(accept.error).toBeNull();
 }
 
-const SHOTS = 'docs/screenshots/audit/after/wave-b-plus';
+const SHOTS = evidencePath('audit', 'after', 'wave-b-plus');
 
 async function shoot(page: Page, anchor: Locator | null, name: string) {
   for (const width of [390, 1280]) {

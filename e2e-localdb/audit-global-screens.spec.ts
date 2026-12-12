@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, promoteLocalAdmin, serviceClient, suffix } from './helpers';
 import { seedDemandClient, seedPublishedListing } from './crm-matching-helpers';
 
@@ -10,7 +11,7 @@ import { seedDemandClient, seedPublishedListing } from './crm-matching-helpers';
  * Synthetic local data only.
  */
 const PHASE = process.env.AUDIT_PHASE || 'before';
-const OUT = join(process.cwd(), 'docs', 'screenshots', 'audit', PHASE);
+const OUT = join(process.cwd(), evidencePath('audit', PHASE));
 const WIDTHS = (process.env.AUDIT_WIDTHS || '390,1440').split(',').map(Number);
 
 type Finding = { role: string; route: string; width: number; pageOverflowPx: number; clipped: string[]; console: string[] };

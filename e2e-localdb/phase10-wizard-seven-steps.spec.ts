@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, suffix } from './helpers';
+
+const PHASE10 = evidencePath('phase10');
 
 const STEPS = [
   'marketing-wizard-step-0-deal',
@@ -18,26 +21,26 @@ test.describe('Marketing wizard 7-step screenshots', () => {
     await page.goto('/broker/marketing-listings');
     await page.getByRole('button', { name: 'מודעה חדשה' }).click();
 
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[0]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[0]}.png`, fullPage: true });
     await page.getByLabel(/כותרת המודעה/).fill('צילום שלבים');
     await page.getByRole('button', { name: 'המשך' }).click();
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[1]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[1]}.png`, fullPage: true });
     await page.getByLabel('עיר / יישוב *').fill('חיפה');
     await page.getByRole('button', { name: 'המשך' }).click();
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[2]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[2]}.png`, fullPage: true });
     await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByLabel(/שכירות חודשית|מחיר מבוקש/).fill('2500000');
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[3]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[3]}.png`, fullPage: true });
     await page.getByRole('button', { name: 'המשך' }).click();
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[4]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[4]}.png`, fullPage: true });
     await page.getByRole('button', { name: 'המשך' }).click();
     const onVideo = await page.getByText('סרטוני נכס').isVisible().catch(() => false);
     if (onVideo) {
-      await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[5]}.png`, fullPage: true });
+      await page.screenshot({ path: `${PHASE10}/${STEPS[5]}.png`, fullPage: true });
       await page.getByRole('button', { name: 'המשך' }).click();
     }
     await expect(page.getByRole('button', { name: 'פרסום מודעה' })).toBeVisible();
-    await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[6]}.png`, fullPage: true });
+    await page.screenshot({ path: `${PHASE10}/${STEPS[6]}.png`, fullPage: true });
   });
 
   if (process.env.VITE_ENABLE_MARKETING_VIDEO === 'true') {
@@ -54,10 +57,10 @@ test.describe('Marketing wizard 7-step screenshots', () => {
       await page.getByLabel(/שכירות חודשית|מחיר מבוקש/).fill('100');
       await page.getByRole('button', { name: 'המשך' }).click();
       await page.getByRole('button', { name: 'המשך' }).click();
-      await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[5]}.png`, fullPage: true });
+      await page.screenshot({ path: `${PHASE10}/${STEPS[5]}.png`, fullPage: true });
       await page.getByRole('button', { name: 'המשך' }).click();
       await expect(page.getByRole('button', { name: 'פרסום מודעה' })).toBeVisible();
-      await page.screenshot({ path: `docs/screenshots/phase10/${STEPS[6]}.png`, fullPage: true });
+      await page.screenshot({ path: `${PHASE10}/${STEPS[6]}.png`, fullPage: true });
     });
   }
 });

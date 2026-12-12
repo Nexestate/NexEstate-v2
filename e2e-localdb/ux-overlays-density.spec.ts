@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
-const OUT = 'docs/screenshots/audit/after/ux';
+const OUT = evidencePath('audit', 'after', 'ux');
 
 test.describe.serial('UX — overlay stacking and 320px density (Supabase Local)', () => {
   const tag = suffix();

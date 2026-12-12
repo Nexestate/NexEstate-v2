@@ -7,7 +7,8 @@
 
 - **צילומי מסך לפני/אחרי:** `e2e-localdb/audit-global-screens.spec.ts` מול Supabase Local בלבד (נתונים סינתטיים), ברוחבים 390 ו-1440.
   - הפקודה: `AUDIT_PHASE=before|after AUDIT_WIDTHS=390,1440 npx playwright test -c playwright.localdb.config.ts e2e-localdb/audit-global-screens.spec.ts`.
-  - הפלט נשמר ב-`docs/screenshots/audit/<phase>/<role>/`.
+  - הפלט נשמר ב-`docs/screenshots/audit/<phase>/<role>/` רק עם `CAPTURE_EVIDENCE=1`.
+  - **ראיות חזותיות מוגנות:** ריצה רגילה של חבילת localDB כותבת צילומים ל-`test-results/evidence/` (לא במעקב git), כך שהיא לא משכתבת קבצים במעקב. עדכון מכוון של הראיות ב-`docs/screenshots/` נעשה רק עם `CAPTURE_EVIDENCE=1` (`e2e-localdb/evidence.ts`).
 - **בדיקה אוטומטית:** גלישה אופקית של העמוד, טקסט חתוך מחוץ לגוללים, שגיאות קונסול ותגובות HTTP ≥ 400.
   - התוצאות ב-`findings*.json`: ריצת «אחרי» מלאה על `c0f92f5` — 98 מסכים (אנונימי, מתווך, אדמין, קונה × 390/1440), 0 גלישת עמוד, 0 טקסט חתוך.
   - שגיאות HTTP שנמצאו נובעות מסטיית סכמה בין המיגרציות לפרודקשן (ראה «ליקויים פתוחים»), לא מקוד הממשק.
