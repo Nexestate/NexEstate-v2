@@ -82,7 +82,7 @@
 | נושא | יישום |
 |------|-------|
 | `robots.txt` | קודם הוחזר HTML של האפליקציה (200 `text/html`). כעת קובץ טקסט: חוסם `/broker/`, `/admin/`, `/sign/`, אזורי תפקידים ו-auth; מפנה ל-sitemap |
-| `sitemap.xml` | Edge Function `public-sitemap` (anon בלבד, מתצוגות `public_*`): עמודים סטטיים + מודעות מפורסמות + פרופילי מתווך/משרד מפורסמים. אומת מקומית (137 כתובות = ספירת התצוגות). **ממתין לאישור בעלים לפריסת Edge לפרודקשן** (ה-CLI דורש אישור משתמש). לאחר הפריסה: rewrite ב-`vercel.json` (`/sitemap.xml` → `https://ynpdtbgmbunntckqmcaf.supabase.co/functions/v1/public-sitemap`) ושורת `Sitemap:` ב-`robots.txt` |
+| `sitemap.xml` | Edge Function `public-sitemap` (anon בלבד, מתצוגות `public_*`): עמודים סטטיים + מודעות מפורסמות + פרופילי מתווך/משרד מפורסמים. אומת מקומית (137 כתובות = ספירת התצוגות). נפרס לפרודקשן באישור הבעלים (12.12.2026); בפרודקשן 8 כתובות סטטיות — אין עדיין מודעות או פרופילים מפורסמים. מוגש דרך rewrite ב-`vercel.json`; ה-gateway של Supabase מחזיר `text/plain`, ולכן `Content-Type: application/xml` נקבע ב-Vercel |
 | Metadata | `setPublicPageMeta` משחזר את כל התגיות בעזיבת העמוד (קודם canonical/og:url נשארו של העמוד הקודם); ברירות מחדל ב-`index.html` |
 | JSON-LD | בית: `Organization` + `WebSite` + `FAQPage`; מודעה: `RealEstateListing` + `Offer` ב-ILS, **ללא כתובת רחוב**; מתווך/משרד: `RealEstateAgent` |
 | `/sign/:token` | `noindex, nofollow`, ללא canonical (לא חושפים טוקן) |

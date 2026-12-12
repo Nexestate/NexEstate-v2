@@ -183,7 +183,7 @@
 | P3 | שדות `type="date"` מקוריים בפורמט שפת הדפדפן | דורש בורר תאריכים מותאם |
 | P3 | כרטיס «מרכזי עבודה» בלוח הבקרה ב-1440 | |
 | P2 | סטיית סכמה: אובייקטים קיימים בפרודקשן אך לא במיגרציות — `claim_my_pending_invites` (404 מקומי בכל ניווט), `tenants.unit_id` + FK + אינדקס (400 בעמודי שוכרים, מסמכים ולשוניות נכס), `property_shares.can_view/can_edit/can_share/notes` (400 ב-`/admin/shares`) | **נסגר ב-#94.** הפרודקשן לא השתנה מהותית (מיגרציה אידמפוטנטית). נותרו הבדלים שאינם משפיעים: עמודות נוספות ב-`leads` בפרודקשן |
-| P2 | `sitemap.xml` בפרודקשן מחזיר HTML | Edge Function `public-sitemap` מוכנה ונבדקה מקומית; פריסה לפרודקשן ממתינה לאישור בעלים (ה-CLI דורש אישור משתמש) |
+| P2 | `sitemap.xml` בפרודקשן מחזיר HTML | **נסגר:** Edge Function `public-sitemap` נפרסה באישור הבעלים; rewrite + `Sitemap:` ב-`robots.txt` |
 | P3 | תצוגה מקדימה בשיתוף (WhatsApp/Facebook) זהה לכל המודעות | SPA — דורש prerender/Edge Middleware |
 | P3 | בפרודקשן אין FK מ-`property_shares.shared_with/shared_by` ל-`profiles` (קיים מקומית) | שיתופים יתומים אפשריים; לא שונה — דורש בדיקת נתונים לפני הוספה |
 | — | בדיקות דמו לא יציבות ב-WebKit (מגירת סרגל צד) | קיימות גם ב-main |

@@ -15,3 +15,5 @@ Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
 Disallow: /reset-password
+
+Sitemap: https://www.nexestate.co/sitemap.xml
