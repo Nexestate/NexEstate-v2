@@ -134,12 +134,17 @@ test.describe.serial('property_shares / pending_invites — no forged access (Su
 
     const { data: leaked } = await colleague.client.from('pending_invites').select('email').eq('property_id', propertyId);
     expect(leaked).toEqual([]);
-    const { data: hijacked } = await colleague.client
-      .from('pending_invites')
-      .update({ email: colleague.email })
-      .eq('property_id', propertyId)
-      .select('id');
-    expect(hijacked ?? []).toEqual([]);
+    await colleague.client.from('pending_invites').update({ email: colleague.email }).eq('property_id', propertyId);
+    await owner.client.from('pending_invites').update({ email: colleague.email, invited_by: colleague.id }).eq('property_id', propertyId);
+    const { data: stored } = await admin.from('pending_invites').select('email, invited_by').eq('property_id', propertyId);
+    expect(stored).toEqual([{ email: inviteEmail, invited_by: owner.id }]);
+
+    await buyerAttacker.client.from('profiles').update({ email: inviteEmail }).eq('id', buyerAttacker.id);
+    const { data: attackerProfile } = await admin.from('profiles').select('email').eq('id', buyerAttacker.id).single();
+    expect(attackerProfile!.email).toBe(buyerAttacker.email);
+    const { data: spoofClaim } = await buyerAttacker.client.rpc('claim_my_pending_invites');
+    expect(spoofClaim).toMatchObject({ ok: true, claimed: 0 });
+    expect((await sharesOnProperty()).map((s) => s.shared_with)).toEqual([recipient.id]);
 
     const { error: ownerSelf } = await owner.client.from('pending_invites').insert({
       property_id: propertyId,
@@ -192,6 +197,23 @@ test.describe.serial('property_shares / pending_invites — no forged access (Su
     });
     expect(reshare).toBeNull();
 
+    const { data: ownerView } = await owner.client.from('property_shares').select('shared_with').eq('property_id', propertyId);
+    expect((ownerView ?? []).map((s) => s.shared_with).sort()).toEqual([recipient.id, colleague.id].sort());
+
+    const { error: identityChange } = await recipient.client
+      .from('property_shares')
+      .update({ shared_by: owner.id })
+      .eq('property_id', propertyId)
+      .eq('shared_with', colleague.id);
+    expect(identityChange).not.toBeNull();
+    const { data: raisedByOwner } = await owner.client
+      .from('property_shares')
+      .update({ permission_level: 'edit' })
+      .eq('property_id', propertyId)
+      .eq('shared_with', colleague.id)
+      .select('permission_level, shared_by');
+    expect(raisedByOwner).toEqual([{ permission_level: 'edit', shared_by: recipient.id }]);
+
     const { data: left, error: leaveError } = await colleague.client
       .from('property_shares')
       .delete()
@@ -201,5 +223,40 @@ test.describe.serial('property_shares / pending_invites — no forged access (Su
     expect(leaveError).toBeNull();
     expect(left).toHaveLength(1);
     expect((await sharesOnProperty()).map((s) => s.shared_with)).toEqual([recipient.id]);
+  });
+
+  test('invites sent by a revoked admin recipient can no longer be claimed', async () => {
+    const staleTag = `psf-stale-${tag}`;
+    const { error: inviteError } = await recipient.client.from('pending_invites').insert({
+      property_id: propertyId,
+      invited_by: recipient.id,
+      email: `buyer-${staleTag}@test.local`,
+      permission_level: 'admin',
+      status: 'pending',
+      intended_role: 'buyer',
+    });
+    expect(inviteError).toBeNull();
+
+    const { data: revoked } = await owner.client
+      .from('property_shares')
+      .delete()
+      .eq('property_id', propertyId)
+      .eq('shared_with', recipient.id)
+      .select('id');
+    expect(revoked).toHaveLength(1);
+
+    const invitee = await createUser('buyer', staleTag);
+    const { data: claim } = await invitee.client.rpc('claim_my_pending_invites');
+    expect(claim).toMatchObject({ ok: true, claimed: 0 });
+    expect(await sharesOnProperty()).toEqual([]);
+
+    const { data: cancelled, error: cancelError } = await recipient.client
+      .from('pending_invites')
+      .update({ status: 'cancelled' })
+      .eq('property_id', propertyId)
+      .eq('invited_by', recipient.id)
+      .select('status');
+    expect(cancelError).toBeNull();
+    expect(cancelled).toEqual([{ status: 'cancelled' }]);
   });
 });

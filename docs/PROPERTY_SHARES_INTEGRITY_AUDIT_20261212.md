@@ -59,24 +59,33 @@
 | **P0** | הזמנה עצמית לנכס זר | «Inviters manage pending invites» (`USING (invited_by = auth.uid() OR is_broker_staff())`, ללא `WITH CHECK`) אפשרה הזמנה לנכס זר לכתובת המייל של התוקף. `claim_my_pending_invites()` (SECURITY DEFINER) יצרה שיתוף ברמת `admin`. אומת מקומית: `claimed: 1`, שיתוף `admin` לקונה. **העלאת התפקיד** ל-`intended_role = 'owner'` נחסמה בפועל על ידי הטריגר הקיים `profiles_prevent_role_self_escalation` (התפקיד נשאר `buyer`) | תוקן במיגרציה |
 | **P1** | חשיפת PII | `is_broker_staff()` במדיניות ההזמנות אפשרה לכל מתווך לקרוא ולערוך את כל ההזמנות במערכת (כתובות מייל של מוזמנים) | תוקן במיגרציה |
 | P1 | חשיפת פרופיל באמצעות שיתוף מזויף | המדיניות «Share participants can view related profiles» על `profiles` סומכת על `property_shares`. עם שיתוף מזויף היה אפשר לקרוא פרופיל של כל משתמש | נסגר בעקיפין (אי אפשר עוד לזייף שיתוף) |
-| P2 | בעל שיתוף `edit` יכול להחליף `broker_id`/`owner_id` של הנכס | «Brokers and owners can update properties» ללא `WITH CHECK`; `has_property_share(id,'edit')` מספיקה גם לשורה החדשה | **פתוח — המלצה** |
+| **P0** | תביעת הזמנה של אחר באמצעות שינוי מייל בפרופיל | `claim_my_pending_invites()` השוותה ל-`profiles.email`, שהמשתמש רשאי לעדכן. משתמש יכול היה לשנות את המייל שלו לכתובת של הזמנה ממתינה ולקבל את השיתוף (נמצא בסקירה בלתי תלויה; קדם למיגרציה) | תוקן במיגרציה |
+| P1 | הבעלים לא רואה ולא מבטל שיתופים שיצר נמען `admin` | המדיניות הישנה `FOR ALL` כיסתה גם SELECT; פיצולה הותיר רק «Share participants can view». UPDATE/DELETE החזירו 0 שורות בלי שגיאה | תוקן במיגרציה |
+| P1 | הזמנה שנשלחה על ידי נמען `admin` נתבעת גם אחרי ביטול השיתוף שלו | התביעה לא בדקה שהמזמין עדיין שולט בנכס | תוקן במיגרציה |
+| P2 | UPDATE יכול לשנות עמודות זהות (`shared_by`, `shared_with`, `invited_by`, `email`) | `WITH CHECK` לא משווה ערך ישן לחדש | תוקן במיגרציה (הרשאות עמודה) |
+| **P1** | בעל שיתוף `edit` יכול להחליף `broker_id`/`owner_id` של הנכס ולהפוך לבעלים | «Brokers and owners can update properties» ללא `WITH CHECK`; `has_property_share(id,'edit')` מספיקה גם לשורה החדשה | **פתוח — PR נפרד** (דורש בדיקת זרימות העברת בעלות) |
+| **P1** | `notify-share` שולחת מייל ממותג לכל כתובת | הפונקציה משתמשת ב-service role, סומכת על `body.sharedByUserId` ולא קוראת ל-`notifyShareAuthorize.ts`; `verify_jwt` מקבל גם מפתח anon. המייל כולל כתובת ועיר של כל נכס | **פתוח — PR נפרד** (פריסת Edge Function) |
 | P3 | `can_view_property` / `can_manage_property` מפנות לעמודה `shared_with_user_id` שאינה קיימת | אין להן שימוש במדיניות, בפונקציות או בקוד | **פתוח — המלצה:** להסיר |
 
 ### התיקון (`20261226100000_share_invite_policy_hardening.sql`)
 
-- פונקציה `can_share_property(property_id)`: בעל/מתווך הנכס או בעל שיתוף ברמת `admin`.
+- פונקציה `can_share_property(property_id)`: בעל/מתווך הנכס או בעל שיתוף `admin` בתוקף. נשענת על `user_can_share_property(user, property)` הפנימית (ללא הרשאת הרצה ל-API).
 - `property_shares`:
+  - SELECT (חדש): הבעלים רואה את כל השיתופים של הנכס; משתתפים כמו קודם.
   - INSERT: `shared_by = auth.uid()`, נמען קיים ושונה מהמשתף, ו-`can_share_property`.
-  - UPDATE: `can_share_property`, ולא על השורה של המשתמש עצמו (אין העלאת רמה עצמית).
-  - DELETE: מי שרשאי לשתף, המשתף, או הנמען (עזיבה).
+  - UPDATE: הבעלים על כל שיתוף; נמען `admin` רק על שיתופים שהוא יצר; לא על השורה של המשתמש עצמו. עמודות ניתנות לעדכון: `permission_level`, `expires_at`, `notes`, `can_view`, `can_edit`, `can_share` בלבד.
+  - DELETE: הבעלים, המשתף, או הנמען (עזיבה).
 - `pending_invites`:
-  - SELECT / DELETE: המזמין או מי שרשאי לשתף את הנכס.
-  - INSERT / UPDATE: `can_share_property`; לא לכתובת המייל של המזמין; אין תפקיד `admin`/`superadmin`; תפקיד שאינו `buyer` רק מצוות מתווכים.
-- מדיניות האדמין ללא שינוי. ההרשאה הוגבלה מ-`public` ל-`authenticated`.
-- **לפני התיקון (מקומית):** שיתוף מזויף והזמנה עצמית הצליחו; הבדיקה נכשלה בשני המסלולים.
-- **בדיקה:** `e2e-localdb/property-share-forgery.spec.ts` — 10/10 (`--repeat-each=2`) אחרי המיגרציה:
-  - מסלולי התקיפה נכשלים: שיתוף מזויף, עדכון יחידה, הזמנה עצמית, תביעה והעלאת תפקיד, קריאה ועריכה של הזמנות של אחרים.
-  - הזרימות הלגיטימיות עובדות: שיתוף והזמנה על ידי הבעלים, שינוי רמה, שיתוף חוזר ברמת `admin`, עזיבה.
+  - SELECT / DELETE: המזמין או הבעלים.
+  - INSERT: `can_share_property`; לא לכתובת המייל של המזמין; אין תפקיד `admin`/`superadmin`; תפקיד שאינו `buyer` רק מצוות מתווכים.
+  - UPDATE: עמודות `status`, `permission_level`, `intended_role`, `expires_at` בלבד. ביטול מותר גם למזמין שאיבד שליטה; כל שינוי אחר דורש `can_share_property`.
+- תביעה (`claim_my_pending_invites` וטריגר ההרשמה): לפי המייל המאומת ב-`auth.users`, רק הזמנות שהמזמין שלהן עדיין שולט בנכס, ולא הזמנות שהמשתמש שלח לעצמו.
+- טריגר `profiles_prevent_email_self_change`: משתמש (שאינו אדמין) לא משנה את `profiles.email`.
+- הרשאות `anon` על שתי הטבלאות הוסרו. מדיניות האדמין ללא שינוי.
+- **לפני התיקון (מקומית):** שיתוף מזויף, הזמנה עצמית, שינוי עמודות זהות בהזמנה ותביעה לפי מייל מזויף הצליחו; הבדיקה נכשלה בכל אחד מהמסלולים כשהוחזרו המדיניות והפונקציות הקודמות.
+- **בדיקה:** `e2e-localdb/property-share-forgery.spec.ts` — 6/6 אחרי המיגרציה:
+  - מסלולי התקיפה נכשלים: שיתוף מזויף, עדכון יחידה, הזמנה עצמית, תביעה והעלאת תפקיד, קריאה ועריכה של הזמנות של אחרים, שינוי מייל בפרופיל ותביעה, שינוי `shared_by`, תביעת הזמנה של נמען שבוטל.
+  - הזרימות הלגיטימיות עובדות: שיתוף והזמנה על ידי הבעלים, הבעלים רואה ומשנה שיתוף חוזר, שינוי רמה, שיתוף חוזר ברמת `admin`, עזיבה, ביטול הזמנה.
 
 ## המלצות לאילוצים (לא יושמו)
 
