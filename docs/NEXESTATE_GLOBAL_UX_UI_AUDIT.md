@@ -25,6 +25,12 @@
 | [#90](https://github.com/Nexestate/NexEstate-v2/pull/90) | אינטגרציות — לשונית ייעודית, לוגואים רשמיים, סטטוס מאומת בלבד | `4619dee` | אומת (bundle) |
 | [#91](https://github.com/Nexestate/NexEstate-v2/pull/91) | מע״מ — ללא סיווג שקט של `unknown`; עריכת שוכר מעל פרטי שוכר; E2E ₪4,500 | `5c99070` | אומת (bundle) |
 | [#92](https://github.com/Nexestate/NexEstate-v2/pull/92) | Escape לשכבה העליונה; כרטיסי KPI וכותרות ב-320px; h1 יחיד בעמוד נכס | `c0f92f5` | אומת (bundle) |
+| [#93](https://github.com/Nexestate/NexEstate-v2/pull/93) | ריצת ביקורת 98 מסכים עם רישום שגיאות HTTP; צילומי BEFORE/AFTER | `7d0bb50` | תיעוד |
+| [#94](https://github.com/Nexestate/NexEstate-v2/pull/94) | מיגרציה אידמפוטנטית ליישור סטיית סכמה מול פרודקשן | `47ca016` | הוחלה (`ynpdtbgmbunntckqmcaf`) |
+| [#95](https://github.com/Nexestate/NexEstate-v2/pull/95) | גלישת בורר קבצים; פריסת פרופיל ציבורי | `1012b03` | אומת (bundle) |
+| [#96](https://github.com/Nexestate/NexEstate-v2/pull/96) | תיקון 10 קבצי בדיקה מיושנים; Local-DB 219/219 | `8544f90` | בדיקות בלבד |
+| [#97](https://github.com/Nexestate/NexEstate-v2/pull/97) | Wave D — אירועים אמיתיים, טופס פנייה במודעה, «ביצועי שיווק» | `18867b6` | RPC הוחל; אומת (bundle) |
+| [#98](https://github.com/Nexestate/NexEstate-v2/pull/98) | Wave F — robots.txt, JSON-LD, ניקוי metadata, noindex לחתימה, קישורי פוטר מתים | `9128ac0` | אומת (`robots.txt` `text/plain`; bundle) |
 
 ## מלאי מסכים
 
@@ -163,6 +169,10 @@
 - כפתור סגירה ללא תווית ב-«עוד» במובייל (#89).
 - בדיקת `responsive-shell` לא יציבה: לחצה על מרכז שכבה שהמגירה מכסה (#91).
 - Seed מיושן ב-`finance-ledger.spec.ts` (#91).
+- כפתור «יצירת קשר» במודעה ציבורית לא אפשר לשלוח פנייה; טופס פנייה בפרופיל משרד נכשל בשקט; שדות טופס ללא תוויות (#97).
+- אירועי מודעה (צפייה, לחיצה) לא נרשמו כלל — מוגבלים לדגל וידאו כבוי (#97).
+- `robots.txt` החזיר HTML; canonical/og:url של עמוד קודם נשארו לאחר ניווט; עמוד חתימה ניתן לאינדוקס (#98).
+- קישורי פוטר מטעים: אודות/בלוג/קריירה → דף הבית, «מדריכים» → שוק, אייקוני רשתות `#` (#98).
 
 ## ליקויים פתוחים
 
@@ -172,6 +182,8 @@
 | P3 | כרטיס «מה דורש טיפול» בעמוד נכס ב-320px: שלוש רמות קינון, טקסט צר | |
 | P3 | שדות `type="date"` מקוריים בפורמט שפת הדפדפן | דורש בורר תאריכים מותאם |
 | P3 | כרטיס «מרכזי עבודה» בלוח הבקרה ב-1440 | |
-| P2 | סטיית סכמה: אובייקטים קיימים בפרודקשן אך לא במיגרציות — `claim_my_pending_invites` (404 מקומי בכל ניווט), `tenants.unit_id` + FK + אינדקס (400 בעמודי שוכרים, מסמכים ולשוניות נכס), `property_shares.can_view/can_edit/can_share/notes` (400 ב-`/admin/shares`) | הפרודקשן תקין. QA מקומי על מסכים אלה הציג נתונים חלקיים. `PRODUCTION_MIGRATION_AUDIT_20261222` השווה גרסאות בלבד. בטיפול: מיגרציית יישור אידמפוטנטית |
+| P2 | סטיית סכמה: אובייקטים קיימים בפרודקשן אך לא במיגרציות — `claim_my_pending_invites` (404 מקומי בכל ניווט), `tenants.unit_id` + FK + אינדקס (400 בעמודי שוכרים, מסמכים ולשוניות נכס), `property_shares.can_view/can_edit/can_share/notes` (400 ב-`/admin/shares`) | **נסגר ב-#94.** הפרודקשן לא השתנה מהותית (מיגרציה אידמפוטנטית). נותרו הבדלים שאינם משפיעים: עמודות נוספות ב-`leads` בפרודקשן |
+| P2 | `sitemap.xml` בפרודקשן מחזיר HTML | Edge Function `public-sitemap` מוכנה ונבדקה מקומית; פריסה לפרודקשן ממתינה לאישור בעלים (ה-CLI דורש אישור משתמש) |
+| P3 | תצוגה מקדימה בשיתוף (WhatsApp/Facebook) זהה לכל המודעות | SPA — דורש prerender/Edge Middleware |
 | P3 | בפרודקשן אין FK מ-`property_shares.shared_with/shared_by` ל-`profiles` (קיים מקומית) | שיתופים יתומים אפשריים; לא שונה — דורש בדיקת נתונים לפני הוספה |
 | — | בדיקות דמו לא יציבות ב-WebKit (מגירת סרגל צד) | קיימות גם ב-main |
