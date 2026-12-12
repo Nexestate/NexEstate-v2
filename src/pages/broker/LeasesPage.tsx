@@ -106,7 +106,7 @@ export function LeasesPage() {
     filter === 'active'
       ? 'חוזים פעילים'
       : filter === 'renewal'
-        ? 'לחידוש (±90 יום)'
+        ? 'לחידוש (סיום בטווח 90 יום)'
         : filter === 'expired'
           ? 'פג תוקף'
           : filter === 'future'
@@ -183,7 +183,7 @@ export function LeasesPage() {
             onClick={() => toggleLeaseFilter('active')}
           />
           <StatCard
-            label="לחידוש (±90 יום)"
+            label="לחידוש (סיום בטווח 90 יום)"
             value={expiring.length}
             icon={RefreshCw}
             color="#f59e0b"

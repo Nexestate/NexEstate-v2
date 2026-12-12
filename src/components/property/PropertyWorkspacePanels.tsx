@@ -163,7 +163,7 @@ export function OverviewFacts({
               <dd className="text-lg font-semibold">{formatCurrency(displayedRent)}</dd>
             </div>
             <div>
-              <dt className="text-meta">חוזים לטיפול (±90 יום, כולל פגי תוקף)</dt>
+              <dt className="text-meta">חוזים לטיפול (סיום בטווח 90 יום, כולל פגי תוקף)</dt>
               <dd className="text-lg font-semibold">
                 <Link
                   to={leasesFilterHref({ propertyId: property.id, filter: 'renewal' })}

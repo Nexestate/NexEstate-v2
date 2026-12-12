@@ -294,7 +294,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
         ) : section === 'leases' ? (
           <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
             <StatCard label="פעילים" value={leaseKpis.active} icon={ScrollText} color="#3b82f6" loading={loading} active={leaseFilter === 'active'} onClick={() => toggleKpiFilter(leaseFilter, 'active', 'all', applyLeaseFilter)} />
-            <StatCard label="לטיפול (±90)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" loading={loading} active={leaseFilter === 'renewal'} onClick={() => toggleKpiFilter(leaseFilter, 'renewal', 'all', applyLeaseFilter)} />
+            <StatCard label="לטיפול (90 יום)" value={leaseKpis.renewal} icon={Calendar} color="#f59e0b" loading={loading} active={leaseFilter === 'renewal'} onClick={() => toggleKpiFilter(leaseFilter, 'renewal', 'all', applyLeaseFilter)} />
             <StatCard label="פג תוקף" value={leaseKpis.expired} icon={ScrollText} color="#ef4444" loading={loading} active={leaseFilter === 'expired'} onClick={() => toggleKpiFilter(leaseFilter, 'expired', 'all', applyLeaseFilter)} />
             <StatCard label="עתידיים" value={leaseKpis.future} icon={Calendar} color="#8b5cf6" loading={loading} active={leaseFilter === 'future'} onClick={() => toggleKpiFilter(leaseFilter, 'future', 'all', applyLeaseFilter)} />
             <StatCard label="הסתיימו" value={leaseKpis.ended} icon={ScrollText} color="#64748b" loading={loading} active={leaseFilter === 'ended'} onClick={() => toggleKpiFilter(leaseFilter, 'ended', 'all', applyLeaseFilter)} />

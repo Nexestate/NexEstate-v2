@@ -378,7 +378,7 @@ export function ReportsPage() {
           to={drillHref(paymentsFilterHref(propertyFilter || undefined, 'overdue'))}
         />
         <StatCard
-          label="חוזים לטיפול (±90 יום)"
+          label="חוזים לטיפול (סיום בטווח 90 יום)"
           value={expiringSoon.length}
           subtitle="מעקב מהיר"
           icon={ScrollText}
