@@ -22,6 +22,7 @@ import {
   CLIENT_TYPE_LABELS,
   LEAD_STATUS_COLORS,
   LEAD_STATUS_LABELS,
+  leadSourceLabel,
 } from '../../types/domain';
 
 const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'qualified', 'won', 'lost'];
@@ -134,7 +135,7 @@ export function LeadsPage() {
                 {lead.property_title && <p className="text-xs text-primary">{lead.property_title}</p>}
                 {lead.source && (
                   <Badge variant="outline" className="text-[10px]">
-                    {lead.source}
+                    {leadSourceLabel(lead.source)}
                   </Badge>
                 )}
               </div>
@@ -163,7 +164,7 @@ export function LeadsPage() {
                   <TableCell className="font-medium">{lead.full_name}</TableCell>
                   <TableCell>{lead.phone}</TableCell>
                   <TableCell className="text-muted-foreground">{lead.property_title ?? '—'}</TableCell>
-                  <TableCell>{lead.source ?? '—'}</TableCell>
+                  <TableCell>{lead.source ? leadSourceLabel(lead.source) : '—'}</TableCell>
                   <TableCell>
                     <Badge
                       style={{

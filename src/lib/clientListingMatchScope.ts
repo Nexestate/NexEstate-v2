@@ -5,6 +5,7 @@ import {
 } from './clientMatchingPreferences';
 import { coerceMarketingAttributes } from './marketingListingAttributes';
 import type { BrokerListingForMatch } from './clientMatchExplain';
+import { fetchMyAgencyColleagueIds } from './services/agencyMembershipService';
 import { isDemoMode, requireSupabase, throwIfError } from './services/serviceHelpers';
 
 function mapMarketingRow(r: Record<string, unknown>): BrokerListingForMatch {
@@ -78,54 +79,10 @@ export async function fetchMarketplaceListingsForMatch(
   return (data ?? []).map((row) => mapPublicRow(row as Record<string, unknown>));
 }
 
-/** Brokers in the same agency with explicit consent (includes self when consented). */
+/** Office owners and active (consented) members of the broker's offices, including the broker. */
 export async function fetchAgencyColleagueBrokerIds(brokerId: string): Promise<string[]> {
   if (isDemoMode()) return [brokerId];
-  const client = requireSupabase();
-  const ids = new Set<string>([brokerId]);
-
-  const { data: ownedAgencies } = await client
-    .from('agency_public_profiles')
-    .select('id')
-    .eq('owner_user_id', brokerId);
-  const ownedIds = (ownedAgencies ?? []).map((r) => (r as { id: string }).id);
-  if (ownedIds.length) {
-    const { data: members } = await client
-      .from('agency_public_broker_members')
-      .select('broker_user_id')
-      .in('agency_profile_id', ownedIds)
-      .not('consented_at', 'is', null);
-    for (const m of members ?? []) {
-      ids.add((m as { broker_user_id: string }).broker_user_id);
-    }
-  }
-
-  const { data: myMemberships } = await client
-    .from('agency_public_broker_members')
-    .select('agency_profile_id')
-    .eq('broker_user_id', brokerId)
-    .not('consented_at', 'is', null);
-  const agencyIds = (myMemberships ?? []).map((r) => (r as { agency_profile_id: string }).agency_profile_id);
-  if (agencyIds.length) {
-    for (const agencyId of agencyIds) {
-      const { data: ap } = await client
-        .from('agency_public_profiles')
-        .select('owner_user_id')
-        .eq('id', agencyId)
-        .maybeSingle();
-      if (ap?.owner_user_id) ids.add(ap.owner_user_id as string);
-    }
-    const { data: peers } = await client
-      .from('agency_public_broker_members')
-      .select('broker_user_id')
-      .in('agency_profile_id', agencyIds)
-      .not('consented_at', 'is', null);
-    for (const p of peers ?? []) {
-      ids.add((p as { broker_user_id: string }).broker_user_id);
-    }
-  }
-
-  return [...ids];
+  return [...new Set([brokerId, ...(await fetchMyAgencyColleagueIds())])];
 }
 
 export async function fetchOfficeListingsForMatch(brokerId: string): Promise<BrokerListingForMatch[]> {

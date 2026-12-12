@@ -287,6 +287,17 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   lost: 'נכשל',
 };
 
+const LEAD_SOURCE_LABELS: Record<string, string> = {
+  marketing_listing: 'מודעה ציבורית',
+  broker_profile: 'פרופיל מתווך',
+  agency_profile: 'פרופיל משרד',
+  website: 'אתר',
+};
+
+export function leadSourceLabel(source: string): string {
+  return LEAD_SOURCE_LABELS[source] ?? source;
+}
+
 export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   new: '#3b82f6',
   contacted: '#f59e0b',

@@ -1,4 +1,4 @@
-import { Building2, MessageCircle, Share2 } from 'lucide-react';
+import { Building2, MessageCircle, Share2, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
@@ -13,10 +13,13 @@ import {
   submitAgencyProfileLead,
   type PublicAgencyProfile,
 } from '../../lib/services/agencyPublicProfileService';
+import { fetchPublicAgencyBrokers, type PublicAgencyBroker } from '../../lib/services/agencyMembershipService';
+import { resolveBrokerPublicMediaUrl } from '../../lib/services/publicProfileMediaUrls';
 
 export function PublicAgencyProfilePage() {
   const { slug = '' } = useParams();
   const [profile, setProfile] = useState<PublicAgencyProfile | null | undefined>(undefined);
+  const [team, setTeam] = useState<(PublicAgencyBroker & { avatarUrl: string | null })[]>([]);
   useEffect(() => {
     if (!slug) {
       setProfile(null);
@@ -24,6 +27,23 @@ export function PublicAgencyProfilePage() {
     }
     void fetchPublicAgencyProfileBySlug(slug).then(setProfile).catch(() => setProfile(null));
   }, [slug]);
+
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    void fetchPublicAgencyBrokers(profile.id)
+      .then((rows) =>
+        Promise.all(
+          rows.map(async (b) => ({ ...b, avatarUrl: await resolveBrokerPublicMediaUrl(b.avatarStoragePath) })),
+        ),
+      )
+      .then((rows) => {
+        if (!cancelled) setTeam(rows);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
 
   useEffect(() => {
     if (!profile) return;
@@ -117,6 +137,37 @@ export function PublicAgencyProfilePage() {
           <Card>
             <CardContent className="pt-6 text-sm text-muted-foreground">{profile.bio}</CardContent>
           </Card>
+        ) : null}
+        {team.length > 0 ? (
+          <section aria-labelledby="agency-team-heading" className="space-y-3">
+            <h2 id="agency-team-heading" className="font-semibold">
+              הצוות
+            </h2>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {team.map((b) => (
+                <li key={b.brokerUserId}>
+                  <Link
+                    to={`/agent/${b.slug}`}
+                    className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:border-primary/50"
+                  >
+                    {b.avatarUrl ? (
+                      <img src={b.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                    ) : (
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <UserRound className="h-5 w-5" aria-hidden />
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{b.displayName}</span>
+                      {b.headline ? (
+                        <span className="block truncate text-xs text-muted-foreground">{b.headline}</span>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
         <Link to="/market">
           <Button type="button" variant="outline">

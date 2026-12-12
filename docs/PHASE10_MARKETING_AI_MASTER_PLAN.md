@@ -160,4 +160,19 @@
 
 ### המשך
 
-- Wave B+ (משרדי תיווך), D (אנליטיקה), E (Video Studio), F (SEO/Marketplace) — לפי `FUTURE_MARKETING_AI_ROADMAP.md`.
+- Wave E (Video Studio) — לפי `FUTURE_MARKETING_AI_ROADMAP.md`.
+
+### Wave B+ — משרדי תיווך: חברות בהסכמה
+
+| נושא | יישום |
+|------|-------|
+| ליקוי אבטחה שתוקן | לבעלי משרד הייתה הרשאת `FOR ALL` על שורות החברות, ולכן יכלו לסמן `consented_at` למתווך שלא הסכים ולהציג אותו בעמוד המשרד. שוחזר מקומית בטרנזקציה שבוטלה |
+| מודל | `role` (`admin` / `agent`; הבעלים מוגדר ב-`owner_user_id`), `status` (`invited` / `active` / `declined` / `left`), `invited_by`, `responded_at` |
+| RLS | SELECT בלבד: המתווך רואה את השורות שלו; בעלים ומנהלי משרד רואים את שורות המשרד. כל הכתיבה דרך RPC |
+| RPC | `invite_agency_member` (לפי כתובת פרופיל ציבורי מפורסם — ללא חיפוש לפי אימייל), `respond_agency_invite`, `set_my_agency_display`, `leave_agency`, `remove_agency_member`, `set_agency_member_role` (בעלים בלבד), `my_agency_memberships`, `agency_members_for_manager`, `my_agency_colleague_ids` |
+| תפקידים | בעלים: הכול. מנהל/ת משרד: הזמנה והסרה של מתווכים (לא של מנהלים). מתווך/ת: ללא ניהול |
+| בידוד | אין שום מדיניות על `leads`, `clients`, נכסים מנוהלים או כספים שמתייחסת לחברות במשרד. התאמת «נכסי המשרד» מסננת רק את `public_marketing_listings` |
+| תוקן | התאמת «נכסי המשרד» לא עבדה לחבר שאינו בעלים (RLS חסם קריאת המשרד והעמיתים) — כעת `my_agency_colleague_ids` |
+| UI | הגדרות › פרופיל שיווקי: «צוות המשרד» (הזמנה, תפקיד, הסרה), «המשרדים שלי» (אישור/דחייה, הצגה בעמוד המשרד, עזיבה). עמוד `/agency/:slug`: «הצוות» — רק מתווכים פעילים שבחרו להופיע. לידים: תוויות מקור בעברית |
+| QA | `wave-b-plus-agency-membership.spec.ts` 2/2 (כולל ניסיון זיוף הסכמה, בדיקת דליפת לידים/לקוחות עם אימות שה-seed נוצר) · Local-DB מלא 227/227 |
+| פרודקשן | 0 משרדים ו-0 שורות חברות (בדיקת קריאה) — אין נתונים קיימים שמושפעים |
