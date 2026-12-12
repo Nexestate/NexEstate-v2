@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Home,
   ScrollText,
+  FileSignature,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ const ICONS: Record<PropertySubNavSection, typeof Home> = {
   maintenance: Wrench,
   activity: Activity,
   tasks: ClipboardList,
+  signing: FileSignature,
 };
 
 const LABELS: Record<PropertySubNavSection, string> = {
@@ -44,6 +46,7 @@ const LABELS: Record<PropertySubNavSection, string> = {
   maintenance: 'תחזוקה',
   activity: 'פעילות',
   tasks: 'משימות',
+  signing: 'מסמכים לחתימה',
 };
 
 interface PropertySubNavProps {
@@ -156,14 +159,6 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
                   </Link>
                 );
               })}
-              <Link
-                role="menuitem"
-                to={`/broker/agreements?property=${propertyId}`}
-                className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
-                onClick={() => setMoreOpen(false)}
-              >
-                הסכמי חתימה
-              </Link>
             </div>
           ) : null}
         </div>

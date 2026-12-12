@@ -1,6 +1,7 @@
 import type { ManagedPropertySidebarItem } from './services/brokerStatsService';
 import {
   propertyNavHref,
+  propertySigningHref,
   propertySubNavUrl,
   type PropertySubNavSection,
 } from './propertyNav';
@@ -16,7 +17,7 @@ export const PROPERTY_SIDEBAR_PRIMARY: PropertySubNavSection[] = [
   'maintenance',
 ];
 
-export const PROPERTY_SIDEBAR_MORE: PropertySubNavSection[] = ['activity', 'tasks'];
+export const PROPERTY_SIDEBAR_MORE: PropertySubNavSection[] = ['signing', 'activity', 'tasks'];
 
 export const PROPERTY_SIDEBAR_LABELS: Record<PropertySubNavSection, string> = {
   overview: 'סקירה',
@@ -25,6 +26,7 @@ export const PROPERTY_SIDEBAR_LABELS: Record<PropertySubNavSection, string> = {
   leases: 'חוזים',
   payments: 'תשלומים',
   documents: 'מסמכים',
+  signing: 'מסמכים לחתימה',
   maintenance: 'תחזוקה',
   activity: 'פעילות',
   tasks: 'משימות',
@@ -35,7 +37,7 @@ export function propertySidebarHref(propertyId: string, section: PropertySubNavS
 }
 
 export function propertyAgreementsSidebarHref(propertyId: string): string {
-  return `/broker/agreements?property=${propertyId}`;
+  return propertySigningHref(propertyId);
 }
 
 export function sidebarCountForSection(

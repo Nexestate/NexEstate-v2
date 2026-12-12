@@ -127,9 +127,9 @@ export function buildWorkspaceActions(
   if (snapshot.unsignedAgreements.length > 0) {
     actions.push({
       id: 'unsigned',
-      title: 'קישורי חתימה (CRM) ממתינים',
-      detail: `${snapshot.unsignedAgreements.length} הסכמי חתימה דיגיטליים לטיפול`,
-      href: `/broker/agreements?property=${propertyId}`,
+      title: 'מסמכים לחתימה ממתינים',
+      detail: `${snapshot.unsignedAgreements.length} קישורי חתימה דיגיטליים לטיפול`,
+      href: `/broker/properties/${propertyId}?tab=signing&signingFilter=pending`,
       tone: 'warning',
     });
   }
