@@ -1,6 +1,7 @@
 import type { ManagedPropertySidebarItem } from './services/brokerStatsService';
 import {
   propertyNavHref,
+  propertySigningHref,
   propertySubNavUrl,
   type PropertySubNavSection,
 } from './propertyNav';
@@ -35,7 +36,7 @@ export function propertySidebarHref(propertyId: string, section: PropertySubNavS
 }
 
 export function propertyAgreementsSidebarHref(propertyId: string): string {
-  return `/broker/agreements?property=${propertyId}`;
+  return propertySigningHref(propertyId);
 }
 
 export function sidebarCountForSection(

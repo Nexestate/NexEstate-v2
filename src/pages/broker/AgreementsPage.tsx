@@ -1,5 +1,7 @@
 import { Copy, ExternalLink, FileCheck, FileDown, FileSignature, MoreHorizontal, Plus, Timer } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { propertySigningHref } from '../../lib/propertyNav';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { filterSigningLinksPending } from '../../lib/listFilterEngine';
 import { AgreementLinkActionsMenu } from '../../components/broker/AgreementLinkActionsMenu';
@@ -22,8 +24,15 @@ import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBa
 
 export function AgreementsPage() {
   const { openQuickAdd } = useQuickAdd();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
+
+  useEffect(() => {
+    if (propertyFilter) {
+      navigate(propertySigningHref(propertyFilter), { replace: true });
+    }
+  }, [propertyFilter, navigate]);
   const statusFilter = searchParams.get('status');
   const pendingOnly = statusFilter === 'pending';
   const signedOnly = statusFilter === 'signed';
@@ -165,14 +174,10 @@ export function AgreementsPage() {
       ) : null}
 
       <PageHeader
-        title="הסכמי חתימה (CRM)"
-        description={
-          propertyFilter
-            ? 'קישורי חתימה דיגיטליים לנכס שנבחר — לא לבלבל עם חוזי שכירות'
-            : 'יצירה וניהול קישורי חתימה ללקוחות (נפרד מחוזי שכירות בנכסים מנוהלים)'
-        }
+        title="הסכמי תיווך וחתימות"
+        description="יצירה וניהול קישורי חתימה לעסקי תיווך — נפרד ממסמכי החתימה בתוך נכס מנוהל ומחוזי השכירות."
         action={
-          <Button onClick={() => openQuickAdd('agreement', propertyFilter ? { propertyId: propertyFilter } : undefined)}>
+          <Button onClick={() => openQuickAdd('agreement', undefined)}>
             <Plus className="h-4 w-4" />
             קישור חדש
           </Button>

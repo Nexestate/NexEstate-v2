@@ -174,7 +174,7 @@ export function OverviewFacts({
               </dd>
             </div>
             <div>
-              <dt className="text-meta">הסכמי חתימה</dt>
+              <dt className="text-meta">מסמכים לחתימה</dt>
               <dd className="text-lg font-semibold">
                 <Link to={agreementsFilterHref({ propertyId: property.id })} className="hover:text-primary hover:underline">
                   {snapshot.signedAgreements.length} חתומים · {snapshot.unsignedAgreements.length} ממתינים
@@ -299,8 +299,8 @@ export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; p
   return (
     <div className="space-y-4">
       <SectionHeading
-        title="הסכמים וחתימה"
-        description="מבוסס על קישורי החתימה הקיימים. שליחת מייל ומחזור חיים מורחב יגיעו בשלב 2D."
+        title="מסמכים לחתימה"
+        description="קישורי חתימה דיגיטליים המשויכים לנכס זה בלבד. לעסקי תיווך רחבים השתמשו ב«הסכמי תיווך וחתימות» בניהול CRM."
         action={
           <Button size="sm" onClick={() => openQuickAdd('agreement', { propertyId })}>
             הסכם חדש
@@ -310,7 +310,7 @@ export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; p
       {links.length === 0 ? (
         <EmptyState
           icon={FileSignature}
-          title="אין הסכמי חתימה"
+          title="אין מסמכים לחתימה"
           description="השתמשו בכפתור «הסכם חדש» למעלה ליצירת קישור חתימה דיגיטלי."
         />
       ) : (

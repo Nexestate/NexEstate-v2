@@ -15,6 +15,7 @@ const PRIMARY = [
   ['מסמכים', 'documents'],
 ] as const;
 const MORE = [
+  ['מסמכים לחתימה', 'signing'],
   ['תחזוקה', 'maintenance'],
   ['פעילות', 'activity'],
   ['משימות', 'tasks'],
@@ -154,10 +155,6 @@ test.describe.serial('Property mobile navigation — one property-level system (
     }
 
     await more.click();
-    await expect(page.getByRole('menuitem', { name: 'הסכמי חתימה' })).toHaveAttribute(
-      'href',
-      `/broker/agreements?property=${propertyId}`,
-    );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(more).toBeFocused();

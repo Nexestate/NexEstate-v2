@@ -56,7 +56,7 @@ export const BROKER_NAV: NavSection[] = [
       { to: '/broker/clients', label: 'לקוחות', icon: Users, addNew: 'client' },
       { to: '/broker/leads', label: 'לידים', icon: Target, addNew: 'lead' },
       { to: '/broker/tasks', label: 'משימות', icon: ClipboardList, addNew: 'task' },
-      { to: '/broker/agreements', label: 'הסכמים לחתימה', icon: FileSignature },
+      { to: '/broker/agreements', label: 'הסכמי תיווך וחתימות', icon: FileSignature },
     ],
   },
   {

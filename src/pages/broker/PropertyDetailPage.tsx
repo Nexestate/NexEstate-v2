@@ -13,6 +13,7 @@ import { WorkspaceBreadcrumb, WorkspaceStickyNavStack } from '../../components/u
 import { PropertyUnitCards } from '../../components/broker/PropertyUnitCards';
 import {
   ActivityPanel,
+  AgreementsPanel,
   AttentionList,
   MaintenancePanel,
   OverviewFacts,
@@ -25,6 +26,7 @@ import {
 import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
 import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
+import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { PropertyCoverImage } from '../../components/property/PropertyCoverImage';
 import { SharePropertyModal } from '../../components/property/SharePropertyModal';
 import { UnitOnboardingModal } from '../../components/broker/UnitOnboardingModal';
@@ -68,6 +70,7 @@ export function PropertyDetailPage() {
     | 'leases'
     | 'payments'
     | 'documents'
+    | 'signing'
     | 'tasks';
 
   const tab: PropertyTab =
@@ -83,7 +86,9 @@ export function PropertyDetailPage() {
               ? 'payments'
               : tabParam === 'documents'
                 ? 'documents'
-                : tabParam === 'tasks'
+                : tabParam === 'signing'
+                  ? 'signing'
+                  : tabParam === 'tasks'
                   ? 'tasks'
                   : WORKSPACE_TABS.includes(tabParam as WorkspaceTab)
                     ? (tabParam as WorkspaceTab)
@@ -92,7 +97,9 @@ export function PropertyDetailPage() {
   useEffect(() => {
     if (!id) return;
     if (tabParam === 'agreements') {
-      navigate(`/broker/agreements?property=${id}`, { replace: true });
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', 'signing');
+      navigate(`/broker/properties/${id}?${next.toString()}`, { replace: true });
       return;
     }
     if (tabParam === 'tenants' && listLegacy === 'leases') {
@@ -104,7 +111,7 @@ export function PropertyDetailPage() {
   }, [tabParam, listLegacy, id, navigate, searchParams]);
   const { user } = useAuth();
   const { toast } = useToast();
-  const { property, tenants, leases, snapshot, actions, activity, loading, loadError, reload } =
+  const { property, tenants, leases, links, snapshot, actions, activity, loading, loadError, reload } =
     usePropertyWorkspace(id);
   const propertyHeaderSubtitle =
     tab === 'overview'
@@ -119,7 +126,9 @@ export function PropertyDetailPage() {
               ? 'תשלומים בנכס'
               : tab === 'documents'
                 ? 'מסמכים בנכס'
-                : tab === 'tasks'
+                : tab === 'signing'
+                  ? 'מסמכים לחתימה'
+                  : tab === 'tasks'
                   ? 'משימות בנכס'
                   : tab === 'maintenance'
                     ? 'תחזוקה'
@@ -367,6 +376,12 @@ export function PropertyDetailPage() {
         </div>
       )}
       {tab === 'documents' && id && <PropertyDocumentsSection propertyId={id} />}
+      {tab === 'signing' && id && (
+        <AgreementsPanel
+          links={links.filter((l) => l.property_id === id && !isBrokerageDraftLink(l))}
+          propertyId={id}
+        />
+      )}
       {tab === 'tasks' && id && (
         <PropertyTasksSection propertyId={id} propertyTitle={property.title} />
       )}
