@@ -234,14 +234,14 @@ export function WorkspaceBreadcrumb({
   return (
     <nav aria-label="פירורי לחם" className={cn('text-meta flex flex-wrap items-center gap-1.5 text-sm', className)}>
       {items.map((item, i) => (
-        <span key={`${item.label}-${i}`} className="inline-flex items-center gap-1.5">
+        <span key={`${item.label}-${i}`} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
           {i > 0 ? <span className="text-muted-foreground/60">/</span> : null}
           {item.to ? (
-            <Link to={item.to} className="text-link hover:underline">
+            <Link to={item.to} className="text-link min-w-0 wrap-anywhere hover:underline">
               {item.label}
             </Link>
           ) : (
-            <span className="font-medium text-foreground">{item.label}</span>
+            <span className="min-w-0 font-medium text-foreground wrap-anywhere">{item.label}</span>
           )}
         </span>
       ))}
