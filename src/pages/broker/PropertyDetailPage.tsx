@@ -35,6 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { usePropertyWorkspace } from '../../hooks/usePropertyWorkspace';
@@ -308,7 +309,9 @@ export function PropertyDetailPage() {
         <div className="space-y-8">
           <div className="dashboard-section section-flat-mobile space-y-6">
             <AttentionList actions={actions} propertyId={property.id} />
-            <PropertyMarketingCard property={property} onUpdated={reload} />
+            {(user?.id === property.broker_id || user?.id === property.owner_id || isAdminRole(user?.role)) && (
+              <PropertyMarketingCard property={property} onUpdated={reload} />
+            )}
             <OverviewFacts property={property} tenants={tenants} leases={leases} snapshot={snapshot} />
           </div>
           <Card className="dashboard-section border-border/80 elevation-card">
