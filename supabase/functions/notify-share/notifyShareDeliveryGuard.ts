@@ -1,53 +1,58 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-
-const RATE_LIMIT_MAX = 30;
-const RATE_LIMIT_WINDOW_MS = 60_000;
+import { deliveryKey, NOTIFY_LIMITS, targetKeyPrefix, type NotifyTargetRef } from './notifyShareLogic.ts';
 
 export type DeliveryGuardResult =
   | { ok: true }
   | { duplicate: true }
   | { rateLimited: true; retryAfterSec: number };
 
+/** Records the attempt before sending, so concurrent retries and floods are bounded even if delivery fails. */
 export async function assertDeliveryAllowed(
   admin: SupabaseClient,
-  input: {
-    actorId: string;
-    idempotencyKey: string;
-    recipientEmail: string;
-    entityId: string;
-    isInvitation?: boolean;
-  },
+  input: { actorId: string; ref: NotifyTargetRef; recipientHash: string; propertyId: string },
   now = Date.now(),
 ): Promise<DeliveryGuardResult> {
-  const since = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
+  const hourAgo = new Date(now - 3_600_000).toISOString();
+  const dayAgo = new Date(now - 86_400_000).toISOString();
 
-  const { count, error: countError } = await admin
+  const { count: actorCount, error: actorError } = await admin
     .from('notify_share_deliveries')
     .select('id', { count: 'exact', head: true })
     .eq('actor_id', input.actorId)
-    .gte('created_at', since);
+    .gte('created_at', hourAgo);
+  if (actorError) throw new Error('delivery_guard_unavailable');
+  if ((actorCount ?? 0) >= NOTIFY_LIMITS.actorPerHour) return { rateLimited: true, retryAfterSec: 3600 };
 
-  if (!countError && (count ?? 0) >= RATE_LIMIT_MAX) {
-    return { rateLimited: true, retryAfterSec: 60 };
-  }
+  const { count: targetCount, error: targetError } = await admin
+    .from('notify_share_deliveries')
+    .select('id', { count: 'exact', head: true })
+    .eq('actor_id', input.actorId)
+    .like('idempotency_key', `${targetKeyPrefix(input.ref)}%`)
+    .gte('created_at', dayAgo);
+  if (targetError) throw new Error('delivery_guard_unavailable');
+  if ((targetCount ?? 0) >= NOTIFY_LIMITS.targetPerDay) return { rateLimited: true, retryAfterSec: 86_400 };
 
   const { error: insertError } = await admin.from('notify_share_deliveries').insert({
     actor_id: input.actorId,
-    idempotency_key: input.idempotencyKey,
-    recipient_email: input.recipientEmail,
-    entity_id: input.entityId,
-    is_invitation: Boolean(input.isInvitation),
+    idempotency_key: deliveryKey(input.ref, now),
+    recipient_email: input.recipientHash,
+    entity_id: input.propertyId,
+    is_invitation: input.ref.kind === 'invite',
   });
-
-  if (insertError?.code === '23505') {
-    return { duplicate: true };
-  }
-
-  if (insertError) {
-    // Table missing in env without migration — fail closed (no email)
-    console.error('notify_share_deliveries insert failed', insertError.message);
-    throw new Error('delivery_guard_unavailable');
-  }
-
+  if (insertError?.code === '23505') return { duplicate: true };
+  if (insertError) throw new Error('delivery_guard_unavailable');
   return { ok: true };
+}
+
+/** A failed send must not turn the user's retry into a silent "duplicate" success. */
+export async function releaseDelivery(
+  admin: SupabaseClient,
+  input: { actorId: string; ref: NotifyTargetRef },
+  now = Date.now(),
+): Promise<void> {
+  await admin
+    .from('notify_share_deliveries')
+    .delete()
+    .eq('actor_id', input.actorId)
+    .eq('idempotency_key', deliveryKey(input.ref, now));
 }
