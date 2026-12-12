@@ -12,11 +12,13 @@ import { Button } from '../ui/Button';
 import { Card, CardContent, CardTitle } from '../ui/Card';
 import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
+import { AgencyMembersPanel } from './AgencyMembersPanel';
 
 export function AgencyPublicProfilePanel() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [agencyId, setAgencyId] = useState<string | null>(null);
   const [form, setForm] = useState({
     slug: '',
     agency_name: '',
@@ -39,6 +41,7 @@ export function AgencyPublicProfilePanel() {
     void fetchMyAgencyPublicProfile()
       .then((row) => {
         if (!row) return;
+        setAgencyId(row.id);
         setForm({
           slug: row.slug,
           agency_name: row.agency_name,
@@ -81,6 +84,7 @@ export function AgencyPublicProfilePanel() {
         is_published: publish,
         publish,
       });
+      setAgencyId(row.id);
       setForm((f) => ({ ...f, slug: row.slug, is_published: row.is_published }));
       toast({
         title: publish ? 'פרופיל המשרד פורסם' : 'טיוטה נשמרה',
@@ -109,6 +113,7 @@ export function AgencyPublicProfilePanel() {
   if (loading) return null;
 
   return (
+    <>
     <Card>
       <CardTitle className="flex items-center gap-2">
         <Building2 className="h-5 w-5 text-primary" />
@@ -157,5 +162,7 @@ export function AgencyPublicProfilePanel() {
         </div>
       </CardContent>
     </Card>
+    {agencyId ? <AgencyMembersPanel agencyProfileId={agencyId} agencyName={form.agency_name} isOwner isPublished={form.is_published} /> : null}
+    </>
   );
 }
