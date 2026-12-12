@@ -136,7 +136,7 @@ export function usePropertyShares(propertyId: string | undefined) {
     permissionLevel: PermissionLevel,
     sharedBy: string,
     expiresAt?: string,
-    recipientName?: string,
+    _recipientName?: string,
     intendedRole?: string,
   ): Promise<ShareResult> => {
     if (isDemoMode()) {
