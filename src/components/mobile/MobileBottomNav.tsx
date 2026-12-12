@@ -1,5 +1,4 @@
 import {
-  Activity,
   BarChart3,
   Bell,
   Building2,
@@ -7,7 +6,6 @@ import {
   CreditCard,
   FileSignature,
   FileText,
-  FolderOpen,
   Gavel,
   Heart,
   Home,
@@ -18,14 +16,12 @@ import {
   Settings,
   Target,
   Users,
-  Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { usePropertyNavContext } from '../../hooks/usePropertyNavContext';
-import { isPropertySubNavActive, propertyNavHref } from '../../lib/propertyNav';
+import { isPropertySubNavActive } from '../../lib/propertyNav';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -59,30 +55,6 @@ const BROKER_MORE: NavItem[] = [
   { label: 'תשלומים (מרוכז)', to: '/broker/payments', icon: CreditCard },
   { label: 'הגדרות', to: '/broker/settings', icon: Settings },
 ];
-
-function buildPropertyNav(propertyId: string): { main: NavItem[]; more: NavItem[] } {
-  return {
-    main: [
-      { label: 'סקירה', to: propertyNavHref(propertyId, 'overview'), icon: Building2, end: true },
-      { label: 'יחידות', to: propertyNavHref(propertyId, 'units'), icon: Home },
-      { label: 'שוכרים', to: propertyNavHref(propertyId, 'tenants'), icon: Users },
-      { label: 'חוזים', to: propertyNavHref(propertyId, 'leases'), icon: FileSignature },
-    ],
-    more: [
-      { label: 'תשלומים', to: propertyNavHref(propertyId, 'payments'), icon: CreditCard },
-      { label: 'מסמכים', to: propertyNavHref(propertyId, 'documents'), icon: FolderOpen },
-      { label: 'משימות', to: propertyNavHref(propertyId, 'tasks'), icon: ClipboardList },
-      { label: 'הסכמי חתימה', to: `/broker/agreements?property=${propertyId}`, icon: FileSignature },
-      { label: 'תחזוקה', to: propertyNavHref(propertyId, 'maintenance'), icon: Wrench },
-      { label: 'פעילות', to: propertyNavHref(propertyId, 'activity'), icon: Activity },
-      { label: 'לוח בקרה', to: '/broker', icon: LayoutDashboard, end: true },
-      { label: 'כל הנכסים', to: '/broker/properties', icon: Building2 },
-      { label: 'לקוחות', to: '/broker/clients', icon: Users },
-      { label: 'משימות', to: '/broker/tasks', icon: ClipboardList },
-      { label: 'הגדרות', to: '/broker/settings', icon: Settings },
-    ],
-  };
-}
 
 const BUYER_MAIN: NavItem[] = [
   { label: 'לוח בקרה', to: '/buyer', icon: LayoutDashboard, end: true },
@@ -141,14 +113,7 @@ export function MobileBottomNav({ variant }: MobileBottomNavProps) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const propertyId = usePropertyNavContext();
-
-  const config = useMemo(() => {
-    if (variant === 'broker' && propertyId) {
-      return buildPropertyNav(propertyId);
-    }
-    return CONFIG[variant];
-  }, [variant, propertyId]);
+  const config = CONFIG[variant];
 
   useEffect(() => {
     setMoreOpen(false);
@@ -223,6 +188,7 @@ export function MobileBottomNav({ variant }: MobileBottomNavProps) {
       )}
 
       <nav
+        aria-label="ניווט ראשי"
         className={cn(
           'fixed inset-x-0 bottom-0 z-30 border-t border-border/90 bg-detail-panel/95 shadow-[0_-8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden',
           'pb-[max(0.5rem,env(safe-area-inset-bottom))]',

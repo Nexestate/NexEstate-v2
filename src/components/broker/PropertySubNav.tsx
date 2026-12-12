@@ -53,7 +53,7 @@ interface PropertySubNavProps {
 
 const tabClass = (active: boolean) =>
   cn(
-    'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors sm:h-11 sm:px-4',
+    'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors sm:px-4',
     active
       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
       : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
@@ -63,14 +63,29 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
   const { pathname, search } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!moreOpen) return;
     const close = (e: MouseEvent) => {
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setMoreOpen(false);
+      moreButtonRef.current?.focus();
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [moreOpen]);
 
   const moreActive = PROPERTY_MORE_SUBNAV.some((id) => {
@@ -106,8 +121,10 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
 
         <div className="relative shrink-0 rounded-2xl border border-border/80 bg-card/60 p-1" ref={moreRef}>
           <button
+            ref={moreButtonRef}
             type="button"
             className={cn(tabClass(moreActive), 'gap-1')}
+            data-active={moreActive ? 'true' : undefined}
             aria-expanded={moreOpen}
             aria-haspopup="menu"
             onClick={() => setMoreOpen((v) => !v)}
@@ -128,8 +145,9 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
                     key={id}
                     role="menuitem"
                     to={to}
+                    aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+                      'flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
                       active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted',
                     )}
                     onClick={() => setMoreOpen(false)}
@@ -141,7 +159,7 @@ export function PropertySubNav({ propertyId, className }: PropertySubNavProps) {
               <Link
                 role="menuitem"
                 to={`/broker/agreements?property=${propertyId}`}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
                 onClick={() => setMoreOpen(false)}
               >
                 הסכמי חתימה

@@ -36,10 +36,7 @@ export function useSetPageHeader(title?: string, subtitle?: string, options?: Se
   const showRentVat = options?.showRentVat ?? false;
 
   useEffect(() => {
-    if (!title) {
-      setMeta({});
-      return;
-    }
+    if (!title) return;
     setMeta({ title, subtitle, showRentVat });
     return () => setMeta({});
   }, [title, subtitle, showRentVat, setMeta]);

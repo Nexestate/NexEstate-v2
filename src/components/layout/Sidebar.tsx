@@ -1,5 +1,5 @@
 import { ChevronLeft, Eye, LogOut, Pencil, Plus, Shield } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
@@ -269,8 +269,14 @@ export function MobileSidebarDrawer({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    drawerRef.current?.toggleAttribute('inert', !open);
+  }, [open]);
+
   return (
     <div
+      ref={drawerRef}
       className={cn(
         'fixed inset-y-0 start-0 z-50 overflow-hidden transition-[width,transform] duration-200 ease-out lg:hidden',
         open

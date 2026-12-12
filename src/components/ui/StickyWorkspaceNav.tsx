@@ -37,7 +37,7 @@ type StickyWorkspaceNavProps = {
 
 const tabClass = (active: boolean) =>
   cn(
-    'inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:h-11 sm:px-4',
+    'inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:px-4',
     active
       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
       : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',

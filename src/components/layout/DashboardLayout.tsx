@@ -101,7 +101,7 @@ export function DashboardLayout({
               <DemoModeBanner />
 
               <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <div className="p-4 pb-28 sm:p-5 lg:px-8 lg:pb-10 lg:pt-5 xl:max-w-[1600px] xl:mx-auto">
+                <div className="p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-5 lg:px-8 lg:pb-10 lg:pt-5 xl:max-w-[1600px] xl:mx-auto">
                   <ErrorBoundary fallbackTitle="שגיאה בטעינת העמוד">
                     <Outlet />
                   </ErrorBoundary>
