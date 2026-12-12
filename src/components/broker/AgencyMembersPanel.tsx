@@ -71,7 +71,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner, isPub
     void run(async () => {
       await inviteAgencyMember(agencyProfileId, slug, role);
       setSlug('');
-    }, 'ההזמנה נוצרה. היא תופיע אצל המתווך/ת בהגדרות › פרופיל שיווקי, וההצטרפות תתבצע רק לאחר אישור.');
+    }, 'ההזמנה נוצרה. היא תופיע אצל המתווך/ת בהגדרות ‹ פרופיל שיווקי, וההצטרפות תתבצע רק לאחר אישור.');
   };
 
   return (
@@ -89,7 +89,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner, isPub
           <Input
             label="כתובת הפרופיל הציבורי של המתווך"
             aria-describedby={hintId}
-            placeholder="לדוגמה: dana-cohen"
+            placeholder="dana-cohen"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             required
@@ -115,7 +115,8 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner, isPub
             הזמנה
           </Button>
           <p id={hintId} className="text-xs text-muted-foreground sm:col-span-3">
-            הכתובת שמופיעה אחרי <bdi dir="ltr">/agent/</bdi> בפרופיל הציבורי של המתווך. נדרש פרופיל מפורסם.
+            הכתובת שמופיעה אחרי <bdi dir="ltr">/agent/</bdi> בפרופיל הציבורי של המתווך, לדוגמה{' '}
+            <bdi dir="ltr">dana-cohen</bdi>. אפשר גם להדביק את הקישור המלא. נדרש פרופיל מפורסם.
           </p>
         </form>
         {!isPublished ? (
@@ -129,7 +130,7 @@ export function AgencyMembersPanel({ agencyProfileId, agencyName, isOwner, isPub
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border" aria-label="חברי המשרד">
             {members.map((m) => {
-              const canEdit = isOwner || m.role === 'agent';
+              const canEdit = m.status !== 'declined' && (isOwner || m.role === 'agent');
               return (
                 <li key={m.brokerUserId} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
                   <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">

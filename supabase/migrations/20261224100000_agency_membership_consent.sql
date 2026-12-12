@@ -186,14 +186,20 @@ AS $$
 DECLARE
   v_is_owner boolean;
   v_role text;
+  v_status text;
+  v_responded timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;
   IF NOT public.agency_can_manage(p_agency_profile_id) THEN RAISE EXCEPTION 'not_allowed'; END IF;
   SELECT owner_user_id = auth.uid() INTO v_is_owner FROM agency_public_profiles WHERE id = p_agency_profile_id;
-  SELECT role INTO v_role FROM agency_public_broker_members
+  SELECT role, status, responded_at INTO v_role, v_status, v_responded FROM agency_public_broker_members
   WHERE agency_profile_id = p_agency_profile_id AND broker_user_id = p_broker_user_id;
   IF v_role IS NULL THEN RAISE EXCEPTION 'membership_not_found'; END IF;
   IF v_role = 'admin' AND NOT v_is_owner THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  -- Deleting a fresh decline would reset the re-invite cooldown.
+  IF v_status = 'declined' AND v_responded > now() - interval '30 days' THEN
+    RAISE EXCEPTION 'recently_declined';
+  END IF;
   DELETE FROM agency_public_broker_members
   WHERE agency_profile_id = p_agency_profile_id AND broker_user_id = p_broker_user_id;
 END;

@@ -221,9 +221,24 @@ test.describe('Wave B+ — agency membership with consent', () => {
       p_broker_slug: outsider.slug,
       p_role: 'agent',
     });
-    expect(anonInvite.error).not.toBeNull();
+    expect(anonInvite.error?.message).toMatch(/permission denied/i);
     const anonRows = await anonClient().from('agency_public_broker_members').select('broker_user_id');
     expect(anonRows.data ?? []).toEqual([]);
+
+    const pending = await publishedBroker(tag, 'pen');
+    const invitePending = await owner.client.rpc('invite_agency_member', {
+      p_agency_profile_id: agencyId,
+      p_broker_slug: pending.slug,
+      p_role: 'agent',
+    });
+    expect(invitePending.error).toBeNull();
+    const promotePending = await owner.client.rpc('set_agency_member_role', {
+      p_agency_profile_id: agencyId,
+      p_broker_user_id: pending.id,
+      p_role: 'admin',
+    });
+    expect(promotePending.error?.message).toContain('membership_not_found');
+    expect(await memberRow(agencyId, pending.id)).toMatchObject({ status: 'invited', role: 'agent' });
 
     const adminRemovesAgent = await adminA.client.rpc('remove_agency_member', {
       p_agency_profile_id: agencyId,
@@ -258,6 +273,12 @@ test.describe('Wave B+ — agency membership with consent', () => {
       p_role: 'agent',
     });
     expect(reinvite.error?.message).toContain('recently_declined');
+    const removeToBypass = await owner.client.rpc('remove_agency_member', {
+      p_agency_profile_id: agencyId,
+      p_broker_user_id: decliner.id,
+    });
+    expect(removeToBypass.error?.message).toContain('recently_declined');
+    expect(await memberRow(agencyId, decliner.id)).toMatchObject({ status: 'declined' });
 
     await inviteAndAccept(owner.client, agencyId, quiet, 'agent', false);
     expect(await memberRow(agencyId, quiet.id)).toMatchObject({ status: 'active', display_on_profile: false });
@@ -275,6 +296,7 @@ test.describe('Wave B+ — agency membership with consent', () => {
     expect(await memberRow(agencyId, quiet.id)).toMatchObject({ status: 'left', consented_at: null });
     expect(await publicRoster(agencyId)).toEqual([]);
     const afterLeave = await owner.client.rpc('my_agency_colleague_ids');
+    expect(afterLeave.error).toBeNull();
     expect(afterLeave.data).not.toContain(quiet.id);
   });
 

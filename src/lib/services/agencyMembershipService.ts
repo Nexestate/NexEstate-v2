@@ -50,7 +50,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   already_member: 'המתווך כבר חבר במשרד או שהוזמן.',
   invalid_role: 'תפקיד לא תקין.',
   rate_limited: 'יותר מדי הזמנות ממתינות. בטלו הזמנות ישנות ונסו שוב.',
-  recently_declined: 'המתווך/ת דחו הזמנה מהמשרד ב-30 הימים האחרונים. אפשר להזמין שוב אחר כך.',
+  recently_declined: 'ההזמנה נדחתה ב-30 הימים האחרונים. אפשר להזמין שוב לאחר מכן.',
   invite_not_found: 'ההזמנה אינה זמינה עוד.',
   membership_not_found: 'החברות במשרד אינה זמינה עוד.',
 };
