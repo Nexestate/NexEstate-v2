@@ -150,34 +150,32 @@ CREATE TRIGGER profiles_prevent_email_self_change
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.profiles_prevent_email_self_change();
 
--- Signup trigger: claim only when the profile email is the confirmed auth email (unconfirmed users claim
--- at login through claim_my_pending_invites), and only invites whose inviter still controls the property.
-CREATE OR REPLACE FUNCTION public.claim_pending_invites()
-RETURNS trigger
+-- Internal claim for a confirmed email. Existing shares are never changed (DO NOTHING), so an invite cannot
+-- rewrite a share granted by someone else. Property invites require the inviter to still control the property;
+-- role-only invites require an admin inviter.
+CREATE OR REPLACE FUNCTION public.claim_invites_for_user(p_user_id uuid, p_email text)
+RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_best_role user_role := 'buyer';
-  v_priority INT := 0;
+  v_priority int := 0;
   v_invite RECORD;
-  v_role_map INT;
+  v_role_map int;
+  v_claimed int := 0;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM auth.users u
-    WHERE u.id = NEW.id
-      AND u.email_confirmed_at IS NOT NULL
-      AND lower(u.email) = lower(NEW.email)
-  ) THEN
-    RETURN NEW;
+  IF p_user_id IS NULL OR p_email IS NULL THEN
+    RETURN 0;
   END IF;
 
   FOR v_invite IN
-    SELECT * FROM pending_invites pi
-    WHERE lower(pi.email) = lower(NEW.email)
-      AND pi.status = 'pending'
-      AND (pi.expires_at IS NULL OR pi.expires_at > NOW())
+    SELECT * FROM public.pending_invites pi
+    WHERE lower(pi.email) = lower(p_email)
+      AND COALESCE(pi.status, 'pending') = 'pending'
+      AND (pi.expires_at IS NULL OR pi.expires_at > now())
+      AND pi.invited_by IS DISTINCT FROM p_user_id
       AND (
         (pi.property_id IS NOT NULL AND public.user_can_share_property(pi.invited_by, pi.property_id))
         OR (
@@ -185,22 +183,21 @@ BEGIN
           AND pi.intended_role IS NOT NULL
           AND pi.intended_role <> 'buyer'
           AND EXISTS (
-            SELECT 1 FROM profiles p
-            WHERE p.id = pi.invited_by
-              AND p.role IN ('admin', 'superadmin')
+            SELECT 1 FROM public.profiles p WHERE p.id = pi.invited_by AND p.role IN ('admin', 'superadmin')
           )
         )
       )
   LOOP
     IF v_invite.property_id IS NOT NULL THEN
-      INSERT INTO property_shares (property_id, shared_with, shared_by, permission_level)
-      VALUES (v_invite.property_id, NEW.id, v_invite.invited_by, v_invite.permission_level)
+      INSERT INTO public.property_shares (property_id, shared_with, shared_by, permission_level)
+      VALUES (v_invite.property_id, p_user_id, v_invite.invited_by, v_invite.permission_level)
       ON CONFLICT (property_id, shared_with) DO NOTHING;
     END IF;
 
-    UPDATE pending_invites
-    SET status = 'claimed', accepted_at = NOW(), claimed_at = NOW()
+    UPDATE public.pending_invites
+    SET status = 'claimed', accepted_at = now(), claimed_at = now()
     WHERE id = v_invite.id;
+    v_claimed := v_claimed + 1;
 
     v_role_map := CASE v_invite.intended_role::text
       WHEN 'owner' THEN 5 WHEN 'manager' THEN 4 WHEN 'broker' THEN 4
@@ -211,31 +208,79 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF v_best_role <> 'buyer' AND NEW.role = 'buyer' THEN
-    UPDATE profiles SET role = v_best_role WHERE id = NEW.id;
-    NEW.role := v_best_role;
+  IF v_best_role <> 'buyer' THEN
+    UPDATE public.profiles SET role = v_best_role WHERE id = p_user_id AND role = 'buyer';
   END IF;
 
+  RETURN v_claimed;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.claim_invites_for_user(uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- Profile insert (signup): claims only if the auth email is already confirmed (e.g. OAuth).
+CREATE OR REPLACE FUNCTION public.claim_pending_invites()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_email text;
+BEGIN
+  SELECT u.email INTO v_email FROM auth.users u
+  WHERE u.id = NEW.id AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = lower(NEW.email);
+  IF v_email IS NOT NULL THEN
+    PERFORM public.claim_invites_for_user(NEW.id, v_email);
+  END IF;
   RETURN NEW;
 END;
 $function$;
 
+-- Auth sets email_confirmed_at in a later UPDATE than the INSERT, so claim when it is set, and keep
+-- profiles.email in sync with the confirmed auth email.
+CREATE OR REPLACE FUNCTION public.on_auth_user_email_confirmed()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF NEW.email_confirmed_at IS NULL OR NEW.email IS NULL THEN
+    RETURN NEW;
+  END IF;
+  UPDATE public.profiles SET email = NEW.email WHERE id = NEW.id AND email IS DISTINCT FROM NEW.email;
+  IF EXISTS (SELECT 1 FROM public.profiles WHERE id = NEW.id) THEN
+    PERFORM public.claim_invites_for_user(NEW.id, NEW.email);
+  END IF;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'on_auth_user_email_confirmed failed for %: %', NEW.id, SQLERRM;
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.on_auth_user_email_confirmed() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS on_auth_user_email_confirmed ON auth.users;
+CREATE TRIGGER on_auth_user_email_confirmed
+  AFTER UPDATE OF email, email_confirmed_at ON auth.users
+  FOR EACH ROW
+  WHEN (NEW.email_confirmed_at IS NOT NULL
+        AND (OLD.email_confirmed_at IS NULL OR OLD.email IS DISTINCT FROM NEW.email))
+  EXECUTE FUNCTION public.on_auth_user_email_confirmed();
+
+-- Login / auth callback.
 CREATE OR REPLACE FUNCTION public.claim_my_pending_invites()
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_user_id uuid := auth.uid();
   v_email text;
-  v_current_role user_role;
-  v_best_role user_role := 'buyer';
-  v_priority int := 0;
-  v_current_priority int := 0;
-  v_invite RECORD;
-  v_role_map int;
-  v_claimed int := 0;
+  v_claimed int;
 BEGIN
   IF v_user_id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'not_authenticated');
@@ -245,51 +290,20 @@ BEGIN
   IF v_email IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'email_not_confirmed');
   END IF;
-
-  SELECT role INTO v_current_role FROM profiles WHERE id = v_user_id;
-  IF NOT FOUND THEN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_user_id) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'no_profile');
   END IF;
 
-  v_current_priority := CASE v_current_role::text
-    WHEN 'owner' THEN 3 WHEN 'manager' THEN 2 WHEN 'partner' THEN 1 ELSE 0 END;
-
-  FOR v_invite IN
-    SELECT * FROM pending_invites pi
-    WHERE lower(pi.email) = lower(v_email)
-      AND pi.property_id IS NOT NULL
-      AND COALESCE(pi.status, 'pending') = 'pending'
-      AND (pi.expires_at IS NULL OR pi.expires_at > NOW())
-      AND pi.invited_by <> v_user_id
-      AND public.user_can_share_property(pi.invited_by, pi.property_id)
-  LOOP
-    INSERT INTO property_shares (property_id, shared_with, shared_by, permission_level)
-    VALUES (v_invite.property_id, v_user_id, v_invite.invited_by, v_invite.permission_level)
-    ON CONFLICT (property_id, shared_with) DO UPDATE
-      SET permission_level = EXCLUDED.permission_level;
-
-    UPDATE pending_invites
-    SET status = 'claimed', accepted_at = NOW(), claimed_at = NOW()
-    WHERE id = v_invite.id;
-
-    v_claimed := v_claimed + 1;
-
-    v_role_map := CASE v_invite.intended_role::text
-      WHEN 'owner' THEN 3 WHEN 'manager' THEN 2 WHEN 'partner' THEN 1 ELSE 0 END;
-    IF v_role_map > v_priority THEN
-      v_priority := v_role_map;
-      v_best_role := v_invite.intended_role;
-    END IF;
-  END LOOP;
-
-  IF v_priority > v_current_priority AND v_best_role <> 'buyer' THEN
-    UPDATE profiles SET role = v_best_role WHERE id = v_user_id;
-  END IF;
+  v_claimed := public.claim_invites_for_user(v_user_id, v_email);
 
   RETURN jsonb_build_object(
     'ok', true,
     'claimed', v_claimed,
-    'role', (SELECT role FROM profiles WHERE id = v_user_id)
+    'role', (SELECT role FROM public.profiles WHERE id = v_user_id)
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION public.claim_my_pending_invites() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.claim_my_pending_invites() TO authenticated;
+

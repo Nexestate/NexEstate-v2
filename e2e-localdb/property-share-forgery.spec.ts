@@ -259,4 +259,56 @@ test.describe.serial('property_shares / pending_invites — no forged access (Su
     expect(cancelError).toBeNull();
     expect(cancelled).toEqual([{ status: 'cancelled' }]);
   });
+
+  test('an invite never rewrites an existing share granted by someone else', async () => {
+    for (const [sharedWith, level] of [[colleague.id, 'view'], [recipient.id, 'admin']] as const) {
+      const { error } = await owner.client.from('property_shares').insert({
+        property_id: propertyId,
+        shared_by: owner.id,
+        shared_with: sharedWith,
+        permission_level: level,
+      });
+      expect(error).toBeNull();
+    }
+    const { error: inviteError } = await recipient.client.from('pending_invites').insert({
+      property_id: propertyId,
+      invited_by: recipient.id,
+      email: colleague.email,
+      permission_level: 'admin',
+      status: 'pending',
+      intended_role: 'buyer',
+    });
+    expect(inviteError).toBeNull();
+    await colleague.client.rpc('claim_my_pending_invites');
+    const { data: share } = await admin
+      .from('property_shares')
+      .select('permission_level, shared_by')
+      .eq('property_id', propertyId)
+      .eq('shared_with', colleague.id)
+      .single();
+    expect(share).toEqual({ permission_level: 'view', shared_by: owner.id });
+  });
+
+  test('signing up with an invited email claims the share when the email is confirmed', async () => {
+    const lateTag = `psf-late-${tag}`;
+    const { error } = await owner.client.from('pending_invites').insert({
+      property_id: propertyId,
+      invited_by: owner.id,
+      email: `buyer-${lateTag}@test.local`,
+      permission_level: 'view',
+      status: 'pending',
+      intended_role: 'buyer',
+    });
+    expect(error).toBeNull();
+
+    const invitee = await createUser('buyer', lateTag);
+    const { data: share } = await admin
+      .from('property_shares')
+      .select('permission_level, shared_by')
+      .eq('property_id', propertyId)
+      .eq('shared_with', invitee.id);
+    expect(share).toEqual([{ permission_level: 'view', shared_by: owner.id }]);
+    const { data: invite } = await admin.from('pending_invites').select('status').eq('email', `buyer-${lateTag}@test.local`).single();
+    expect(invite!.status).toBe('claimed');
+  });
 });
