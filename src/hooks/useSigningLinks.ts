@@ -4,6 +4,7 @@ import { AGREEMENT_TYPE_LABELS } from '../lib/constants';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureProfile } from '../lib/services/profilesService';
 import { sendSigningLinkEmail } from '../lib/services/edgeFunctions';
+import { fetchSigningLinkByRpc } from '../lib/services/signingService';
 import { isDemoMode } from '../lib/services/serviceHelpers';
 import { DEMO_SIGNING_LINKS } from '../data/demoData';
 import type { SigningLink } from '../types/domain';
@@ -321,9 +322,7 @@ export function useSigningLinks() {
 
       if (!response.ok) {
         if (!supabase) return null;
-        const { data } = await supabase.rpc('get_signing_link_by_token', { p_token: token });
-        const row = Array.isArray(data) ? data[0] : data;
-        return row ? mapRow(row) : null;
+        return fetchSigningLinkByRpc(supabase, token);
       }
 
       const data = await response.json();
