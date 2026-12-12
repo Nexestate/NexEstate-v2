@@ -125,6 +125,9 @@ export function LoginPage() {
           <Input
             label='דוא"ל'
             type="email"
+            dir="ltr"
+            className="pe-4 ps-10"
+            autoComplete="email"
             placeholder="your@email.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

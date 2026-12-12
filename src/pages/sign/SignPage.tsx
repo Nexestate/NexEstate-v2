@@ -1,6 +1,6 @@
 import { CheckCircle, FileSignature, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Logo } from '../../components/layout/Logo';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -89,9 +89,16 @@ export function SignPage() {
 
   if (error && !link) {
     return (
-      <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
-        <FileSignature className="mb-4 h-12 w-12 text-destructive" />
+      <div dir="rtl" lang="he" className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <Logo className="mb-8 justify-center" showBeta={false} />
+        <FileSignature className="mb-4 h-12 w-12 text-destructive" aria-hidden />
         <h1 className="text-xl font-bold">{error}</h1>
+        <p className="mt-3 max-w-sm text-sm text-muted-foreground">
+          ייתכן שהקישור הועתק באופן חלקי, בוטל או שפג תוקפו. פנו למתווך ששלח לכם את הקישור כדי לקבל קישור חדש.
+        </p>
+        <Link to="/" className="mt-6 text-sm font-medium text-primary hover:underline">
+          לדף הבית של NexEstate
+        </Link>
       </div>
     );
   }
