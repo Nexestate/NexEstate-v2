@@ -2,9 +2,9 @@ import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient } from '../_shared/supabase-admin.ts';
 import { getShareAccessEmail } from '../_shared/email-templates.ts';
-import { resolveNotifyTarget } from './notifyShareAuthorize.ts';
+import { resolveNotifyTarget, type NotifyTarget } from './notifyShareAuthorize.ts';
 import { assertDeliveryAllowed, releaseDelivery } from './notifyShareDeliveryGuard.ts';
-import { escapeHtml, parseNotifyRequest } from './notifyShareLogic.ts';
+import { escapeHtml, isPlainEmail, neutralizeLinks, parseNotifyRequest } from './notifyShareLogic.ts';
 
 const PERMISSION_LABELS: Record<string, string> = {
   view: 'צפייה',
@@ -37,6 +37,10 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: resolved.code, code: resolved.code }, resolved.status);
     }
     const { target } = resolved;
+    if (!isPlainEmail(target.recipientEmail)) {
+      console.warn('notify-share rejected', { actorId, kind: ref.kind, code: 'invalid_recipient' });
+      return jsonResponse({ error: 'invalid_recipient', code: 'invalid_recipient' }, 422);
+    }
 
     const now = Date.now();
     const guard = await assertDeliveryAllowed(admin, {
@@ -48,45 +52,17 @@ Deno.serve(async (req: Request) => {
     if ('duplicate' in guard) return jsonResponse({ success: true, duplicate: true });
     if ('rateLimited' in guard) {
       console.warn('notify-share rate limited', { actorId, kind: ref.kind });
-      return jsonResponse({ error: 'rate_limited', code: 'rate_limited', retryAfterSec: guard.retryAfterSec }, 429);
+      return jsonResponse({ error: 'rate_limited', code: 'rate_limited' }, 429);
     }
 
-    const [{ data: sharer }, { data: property }] = await Promise.all([
-      admin.from('profiles').select('full_name').eq('id', actorId).maybeSingle(),
-      admin.from('properties').select('title, address, city').eq('id', target.propertyId).maybeSingle(),
-    ]);
-
-    const base = appBaseUrl();
-    const accessLink = target.isInvitation
-      ? `${base}/register?email=${encodeURIComponent(target.recipientEmail)}`
-      : `${base}/login`;
-    const title = ((property?.title as string | undefined) ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120) || 'נכס';
-    const address = [property?.address, property?.city].filter(Boolean).join(', ');
-
-    const html = getShareAccessEmail({
-      recipientName: '',
-      recipientEmail: escapeHtml(target.recipientEmail),
-      sharedByName: escapeHtml((sharer?.full_name as string | undefined)?.trim() || 'משתמש NexEstate'),
-      entityType: 'נכס',
-      entityName: escapeHtml(title),
-      entityAddress: address ? escapeHtml(address) : undefined,
-      permissionLevel: PERMISSION_LABELS[target.permissionLevel] ?? PERMISSION_LABELS.view,
-      accessLink: escapeHtml(accessLink),
-      expiresAt: target.expiresAt
-        ? new Date(target.expiresAt).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })
-        : undefined,
-      isInvitation: target.isInvitation,
-    });
-
-    const result = await sendResendEmail({
-      to: target.recipientEmail,
-      subject: target.isInvitation ? `הזמנה לנכס ב-NexEstate: ${title}` : `שותף איתך נכס ב-NexEstate: ${title}`,
-      html,
-    });
-
-    if (!result.ok) {
+    let sent = false;
+    try {
+      sent = await deliver(admin, actorId, target);
+    } finally {
+      if (!sent) await releaseDelivery(admin, { actorId, ref }, now);
+    }
+    if (!sent) {
       console.warn('notify-share delivery failed', { actorId, kind: ref.kind });
-      await releaseDelivery(admin, { actorId, ref }, now);
       return jsonResponse({ success: false, warning: 'email_not_sent', code: 'email_not_sent' });
     }
     return jsonResponse({ success: true });
@@ -95,3 +71,40 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'internal_error', code: 'internal_error' }, 500);
   }
 });
+
+async function deliver(admin: ReturnType<typeof createAdminClient>, actorId: string, target: NotifyTarget): Promise<boolean> {
+  const [{ data: sharer }, { data: property }] = await Promise.all([
+    admin.from('profiles').select('full_name').eq('id', actorId).maybeSingle(),
+    admin.from('properties').select('title, address, city').eq('id', target.propertyId).maybeSingle(),
+  ]);
+
+  const base = appBaseUrl();
+  const accessLink = target.isInvitation
+    ? `${base}/register?email=${encodeURIComponent(target.recipientEmail)}`
+    : `${base}/login`;
+  const title = neutralizeLinks((property?.title as string | undefined) ?? '', 120) || 'נכס';
+  const address = neutralizeLinks([property?.address, property?.city].filter(Boolean).join(', '), 80);
+  const sharerName = neutralizeLinks((sharer?.full_name as string | undefined) ?? '', 80) || 'משתמש NexEstate';
+
+  const html = getShareAccessEmail({
+    recipientName: '',
+    recipientEmail: escapeHtml(target.recipientEmail),
+    sharedByName: escapeHtml(sharerName),
+    entityType: 'נכס',
+    entityName: escapeHtml(title),
+    entityAddress: address ? escapeHtml(address) : undefined,
+    permissionLevel: PERMISSION_LABELS[target.permissionLevel] ?? PERMISSION_LABELS.view,
+    accessLink: escapeHtml(accessLink),
+    expiresAt: target.expiresAt
+      ? new Date(target.expiresAt).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })
+      : undefined,
+    isInvitation: target.isInvitation,
+  });
+
+  const result = await sendResendEmail({
+    to: target.recipientEmail,
+    subject: target.isInvitation ? 'הוזמנת לצפות בנכס ב-NexEstate' : 'שותף איתך נכס ב-NexEstate',
+    html,
+  });
+  return result.ok;
+}

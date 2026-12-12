@@ -3,9 +3,8 @@ export type NotifyTargetRef = { kind: 'invite' | 'share'; id: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Rate caps live in reserve_notify_share_delivery; only the idempotency window is computed here. */
 export const NOTIFY_LIMITS = {
-  actorPerHour: 20,
-  targetPerDay: 3,
   targetCooldownMs: 10 * 60_000,
 } as const;
 
@@ -45,4 +44,24 @@ export function escapeHtml(value: string): string {
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+/** One bare address only: no display name, list separators or whitespace the provider could interpret. */
+export function isPlainEmail(email: string): boolean {
+  return email.length <= 254 && /^[^\s<>,;:"'()[\]\\@]+@[^\s<>,;:"'()[\]\\@]+\.[^\s<>,;:"'()[\]\\@]{2,}$/.test(email);
+}
+
+/**
+ * User-controlled text (property title, sender name, address) must not become a clickable link in mail
+ * clients that auto-link bare domains. Schemes are dropped and dots before a TLD-like run get a zero-width space.
+ */
+export function neutralizeLinks(value: string, maxLength: number): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/[a-z][a-z0-9+.-]*:\/\//gi, '')
+    .replace(/\bwww\./gi, 'www\u200B.')
+    .replace(/([\p{L}\p{N}-])\.(?=\p{L}{2,})/gu, '$1.\u200B')
+    .replace(/@/g, '@\u200B')
+    .trim()
+    .slice(0, maxLength);
 }

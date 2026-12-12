@@ -36,7 +36,7 @@ export async function sendResendEmail(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error('Resend error:', data);
+    console.error('Resend error', { status: res.status, name: (data as { name?: string }).name });
     return { ok: false, error: (data as { message?: string }).message || 'Resend failed' };
   }
 

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { createUser, LOCAL_ANON, LOCAL_URL, loginViaUi, serviceClient, suffix } from './helpers';
 
 type User = Awaited<ReturnType<typeof createUser>>;
@@ -201,6 +202,82 @@ test.describe.serial('notify-share — server-side authorization (Supabase Local
     const flooded = await call({ inviteId: invites.flood }, await token(flooder));
     expect(flooded.status).toBe(429);
     expect(flooded.body.code).toBe('rate_limited');
+  });
+
+  test('a recipient address with a display name or list is refused before any reservation', async () => {
+    const id = await invite({ email: `Verify at evil.example <victim-${tag}@test.local>` });
+    const res = await call({ inviteId: id }, await token(owner));
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('invalid_recipient');
+  });
+
+  test('per-recipient cap across all senders, and per-user daily cap, return 429', async () => {
+    const email = `cap-${tag}@test.local`;
+    const id = await invite({ email });
+    const hash = createHash('sha256').update(email).digest('hex');
+    const byOthers = [1, 2, 3].map((i) => ({
+      actor_id: stranger.id,
+      idempotency_key: `invite:${crypto.randomUUID()}:${i}`,
+      recipient_email: hash,
+      entity_id: propertyId,
+      is_invitation: true,
+    }));
+    expect((await admin.from('notify_share_deliveries').insert(byOthers)).error).toBeNull();
+    const capped = await call({ inviteId: id }, await token(owner));
+    expect(capped.status).toBe(429);
+
+    const daily = await createUser('broker', `ns-day-${tag}`);
+    const dailyProperty = await property(daily.id, `נכס יומי ${tag}`);
+    const dailyInvite = await invite({ email: `day-${tag}@test.local`, property_id: dailyProperty, invited_by: daily.id });
+    const earlier = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const rows = Array.from({ length: 50 }, (_, i) => ({
+      actor_id: daily.id,
+      idempotency_key: `invite:${crypto.randomUUID()}:${i}`,
+      recipient_email: `seed-${i}`,
+      entity_id: dailyProperty,
+      is_invitation: true,
+      created_at: earlier,
+    }));
+    expect((await admin.from('notify_share_deliveries').insert(rows)).error).toBeNull();
+    const dayCapped = await call({ inviteId: dailyInvite }, await token(daily));
+    expect(dayCapped.status).toBe(429);
+    await admin.from('notify_share_deliveries').delete().eq('actor_id', daily.id);
+  });
+
+  test('parallel reservations cannot exceed the hourly cap', async () => {
+    const racer = await createUser('broker', `ns-race-${tag}`);
+    const results = await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        admin.rpc('reserve_notify_share_delivery', {
+          p_actor: racer.id,
+          p_key: `invite:${crypto.randomUUID()}:${i}`,
+          p_target_prefix: `invite:${crypto.randomUUID()}:`,
+          p_recipient_hash: `race-${tag}-${i}`,
+          p_entity: propertyId,
+          p_is_invitation: true,
+        }),
+      ),
+    );
+    expect(results.every((r) => r.error === null)).toBe(true);
+    expect(results.filter((r) => r.data === 'ok')).toHaveLength(20);
+    expect(results.filter((r) => r.data === 'rate_limited')).toHaveLength(5);
+    await admin.from('notify_share_deliveries').delete().eq('actor_id', racer.id);
+  });
+
+  test('clients cannot call the reservation function or keep two pending invites for one address', async () => {
+    const { error: rpcError } = await owner.client.rpc('reserve_notify_share_delivery', {
+      p_actor: owner.id,
+      p_key: 'x',
+      p_target_prefix: 'x',
+      p_recipient_hash: 'x',
+      p_entity: propertyId,
+      p_is_invitation: true,
+    });
+    expect(rpcError).not.toBeNull();
+    const { error: dupInvite } = await owner.client
+      .from('pending_invites')
+      .insert({ property_id: propertyId, invited_by: owner.id, email: `NEW-${tag}@test.local`, permission_level: 'view', status: 'pending' });
+    expect(dupInvite?.code).toBe('23505');
   });
 
   test('share modal: invite is saved and the user is told honestly that no email went out', async ({ page }) => {
