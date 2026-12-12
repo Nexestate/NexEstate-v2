@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { evidencePath } from './evidence';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 async function insertManagedProperty(admin: ReturnType<typeof serviceClient>, brokerId: string, title: string) {
@@ -46,6 +47,22 @@ test.describe('broker portfolio overview & KPI drill-down', () => {
     await page.getByRole('link', { name: /שוכרים עם חוזה פעיל/ }).click();
     await expect(page).toHaveURL(/\/broker\/tenants/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('workspace links are a compact strip at 1440px, not a tall card', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `pf-strip-${tag}`);
+    await insertManagedProperty(serviceClient(), broker.id, `בניין רצועה ${tag}`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginViaUi(page, broker.email);
+    await page.goto('/broker');
+    const strip = page.getByText('מרכזי עבודה:').locator('..');
+    await expect(strip).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: evidencePath('audit', process.env.AUDIT_PHASE ?? 'after', 'dashboard', 'workspace-strip-1440.png'), fullPage: true });
+    const box = await strip.boundingBox();
+    expect(box!.height).toBeLessThanOrEqual(48);
+    await strip.getByRole('link', { name: 'דוחות וניתוחים' }).click();
+    await expect(page).toHaveURL(/\/broker\/reports/);
   });
 
   test('multi-property filter updates headline and preserves KPI navigation', async ({ page }) => {

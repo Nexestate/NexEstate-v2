@@ -252,7 +252,10 @@ export function BrokerHome() {
     if (expiringLeases.length > 0) {
       items.push({
         id: 'leases',
-        title: `${expiringLeases.length} חוזים לטיפול (±90 יום)`,
+        title:
+          expiringLeases.length === 1
+            ? 'חוזה אחד לטיפול (סיום בטווח 90 יום)'
+            : `${expiringLeases.length} חוזים לטיפול (סיום בטווח 90 יום)`,
         detail: 'חידוש או סגירה',
         to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'renewal' }),
       });
@@ -413,20 +416,18 @@ export function BrokerHome() {
         }))}
       />
 
-      <Card className="dashboard-section border-border/80 elevation-card">
-        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm">
-          <span className="text-muted-foreground">מרכזי עבודה:</span>
-          <Link to="/broker/properties" className="font-medium text-primary hover:underline">
-            נכסים מנוהלים
-          </Link>
-          <Link to="/broker/marketing-listings" className="font-medium text-primary hover:underline">
-            נכסים לשיווק
-          </Link>
-          <Link to="/broker/reports" className="font-medium text-primary hover:underline">
-            דוחות וניתוחים
-          </Link>
-        </CardContent>
-      </Card>
+      <nav aria-label="מרכזי עבודה" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm">
+        <span className="text-muted-foreground">מרכזי עבודה:</span>
+        <Link to="/broker/properties" className="font-medium text-primary hover:underline">
+          נכסים מנוהלים
+        </Link>
+        <Link to="/broker/marketing-listings" className="font-medium text-primary hover:underline">
+          נכסים לשיווק
+        </Link>
+        <Link to="/broker/reports" className="font-medium text-primary hover:underline">
+          דוחות וניתוחים
+        </Link>
+      </nav>
 
       <StatCardGrid>
         <StatCard
@@ -469,7 +470,7 @@ export function BrokerHome() {
         <StatCard
           label="חוזים לטיפול"
           value={expiringLeases.length}
-          subtitle="±90 יום"
+          subtitle="סיום בטווח 90 יום"
           icon={LayoutList}
           color="#f59e0b"
           loading={loading}
@@ -518,7 +519,7 @@ export function BrokerHome() {
 
         <Card className="xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>חוזים לטיפול (±90 יום)</CardTitle>
+            <CardTitle>חוזים לטיפול (סיום בטווח 90 יום)</CardTitle>
             <Link to="/broker/leases?filter=renewal" className="text-link text-sm hover:underline">
               כל החוזים
             </Link>
@@ -527,7 +528,7 @@ export function BrokerHome() {
             {expiringLeases.length === 0 ? (
               <EmptyState
                 icon={FileWarning}
-                title="אין חוזים בטווח הטיפול (±90 יום)"
+                title="אין חוזים בטווח הטיפול (סיום בטווח 90 יום)"
                 className="py-6"
               />
             ) : (
