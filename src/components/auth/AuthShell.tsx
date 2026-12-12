@@ -38,8 +38,6 @@ export function AuthShell({
         )}
       </div>
 
-      {!hideInstallBanner && <AppInstallBanner />}
-
       {showGoogle && (
         <>
           <button
@@ -69,6 +67,12 @@ export function AuthShell({
       )}
 
       <div className="w-full max-w-lg">{children}</div>
+
+      {!hideInstallBanner && (
+        <div className="mt-6 flex w-full justify-center">
+          <AppInstallBanner />
+        </div>
+      )}
     </div>
   );
 }

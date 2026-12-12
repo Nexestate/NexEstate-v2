@@ -55,6 +55,8 @@ export function ForgotPasswordPage() {
             <Input
               label='דוא"ל'
               type="email"
+              dir="ltr"
+              autoComplete="email"
               placeholder="your@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
