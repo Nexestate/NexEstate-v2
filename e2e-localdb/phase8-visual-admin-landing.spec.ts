@@ -44,6 +44,8 @@ for (const vp of VIEWPORTS) {
     await page.goto(LANDING.path);
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('body')).toBeVisible();
+    await expect(page.getByText('חתימה דיגיטלית').first()).toBeVisible();
+    await expect(page.getByText(/10,000\+|₪50M\+|99\.9%/)).toHaveCount(0);
     await page.screenshot({
       path: join(OUT, `${LANDING.file}-${vp.name}-${browserName}-light.png`),
       fullPage: true,

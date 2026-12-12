@@ -30,11 +30,11 @@ import { SigningMockup } from './SigningMockup';
 
 /* ─── Data ─── */
 
-const STATS = [
-  { value: '10,000+', label: 'נכסים פעילים' },
-  { value: '500+', label: 'מפרסמים פעילים' },
-  { value: '₪50M+', label: 'עסקאות מכירה' },
-  { value: '99.9%', label: 'אמינות' },
+const HIGHLIGHTS = [
+  { value: 'ניהול נכסים', label: 'יחידות, שוכרים וחוזים' },
+  { value: 'חתימה דיגיטלית', label: 'הסכמי תיווך מקוונים' },
+  { value: 'שיווק נכסים', label: 'מודעות ודף מתווך ציבורי' },
+  { value: 'שיתוף נכסים', label: 'הרשאות צפייה ועריכה' },
 ];
 
 const QUICK_LINKS = [
@@ -297,10 +297,10 @@ export function HeroSection() {
         </div>
 
         <div className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 animate-fade-up" style={{ animationDelay: '0.3s' }}>
-          {STATS.map((stat) => (
-            <div key={stat.label} className="stat-card-glow rounded-2xl px-4 py-5 sm:px-5 sm:py-6">
-              <div className="text-xl font-bold text-primary sm:text-2xl">{stat.value}</div>
-              <div className="mt-1.5 text-xs text-muted-foreground">{stat.label}</div>
+          {HIGHLIGHTS.map((item) => (
+            <div key={item.value} className="stat-card-glow rounded-2xl px-4 py-5 sm:px-5 sm:py-6">
+              <div className="text-base font-bold text-primary sm:text-lg">{item.value}</div>
+              <div className="mt-1.5 text-xs text-muted-foreground">{item.label}</div>
             </div>
           ))}
         </div>

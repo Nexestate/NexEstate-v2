@@ -55,6 +55,8 @@ test('integrations hub renders every display state from real rows', async ({ pag
         await expect(hub.locator(`[data-provider="${slug}"]`), slug).toHaveAttribute('data-state', state);
       }
       await expect(hub.locator('[data-state="connected"]')).toHaveCount(0);
+      await expect(hub.getByText('מחוברים: 0')).toBeVisible();
+      await expect(hub.getByText('סביבת בדיקות: 1')).toBeVisible();
       for (const img of await hub.getByRole('img').all()) {
         expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
       }
