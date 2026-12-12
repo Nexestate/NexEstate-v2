@@ -213,6 +213,17 @@ test.describe.serial('properties — edit access never implies ownership (Supaba
     expect(ownerPublish).toBeNull();
     const { data: visible } = await anonClient().from('public_marketing_listings').select('broker_user_id').eq('id', draft!.id);
     expect(visible).toEqual([{ broker_user_id: editor.id }]);
+
+    for (const patch of [{ title: `פרסום מזויף ${tag}` }, { asking_price: 1 }, { contact_profile_id: editor.id }]) {
+      const { error: liveEdit } = await editor.client.from('marketing_listings').update(patch).eq('id', draft!.id);
+      expectForbidden(liveEdit, 'marketing_listing_published_owner_only', JSON.stringify(patch));
+    }
+    const { data: liveDelete } = await editor.client.from('marketing_listings').delete().eq('id', draft!.id).select('id');
+    expect(liveDelete ?? []).toEqual([]);
+    const { error: pause } = await editor.client.from('marketing_listings').update({ lifecycle_status: 'paused' }).eq('id', draft!.id);
+    expect(pause).toBeNull();
+    const { error: republish } = await editor.client.from('marketing_listings').update({ lifecycle_status: 'published' }).eq('id', draft!.id);
+    expectForbidden(republish, 'marketing_listing_publish_forbidden');
     expect((await service.from('marketing_listings').update({ lifecycle_status: 'removed' }).eq('id', draft!.id)).error).toBeNull();
   });
 

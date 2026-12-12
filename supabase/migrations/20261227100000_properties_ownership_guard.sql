@@ -105,16 +105,23 @@ CREATE OR REPLACE FUNCTION public.marketing_listings_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_unit property_units%ROWTYPE;
   v_becoming_published boolean;
   v_enforce boolean := auth.uid() IS NOT NULL AND NOT public.is_admin();
+  v_volatile text[] := ARRAY['lifecycle_status', 'paused_at', 'removed_at', 'updated_at'];
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF NEW.property_id IS DISTINCT FROM OLD.property_id OR NEW.unit_id IS DISTINCT FROM OLD.unit_id THEN
       RAISE EXCEPTION 'marketing_listing_target_immutable' USING ERRCODE = 'P0001';
+    END IF;
+    -- Live public content is the owner's: an editor may only take a published listing down (pause / remove).
+    IF v_enforce AND OLD.lifecycle_status = 'published' AND NOT public.owns_property(OLD.property_id)
+       AND ((to_jsonb(NEW) - v_volatile) IS DISTINCT FROM (to_jsonb(OLD) - v_volatile)
+            OR NEW.lifecycle_status NOT IN ('published', 'paused', 'removed')) THEN
+      RAISE EXCEPTION 'marketing_listing_published_owner_only' USING ERRCODE = '42501';
     END IF;
     IF v_enforce AND (NEW.created_by IS DISTINCT FROM OLD.created_by
        OR (NEW.contact_profile_id IS DISTINCT FROM OLD.contact_profile_id AND NEW.contact_profile_id IS DISTINCT FROM auth.uid())) THEN
@@ -175,6 +182,11 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+
+DROP POLICY IF EXISTS marketing_listings_delete_published_owner ON public.marketing_listings;
+CREATE POLICY marketing_listings_delete_published_owner ON public.marketing_listings
+  AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (lifecycle_status <> 'published' OR public.owns_property(property_id) OR public.is_admin());
 
 -- Auctions: any broker-staff user could manage every auction. Creators manage their own; admins keep
 -- "Admins full access auctions".
