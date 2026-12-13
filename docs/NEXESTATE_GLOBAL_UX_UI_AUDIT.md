@@ -20,6 +20,8 @@
 
 | PR | תוכן | SHA ב-main | פרודקשן |
 |----|------|-----------|---------|
+| [#116](https://github.com/Nexestate/NexEstate-v2/pull/116) | הפרדת הקשר חתימה — נכס מול CRM | `5a4ead9` | `index-CCoNu5NG` + תוויות |
+| [#117](https://github.com/Nexestate/NexEstate-v2/pull/117) | WizardStepChrome — חתימה + אשפי נכס | `223881a` | Production deployment אומת |
 | [#87](https://github.com/Nexestate/NexEstate-v2/pull/87) | Owner UAT P0 — מע״מ, חתימה במובייל, הרשאות שיווק | `98569c7` | אומת (בסיס) |
 | [#88](https://github.com/Nexestate/NexEstate-v2/pull/88) | לוח אדמין: תקיעה, הסרת מדדים מזויפים ותור אישור פיקטיבי; בידוד בדיקות יחידה מפרודקשן | `8a7a29b` | אומת (bundle) |
 | [#89](https://github.com/Nexestate/NexEstate-v2/pull/89) | גלישת לשוניות, קבצים וולידציה בעברית, כותרת מובייל, צפיפות כרטיסים | `814844d` | אומת (bundle) |

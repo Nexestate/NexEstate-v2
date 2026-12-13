@@ -1,6 +1,6 @@
 # Checkpoint A2 — Security + signing context + mobile wizard (in progress)
 
-**Production app bundle (verified):** `5a4ead9` ([#116](https://github.com/Nexestate/NexEstate-v2/pull/116) signing separation) in `/assets/index-Bt6nqXht.js`.
+**Production (verified 2026-12-13):** GitHub Production **`223881a`** ≡ `origin/main` · bundle `https://www.nexestate.co/assets/index-CCoNu5NG.js` · markers: `מסמכים לחתימה`, `הסכמי תיווך וחתימות`, `סוג העסקה`, `WizardStepChrome`.
 
 ## Merged PRs (security + signing)
 
@@ -22,7 +22,9 @@
 | `invite-no-global-role` + forgery | pass |
 | Full localDB | 256 passed, 2 skipped |
 
-**Note:** Local Docker was offline on 2026-12-13; re-run consolidated security regression when stack is up.
+**Local QA:** `node scripts/run-a2-localdb-regression.mjs` (exits **2** if Docker/Supabase unavailable — environment only). Full localDB: `npx playwright test -c playwright.localdb.config.ts`.
+
+**Screenshots:** worktree `C:\Users\User\nx-wt-a2-before` @ `5a4ead9` for BEFORE; `main` + `AUDIT_PHASE=after` for AFTER. Spec: `signing-wizard-mobile.spec.ts` · widths `AUDIT_WIDTHS=320,360,390,430`.
 
 ## Vitest 182 → 177
 
@@ -40,7 +42,7 @@ Current: **Vitest 177/177** passing on `main`.
 - CRM: `/broker/agreements` — **הסכמי תיווך וחתימות**; `?property=` redirects to property tab.
 - Stranger broker: no `signing_links` / `properties` rows (e2e assertion).
 
-## Mobile signing wizard ([#117](https://github.com/Nexestate/NexEstate-v2/pull/117))
+## Mobile signing wizard ([#117](https://github.com/Nexestate/NexEstate-v2/pull/117) — **merged** `223881a`)
 
 - `WizardStepChrome`: compact mobile line + progress bar; desktop keeps horizontal `ProcessFlowSteps`.
 - Applied to brokerage signing, **managed** and **marketing** property wizards (`footerLeading` / `ביטול` on step 0).

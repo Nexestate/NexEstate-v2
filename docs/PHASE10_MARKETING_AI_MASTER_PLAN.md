@@ -69,9 +69,16 @@
 | תיקון ציבורי | כפתור «יצירת קשר» במודעה ציבורית לא עשה דבר (רק אירוע); טופסי פנייה בפרופיל מתווך/משרד ללא תוויות, ובמשרד — כישלון שקט. כעת `PublicLeadForm` משותף |
 | QA | `wave-d-marketing-performance.spec.ts` 2/2 · Vitest |
 
-### Wave E — AI Video Studio
+### Wave E — Video Studio (Checkpoint B — Dec 2026)
 
-- ארכיטקטורה + flags; יצירה מטעה אסורה; קרדיטים עתידיים.
+| נושא | סטטוס |
+|------|--------|
+| דגל מוצר | `VITE_ENABLE_VIDEO_STUDIO` / דמו |
+| מסלול | `/broker/video-studio` |
+| ייצוא | Canvas + `captureStream` + `MediaRecorder` (ללא ספק AI בתשלום) |
+| יחסים | 9:16, 1:1, 16:9 |
+| QA | `e2e-localdb/video-studio-export.spec.ts` (Chromium) |
+| PR | `feat/video-studio-checkpoint-b` (בהכנה) |
 
 ### Wave F — SEO / AEO / Marketplace
 

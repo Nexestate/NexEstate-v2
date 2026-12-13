@@ -34,4 +34,6 @@ All 29 rows use **18% VAT** on the lease record. Many pair a **lease `monthly_re
 2. Targeted migration script with counts — **not** a blanket `UPDATE`.
 3. Re-run charge-generation tests in local synthetic QA only.
 
-Full row list (29 leases, no PII): [`data/vat-unknown-leases-20261213.json`](./data/vat-unknown-leases-20261213.json).
+Human-readable table (no UUIDs): [`VAT_UNKNOWN_LEASES_SUMMARY_20261213.md`](./VAT_UNKNOWN_LEASES_SUMMARY_20261213.md).
+
+Raw export stays local only: `docs/data/vat-unknown-leases-20261213.json` (gitignored).
