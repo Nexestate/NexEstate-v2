@@ -93,6 +93,7 @@ export function QuickAddModals() {
       valid_days: Number(values.valid_days),
       payment_days: Number(values.payment_days),
       broker_name: user?.full_name,
+      hidden_details: values.hidden_details || null,
     });
     if (result.error || !result.link?.token) {
       throw new Error(result.error || 'יצירת הקישור נכשלה');

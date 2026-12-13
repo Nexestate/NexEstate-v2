@@ -59,7 +59,7 @@
 | **Files** | `src/lib/brokerageAgreementClauses.ts`, `BrokerageAgreementSteps.tsx`, `brokerageAgreementDraftService.ts`, `supabase/functions/_shared/agreement-pdf.ts` |
 | **Tests** | Wizard e2e extra step; `brokerage-wizard-ui.spec.ts` |
 | **Limitations** | Documented in `BROKERAGE_CLAUSE_LEGAL_NOTICE` — no automated legal validation |
-| **Status** | **PR** + **Edge deploy** for PDF clause block |
+| **Status** | **Released** (#120); **#121** fixes direct-create `hidden_details` path (post-review) |
 
 ---
 

@@ -21,8 +21,10 @@ import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
+import { useToast } from '../../contexts/ToastContext';
 
 export function AgreementsPage() {
+  const { toast } = useToast();
   const { openQuickAdd } = useQuickAdd();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -303,10 +305,19 @@ export function AgreementsPage() {
           onSendEmail={() =>
             void (async () => {
               setActionLoading(openMenuLink.id);
-              await emailSigningLink(openMenuLink);
+              const result = await emailSigningLink(openMenuLink);
               setActionLoading(null);
               setMenuOpen(null);
               setMenuAnchor(null);
+              if (!result.sent) {
+                toast({
+                  variant: 'destructive',
+                  title: 'שליחת המייל נכשלה',
+                  description: result.error ?? 'הקישור עדיין תקף — העתיקו או השתמשו ב-WhatsApp',
+                });
+              } else {
+                toast({ title: 'המייל נשלח', description: 'סטטוס ההסכם עודכן' });
+              }
             })()
           }
           onCancel={() => void runAction(openMenuLink.id, () => cancelLink(openMenuLink.id))}

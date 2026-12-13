@@ -65,6 +65,14 @@ test('mobile signing — single CTA, wizard, synthetic link creation', async ({ 
     .maybeSingle();
   token = row?.token ?? '';
   expect(token.length).toBeGreaterThan(8);
+  const { data: meta } = await admin
+    .from('signing_links')
+    .select('hidden_details')
+    .eq('token', token)
+    .maybeSingle();
+  const hidden = JSON.parse(String(meta?.hidden_details ?? '{}')) as { agreement_clauses?: string; wizard_version?: number };
+  expect(hidden.wizard_version).toBe(3);
+  expect(String(hidden.agreement_clauses ?? '').length).toBeGreaterThan(10);
   await expect(page.getByRole('dialog')).toContainText('העתק קישור');
 
   await page.screenshot({
