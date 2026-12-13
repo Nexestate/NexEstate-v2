@@ -321,7 +321,7 @@ export function CrmClientWorkspacePanel({
                     <p className="text-meta mt-1 text-xs">נחתם {new Date(a.signed_at).toLocaleDateString('he-IL')}</p>
                   ) : null}
                   <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setManageAgreement(a)}>
-                    ניהול
+                    ניהול הסכם
                   </Button>
                 </li>
               );

@@ -1,10 +1,17 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
-import { generateAndStoreAgreementPdf } from '../_shared/agreement-pdf.ts';
+import { generateAndStoreAgreementPdf, refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
 import {
   getSignedAgreementBrokerEmail,
   getSignedAgreementClientEmail,
 } from '../_shared/email-templates.ts';
+import {
+  mapProviderToDeliveryStatus,
+  mergeSignedCopyDelivery,
+  readSignedCopyDelivery,
+  type SignedCopyDeliveryMeta,
+} from '../_shared/signed-copy-delivery.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
+import { toPublicSigningLink } from '../_shared/public-signing-link.ts';
 import { createAdminClient } from '../_shared/supabase-admin.ts';
 
 interface SignaturePayload {
@@ -16,6 +23,26 @@ interface SignaturePayload {
   signer_id_number?: string;
   signer_company_name?: string;
   signer_address?: string;
+}
+
+async function enrichPropertyFields(
+  supabase: ReturnType<typeof createAdminClient>,
+  row: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const out = { ...row };
+  if (out.property_id) {
+    const { data: prop } = await supabase
+      .from('properties')
+      .select('title, address')
+      .eq('id', out.property_id as string)
+      .maybeSingle();
+    if (prop?.title) out.property_title = prop.title;
+    if (!out.property_address && prop?.address) out.property_address = prop.address;
+  }
+  if (!out.property_address && out.exact_address) {
+    out.property_address = out.exact_address;
+  }
+  return out;
 }
 
 Deno.serve(async (req: Request) => {
@@ -86,11 +113,41 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'This agreement has already been signed or was revised' }, 409);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(
-      supabase,
-      updatedLink as Record<string, unknown>,
-    );
-    const agreementLink = pdfUrl || `${appBaseUrl()}/sign/${token}`;
+    let pdfUrl: string | null = null;
+  let deliveryMeta: SignedCopyDeliveryMeta = {
+      broker: { status: 'preparing' },
+      client: { status: 'preparing' },
+    };
+
+    try {
+      pdfUrl = await generateAndStoreAgreementPdf(
+        supabase,
+        updatedLink as Record<string, unknown>,
+      );
+    } catch (pdfErr) {
+      console.error('complete-signing PDF:', pdfErr);
+    }
+
+    deliveryMeta = {
+      broker: {
+        status: pdfUrl ? 'pending_send' : 'preparing',
+      },
+      client: {
+        status: pdfUrl ? 'pending_send' : 'preparing',
+      },
+    };
+
+    let hidden_details = mergeSignedCopyDelivery(updatedLink.hidden_details, deliveryMeta);
+    await supabase.from('signing_links').update({ hidden_details }).eq('id', updatedLink.id);
+
+    const agreementLink = `${appBaseUrl()}/sign/${token}`;
+    if (pdfUrl) {
+      pdfUrl = await refreshSignedPdfDownloadUrl(supabase, {
+        ...updatedLink,
+        pdf_url: pdfUrl,
+      }) ?? pdfUrl;
+    }
+    const pdfDownloadLink = pdfUrl || undefined;
 
     const dealType = String(updatedLink.deal_type || 'sale');
     const propertyDescription = String(
@@ -109,12 +166,18 @@ Deno.serve(async (req: Request) => {
         .select('email, full_name')
         .eq('id', updatedLink.broker_id)
         .maybeSingle();
-      brokerEmail = broker?.email ?? null;
+      brokerEmail = broker?.email?.trim() || null;
       brokerName = broker?.full_name || brokerName;
     }
 
-    if (brokerEmail) {
-      await sendResendEmail({
+    const clientEmailTrimmed = client_email?.trim() || null;
+
+    if (!brokerEmail) {
+      deliveryMeta.broker = { status: 'no_email', at: new Date().toISOString() };
+    } else if (!pdfDownloadLink) {
+      deliveryMeta.broker = { status: 'preparing', email: brokerEmail };
+    } else {
+      const brokerSend = await sendResendEmail({
         to: brokerEmail,
         subject: `הסכם נחתם — ${client_name}`,
         html: getSignedAgreementBrokerEmail({
@@ -126,14 +189,23 @@ Deno.serve(async (req: Request) => {
           dealType,
           signedAt: signedAtDisplay,
           agreementLink,
+          pdfDownloadLink,
         }),
       });
+      deliveryMeta.broker = {
+        ...mapProviderToDeliveryStatus(brokerSend),
+        email: brokerEmail,
+      };
     }
 
-    if (client_email) {
-      await sendResendEmail({
-        to: client_email,
-        subject: 'אישור חתימה — NexEstate',
+    if (!clientEmailTrimmed) {
+      deliveryMeta.client = { status: 'no_email', at: new Date().toISOString() };
+    } else if (!pdfDownloadLink) {
+      deliveryMeta.client = { status: 'preparing', email: clientEmailTrimmed };
+    } else {
+      const clientSend = await sendResendEmail({
+        to: clientEmailTrimmed,
+        subject: 'אישור חתימה — העתק הסכם חתום — NexEstate',
         html: getSignedAgreementClientEmail({
           clientName: client_name,
           brokerName,
@@ -141,20 +213,30 @@ Deno.serve(async (req: Request) => {
           dealType,
           signedAt: signedAtDisplay,
           agreementLink,
+          pdfDownloadLink,
         }),
       });
+      deliveryMeta.client = {
+        ...mapProviderToDeliveryStatus(clientSend),
+        email: clientEmailTrimmed,
+      };
     }
+
+    hidden_details = mergeSignedCopyDelivery(updatedLink.hidden_details, deliveryMeta);
+    await supabase.from('signing_links').update({ hidden_details }).eq('id', updatedLink.id);
+
+    const enriched = await enrichPropertyFields(supabase, {
+      ...updatedLink,
+      pdf_url: pdfUrl,
+      hidden_details,
+    });
+
+    const snapshot = toPublicSigningLink(enriched as Record<string, unknown>);
 
     return jsonResponse({
       success: true,
       message: 'Agreement signed successfully',
-      data: {
-        id: updatedLink.id,
-        status: updatedLink.status,
-        signed_at: updatedLink.signed_at,
-        pdf_url: pdfUrl,
-        token,
-      },
+      data: snapshot,
     });
   } catch (err) {
     console.error(err);

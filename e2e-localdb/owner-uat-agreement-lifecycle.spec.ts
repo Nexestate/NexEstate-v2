@@ -36,8 +36,8 @@ test('lifecycle A — create, close modal, reopen from agreements list', async (
   await page.getByRole('row', { name: new RegExp(`lc-${tag}@test\\.local`) }).click();
   const manageDlg = page.getByRole('dialog', { name: 'ניהול הסכם לחתימה' });
   await expect(manageDlg).toBeVisible();
-  await manageDlg.getByRole('button', { name: 'העתק קישור' }).click();
-  await expect(manageDlg.getByRole('button', { name: 'הועתק ללוח' })).toBeVisible();
+  await manageDlg.getByRole('button', { name: 'העתק' }).click();
+  await expect(manageDlg.getByRole('button', { name: 'הקישור הועתק' })).toBeVisible();
 });
 
 test('lifecycle D — property signing tab reopen after close', async ({ page }) => {
@@ -71,7 +71,7 @@ test('lifecycle D — property signing tab reopen after close', async ({ page })
   await doneDlg.getByRole('button', { name: 'סגור', exact: true }).last().click();
 
   await expect(page.getByText('לקוח מבחן')).toBeVisible();
-  await page.getByRole('button', { name: 'ניהול' }).click();
+  await page.getByRole('button', { name: 'ניהול הסכם' }).click();
   await expect(page.getByRole('dialog', { name: 'ניהול הסכם לחתימה' })).toBeVisible();
 
   const { data: link } = await admin
@@ -211,7 +211,7 @@ test('lifecycle E — CRM client agreements panel reopen', async ({ page }) => {
   await page.goto('/broker/clients');
   await page.getByText(clientName).first().click();
   await page.getByRole('tab', { name: 'הסכמים' }).click();
-  await page.getByRole('button', { name: 'ניהול' }).click();
+  await page.getByRole('button', { name: 'ניהול הסכם' }).click();
   await expect(page.getByRole('dialog', { name: 'ניהול הסכם לחתימה' })).toBeVisible();
 });
 

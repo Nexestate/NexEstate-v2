@@ -245,6 +245,8 @@ export interface SigningLink {
   show_address_before_signing?: boolean;
   price?: number;
   hidden_details?: string;
+  /** Sanitized delivery status for the public signer (no broker/internal metadata). */
+  signer_copy_delivery_status?: string | null;
   status: SigningStatus;
   signed_at?: string;
   expires_at?: string;
@@ -336,6 +338,7 @@ export interface Task {
   priority: TaskPriority;
   due_date?: string;
   client_name?: string;
+  property_id?: string;
   property_title?: string;
   created_at: string;
 }

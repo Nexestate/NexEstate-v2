@@ -502,12 +502,14 @@ export function ManagedPropertyCreateWizard({
           <div className="grid gap-4 sm:grid-cols-2">
             <MoneyInput
               label="שווי משוער"
+              name="managed-estimated-value"
               value={form.estimatedValue}
               onChange={(v) => setField('estimatedValue', v)}
               error={errors.estimatedValue}
             />
             <MoneyInput
               label="שכירות חודשית צפויה"
+              name="managed-expected-monthly-rent"
               value={form.expectedMonthlyRent}
               onChange={(v) => setField('expectedMonthlyRent', v)}
               error={errors.expectedMonthlyRent}

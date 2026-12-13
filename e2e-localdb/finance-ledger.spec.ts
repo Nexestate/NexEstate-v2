@@ -87,6 +87,8 @@ test.describe.serial('finance ledger UI→DB (Supabase Local)', () => {
 
     await panel.getByRole('button', { name: 'הוספת חיוב' }).click();
     const chargeDlg = page.getByRole('dialog', { name: 'הוספת חיוב' });
+    await expect(chargeDlg).toBeVisible({ timeout: 30_000 });
+    await expect(chargeDlg.locator('input[name="charge-amount"]')).toBeVisible();
     await chargeDlg.locator('select[name="charge-category"]').selectOption('management_fee');
     await chargeDlg.locator('input[name="charge-amount"]').fill('200');
     await chargeDlg.locator('input[name="charge-due"]').fill(`${year}-01-05`);

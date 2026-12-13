@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useOverlayEscape } from '../../hooks/useOverlayEscape';
@@ -35,6 +35,22 @@ export function Modal({
   closeOnBackdrop = true,
 }: ModalProps) {
   useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const count = Number(root.dataset.modalOpenCount ?? 0) + 1;
+    root.dataset.modalOpenCount = String(count);
+    root.dataset.modalOpen = 'true';
+    return () => {
+      const next = Number(root.dataset.modalOpenCount ?? 1) - 1;
+      if (next <= 0) {
+        delete root.dataset.modalOpen;
+        delete root.dataset.modalOpenCount;
+      } else {
+        root.dataset.modalOpenCount = String(next);
+      }
+    };
+  }, [open]);
   const titleId = useId();
   const layerRef = useOverlayEscape<HTMLDivElement>(open, onClose);
 

@@ -1,4 +1,5 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
+import { toPublicSigningLink } from '../_shared/public-signing-link.ts';
 import { createAdminClient } from '../_shared/supabase-admin.ts';
 
 Deno.serve(async (req: Request) => {
@@ -17,23 +18,36 @@ Deno.serve(async (req: Request) => {
       .from('signing_links')
       .select('*')
       .eq('token', token)
-      .single();
+      .maybeSingle();
 
     if (error || !link) {
       return jsonResponse({ error: 'Link not found' }, 404);
     }
 
-    if (link.expires_at && new Date(link.expires_at) < new Date()) {
+    if (link.expires_at && new Date(link.expires_at) < new Date() && link.status !== 'signed') {
       return jsonResponse({ error: 'Link expired' }, 410);
     }
 
-    const sanitized = { ...link };
-    if (sanitized.status !== 'signed' && !sanitized.show_address_before_signing) {
-      sanitized.exact_address = null;
+    if ((link.status as string) === 'expired' || (link.status as string) === 'cancelled') {
+      return jsonResponse({ error: 'Link not found' }, 404);
     }
-    if (sanitized.status !== 'signed') {
-      sanitized.hidden_details = null;
+
+    let property_title: string | undefined;
+    let property_address: string | undefined;
+    if (link.property_id) {
+      const { data: prop } = await supabase
+        .from('properties')
+        .select('title, address')
+        .eq('id', link.property_id as string)
+        .maybeSingle();
+      property_title = prop?.title ?? undefined;
+      property_address = prop?.address ?? undefined;
     }
+
+    const sanitized = toPublicSigningLink(link as Record<string, unknown>, {
+      property_title,
+      property_address,
+    });
 
     return jsonResponse({ link: sanitized });
   } catch (err) {
