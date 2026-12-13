@@ -1,7 +1,7 @@
 import { DEMO_SIGNING_LINKS, getDemoSigningLink } from '../../data/demoData';
 import type { SigningLink } from '../../types/domain';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
-import { generateAgreementPdf, invokeEdgeFunction } from './edgeFunctions';
+import { invokeEdgeFunction } from './edgeFunctions';
 
 function mapSigningRow(row: Record<string, unknown>): SigningLink {
   const prop = row.properties as { title?: string; address?: string } | null;
@@ -109,18 +109,13 @@ export async function completeSigning(
 
   if (!data) return { ok: false };
 
-  // Try to generate PDF after RPC fallback
   const { data: row } = await client
     .from('signing_links')
-    .select('id')
+    .select('pdf_url')
     .eq('token', token)
     .maybeSingle();
-  let pdfUrl: string | null = null;
-  if (row?.id) {
-    pdfUrl = await generateAgreementPdf(row.id);
-  }
 
-  return { ok: true, pdfUrl };
+  return { ok: true, pdfUrl: (row?.pdf_url as string | null) ?? null };
 }
 
 export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[]> {

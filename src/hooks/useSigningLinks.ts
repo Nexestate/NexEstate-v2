@@ -199,7 +199,7 @@ export function useSigningLinks() {
     };
 
     const { data: rpcRow, error: rpcErr } = await supabase.rpc('create_broker_signing_link', {
-      p_payload: payload,
+      p_data: payload,
     });
 
     if (!rpcErr && rpcRow) {

@@ -9,6 +9,7 @@ import { fetchClients } from '../../lib/services';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { BrokerageAgreementSteps, brokerageExtraDefaults } from './BrokerageAgreementSteps';
 import {
+  buildBrokerageHiddenDetailsForCreate,
   fetchBrokerageDraftById,
   finalizeBrokerageAgreementDraft,
   saveBrokerageAgreementDraft,
@@ -69,6 +70,7 @@ export type SigningLinkCreateResult = {
   clientEmail: string;
   clientName: string;
   status: SigningLink['status'];
+  sent_at?: string | null;
 };
 
 interface CreateSigningLinkModalProps {
@@ -230,11 +232,7 @@ export function CreateSigningLinkModal({
     try {
       const payload: SigningLinkFormValues = {
         ...form,
-        hidden_details: JSON.stringify({
-          vat_mode: extra.vat_mode,
-          commission_rent_months: extra.commission_rent_months,
-          wizard_version: 2,
-        }),
+        hidden_details: buildBrokerageHiddenDetailsForCreate(extra),
       };
       const result =
         serverDraftId && user?.id
@@ -294,7 +292,10 @@ export function CreateSigningLinkModal({
       }
       return;
     }
-    setCreated((c) => (c ? { ...c, status: c.status === 'pending' ? 'sent' : c.status } : c));
+    const sentAt = new Date().toISOString();
+    setCreated((c) =>
+      c ? { ...c, status: c.status === 'pending' ? 'sent' : c.status, sent_at: sentAt } : c,
+    );
   };
 
   const requestPreviewPdf = async () => {

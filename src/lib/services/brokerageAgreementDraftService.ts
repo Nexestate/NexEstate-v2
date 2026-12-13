@@ -143,15 +143,26 @@ function buildFinalDocumentTitle(form: SigningLinkFormValues): string {
   return title;
 }
 
-function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: string): string {
-  return JSON.stringify({
+/** Persist wizard metadata + edited clauses for direct create and draft finalize paths. */
+export function buildBrokerageHiddenDetailsForCreate(
+  extra: typeof brokerageExtraDefaults,
+  opts?: { draftId?: string },
+): string {
+  const body: Record<string, unknown> = {
     vat_mode: extra.vat_mode,
     commission_rent_months: extra.commission_rent_months,
     agreement_clauses: extra.agreement_clauses,
     wizard_version: 3,
-    finalized_from_draft: draftId,
-    finalized_at: new Date().toISOString(),
-  });
+  };
+  if (opts?.draftId) {
+    body.finalized_from_draft = opts.draftId;
+    body.finalized_at = new Date().toISOString();
+  }
+  return JSON.stringify(body);
+}
+
+function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: string): string {
+  return buildBrokerageHiddenDetailsForCreate(extra, { draftId });
 }
 
 /** Convert server draft row to live signing link (same id — no duplicate insert). Idempotent if already finalized. */
