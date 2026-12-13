@@ -15,6 +15,7 @@ async function completeSigningWizard(page: import('@playwright/test').Page, tag:
   await page.getByRole('textbox', { name: /מחיר/ }).fill('1500000');
   await page.getByRole('button', { name: 'המשך' }).click();
   await page.getByRole('button', { name: 'המשך' }).click();
+  await page.getByRole('button', { name: 'המשך' }).click();
   await expect(page.getByRole('button', { name: 'צור קישור לחתימה' })).toBeVisible();
   await page.getByRole('button', { name: 'צור קישור לחתימה' }).click();
 }

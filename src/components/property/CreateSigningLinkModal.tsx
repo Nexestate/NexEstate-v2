@@ -42,6 +42,8 @@ export interface SigningLinkFormValues {
 }
 
 const DRAFT_STORAGE_KEY = 'nexestate.brokerageAgreementDraft.v1';
+/** Last wizard step index (תצוגה מקדימה). */
+const STEPS_LAST = 6;
 
 const DEFAULTS: SigningLinkFormValues = {
   client_name: '',
@@ -205,7 +207,7 @@ export function CreateSigningLinkModal({
       const addr = validateRequired(form.exact_address, 'כתובת מדויקת');
       if (!addr.isValid) next.exact_address = addr.error!;
     }
-    if (step >= 5) {
+    if (step === 4) {
       const pct = validatePercent(form.commission_percent);
       if (!pct.isValid) next.commission_percent = pct.error!;
       const vd = validatePositiveNumber(form.valid_days, true);
@@ -222,7 +224,7 @@ export function CreateSigningLinkModal({
   };
 
   const submitAgreement = async () => {
-    if (!validateStep(5)) return;
+    if (!validateStep(4)) return;
     setSaving(true);
     setErrors({});
     try {
@@ -268,9 +270,10 @@ export function CreateSigningLinkModal({
   };
 
   const goNext = () => {
-    if (wizardStep < 5) {
+    if (wizardStep < STEPS_LAST) {
       if (wizardStep === 1 && !validateStep(1)) return;
       if (wizardStep === 2 && !validateStep(2)) return;
+      if (wizardStep === 4 && !validateStep(4)) return;
       setWizardStep((s) => s + 1);
       return;
     }
@@ -285,7 +288,7 @@ export function CreateSigningLinkModal({
     const result = await onSendEmail(created);
     setEmailSending(false);
     if (!result.sent) {
-      setEmailError(result.error ?? 'שליחת המייל נכשלה');
+      setEmailError(result.error ?? 'שליחת המייל נכשלה — הקישור נשאר תקף');
       if (isAdminRole(user?.role) && result.providerDetail) {
         setEmailAdminDetail(result.providerDetail);
       }
@@ -317,12 +320,12 @@ export function CreateSigningLinkModal({
   if (created) {
     const statusLabel = SIGNING_STATUS_LABELS[created.status] ?? created.status;
     return (
-      <Modal open={open} onClose={onClose} title="קישור נוצר בהצלחה" size="lg">
+      <Modal open={open} onClose={onClose} title="קישור לחתימה נוצר" size="lg">
         <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-4">
             <Check className="h-6 w-6 shrink-0 text-success" />
             <div className="text-sm">
-              <p>קישור החתימה מוכן לשליחה ללקוח</p>
+              <p>הקישור פעיל. שליחה ללקוח אינה מתבצעת אוטומטית.</p>
               <p className="mt-1 text-muted-foreground">
                 סטטוס: <span className="font-medium text-foreground">{statusLabel}</span>
                 {created.clientEmail ? ` · ${created.clientEmail}` : ''}
@@ -383,7 +386,7 @@ export function CreateSigningLinkModal({
             {form.client_phone ? (
               <Button type="button" variant="outline" onClick={whatsappShare} className="flex-1 sm:flex-none">
                 <MessageCircle className="h-4 w-4" />
-                WhatsApp
+                פתיחת WhatsApp עם טקסט מוכן
               </Button>
             ) : null}
             <Button type="button" onClick={copyUrl} variant={onSendEmail ? 'outline' : 'default'} className="flex-1 sm:flex-none">

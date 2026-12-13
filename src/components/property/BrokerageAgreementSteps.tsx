@@ -1,6 +1,7 @@
 import type { Client } from '../../types/domain';
 import { COMMISSION_TYPE_LABELS, TRANSACTION_DEAL_TYPES, computeBrokerageCommissionPreview, type CommissionType, type VatMode } from '../../lib/brokerageCommission';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
+import { BROKERAGE_CLAUSE_LEGAL_NOTICE, defaultClausesForDeal } from '../../lib/brokerageAgreementClauses';
 import type { SigningLinkFormValues } from './CreateSigningLinkModal';
 import { Input } from '../ui/Input';
 import { WizardStepChrome } from '../ui/WizardStepChrome';
@@ -14,12 +15,24 @@ const STEPS = [
   'נכס',
   'תנאי עסקה',
   'עמלה',
+  'סעיפי הסכם',
   'תצוגה מקדימה',
+] as const;
+
+const STEP_ACTIONS = [
+  'בחרו סוג עסקה והסכם תיווך — השדות למטה פעילים.',
+  'הזינו או בחרו לקוח מהרשימה.',
+  'תארו את הנכס והכתובת המדויקת.',
+  'מלאו מחיר ותנאים (אם רלוונטי).',
+  'הגדירו עמלה ומע״מ.',
+  'ערכו סעיפים סטנדרטיים לפני שליחה.',
+  'בדקו סיכום ולחצו ליצירת קישור.',
 ] as const;
 
 type ExtraFields = {
   vat_mode: VatMode;
   commission_rent_months: string;
+  agreement_clauses: string;
 };
 
 type Props = {
@@ -74,10 +87,11 @@ export function BrokerageAgreementSteps({
       onBack={onBack}
       onNext={onNext}
       backDisabled={step === 0}
+      stepAction={STEP_ACTIONS[step]}
       nextLabel={step >= STEPS.length - 1 ? 'צור קישור לחתימה' : 'המשך'}
     >
       {step === 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 -mt-1">
           <div className="space-y-1.5 sm:col-span-2">
             <label className="text-sm font-medium">סוג עסקה</label>
             <select
@@ -210,6 +224,27 @@ export function BrokerageAgreementSteps({
       )}
 
       {step === 5 && (
+        <div className="space-y-3">
+          <p className="text-xs text-amber-600 dark:text-amber-400">{BROKERAGE_CLAUSE_LEGAL_NOTICE}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted"
+              onClick={() => setExtra({ agreement_clauses: defaultClausesForDeal(form.deal_type) })}
+            >
+              טען סעיפים סטנדרטיים
+            </button>
+          </div>
+          <textarea
+            className="min-h-48 w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm leading-relaxed"
+            value={extra.agreement_clauses}
+            onChange={(e) => setExtra({ agreement_clauses: e.target.value })}
+            aria-label="סעיפי הסכם"
+          />
+        </div>
+      )}
+
+      {step === 6 && (
         <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-4 text-sm">
           <p>
             <strong>עסקה:</strong> {TRANSACTION_DEAL_TYPES.find((t) => t.value === form.deal_type)?.label ?? form.deal_type}
@@ -223,10 +258,20 @@ export function BrokerageAgreementSteps({
           <p>
             <strong>עמלה:</strong> {preview.summary}
           </p>
+          {extra.agreement_clauses.trim() ? (
+            <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+              {extra.agreement_clauses.slice(0, 400)}
+              {extra.agreement_clauses.length > 400 ? '…' : ''}
+            </p>
+          ) : null}
         </div>
       )}
     </WizardStepChrome>
   );
 }
 
-export const brokerageExtraDefaults = { vat_mode: 'including' as VatMode, commission_rent_months: '1' };
+export const brokerageExtraDefaults = {
+  vat_mode: 'including' as VatMode,
+  commission_rent_months: '1',
+  agreement_clauses: defaultClausesForDeal('sale'),
+};

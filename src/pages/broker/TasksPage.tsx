@@ -1,4 +1,4 @@
-import { Calendar, CheckCircle2, Circle, ListTodo } from 'lucide-react';
+import { Calendar, CheckCircle2, Circle, ListTodo, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { filterTasksByStatus } from '../../lib/listFilterEngine';
@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { useAuth } from '../../contexts/AuthContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
+import { useQuickAdd } from '../../contexts/QuickAddContext';
+import { Button } from '../../components/ui/Button';
 import { fetchTasks } from '../../lib/services';
 import type { Task, TaskStatus } from '../../types/domain';
 import {
@@ -34,6 +36,7 @@ export function TasksPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
   const [detailView, setDetailView] = useState<CrmDetailView | null>(null);
+  const { openQuickAdd } = useQuickAdd();
   const { data: tasks, loading, reload } = useAsyncData(() => fetchTasks(user?.id), [user?.id]);
 
   useEntityCreated('task', reload);
@@ -156,6 +159,12 @@ export function TasksPage() {
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="חיפוש משימה..."
+        actions={
+          <Button type="button" size="sm" onClick={() => openQuickAdd('task')}>
+            <Plus className="h-4 w-4" />
+            משימה חדשה
+          </Button>
+        }
         filters={<ViewToggle view={view} onChange={setView} />}
         kpis={
           tasks && tasks.length > 0 ? (
@@ -204,7 +213,9 @@ export function TasksPage() {
             ? {
                 icon: ListTodo,
                 title: 'אין משימות',
-                description: 'צור משימה מהירה מהסיידבר או מכרטיס לקוח כדי להתחיל מעקב.',
+                actionLabel: 'משימה חדשה',
+                onAction: () => openQuickAdd('task'),
+                description: 'לחצו על «משימה חדשה» או הוסיפו משימה מכרטיס לקוח.',
               }
             : null
         }

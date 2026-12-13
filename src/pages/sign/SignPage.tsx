@@ -185,8 +185,7 @@ export function SignPage() {
               <Input label="טלפון" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
               <Input label='דוא"ל' type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
-              <div>
-                <p className="mb-2 text-sm font-medium">חתימה דיגיטלית *</p>
+              <div className="rounded-xl border border-border bg-muted/20 px-3 py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <SignaturePad onChange={setSignature} />
               </div>
 

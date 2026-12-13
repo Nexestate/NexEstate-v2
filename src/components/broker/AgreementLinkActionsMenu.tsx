@@ -89,7 +89,7 @@ export function AgreementLinkActionsMenu({
           onClick={onMarkSent}
         >
           <Send className="h-4 w-4 opacity-60" />
-          סמן כנשלח
+          סומן: הועבר ללקוח (לא מייל)
         </button>
       )}
       {(link.status === 'pending' || link.status === 'sent') && (

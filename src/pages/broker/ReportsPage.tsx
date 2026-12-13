@@ -2,6 +2,7 @@ import { AlertCircle, BarChart3, Building2, Download, ScrollText, Timer, Trendin
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByPropertyChart';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Button } from '../../components/ui/Button';
@@ -287,12 +288,23 @@ export function ReportsPage() {
   };
 
   return (
+    <div className="space-y-4">
+      {!propertyFilter ? (
+        <GlobalPortfolioBanner moduleLabel="דוחות וניתוחים" globalPath="/broker/reports" />
+      ) : (
+        <p className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm">
+          מציג דוח לנכס בודד.{' '}
+          <button type="button" className="font-medium text-primary underline" onClick={() => setPropertyFilter('')}>
+            חזרה לתצוגת כל הנכסים המנוהלים
+          </button>
+        </p>
+      )}
     <BrokerWorkspaceShell
       scope="global"
       scopeDescription={
         propertyFilter
           ? `דוח מסונן לנכס · ${modeLabel}${periodPreset !== 'snapshot' ? ` · ${REPORT_PERIOD_LABELS[periodPreset]}` : ' · מדדי מצב נוכחי'}`
-          : `כל הנכסים המנוהלים · ${modeLabel}${periodPreset !== 'snapshot' ? ` · ${REPORT_PERIOD_LABELS[periodPreset]}` : ''}`
+          : `תצוגת פורטפוליו — כל הנכסים המנוהלים (${managedProps.length}) · ${modeLabel}${periodPreset !== 'snapshot' ? ` · ${REPORT_PERIOD_LABELS[periodPreset]}` : ''}`
       }
       loading={loading}
       filters={reportFilters}
@@ -474,5 +486,6 @@ export function ReportsPage() {
         </Card>
       </div>
     </BrokerWorkspaceShell>
+    </div>
   );
 }

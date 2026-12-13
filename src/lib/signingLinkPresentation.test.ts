@@ -2,27 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { presentSigningLink } from './signingLinkPresentation';
 import type { SigningLink } from '../types/domain';
 
-const base: SigningLink = {
-  id: '1',
-  token: 'abc',
-  client_name: 'Test',
-  agreement_type: 'exclusive',
-  status: 'pending',
-};
+const base = (patch: Partial<SigningLink & { sent_at?: string | null }>): SigningLink & { sent_at?: string | null } =>
+  ({
+    id: '1',
+    token: 'tok',
+    status: 'pending',
+    property_id: null,
+    broker_id: 'b',
+    client_name: 'c',
+    ...patch,
+  }) as SigningLink & { sent_at?: string | null };
 
 describe('presentSigningLink', () => {
-  it('marks brokerage draft', () => {
-    const p = presentSigningLink({
-      ...base,
-      hidden_details: JSON.stringify({ isBrokerageDraft: true, v: 1 }),
-    });
-    expect(p.isDraft).toBe(true);
-    expect(p.lifecycleLabel).toBe('טיוטה');
+  it('pending without sent_at is not labeled as emailed', () => {
+    const p = presentSigningLink(base({ status: 'pending' }));
+    expect(p.lifecycleLabel).toContain('ממתין');
+    expect(p.sendLabel).toContain('טרם נשלח');
   });
 
-  it('shows signed lifecycle', () => {
-    const p = presentSigningLink({ ...base, status: 'signed', signed_at: new Date().toISOString(), pdf_url: 'x' });
-    expect(p.isSigned).toBe(true);
-    expect(p.pdfLabel).toContain('מוכן');
+  it('sent status without sent_at warns manual share', () => {
+    const p = presentSigningLink(base({ status: 'sent' }));
+    expect(p.lifecycleLabel).toContain('לא אומת מייל');
+  });
+
+  it('sent_at implies email delivery', () => {
+    const p = presentSigningLink(base({ status: 'sent', sent_at: new Date().toISOString() }));
+    expect(p.lifecycleLabel).toContain('נשלח במייל');
   });
 });

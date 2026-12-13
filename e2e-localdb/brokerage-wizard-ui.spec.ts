@@ -24,6 +24,7 @@ test.describe('Brokerage wizard (UI)', () => {
     await page.getByRole('textbox', { name: /מחיר/ }).fill('1500000');
     await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
     await expect(page.getByRole('button', { name: 'צור קישור לחתימה' })).toBeVisible();
 
     await page.getByRole('button', { name: 'שמור טיוטה בשרת' }).click();
@@ -44,7 +45,7 @@ test.describe('Brokerage wizard (UI)', () => {
     await page.reload();
     await page.goto('/broker/agreements');
     await page.getByRole('button', { name: 'המשך עריכה' }).click();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       if (await page.getByRole('button', { name: 'צור קישור לחתימה' }).isVisible()) break;
       await page.getByRole('button', { name: 'המשך' }).click();
     }

@@ -67,7 +67,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
           view === 'kanban' ? 'bg-primary text-white rounded-e-lg' : 'text-muted-foreground',
         )}
       >
-        קנבן
+        לוח משימות
       </button>
     </div>
   );

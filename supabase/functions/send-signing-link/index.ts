@@ -98,6 +98,23 @@ Deno.serve(async (req: Request) => {
 
     const base = appBaseUrl();
     const signingUrl = body.signingUrl?.trim() || `${base}/sign/${link.token}`;
+    if (body.signingUrl?.trim()) {
+      try {
+        const u = new URL(signingUrl);
+        const allowed = new URL(base);
+        if (u.origin !== allowed.origin || !u.pathname.startsWith('/sign/')) {
+          return jsonResponse(
+            { success: false, error: 'קישור חתימה חייב להיות מדומיין האפליקציה', code: 'INVALID_URL' },
+            400,
+          );
+        }
+      } catch {
+        return jsonResponse(
+          { success: false, error: 'קישור חתימה לא תקין', code: 'INVALID_URL' },
+          400,
+        );
+      }
+    }
     const broker = (link.broker_name as string | null)?.trim() || 'הסוכן שלכם';
     const clientName = String(link.client_name || 'לקוח/ה');
     const docTitle = (link.document_title as string | null)?.trim();
@@ -119,12 +136,19 @@ Deno.serve(async (req: Request) => {
 
     if (!result.ok) {
       console.error('send-signing-link Resend:', result.error);
+      const { data: actorProfile } = await admin
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+      const role = actorProfile?.role as string | undefined;
+      const isAdmin = role === 'admin' || role === 'superadmin';
       return jsonResponse(
         {
           success: false,
           error: mapProviderError(result.error),
           code: 'EMAIL_PROVIDER',
-          providerDetail: result.error,
+          ...(isAdmin ? { providerDetail: result.error } : {}),
         },
         502,
       );
