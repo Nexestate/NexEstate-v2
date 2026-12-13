@@ -110,6 +110,14 @@ test.describe.serial('A5 post-signing delivery', () => {
 
     const first = await post();
     expect(first.ok).toBe(true);
+    const firstBody = (await first.json()) as { success?: boolean; data?: Record<string, unknown> };
+    expect(firstBody.success).toBe(true);
+    expect(firstBody.data?.hidden_details).toBeUndefined();
+    expect(firstBody.data?.signature_data).toBeUndefined();
+    expect(JSON.stringify(firstBody.data ?? {})).not.toContain('signed_copy_delivery');
+    expect(JSON.stringify(firstBody.data ?? {})).not.toContain('re_secret');
+    expect(firstBody.data?.token).toBe(token);
+    expect(firstBody.data?.status).toBe('signed');
 
     const second = await post();
     expect(second.status).toBe(400);

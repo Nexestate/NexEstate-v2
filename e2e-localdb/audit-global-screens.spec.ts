@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeAuditScreenshot } from './auditScreenshot';
 import { evidencePath } from './evidence';
 import { createUser, loginViaUi, promoteLocalAdmin, serviceClient, suffix } from './helpers';
 import { seedDemandClient, seedPublishedListing } from './crm-matching-helpers';
@@ -62,7 +63,7 @@ async function capture(page: Page, role: string, route: string, file: string) {
     await page.waitForTimeout(600);
     const dir = join(OUT, role);
     mkdirSync(dir, { recursive: true });
-    await page.screenshot({ path: join(dir, `${file}-${width}.png`), fullPage: width >= 800 });
+    await writeAuditScreenshot(page, join(dir, `${file}-${width}.png`), width >= 800);
     const probe = await probeOverflow(page);
     findings.push({ role, route, width, ...probe, console: [...consoleErrors] });
     consoleErrors.length = 0;
@@ -202,7 +203,11 @@ test.describe('Global audit', () => {
         await btn.click();
         await page.waitForTimeout(800);
         const dir = join(OUT, 'broker');
-        await page.screenshot({ path: join(dir, `settings-${label === 'פרופיל שיווקי' ? 'public-profile' : 'billing'}-${width}.png`), fullPage: true });
+        await writeAuditScreenshot(
+          page,
+          join(dir, `settings-${label === 'פרופיל שיווקי' ? 'public-profile' : 'billing'}-${width}.png`),
+          true,
+        );
       }
     }
   });
@@ -216,7 +221,7 @@ test.describe('Global audit', () => {
     await page.waitForTimeout(800);
     mkdirSync(join(OUT, 'broker'), { recursive: true });
     await page.getByText('תמונת פרופיל').first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(OUT, 'broker', 'settings-public-profile-ru-locale-390.png') });
+    await writeAuditScreenshot(page, join(OUT, 'broker', 'settings-public-profile-ru-locale-390.png'), false);
     await ctx.close();
   });
 
