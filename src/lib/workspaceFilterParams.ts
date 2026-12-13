@@ -1,5 +1,5 @@
 import type { LeadStatus, UnitStatus } from '../types/domain';
-import { propertySubNavUrl } from './propertyNav';
+import { propertySigningHref, propertySubNavUrl } from './propertyNav';
 import type { TenantListFilterId } from './tenantListViewModel';
 
 const VALID_UNIT_STATUS: UnitStatus[] = ['occupied', 'available', 'reserved', 'maintenance'];
@@ -161,8 +161,12 @@ export function agreementsFilterHref(options: {
   propertyId?: string;
   pendingOnly?: boolean;
 }): string {
+  if (options.propertyId) {
+    const base = propertySigningHref(options.propertyId);
+    if (!options.pendingOnly) return base;
+    return `${base}&signingFilter=pending`;
+  }
   const params = new URLSearchParams();
-  if (options.propertyId) params.set('property', options.propertyId);
   if (options.pendingOnly) params.set('status', 'pending');
   return mergeHref('/broker/agreements', params);
 }

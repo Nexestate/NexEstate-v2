@@ -48,8 +48,13 @@ export function propertyLeasesAttentionHref(propertyId: string): string {
   return propertyLeasesHref(propertyId, { attention: 'renewal' });
 }
 
-export function crmSigningAgreementsHref(propertyId?: string): string {
-  return propertyId ? `/broker/agreements?property=${propertyId}` : '/broker/agreements';
+/** CRM-wide brokerage signing links (no property scope). */
+export function crmSigningAgreementsHref(): string {
+  return '/broker/agreements';
+}
+
+export function propertySigningHref(propertyId: string): string {
+  return `/broker/properties/${propertyId}?tab=signing`;
 }
 
 export type PropertySubNavSection =
@@ -59,6 +64,7 @@ export type PropertySubNavSection =
   | 'leases'
   | 'payments'
   | 'documents'
+  | 'signing'
   | 'tasks'
   | 'activity'
   | 'maintenance';
@@ -72,6 +78,7 @@ export function propertySubNavUrl(section: PropertySubNavSection, propertyId: st
   if (section === 'leases') return `/broker/properties/${propertyId}?tab=leases`;
   if (section === 'payments') return `/broker/properties/${propertyId}?tab=payments`;
   if (section === 'documents') return `/broker/properties/${propertyId}?tab=documents`;
+  if (section === 'signing') return propertySigningHref(propertyId);
   if (section === 'tasks') return `/broker/properties/${propertyId}?tab=tasks`;
   return `/broker/properties/${propertyId}?tab=${section}`;
 }
@@ -107,7 +114,7 @@ export function isPropertySubNavActive(
     );
   }
 
-  if (itemTab === 'payments' || itemTab === 'documents' || itemTab === 'tasks') {
+  if (itemTab === 'payments' || itemTab === 'documents' || itemTab === 'signing' || itemTab === 'tasks') {
     return pathname === itemPath && currentParams.get('tab') === itemTab;
   }
 
@@ -147,4 +154,4 @@ export const PROPERTY_PRIMARY_SUBNAV: PropertySubNavSection[] = [
   'documents',
 ];
 
-export const PROPERTY_MORE_SUBNAV: PropertySubNavSection[] = ['maintenance', 'activity', 'tasks'];
+export const PROPERTY_MORE_SUBNAV: PropertySubNavSection[] = ['signing', 'maintenance', 'activity', 'tasks'];
