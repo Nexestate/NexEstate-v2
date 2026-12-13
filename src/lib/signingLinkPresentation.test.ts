@@ -16,7 +16,7 @@ const base = (patch: Partial<SigningLink & { sent_at?: string | null }>): Signin
 describe('presentSigningLink', () => {
   it('pending without sent_at is not labeled as emailed', () => {
     const p = presentSigningLink(base({ status: 'pending' }));
-    expect(p.lifecycleLabel).toContain('ממתין');
+    expect(p.lifecycleLabel).toContain('מוכן לשליחה');
     expect(p.sendLabel).toContain('טרם נשלח');
   });
 

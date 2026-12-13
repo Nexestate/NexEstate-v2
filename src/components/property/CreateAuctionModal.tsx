@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { Badge } from '../ui/Badge';
-import { validateRequired, validatePositiveNumber, sanitizePrice } from '../../lib/validation';
+import { validateRequired, validatePositiveNumber } from '../../lib/validation';
 import { formatCurrency } from '../../lib/utils';
 import { Gavel, ChevronRight, ChevronLeft, Eye } from 'lucide-react';
 import { liveAuctionActivationBlocked } from '../../lib/auctionLiveBidding';
@@ -213,24 +214,24 @@ export function CreateAuctionModal({
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input
+            <MoneyInput
               label="מחיר פתיחה"
               value={form.start_price}
-              onChange={(e) => set('start_price', sanitizePrice(e.target.value))}
+              onChange={(v) => set('start_price', v)}
               required
               error={errors.start_price}
             />
-            <Input
+            <MoneyInput
               label="מחיר סף (אופציונלי)"
               value={form.reserve_price}
-              onChange={(e) => set('reserve_price', sanitizePrice(e.target.value))}
+              onChange={(v) => set('reserve_price', v)}
               error={errors.reserve_price}
             />
-            <Input
+            <MoneyInput
               label="תוספת מינימלית להצעה"
               value={form.min_increment}
-              onChange={(e) => set('min_increment', sanitizePrice(e.target.value))}
-              placeholder="לדוגמה 5,000"
+              onChange={(v) => set('min_increment', v)}
+              placeholder="5000"
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

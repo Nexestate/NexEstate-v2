@@ -1,5 +1,5 @@
-import { Check, Copy, FileDown, Mail, MessageCircle } from 'lucide-react';
-import { SIGNING_STATUS_LABELS, type SigningLink } from '../../types/domain';
+import { SigningLinkCompletionView } from '../signing/SigningLinkCompletionView';
+import type { SigningLink } from '../../types/domain';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -12,6 +12,8 @@ import {
   buildBrokerageHiddenDetailsForCreate,
   fetchBrokerageDraftById,
   finalizeBrokerageAgreementDraft,
+  loadBrokerageSigningLinkForEdit,
+  reviseBrokerageSigningLink,
   saveBrokerageAgreementDraft,
 } from '../../lib/services/brokerageAgreementDraftService';
 import { generateAgreementPdf } from '../../lib/services/edgeFunctions';
@@ -82,12 +84,18 @@ interface CreateSigningLinkModalProps {
   onSendEmail?: (ctx: SigningLinkCreateResult) => Promise<{ sent: boolean; error?: string; providerDetail?: string }>;
   /** Refresh agreements list after finalize/create. */
   onLinkCreated?: () => void;
+  /** When opened from a managed property, associate the signing link. */
+  propertyId?: string;
+  /** Edit an existing finalized unsigned link (rotates signing token on save). */
+  editSigningLinkId?: string | null;
 }
 
 export function CreateSigningLinkModal({
   open,
   onClose,
   resumeDraftId,
+  propertyId: _propertyId,
+  editSigningLinkId,
   onSubmit,
   onSendEmail,
   onLinkCreated,
@@ -107,6 +115,9 @@ export function CreateSigningLinkModal({
   const [emailAdminDetail, setEmailAdminDetail] = useState<string | null>(null);
   const [serverDraftId, setServerDraftId] = useState<string | null>(null);
   const [serverDraftMsg, setServerDraftMsg] = useState<string | null>(null);
+  const [editPriorToken, setEditPriorToken] = useState<string | null>(null);
+  const [inlineEditLinkId, setInlineEditLinkId] = useState<string | null>(null);
+  const effectiveEditLinkId = editSigningLinkId ?? inlineEditLinkId;
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -124,9 +135,22 @@ export function CreateSigningLinkModal({
       setEmailAdminDetail(null);
       setServerDraftId(null);
       setServerDraftMsg(null);
+      setEditPriorToken(null);
+      setInlineEditLinkId(null);
       return;
     }
     void (async () => {
+      if (effectiveEditLinkId && user?.id) {
+        const loaded = await loadBrokerageSigningLinkForEdit(user.id, effectiveEditLinkId);
+        if (loaded) {
+          setForm({ ...DEFAULTS, ...loaded.form });
+          setExtra({ ...brokerageExtraDefaults, ...loaded.extra });
+          setWizardStep(0);
+          setEditPriorToken(loaded.token);
+          setServerDraftMsg('עריכת הסכם — שמירה תחליף את קישור החתימה הקודם');
+          return;
+        }
+      }
       if (resumeDraftId && user?.id) {
         const env = await fetchBrokerageDraftById(user.id, resumeDraftId);
         if (env) {
@@ -154,7 +178,7 @@ export function CreateSigningLinkModal({
         /* ignore */
       }
     })();
-  }, [open, resumeDraftId, user?.id]);
+  }, [open, resumeDraftId, effectiveEditLinkId, user?.id]);
 
   useEffect(() => {
     if (!open || created) return;
@@ -235,7 +259,25 @@ export function CreateSigningLinkModal({
         hidden_details: buildBrokerageHiddenDetailsForCreate(extra),
       };
       const result =
-        serverDraftId && user?.id
+        effectiveEditLinkId && user?.id && editPriorToken
+          ? await (async () => {
+              const fin = await reviseBrokerageSigningLink({
+                brokerId: user.id,
+                brokerName: user.full_name,
+                linkId: effectiveEditLinkId,
+                priorToken: editPriorToken,
+                form: payload,
+                extra,
+              });
+              return {
+                token: fin.token,
+                linkId: fin.id,
+                clientEmail: payload.client_email.trim(),
+                clientName: payload.client_name.trim(),
+                status: 'pending' as const,
+              } satisfies SigningLinkCreateResult;
+            })()
+          : serverDraftId && user?.id
           ? await (async () => {
               const fin = await finalizeBrokerageAgreementDraft({
                 brokerId: user.id,
@@ -319,93 +361,56 @@ export function CreateSigningLinkModal({
   };
 
   if (created) {
-    const statusLabel = SIGNING_STATUS_LABELS[created.status] ?? created.status;
     return (
-      <Modal open={open} onClose={onClose} title="קישור לחתימה נוצר" size="lg">
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-4">
-            <Check className="h-6 w-6 shrink-0 text-success" />
-            <div className="text-sm">
-              <p>הקישור פעיל. שליחה ללקוח אינה מתבצעת אוטומטית.</p>
-              <p className="mt-1 text-muted-foreground">
-                סטטוס: <span className="font-medium text-foreground">{statusLabel}</span>
-                {created.clientEmail ? ` · ${created.clientEmail}` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">קישור לחתימה</p>
-            <p className="break-all text-sm font-mono">{signingUrl}</p>
-          </div>
-          {emailError ? <p className="text-sm text-destructive">{emailError}</p> : null}
-          {emailAdminDetail ? (
-            <p className="rounded-lg border border-border bg-muted/40 p-2 font-mono text-xs text-muted-foreground">
-              פרטי ספק (מנהל): {emailAdminDetail}
-            </p>
-          ) : null}
-          {!isDemoMode() ? (
-            <p className="text-xs text-muted-foreground">
-              אם שליחת המייל אינה זמינה, השתמשו בהעתקת הקישור או ב-WhatsApp — לא יסומן כנשלח עד שהמייל אומת.
-            </p>
-          ) : null}
-          {pdfError ? <p className="text-sm text-destructive">{pdfError}</p> : null}
-          {pdfUrl ? (
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
-            >
-              <FileDown className="h-4 w-4" />
-              הורדת PDF
-            </a>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            {!isDemoMode() ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pdfLoading}
-                onClick={() => void requestPreviewPdf()}
-                className="flex-1 sm:flex-none"
-              >
-                <FileDown className="h-4 w-4" />
-                {pdfLoading ? 'מפיק מסמך…' : 'תצוגה מקדימה (PDF)'}
-              </Button>
-            ) : null}
-            {onSendEmail && created.clientEmail && (
-              <Button
-                type="button"
-                onClick={() => void sendEmailToClient()}
-                disabled={emailSending}
-                className="flex-1 sm:flex-none"
-              >
-                <Mail className="h-4 w-4" />
-                {emailSending ? 'שולח...' : 'שלח במייל ללקוח'}
-              </Button>
-            )}
-            {form.client_phone ? (
-              <Button type="button" variant="outline" onClick={whatsappShare} className="flex-1 sm:flex-none">
-                <MessageCircle className="h-4 w-4" />
-                פתיחת WhatsApp עם טקסט מוכן
-              </Button>
-            ) : null}
-            <Button type="button" onClick={copyUrl} variant={onSendEmail ? 'outline' : 'default'} className="flex-1 sm:flex-none">
-              <Copy className="h-4 w-4" />
-              {copied ? 'הועתק!' : 'העתק קישור'}
-            </Button>
-            <Button type="button" variant="outline" onClick={onClose}>
-              סגור
-            </Button>
-          </div>
-        </div>
+      <Modal open={open} onClose={onClose} title="קישור החתימה מוכן" size="lg">
+        <SigningLinkCompletionView
+          signingUrl={signingUrl}
+          ctx={{
+            linkId: created.linkId,
+            token: created.token,
+            clientEmail: created.clientEmail,
+            clientName: created.clientName,
+            status: created.status,
+            sent_at: created.sent_at,
+            agreement_type: form.agreement_type,
+            property_description: form.property_description,
+          }}
+          copied={copied}
+          onCopy={copyUrl}
+          emailError={emailError}
+          emailAdminDetail={emailAdminDetail}
+          emailSending={emailSending}
+          pdfLoading={pdfLoading}
+          pdfUrl={pdfUrl}
+          pdfError={pdfError}
+          showDemoHint={!isDemoMode()}
+          onSendEmail={onSendEmail && created.clientEmail ? () => void sendEmailToClient() : undefined}
+          onPreviewPdf={!isDemoMode() ? () => void requestPreviewPdf() : undefined}
+          onWhatsApp={form.client_phone ? whatsappShare : undefined}
+          onEditAgreement={
+            created
+              ? () => {
+                  setEditPriorToken(created.token);
+                  setInlineEditLinkId(created.linkId);
+                  setCreated(null);
+                }
+              : undefined
+          }
+          onClose={onClose}
+        />
       </Modal>
     );
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="הסכם עמלת תיווך — קישור לחתימה" size="lg">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={effectiveEditLinkId ? 'עריכת הסכם לחתימה' : 'הסכם עמלת תיווך — קישור לחתימה'}
+      size="lg"
+    >
         <BrokerageAgreementSteps
+          finalizeLabel={effectiveEditLinkId ? 'שמור ועדכן קישור' : undefined}
           step={wizardStep}
           form={form}
           extra={extra}
@@ -437,6 +442,7 @@ export function CreateSigningLinkModal({
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+          {effectiveEditLinkId ? null : (
           <Button
             type="button"
             variant="outline"
@@ -461,6 +467,7 @@ export function CreateSigningLinkModal({
           >
             שמור טיוטה בשרת
           </Button>
+          )}
         </div>
     </Modal>
   );

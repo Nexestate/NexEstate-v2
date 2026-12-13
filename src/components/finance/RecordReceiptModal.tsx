@@ -12,6 +12,7 @@ import {
 import { recordReceipt, type FinanceCharge } from '../../lib/services/financeLedgerService';
 import { formatCurrency } from '../../lib/utils';
 import { Button } from '../ui/Button';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Modal } from '../ui/Modal';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
 
@@ -111,19 +112,7 @@ export function RecordReceiptModal({ open, onClose, onSaved, tenantId, leaseId, 
       <div className="space-y-4" dir="rtl">
         <p className="text-meta text-xs">רישום ידני של כסף שהתקבל בפועל. אינו מפיק קבלה או מסמך חשבונאי.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm">
-            <span>סכום (₪)</span>
-            <input
-              name="receipt-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              className={FINANCE_FIELD_CLASS}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
+          <MoneyInput label="סכום" decimals={2} value={amount} onChange={setAmount} className="text-sm" />
           <label className="space-y-1 text-sm">
             <span>אמצעי תשלום</span>
             <select
@@ -193,16 +182,16 @@ export function RecordReceiptModal({ open, onClose, onSaved, tenantId, leaseId, 
                       {new Date(c.due_date).toLocaleDateString('he-IL')} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
                       <span className="text-meta ms-2">יתרה {formatCurrency(c.remaining_amount)}</span>
                     </span>
-                    <input
-                      aria-label={`שיוך ל${c.description}`}
-                      data-charge-id={c.id}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className={`${FINANCE_FIELD_CLASS} max-w-28`}
-                      value={lines[c.id] ?? ''}
-                      onChange={(e) => setLines((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                    />
+                    <div className="max-w-32 shrink-0">
+                      <MoneyInput
+                        aria-label={'שיוך לחיוב'}
+                        decimals={2}
+                        dense
+                        value={lines[c.id] ?? ''}
+                        onChange={(v) => setLines((prev) => ({ ...prev, [c.id]: v }))}
+                        className="space-y-0"
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

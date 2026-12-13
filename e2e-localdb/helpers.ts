@@ -80,6 +80,23 @@ export async function loginViaUi(page: Page, email: string, opts?: { resetSessio
   await page.waitForURL(/\/broker|\/buyer|\/admin|\/dashboard/, { timeout: 20_000 });
 }
 
+export async function completeSigningWizard(page: Page, tag: string) {
+  const dlg = page.getByRole('dialog');
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.getByRole('textbox', { name: 'שם מלא*' }).fill('לקוח מבחן');
+  await dlg.getByRole('textbox', { name: 'טלפון*' }).fill('0502223344');
+  await dlg.getByRole('textbox', { name: 'אימייל*' }).fill(`lc-${tag}@test.local`);
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.locator('textarea').first().fill('נכס מבחן lifecycle');
+  await dlg.getByRole('textbox', { name: 'כתובת מדויקת*' }).fill('רחוב 9, תל אביב');
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.getByRole('textbox', { name: /מחיר/ }).fill('1500000');
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.getByRole('button', { name: 'המשך' }).click();
+  await dlg.getByRole('button', { name: 'צור קישור לחתימה' }).click();
+}
+
 /** Minimal valid PNG (1x1). */
 export function pngBuffer(): Buffer {
   return Buffer.from(

@@ -12,6 +12,7 @@ import {
 import { createCharge } from '../../lib/services/financeLedgerService';
 import { formatCurrency } from '../../lib/utils';
 import { Button } from '../ui/Button';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Modal } from '../ui/Modal';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
 
@@ -118,19 +119,13 @@ export function AddChargeModal({ open, onClose, onSaved, managerId, tenantId, le
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
-          <label className="space-y-1 text-sm">
-            <span>סכום (₪)</span>
-            <input
-              name="charge-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              className={FINANCE_FIELD_CLASS}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
+          <MoneyInput
+            label="סכום"
+            decimals={2}
+            value={amount}
+            onChange={setAmount}
+            className="text-sm"
+          />
           <label className="space-y-1 text-sm">
             <span>תאריך לתשלום</span>
             <input
