@@ -33,4 +33,10 @@ test('signing — property tab vs CRM page stay separate', async ({ page }) => {
 
   await page.goto(`/broker/agreements?property=${propertyId}`);
   await expect(page).toHaveURL(new RegExp(`/broker/properties/${propertyId}\\?tab=signing`));
+
+  const stranger = await createUser('broker', `sign-str-${tag}`);
+  const { data: leaked } = await stranger.client.from('signing_links').select('id').eq('property_id', propertyId);
+  expect(leaked ?? []).toEqual([]);
+  const { data: props } = await stranger.client.from('properties').select('id').eq('id', propertyId);
+  expect(props ?? []).toEqual([]);
 });
