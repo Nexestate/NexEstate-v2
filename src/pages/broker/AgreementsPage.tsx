@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileCheck, FileDown, FileSignature, MoreHorizontal, Plus, Timer } from 'lucide-react';
+import { ChevronLeft, Copy, ExternalLink, FileCheck, FileDown, FileSignature, MoreHorizontal, Plus, Timer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { propertySigningHref } from '../../lib/propertyNav';
@@ -230,7 +230,18 @@ export function AgreementsPage() {
           </TableHeader>
           <TableBody>
             {searchedLinks.map((link: SigningLink) => (
-              <TableRow key={link.id} className="cursor-pointer hover:bg-muted/40" onClick={() => setManageLink(link)}>
+              <TableRow
+                key={link.id}
+                tabIndex={0}
+                className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                onClick={() => setManageLink(link)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setManageLink(link);
+                  }
+                }}
+              >
                 <TableCell>
                   <p className="font-medium">{link.document_title ?? link.client_name}</p>
                   <p className="text-xs text-muted-foreground">{link.client_name}</p>
@@ -254,8 +265,11 @@ export function AgreementsPage() {
                     return (
                       <div className="space-y-1">
                         <Badge variant={p.lifecycleVariant}>{p.lifecycleLabel}</Badge>
-                        {p.sendLabel ? (
-                          <p className="text-xs text-muted-foreground">{p.sendLabel}</p>
+                        {p.inviteDeliveryLabel && !p.isSigned ? (
+                          <p className="text-xs text-muted-foreground">{p.inviteDeliveryLabel}</p>
+                        ) : null}
+                        {p.signedCopyDeliveryLabel ? (
+                          <p className="text-xs text-muted-foreground">{p.signedCopyDeliveryLabel}</p>
                         ) : null}
                         {p.pdfLabel ? (
                           <p className="text-xs text-muted-foreground">{p.pdfLabel}</p>
@@ -271,8 +285,15 @@ export function AgreementsPage() {
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
-                    <Button type="button" size="sm" variant="outline" onClick={() => setManageLink(link)}>
-                      פתח
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1"
+                      onClick={() => setManageLink(link)}
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden />
+                      ניהול הסכם
                     </Button>
                     <Button
                       variant="ghost"
@@ -297,7 +318,8 @@ export function AgreementsPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      title="עוד"
+                      aria-label="פעולות נוספות להסכם"
+                      title="פעולות נוספות"
                       onClick={(e) => {
                         if (menuOpen === link.id) {
                           setMenuOpen(null);
@@ -324,6 +346,7 @@ export function AgreementsPage() {
         link={manageLink}
         onClose={() => setManageLink(null)}
         onSendEmail={(l) => emailSigningLink(l)}
+        onDeliveryUpdated={() => void fetchLinks()}
         onEditAgreement={(l) => {
           setManageLink(null);
           openQuickAdd('agreement', {

@@ -337,8 +337,8 @@ export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; p
                   <p className="text-meta">{p.lifecycleLabel}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" onClick={() => setManageLink(link)}>
-                    ניהול
+                  <Button type="button" size="sm" variant="outline" onClick={() => setManageLink(link)}>
+                    ניהול הסכם
                   </Button>
                   <Button
                     type="button"

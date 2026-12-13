@@ -1,4 +1,5 @@
 import type { SigningLink } from '../types/domain';
+import { readSignedCopyDelivery, summarizeSignedCopyDelivery } from './signedCopyDelivery';
 import { isBrokerageDraftLink } from './services/brokerageAgreementDraftService';
 
 export type SigningChipVariant = 'outline' | 'primary' | 'success' | 'warning' | 'destructive';
@@ -6,7 +7,10 @@ export type SigningChipVariant = 'outline' | 'primary' | 'success' | 'warning' |
 export type SigningPresentation = {
   lifecycleLabel: string;
   lifecycleVariant: SigningChipVariant;
+  /** @deprecated use inviteDeliveryLabel */
   sendLabel: string | null;
+  inviteDeliveryLabel: string | null;
+  signedCopyDeliveryLabel: string | null;
   pdfLabel: string | null;
   isDraft: boolean;
   isSigned: boolean;
@@ -19,6 +23,8 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
       lifecycleLabel: 'טיוטה',
       lifecycleVariant: 'outline',
       sendLabel: null,
+      inviteDeliveryLabel: null,
+      signedCopyDeliveryLabel: null,
       pdfLabel: 'טיוטה — ללא מסמך סופי',
       isDraft: true,
       isSigned: false,
@@ -42,7 +48,7 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
     lifecycleLabel = 'פג תוקף';
     lifecycleVariant = 'warning';
   } else if (emailedAt > 0) {
-    lifecycleLabel = 'נשלח במייל — ממתין לחתימה';
+    lifecycleLabel = 'ממתין לחתימה';
     lifecycleVariant = 'primary';
   } else if (link.status === 'sent') {
     lifecycleLabel = 'הועבר ללקוח (לא אומת מייל)';
@@ -54,13 +60,32 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
     lifecycleLabel = 'ממתין לחתימה';
   }
 
-  let sendLabel: string | null = null;
-  if (emailedAt > 0) {
-    sendLabel = `נשלח במייל · ${new Date(emailedAt).toLocaleString('he-IL')}`;
+  let inviteDeliveryLabel: string | null = null;
+  if (signed) {
+    if (emailedAt > 0) {
+      inviteDeliveryLabel = `הזמנה לחתימה נשלחה במייל · ${new Date(emailedAt).toLocaleString('he-IL')}`;
+    } else if (link.status === 'sent') {
+      inviteDeliveryLabel = 'קישור הועבר ידנית — לא אומת מייל מהמערכת';
+    } else {
+      inviteDeliveryLabel = 'טרם נשלח קישור לחתימה במייל';
+    }
+  } else if (emailedAt > 0) {
+    inviteDeliveryLabel = `נמסר לספק המייל (הזמנה) · ${new Date(emailedAt).toLocaleString('he-IL')}`;
   } else if (link.status === 'sent') {
-    sendLabel = 'סומן ידנית כהועבר — לא נשלח מייל מהמערכת';
+    inviteDeliveryLabel = 'קישור הועתק / שותף — לא אומת מייל מהמערכת';
   } else {
-    sendLabel = 'טרם נשלח במייל';
+    inviteDeliveryLabel = 'טרם נשלח קישור לחתימה';
+  }
+
+  let signedCopyDeliveryLabel: string | null = null;
+  if (signed) {
+    const meta = readSignedCopyDelivery(link.hidden_details);
+    signedCopyDeliveryLabel = summarizeSignedCopyDelivery(meta) ?? 'עותק חתום טרם נשלח';
+    if (!meta && !link.pdf_url) {
+      signedCopyDeliveryLabel = 'בהכנת המסמך';
+    } else if (!meta && link.pdf_url) {
+      signedCopyDeliveryLabel = 'עותק חתום טרם נשלח במייל';
+    }
   }
 
   let pdfLabel: string | null = null;
@@ -73,7 +98,9 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   return {
     lifecycleLabel,
     lifecycleVariant,
-    sendLabel,
+    sendLabel: signed ? signedCopyDeliveryLabel : inviteDeliveryLabel,
+    inviteDeliveryLabel,
+    signedCopyDeliveryLabel,
     pdfLabel,
     isDraft: false,
     isSigned: signed,

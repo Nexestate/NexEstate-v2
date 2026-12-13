@@ -17,7 +17,7 @@ describe('presentSigningLink', () => {
   it('pending without sent_at is not labeled as emailed', () => {
     const p = presentSigningLink(base({ status: 'pending' }));
     expect(p.lifecycleLabel).toContain('מוכן לשליחה');
-    expect(p.sendLabel).toContain('טרם נשלח');
+    expect(p.inviteDeliveryLabel).toContain('טרם נשלח');
   });
 
   it('sent status without sent_at warns manual share', () => {
@@ -27,6 +27,7 @@ describe('presentSigningLink', () => {
 
   it('sent_at implies email delivery', () => {
     const p = presentSigningLink(base({ status: 'sent', sent_at: new Date().toISOString() }));
-    expect(p.lifecycleLabel).toContain('נשלח במייל');
+    expect(p.lifecycleLabel).toContain('ממתין לחתימה');
+    expect(p.inviteDeliveryLabel).toContain('נמסר לספק המייל');
   });
 });

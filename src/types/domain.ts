@@ -336,6 +336,7 @@ export interface Task {
   priority: TaskPriority;
   due_date?: string;
   client_name?: string;
+  property_id?: string;
   property_title?: string;
   created_at: string;
 }

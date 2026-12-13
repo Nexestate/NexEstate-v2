@@ -26,6 +26,8 @@ function mapTaskRow(row: Record<string, unknown>): Task {
     priority: row.priority as Task['priority'],
     due_date: (row.due_date as string | null) ?? undefined,
     created_at: row.created_at as string,
+    property_id: (row.property_id as string | null) ?? undefined,
+    property_title: (row.property_title as string | null) ?? undefined,
   };
 }
 
@@ -40,14 +42,7 @@ export async function fetchTasksForProperty(userId: string, propertyId: string, 
     .order('due_date', { ascending: true })
     .limit(limit);
   throwIfError(error);
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    priority: row.priority,
-    due_date: row.due_date ?? undefined,
-    created_at: row.created_at,
-  }));
+  return (data ?? []).map((row) => mapTaskRow(row as Record<string, unknown>));
 }
 
 export async function fetchTasks(userId?: string): Promise<Task[]> {
@@ -60,14 +55,7 @@ export async function fetchTasks(userId?: string): Promise<Task[]> {
   const { data, error } = await query;
   throwIfError(error);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    priority: row.priority,
-    due_date: row.due_date ?? undefined,
-    created_at: row.created_at,
-  }));
+  return (data ?? []).map((row) => mapTaskRow(row as Record<string, unknown>));
 }
 
 export async function createTask(

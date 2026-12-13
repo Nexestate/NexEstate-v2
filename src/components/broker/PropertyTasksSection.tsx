@@ -38,17 +38,23 @@ export function PropertyTasksSection({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
   const [detailView, setDetailView] = useState<CrmDetailView | null>(null);
-  const { data: allTasks, loading, reload } = useAsyncData(() => fetchTasks(user?.id), [user?.id]);
+  const { data: allTasks, loading, reload } = useAsyncData(
+    () => (user ? fetchTasks(user.id) : Promise.resolve([])),
+    [user?.id],
+  );
 
   useEntityCreated('task', reload);
 
-  const tasks = useMemo(
-    () =>
-      (allTasks ?? []).filter(
-        (t) => t.property_title === propertyTitle || t.property_title?.includes(propertyTitle),
-      ),
-    [allTasks, propertyTitle],
-  );
+  const tasks = useMemo(() => {
+    const rows = allTasks ?? [];
+    return rows.filter(
+      (t) =>
+        t.property_id === propertyId ||
+        (!t.property_id &&
+          propertyTitle &&
+          (t.property_title === propertyTitle || t.property_title?.includes(propertyTitle))),
+    );
+  }, [allTasks, propertyId, propertyTitle]);
 
   useEffect(() => {
     const raw = searchParams.get('taskStatus');

@@ -1,11 +1,20 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
+import {
+  extractSigningTokenFromUrl,
+  isSameAppOrigin,
+} from '../_shared/app-origin.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 
 interface SendSigningLinkBody {
-  signingLinkId: string;
+  signingLinkId?: string;
+  signing_link_id?: string;
   signingUrl?: string;
+  token?: string;
 }
+
+const LINK_SELECT =
+  'id, broker_id, client_name, client_email, recipient_email, token, status, broker_name, document_title, sent_at, expires_at';
 
 function recipientEmail(row: Record<string, unknown>): string | null {
   const raw =
@@ -34,6 +43,47 @@ async function actorMaySendLink(admin: ReturnType<typeof createAdminClient>, act
   return role === 'admin' || role === 'superadmin';
 }
 
+async function resolveSigningLink(
+  admin: ReturnType<typeof createAdminClient>,
+  body: SendSigningLinkBody,
+): Promise<{ row: Record<string, unknown> | null; staleId: boolean }> {
+  const requestedId = (body.signingLinkId || body.signing_link_id)?.trim();
+  const tokenFromUrl = extractSigningTokenFromUrl(body.signingUrl);
+  const token = body.token?.trim() || tokenFromUrl;
+
+  let row: Record<string, unknown> | null = null;
+
+  if (requestedId) {
+    const { data, error } = await admin
+      .from('signing_links')
+      .select(LINK_SELECT)
+      .eq('id', requestedId)
+      .maybeSingle();
+    if (!error && data) row = data as Record<string, unknown>;
+  }
+
+  if (!row && token) {
+    const { data, error } = await admin
+      .from('signing_links')
+      .select(LINK_SELECT)
+      .eq('token', token)
+      .maybeSingle();
+    if (!error && data) row = data as Record<string, unknown>;
+  }
+
+  if (!row) return { row: null, staleId: false };
+
+  const staleId = Boolean(
+    requestedId && String(row.id) !== requestedId && token && String(row.token) === token,
+  );
+
+  if (requestedId && String(row.id) !== requestedId && (!token || String(row.token) !== token)) {
+    return { row: null, staleId: true };
+  }
+
+  return { row, staleId };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
 
@@ -44,8 +94,14 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = (await req.json()) as SendSigningLinkBody;
-    if (!body.signingLinkId) {
-      return jsonResponse({ success: false, error: 'חסר מזהה קישור חתימה', code: 'INVALID' }, 400);
+  const signingLinkId = (body.signingLinkId || body.signing_link_id)?.trim();
+    const tokenHint = body.token?.trim() || extractSigningTokenFromUrl(body.signingUrl);
+
+    if (!signingLinkId && !tokenHint) {
+      return jsonResponse(
+        { success: false, error: 'חסר מזהה או טוקן לקישור חתימה', code: 'INVALID' },
+        400,
+      );
     }
 
     const userClient = createUserClient(authHeader);
@@ -58,16 +114,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const admin = createAdminClient();
-    const { data: link, error: linkErr } = await admin
-      .from('signing_links')
-      .select(
-        'id, broker_id, client_name, client_email, recipient_email, token, status, broker_name, document_title, sent_at',
-      )
-      .eq('id', body.signingLinkId)
-      .maybeSingle();
+    const { row: link, staleId } = await resolveSigningLink(admin, body);
 
-    if (linkErr || !link) {
-      return jsonResponse({ success: false, error: 'קישור החתימה לא נמצא', code: 'NOT_FOUND' }, 404);
+    if (!link) {
+      const message = staleId
+        ? 'ההסכם עודכן — סגרו ופתחו שוב את ניהול ההסכם ואז שלחו מחדש'
+        : 'קישור החתימה לא נמצא';
+      return jsonResponse({ success: false, error: message, code: 'NOT_FOUND' }, 404);
     }
 
     if (!(await actorMaySendLink(admin, user.id, String(link.broker_id)))) {
@@ -75,7 +128,25 @@ Deno.serve(async (req: Request) => {
     }
 
     if (link.status === 'signed') {
-      return jsonResponse({ success: false, error: 'ההסכם כבר נחתם — לא ניתן לשלוח קישור חדש', code: 'SIGNED' }, 409);
+      return jsonResponse(
+        { success: false, error: 'ההסכם כבר נחתם — לא ניתן לשלוח קישור חדש', code: 'SIGNED' },
+        409,
+      );
+    }
+
+    if (link.status === 'expired' || link.status === 'cancelled') {
+      return jsonResponse(
+        { success: false, error: 'קישור החתימה אינו פעיל', code: 'INACTIVE' },
+        409,
+      );
+    }
+
+    const expiresAt = link.expires_at ? new Date(String(link.expires_at)).getTime() : 0;
+    if (expiresAt && expiresAt < Date.now()) {
+      return jsonResponse(
+        { success: false, error: 'קישור החתימה פג תוקף', code: 'EXPIRED' },
+        410,
+      );
     }
 
     const sentAt = link.sent_at ? new Date(String(link.sent_at)).getTime() : 0;
@@ -91,7 +162,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const email = recipientEmail(link as Record<string, unknown>);
+    const email = recipientEmail(link);
     if (!email) {
       return jsonResponse({ success: false, error: 'חסר אימייל ללקוח בקישור', code: 'NO_EMAIL' }, 400);
     }
@@ -99,22 +170,36 @@ Deno.serve(async (req: Request) => {
     const base = appBaseUrl();
     const signingUrl = body.signingUrl?.trim() || `${base}/sign/${link.token}`;
     if (body.signingUrl?.trim()) {
+      if (!isSameAppOrigin(signingUrl, base)) {
+        return jsonResponse(
+          { success: false, error: 'קישור חתימה חייב להיות מדומיין האפליקציה', code: 'INVALID_URL' },
+          400,
+        );
+      }
       try {
-        const u = new URL(signingUrl);
-        const allowed = new URL(base);
-        if (u.origin !== allowed.origin || !u.pathname.startsWith('/sign/')) {
+        const pathname = new URL(signingUrl).pathname;
+        if (!pathname.startsWith('/sign/')) {
           return jsonResponse(
-            { success: false, error: 'קישור חתימה חייב להיות מדומיין האפליקציה', code: 'INVALID_URL' },
+            { success: false, error: 'קישור חתימה חייב להצביע על דף חתימה', code: 'INVALID_URL' },
             400,
           );
         }
       } catch {
+        return jsonResponse({ success: false, error: 'קישור חתימה לא תקין', code: 'INVALID_URL' }, 400);
+      }
+      const urlToken = extractSigningTokenFromUrl(signingUrl);
+      if (urlToken && urlToken !== String(link.token)) {
         return jsonResponse(
-          { success: false, error: 'קישור חתימה לא תקין', code: 'INVALID_URL' },
-          400,
+          {
+            success: false,
+            error: 'קישור החתימה לא תואם לרשומה הנוכחית — העתיקו את הקישור המעודכן מהמסך',
+            code: 'TOKEN_MISMATCH',
+          },
+          409,
         );
       }
     }
+
     const broker = (link.broker_name as string | null)?.trim() || 'הסוכן שלכם';
     const clientName = String(link.client_name || 'לקוח/ה');
     const docTitle = (link.document_title as string | null)?.trim();
@@ -160,9 +245,9 @@ Deno.serve(async (req: Request) => {
         sent_at: new Date().toISOString(),
         status: link.status === 'pending' ? 'sent' : link.status,
       })
-      .eq('id', body.signingLinkId);
+      .eq('id', link.id);
 
-    return jsonResponse({ success: true, emailId: result.id });
+    return jsonResponse({ success: true, emailId: result.id, signingLinkId: link.id });
   } catch (err) {
     console.error('send-signing-link', err);
     return jsonResponse({ success: false, error: 'שגיאת שרת בשליחת המייל', code: 'INTERNAL' }, 500);

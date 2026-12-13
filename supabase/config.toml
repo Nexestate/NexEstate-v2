@@ -31,6 +31,9 @@ verify_jwt = true
 [functions.send-signing-link]
 verify_jwt = true
 
+[functions.send-signed-copy]
+verify_jwt = true
+
 [functions.notify-share]
 verify_jwt = true
 

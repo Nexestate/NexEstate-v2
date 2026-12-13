@@ -1,4 +1,4 @@
-import { CheckCircle, FileSignature, MapPin } from 'lucide-react';
+import { CheckCircle, Download, FileSignature, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Logo } from '../../components/layout/Logo';
@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
+import { readSignedCopyDelivery, summarizeSignedCopyDelivery } from '../../lib/signedCopyDelivery';
 import { completeSigning, fetchSigningLink } from '../../lib/services';
 import type { SigningLink } from '../../types/domain';
 
@@ -18,6 +19,7 @@ export function SignPage() {
   const [signed, setSigned] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [deliveryNote, setDeliveryNote] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -41,6 +43,7 @@ export function SignPage() {
       } else if (data.status === 'signed') {
         setLink(data);
         setSigned(true);
+        if (data.pdf_url) setPdfUrl(data.pdf_url);
       } else if (data.status === 'expired') {
         setError('קישור זה פג תוקף');
       } else {
@@ -52,6 +55,23 @@ export function SignPage() {
       setLoading(false);
     });
   }, [token]);
+
+  useEffect(() => {
+    if (!signed || !token || pdfUrl) return;
+    let cancelled = false;
+    const tick = async () => {
+      const data = await fetchSigningLink(token);
+      if (cancelled || !data?.pdf_url) return;
+      setPdfUrl(data.pdf_url);
+      setLink(data);
+    };
+    const id = window.setInterval(() => void tick(), 4000);
+    void tick();
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [signed, token, pdfUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,10 +92,38 @@ export function SignPage() {
     setSubmitting(false);
 
     if (result.ok) {
-      if (result.pdfUrl) setPdfUrl(result.pdfUrl);
+      const refreshed = result.link ?? (await fetchSigningLink(token));
+      if (refreshed) setLink(refreshed);
+      const pdf = result.pdfUrl ?? refreshed?.pdf_url ?? null;
+      if (pdf) setPdfUrl(pdf);
+
+      const delivery = readSignedCopyDelivery(refreshed?.hidden_details);
+      const clientState = delivery?.client?.status;
+      if (email && clientState === 'sent_to_provider' && pdf) {
+        setDeliveryNote('עותק ההסכם נשלח לעיבוד במערכת המייל (אם הוגדר ספק מייל בשרת).');
+      } else if (
+        email &&
+        (clientState === 'pending_send' || clientState === 'preparing' || !clientState)
+      ) {
+        setDeliveryNote(
+          pdf
+            ? 'עותק ההסכם יישלח לכתובת המייל שנמסרה, לאחר השלמת הכנת המסמך.'
+            : 'ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.',
+        );
+      } else if (!email) {
+        setDeliveryNote('לא נמסרה כתובת מייל — ניתן להוריד את ההסכם החתום למטה.');
+      } else if (clientState === 'no_email') {
+        setDeliveryNote('לא נמצאה כתובת מייל תקינה למשלוח עותק חתום — השתמשו בהורדה.');
+      } else if (clientState === 'preparing' || !pdf) {
+        setDeliveryNote('ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.');
+      } else {
+        const summary = summarizeSignedCopyDelivery(delivery);
+        if (summary) setDeliveryNote(`מצב משלוח עותק חתום: ${summary}`);
+      }
+
       setSigned(true);
     } else {
-        setError('לא הצלחנו לשמור את החתימה. בדקו את החיבור ונסו שוב.');
+      setError('לא הצלחנו לשמור את החתימה. בדקו את החיבור ונסו שוב.');
     }
   };
 
@@ -104,43 +152,62 @@ export function SignPage() {
   }
 
   if (signed && link) {
+    const address =
+      link.property_address || link.exact_address || link.property_description;
     return (
       <div dir="rtl" lang="he" className="min-h-screen bg-background px-4 py-8">
-        <div className="mx-auto max-w-lg text-center">
+        <div className="mx-auto max-w-lg">
           <Logo className="mb-8 justify-center" showBeta={false} />
-          <div className="mb-6 grid h-16 w-16 place-items-center rounded-full bg-success/10 mx-auto">
-            <CheckCircle className="h-8 w-8 text-success" />
+          <div className="text-center">
+            <div className="mb-6 grid h-16 w-16 place-items-center rounded-full bg-success/10 mx-auto">
+              <CheckCircle className="h-8 w-8 text-success" />
+            </div>
+            <h1 className="text-2xl font-bold">החתימה הושלמה בהצלחה!</h1>
+            <p className="mt-2 text-muted-foreground">ההסכם נחתם ונשמר במערכת.</p>
+            <p className="mt-1 text-sm text-muted-foreground">תודה {link.client_name}</p>
           </div>
-          <h1 className="text-2xl font-bold">החתימה הושלמה בהצלחה!</h1>
-          <p className="mt-2 text-muted-foreground">תודה {link.client_name}, ההסכם נחתם.</p>
 
-          {(pdfUrl || link.pdf_url) && (
-            <a
-              href={pdfUrl || link.pdf_url}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-6 inline-flex text-sm font-medium text-primary hover:underline"
-            >
-              הורדת הסכם PDF
-            </a>
-          )}
-
-          {link.property_address && (
-            <Card className="mt-8 text-start">
-              <CardHeader>
-                <CardTitle className="text-base">פרטי הנכס</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {link.property_title && (
-                  <p className="font-medium">{link.property_title}</p>
-                )}
-                <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                  {link.property_address}
+          <Card className="mt-8 text-start">
+            <CardHeader>
+              <CardTitle className="text-base">פרטי ההסכם</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {link.document_title ? <p className="font-medium">{link.document_title}</p> : null}
+              <p>
+                <span className="text-muted-foreground">סטטוס: </span>
+                נחתם
+                {link.signed_at
+                  ? ` · ${new Date(link.signed_at).toLocaleString('he-IL')}`
+                  : ''}
+              </p>
+              {link.property_title ? <p className="font-medium">{link.property_title}</p> : null}
+              {address ? (
+                <p className="flex items-start gap-1 text-muted-foreground">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                  {address}
                 </p>
-              </CardContent>
-            </Card>
-          )}
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <div className="mt-6 space-y-3">
+            <h2 className="text-center text-sm font-semibold">הורדת ההסכם החתום</h2>
+            {(pdfUrl || link.pdf_url) ? (
+              <a href={pdfUrl || link.pdf_url} target="_blank" rel="noreferrer" className="block">
+                <Button type="button" className="w-full" size="lg">
+                  <Download className="h-4 w-4" />
+                  הורדת PDF
+                </Button>
+              </a>
+            ) : (
+              <p className="text-center text-sm text-muted-foreground">
+                המסמך עדיין בהכנה — העמוד יתעדכן אוטומטית בעוד רגע.
+              </p>
+            )}
+            {deliveryNote ? (
+              <p className="text-center text-xs text-muted-foreground">{deliveryNote}</p>
+            ) : null}
+          </div>
         </div>
       </div>
     );
