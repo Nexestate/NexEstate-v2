@@ -250,6 +250,7 @@ export interface SigningLink {
   expires_at?: string;
   pdf_url?: string;
   broker_name?: string;
+  document_title?: string;
   created_at?: string;
   sent_at?: string;
 }

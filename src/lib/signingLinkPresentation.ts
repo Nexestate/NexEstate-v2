@@ -30,7 +30,7 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   const signed = link.status === 'signed' || Boolean(link.signed_at);
   const emailedAt = link.sent_at ? new Date(String(link.sent_at)).getTime() : 0;
 
-  let lifecycleLabel = 'קישור פעיל — ממתין לחתימה';
+  let lifecycleLabel = 'מוכן לשליחה';
   let lifecycleVariant: SigningChipVariant = 'outline';
   if ((link.status as string) === 'cancelled') {
     lifecycleLabel = 'בוטל';
@@ -42,11 +42,16 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
     lifecycleLabel = 'פג תוקף';
     lifecycleVariant = 'warning';
   } else if (emailedAt > 0) {
-    lifecycleLabel = 'נשלח במייל לחתימה';
+    lifecycleLabel = 'נשלח במייל — ממתין לחתימה';
     lifecycleVariant = 'primary';
   } else if (link.status === 'sent') {
     lifecycleLabel = 'הועבר ללקוח (לא אומת מייל)';
     lifecycleVariant = 'warning';
+  } else if (link.status === 'pending') {
+    lifecycleLabel = 'מוכן לשליחה';
+    lifecycleVariant = 'outline';
+  } else {
+    lifecycleLabel = 'ממתין לחתימה';
   }
 
   let sendLabel: string | null = null;

@@ -93,7 +93,8 @@ export function QuickAddModals() {
       valid_days: Number(values.valid_days),
       payment_days: Number(values.payment_days),
       broker_name: user?.full_name,
-      hidden_details: values.hidden_details || null,
+      hidden_details: values.hidden_details || undefined,
+      property_id: state.propertyId ?? undefined,
     });
     if (result.error || !result.link?.token) {
       throw new Error(result.error || 'יצירת הקישור נכשלה');
@@ -372,6 +373,8 @@ export function QuickAddModals() {
       <CreateSigningLinkModal
         open={state.type === 'agreement'}
         resumeDraftId={state.brokerageDraftId}
+        editSigningLinkId={state.editSigningLinkId}
+        propertyId={state.propertyId}
         onClose={closeQuickAdd}
         onSubmit={handleAgreementCreate}
         onLinkCreated={() => void fetchLinks()}

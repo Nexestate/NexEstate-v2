@@ -22,6 +22,7 @@ import { validateEmail, validateName, validatePhone, validatePositiveNumber, val
 import { Button } from '../ui/Button';
 import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -403,7 +404,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
               error={errors.monthly_rent}
               required
             />
-            <Input label="פיקדון (₪)" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+            <MoneyInput label="פיקדון" value={deposit} onChange={setDeposit} />
           </div>
 
           <LeaseVatFields

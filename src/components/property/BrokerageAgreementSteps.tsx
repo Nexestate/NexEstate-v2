@@ -1,7 +1,12 @@
 import type { Client } from '../../types/domain';
 import { COMMISSION_TYPE_LABELS, TRANSACTION_DEAL_TYPES, computeBrokerageCommissionPreview, type CommissionType, type VatMode } from '../../lib/brokerageCommission';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
-import { BROKERAGE_CLAUSE_LEGAL_NOTICE, defaultClausesForDeal } from '../../lib/brokerageAgreementClauses';
+import {
+  BROKERAGE_CLAUSE_EDITOR_HINT,
+  BROKERAGE_CLAUSE_LEGAL_NOTICE,
+  defaultClausesForDeal,
+} from '../../lib/brokerageAgreementClauses';
+import { MoneyInput } from '../ui/MoneyInput';
 import type { SigningLinkFormValues } from './CreateSigningLinkModal';
 import { Input } from '../ui/Input';
 import { WizardStepChrome } from '../ui/WizardStepChrome';
@@ -48,6 +53,7 @@ type Props = {
   setExtra: (patch: Partial<ExtraFields>) => void;
   onBack: () => void;
   onNext: () => void;
+  finalizeLabel?: string;
 };
 
 export function BrokerageAgreementSteps({
@@ -63,6 +69,7 @@ export function BrokerageAgreementSteps({
   setExtra,
   onBack,
   onNext,
+  finalizeLabel = 'צור קישור לחתימה',
 }: Props) {
   const preview = computeBrokerageCommissionPreview({
     commissionType: form.commission_type as CommissionType,
@@ -88,7 +95,7 @@ export function BrokerageAgreementSteps({
       onNext={onNext}
       backDisabled={step === 0}
       stepAction={STEP_ACTIONS[step]}
-      nextLabel={step >= STEPS.length - 1 ? 'צור קישור לחתימה' : 'המשך'}
+      nextLabel={step >= STEPS.length - 1 ? finalizeLabel : 'המשך'}
     >
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-2 -mt-1">
@@ -176,7 +183,12 @@ export function BrokerageAgreementSteps({
 
       {step === 3 && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input label="מחיר / שווי עסקה (₪)" value={form.price} onChange={(e) => setField('price', e.target.value)} error={errors.price} />
+          <MoneyInput
+            label="מחיר / שווי עסקה"
+            value={form.price}
+            onChange={(v) => setField('price', v)}
+            error={errors.price}
+          />
           <Input label="ימי תוקף" value={form.valid_days} onChange={(e) => setField('valid_days', e.target.value)} error={errors.valid_days} required />
           <Input label="ימי תשלום לאחר חתימה" value={form.payment_days} onChange={(e) => setField('payment_days', e.target.value)} error={errors.payment_days} required />
         </div>
@@ -199,7 +211,11 @@ export function BrokerageAgreementSteps({
             </select>
           </div>
           <Input label="% עמלה" value={form.commission_percent} onChange={(e) => setField('commission_percent', e.target.value)} error={errors.commission_percent} />
-          <Input label="סכום קבוע / מינימום (₪)" value={form.minimum_commission} onChange={(e) => setField('minimum_commission', e.target.value)} />
+          <MoneyInput
+            label="סכום קבוע / מינימום"
+            value={form.minimum_commission}
+            onChange={(v) => setField('minimum_commission', v)}
+          />
           <Input
             label="מספר חודשי שכירות (אם רלוונטי)"
             value={extra.commission_rent_months}
@@ -225,7 +241,7 @@ export function BrokerageAgreementSteps({
 
       {step === 5 && (
         <div className="space-y-3">
-          <p className="text-xs text-amber-600 dark:text-amber-400">{BROKERAGE_CLAUSE_LEGAL_NOTICE}</p>
+          <p className="text-xs text-muted-foreground">{BROKERAGE_CLAUSE_EDITOR_HINT}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -241,6 +257,7 @@ export function BrokerageAgreementSteps({
             onChange={(e) => setExtra({ agreement_clauses: e.target.value })}
             aria-label="סעיפי הסכם"
           />
+          <p className="text-[11px] leading-relaxed text-muted-foreground">{BROKERAGE_CLAUSE_LEGAL_NOTICE}</p>
         </div>
       )}
 

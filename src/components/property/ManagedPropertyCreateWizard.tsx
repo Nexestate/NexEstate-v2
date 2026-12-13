@@ -9,6 +9,7 @@ import {
 } from '../../lib/managedPropertyMeta';
 import { PERMISSION_LABELS, type PermissionLevel } from '../../lib/permissions';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
+import { MoneyInput } from '../ui/MoneyInput';
 import type { PropertyKind, PropertyStatus } from '../../types';
 import type { PropertyInsert } from '../../lib/services/propertiesService';
 import type { PropertyWithUnits } from '../../types/domain';
@@ -499,22 +500,22 @@ export function ManagedPropertyCreateWizard({
 
         {step === 3 && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="שווי משוער (₪)"
+            <MoneyInput
+              label="שווי משוער"
               value={form.estimatedValue}
-              onChange={(e) => setField('estimatedValue', e.target.value)}
+              onChange={(v) => setField('estimatedValue', v)}
               error={errors.estimatedValue}
             />
-            <Input
-              label="שכירות חודשית צפויה (₪)"
+            <MoneyInput
+              label="שכירות חודשית צפויה"
               value={form.expectedMonthlyRent}
-              onChange={(e) => setField('expectedMonthlyRent', e.target.value)}
+              onChange={(v) => setField('expectedMonthlyRent', v)}
               error={errors.expectedMonthlyRent}
             />
-            <Input
-              label="דמי ניהול חודשיים (₪)"
+            <MoneyInput
+              label="דמי ניהול חודשיים"
               value={form.managementFeeMonthly}
-              onChange={(e) => setField('managementFeeMonthly', e.target.value)}
+              onChange={(v) => setField('managementFeeMonthly', v)}
             />
             <div className="space-y-1.5">
               <label className="text-sm font-medium">מע״מ (להערכות בלבד)</label>

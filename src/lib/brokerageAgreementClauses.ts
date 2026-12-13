@@ -3,6 +3,11 @@
  * Not legal advice — requires professional review before commercial reliance.
  */
 
+/** Shown inline near the clause editor — approachable, not alarming. */
+export const BROKERAGE_CLAUSE_EDITOR_HINT =
+  'ניתן להתאים את סעיפי ההסכם בהתאם לצורכי העסקה. מומלץ לבדוק את הנוסח לפני השליחה.';
+
+/** Full legal notice for help/docs — not inline in the wizard. */
 export const BROKERAGE_CLAUSE_LEGAL_NOTICE =
   'תבניות סעיפים לנוחות עריכה בלבד. יש לאמת מול עורך דין מוסמך לפני שימוש מסחרי.';
 
@@ -28,5 +33,5 @@ const BY_DEAL: Record<string, string> = {
 
 export function defaultClausesForDeal(dealType: string): string {
   const extra = BY_DEAL[dealType] ?? BY_DEAL.sale;
-  return `${BASE_CLAUSES}\n${extra}\n\n${BROKERAGE_CLAUSE_LEGAL_NOTICE}`;
+  return `${BASE_CLAUSES}\n${extra}`;
 }
