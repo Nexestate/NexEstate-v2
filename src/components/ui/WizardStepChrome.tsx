@@ -10,9 +10,12 @@ type Props = {
   children: ReactNode;
   onBack: () => void;
   onNext: () => void;
+  backLabel?: string;
   backDisabled?: boolean;
+  showNext?: boolean;
   nextLabel?: string;
   nextDisabled?: boolean;
+  footerLeading?: ReactNode;
   className?: string;
 };
 
@@ -23,9 +26,12 @@ export function WizardStepChrome({
   children,
   onBack,
   onNext,
+  backLabel = 'הקודם',
   backDisabled,
+  showNext = true,
   nextLabel,
   nextDisabled,
+  footerLeading,
   className,
 }: Props) {
   const normalized: ProcessFlowStep[] = steps.map((s) => (typeof s === 'string' ? { title: s } : s));
@@ -77,18 +83,28 @@ export function WizardStepChrome({
 
       <div
         className={cn(
-          'sticky bottom-0 z-10 -mx-1 flex flex-wrap justify-between gap-2 border-t border-border bg-background/95 px-1 pt-3 backdrop-blur-sm',
+          'sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-1 pt-3 backdrop-blur-sm',
           'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
         )}
       >
-        <Button type="button" variant="outline" onClick={onBack} disabled={backDisabled ?? stepIndex === 0}>
-          <ChevronRight className="h-4 w-4" aria-hidden />
-          הקודם
-        </Button>
-        <Button type="button" onClick={onNext} disabled={nextDisabled}>
-          {nextLabel ?? (stepIndex >= total - 1 ? 'סיום' : 'המשך')}
-          {stepIndex < total - 1 ? <ChevronLeft className="h-4 w-4" aria-hidden /> : null}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {footerLeading}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            disabled={backDisabled ?? (stepIndex === 0 && backLabel === 'הקודם')}
+          >
+            {stepIndex > 0 || backLabel !== 'הקודם' ? <ChevronRight className="h-4 w-4" aria-hidden /> : null}
+            {backLabel}
+          </Button>
+        </div>
+        {showNext ? (
+          <Button type="button" onClick={onNext} disabled={nextDisabled}>
+            {nextLabel ?? (stepIndex >= total - 1 ? 'סיום' : 'המשך')}
+            {stepIndex < total - 1 ? <ChevronLeft className="h-4 w-4" aria-hidden /> : null}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

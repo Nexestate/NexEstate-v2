@@ -17,7 +17,7 @@ test.describe('brokerage signing wizard — compact mobile chrome', () => {
 
     await page.screenshot({ path: `${OUT}/step1-${PHASE}.png`, fullPage: true });
 
-    await expect(dialog.getByText('שלב 1 מתוך 6 — סוג עסקה')).toBeVisible();
+    await expect(dialog.getByText('שלב 1 מתוך 6 — סוג העסקה')).toBeVisible();
     await expect(dialog.getByRole('progressbar')).toBeVisible();
     const dealTypeSelect = dialog.getByRole('combobox').first();
     await expect(dealTypeSelect).toBeVisible();
@@ -26,7 +26,7 @@ test.describe('brokerage signing wizard — compact mobile chrome', () => {
     await expect(fauxStepButtons).toHaveCount(0);
 
     const step1Box = await dealTypeSelect.boundingBox();
-    const indicator = dialog.getByText('שלב 1 מתוך 6 — סוג עסקה');
+    const indicator = dialog.getByText('שלב 1 מתוך 6 — סוג העסקה');
     const indicatorBox = await indicator.boundingBox();
     expect(step1Box!.y - indicatorBox!.y).toBeLessThan(120);
 
@@ -43,7 +43,7 @@ test.describe('brokerage signing wizard — compact mobile chrome', () => {
     await page.getByRole('button', { name: 'קישור חדש' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('ol[aria-label="שלבי תהליך"]')).toBeVisible();
-    await expect(dialog.getByText('שלב 1 מתוך 6 — סוג עסקה')).toHaveCount(0);
+    await expect(dialog.getByText('שלב 1 מתוך 6 — סוג העסקה')).toHaveCount(0);
     await page.screenshot({ path: `${OUT}/desktop-rail-${PHASE}.png`, fullPage: true });
   });
 });

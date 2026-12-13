@@ -1,5 +1,4 @@
 import { Building2, Save } from 'lucide-react';
-import { DirectionalChevron } from '../ui/DirectionalIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
@@ -17,7 +16,7 @@ import { resolveManagedMeta, stripManagedMeta } from '../../lib/managedPropertyM
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
-import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
+import { WizardStepChrome } from '../ui/WizardStepChrome';
 import {
   PropertyImageUploader,
   type PropertyImageUploaderValue,
@@ -361,9 +360,31 @@ export function ManagedPropertyCreateWizard({
       size="xl"
       closeOnBackdrop={!saving}
     >
-      <div className="space-y-6">
-        <ProcessFlowSteps activeIndex={step} steps={STEPS.map((title) => ({ title }))} />
-
+      <WizardStepChrome
+        stepIndex={step}
+        steps={STEPS}
+        onBack={goBack}
+        onNext={() => (step < STEPS.length - 1 ? goNext() : void handleCreate())}
+        backDisabled={saving}
+        nextDisabled={saving}
+        nextLabel={
+          step >= STEPS.length - 1
+            ? saving
+              ? mode === 'edit'
+                ? 'שומר...'
+                : 'יוצר נכס...'
+              : mode === 'edit'
+                ? 'שמירת שינויים'
+                : 'יצירת נכס מנוהל'
+            : 'המשך'
+        }
+        footerLeading={
+          <Button type="button" variant="ghost" onClick={saveDraft} className="gap-2" disabled={saving}>
+            <Save className="h-4 w-4" />
+            שמור טיוטה
+          </Button>
+        }
+      >
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="שם הנכס *" value={form.title} onChange={(e) => setField('title', e.target.value)} error={errors.title} />
@@ -593,37 +614,7 @@ export function ManagedPropertyCreateWizard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <Button type="button" variant="ghost" onClick={saveDraft} className="gap-2">
-            <Save className="h-4 w-4" />
-            שמור טיוטה
-          </Button>
-          <div className="flex gap-2">
-            {step > 0 ? (
-              <Button type="button" variant="outline" onClick={goBack} disabled={saving}>
-                <DirectionalChevron direction="back" className="h-4 w-4" />
-                הקודם
-              </Button>
-            ) : null}
-            {step < STEPS.length - 1 ? (
-              <Button type="button" onClick={goNext}>
-                הבא
-                <DirectionalChevron direction="forward" className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => void handleCreate()} disabled={saving}>
-                {saving
-                  ? mode === 'edit'
-                    ? 'שומר...'
-                    : 'יוצר נכס...'
-                  : mode === 'edit'
-                    ? 'שמירת שינויים'
-                    : 'יצירת נכס מנוהל'}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
+      </WizardStepChrome>
     </Modal>
   );
 }

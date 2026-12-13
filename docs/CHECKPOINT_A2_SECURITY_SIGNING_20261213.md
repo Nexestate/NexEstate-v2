@@ -40,11 +40,11 @@ Current: **Vitest 177/177** passing on `main`.
 - CRM: `/broker/agreements` — **הסכמי תיווך וחתימות**; `?property=` redirects to property tab.
 - Stranger broker: no `signing_links` / `properties` rows (e2e assertion).
 
-## Mobile signing wizard (branch `fix/signing-mobile-wizard`)
+## Mobile signing wizard ([#117](https://github.com/Nexestate/NexEstate-v2/pull/117))
 
-- New `WizardStepChrome`: compact mobile line + progress bar; desktop keeps horizontal `ProcessFlowSteps`.
-- `BrokerageAgreementSteps` uses sticky safe-area Prev/Next with RTL chevrons.
-- Screenshots: `docs/screenshots/audit/{before,after}/signing-wizard-mobile/` via `CAPTURE_EVIDENCE=1` + `AUDIT_PHASE`.
+- `WizardStepChrome`: compact mobile line + progress bar; desktop keeps horizontal `ProcessFlowSteps`.
+- Applied to brokerage signing, **managed** and **marketing** property wizards (`footerLeading` / `ביטול` on step 0).
+- Screenshots: `docs/screenshots/audit/{before,after}/signing-wizard-mobile/` — run with local Supabase + `CAPTURE_EVIDENCE=1` + `AUDIT_PHASE=before|after`.
 
 ## VAT
 

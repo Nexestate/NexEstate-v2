@@ -9,7 +9,7 @@ const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
 
 const STEPS = [
-  'סוג עסקה',
+  'סוג העסקה',
   'לקוח',
   'נכס',
   'תנאי עסקה',
