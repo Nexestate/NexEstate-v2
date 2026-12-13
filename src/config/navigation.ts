@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Clock,
   FileSignature,
+  Film,
   Gavel,
   Headphones,
   Home,
@@ -41,6 +42,7 @@ export const BROKER_NAV: NavSection[] = [
     items: [
       { to: '/broker/marketing-listings', label: 'נכסים לשיווק', icon: Home, addNew: 'marketing_property' },
       { to: '/broker/marketing-performance', label: 'ביצועי שיווק', icon: BarChart3 },
+      { to: '/broker/video-studio', label: 'סטודיו וידאו', icon: Film },
       {
         to: '/broker/auctions',
         label: 'מכירות פומביות',

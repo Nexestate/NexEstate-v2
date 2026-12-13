@@ -13,6 +13,7 @@ import {
   LazyLeadsPage,
   LazyLeasesPage,
   LazyMarketingPerformancePage,
+  LazyVideoStudioPage,
   LazyMyPropertiesPage,
   LazyPaymentsPage,
   LazyProfilePage,
@@ -126,6 +127,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazyMarketingPerformancePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="video-studio"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyVideoStudioPage />
               </Suspense>
             }
           />

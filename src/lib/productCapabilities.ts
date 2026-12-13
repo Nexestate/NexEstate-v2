@@ -43,3 +43,8 @@ export function isMarketingVideoProductEnabled(): boolean {
 export function isPropertyReelsFeedEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_PROPERTY_REELS');
 }
+
+/** Checkpoint B — סטודיו וידאו (ייצוא בדפדפן, ללא שירותי AI בתשלום). */
+export function isVideoStudioProductEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_VIDEO_STUDIO');
+}

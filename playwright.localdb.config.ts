@@ -43,6 +43,7 @@ export default defineConfig({
       VITE_ENABLE_MARKETING_LISTING_DRAFT: 'true',
       VITE_ENABLE_MARKETING_VIDEO: 'true',
       VITE_ENABLE_PROPERTY_REELS: 'true',
+      VITE_ENABLE_VIDEO_STUDIO: 'true',
       VITE_ENABLE_FINANCE_LEDGER: 'true',
       VITE_APP_URL: 'http://localhost:4174',
       VITE_QA_DEMO: '',
