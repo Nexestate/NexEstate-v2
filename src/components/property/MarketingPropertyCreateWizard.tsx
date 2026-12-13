@@ -1,5 +1,4 @@
 import { ChevronDown, Megaphone } from 'lucide-react';
-import { DirectionalChevron } from '../ui/DirectionalIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PROPERTY_STATUS_LABELS } from '../../lib/constants';
@@ -8,7 +7,7 @@ import type { PropertyStatus } from '../../types';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
-import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
+import { WizardStepChrome } from '../ui/WizardStepChrome';
 import {
   PropertyImageUploader,
   type PropertyImageUploaderValue,
@@ -432,8 +431,16 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
             יש שינויים שלא נשמרו — שמרו טיוטה או פרסמו לפני יציאה.
           </p>
         ) : null}
-        <ProcessFlowSteps activeIndex={step} steps={STEPS.map((title) => ({ title }))} />
-
+        <WizardStepChrome
+          stepIndex={step}
+          steps={STEPS}
+          onBack={step === 0 ? requestClose : () => setStep((s) => Math.max(s - 1, 0))}
+          onNext={goNext}
+          backLabel={step === 0 ? 'ביטול' : 'הקודם'}
+          backDisabled={saving || loadingEdit}
+          nextDisabled={saving || loadingEdit}
+          showNext={step < STEPS.length - 1}
+        >
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
@@ -739,27 +746,7 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
           </div>
         ) : null}
 
-        <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={step === 0 ? requestClose : () => setStep((s) => s - 1)}
-            disabled={saving || loadingEdit}
-          >
-            {step === 0 ? 'ביטול' : (
-              <>
-                <DirectionalChevron direction="back" className="h-4 w-4" />
-                הקודם
-              </>
-            )}
-          </Button>
-          {step < STEPS.length - 1 ? (
-            <Button type="button" onClick={goNext} disabled={saving || loadingEdit}>
-              המשך
-              <DirectionalChevron direction="forward" className="h-4 w-4" />
-            </Button>
-          ) : null}
-        </div>
+        </WizardStepChrome>
       </div>
     </Modal>
   );

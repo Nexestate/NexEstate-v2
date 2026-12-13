@@ -3,14 +3,13 @@ import { COMMISSION_TYPE_LABELS, TRANSACTION_DEAL_TYPES, computeBrokerageCommiss
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import type { SigningLinkFormValues } from './CreateSigningLinkModal';
 import { Input } from '../ui/Input';
-import { Button } from '../ui/Button';
-import { ProcessFlowSteps } from '../ui/ProcessFlowSteps';
+import { WizardStepChrome } from '../ui/WizardStepChrome';
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
 
 const STEPS = [
-  'סוג עסקה',
+  'סוג העסקה',
   'לקוח',
   'נכס',
   'תנאי עסקה',
@@ -69,13 +68,14 @@ export function BrokerageAgreementSteps({
   });
 
   return (
-    <div className="space-y-4">
-      <ProcessFlowSteps
-        activeIndex={step}
-        steps={STEPS.map((title) => ({ title }))}
-        stackOnMobile
-      />
-
+    <WizardStepChrome
+      stepIndex={step}
+      steps={STEPS}
+      onBack={onBack}
+      onNext={onNext}
+      backDisabled={step === 0}
+      nextLabel={step >= STEPS.length - 1 ? 'צור קישור לחתימה' : 'המשך'}
+    >
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
@@ -225,16 +225,7 @@ export function BrokerageAgreementSteps({
           </p>
         </div>
       )}
-
-      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
-        <Button type="button" variant="outline" onClick={onBack} disabled={step === 0}>
-          הקודם
-        </Button>
-        <Button type="button" onClick={onNext}>
-          {step >= STEPS.length - 1 ? 'צור קישור לחתימה' : 'המשך'}
-        </Button>
-      </div>
-    </div>
+    </WizardStepChrome>
   );
 }
 
