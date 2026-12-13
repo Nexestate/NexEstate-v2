@@ -121,6 +121,7 @@ export function AddChargeModal({ open, onClose, onSaved, managerId, tenantId, le
           </label>
           <MoneyInput
             label="סכום"
+            name="charge-amount"
             decimals={2}
             value={amount}
             onChange={setAmount}
