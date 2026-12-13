@@ -35,10 +35,12 @@ test.describe('A4 visual QA — signing & money', () => {
   test('agreements list and wizard completion @ desktop', async ({ page }) => {
     const tag = suffix();
     const broker = await createUser('broker', `vis-wiz-${tag}`);
+    await seedAgreement(broker.id, `list-${tag}`);
     await loginViaUi(page, broker.email);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/broker/agreements');
     await expect(page.getByRole('heading', { name: 'הסכמי תיווך וחתימות' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /לקוח ויזואלי/ })).toBeVisible();
     await page.screenshot({ path: `${OUT}/agreements-list-1280.png`, fullPage: true });
     await page.getByRole('button', { name: 'קישור חדש' }).click();
     const dlg = page.getByRole('dialog');

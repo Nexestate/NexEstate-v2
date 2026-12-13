@@ -503,6 +503,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             onChange={(e) => setCheckNumber(e.target.value)}
           />
           <MoneyInput
+            name="check-amount"
             aria-label="סכום צ׳ק"
             decimals={2}
             dense
