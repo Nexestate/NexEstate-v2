@@ -73,7 +73,7 @@ test('mobile signing — single CTA, wizard, synthetic link creation', async ({ 
   const hidden = JSON.parse(String(meta?.hidden_details ?? '{}')) as { agreement_clauses?: string; wizard_version?: number };
   expect(hidden.wizard_version).toBe(3);
   expect(String(hidden.agreement_clauses ?? '').length).toBeGreaterThan(10);
-  await expect(page.getByRole('dialog', { name: 'קישור החתימה מוכן' }).getByLabel('העתק קישור')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'קישור החתימה מוכן' }).getByRole('button', { name: 'העתק' })).toBeVisible();
 
   await page.screenshot({
     path: testInfo.outputPath(`signing-success-${testInfo.project.name}.png`),
