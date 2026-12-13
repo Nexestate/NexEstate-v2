@@ -182,16 +182,16 @@ export function RecordReceiptModal({ open, onClose, onSaved, tenantId, leaseId, 
                       {new Date(c.due_date).toLocaleDateString('he-IL')} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
                       <span className="text-meta ms-2">יתרה {formatCurrency(c.remaining_amount)}</span>
                     </span>
-                    <input
-                      aria-label={`שיוך ל${c.description}`}
-                      data-charge-id={c.id}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className={`${FINANCE_FIELD_CLASS} max-w-28`}
-                      value={lines[c.id] ?? ''}
-                      onChange={(e) => setLines((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                    />
+                    <div className="max-w-32 shrink-0">
+                      <MoneyInput
+                        aria-label={'שיוך לחיוב'}
+                        decimals={2}
+                        dense
+                        value={lines[c.id] ?? ''}
+                        onChange={(v) => setLines((prev) => ({ ...prev, [c.id]: v }))}
+                        className="space-y-0"
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

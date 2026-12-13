@@ -35,6 +35,11 @@ export function MarketingAdvancedFilters({ filters, onChange }: Props) {
       <Input label="עיר" value={filters.city ?? ''} onChange={(e) => set({ city: e.target.value || undefined })} />
       <Input label="אזור" value={filters.region ?? ''} onChange={(e) => set({ region: e.target.value || undefined })} />
       <MoneyInput
+        label="מחיר מ-"
+        value={filters.minPrice != null ? String(filters.minPrice) : ''}
+        onChange={(v) => set({ minPrice: v ? Number(v) : undefined })}
+      />
+      <MoneyInput
         label="מחיר עד"
         value={filters.maxPrice != null ? String(filters.maxPrice) : ''}
         onChange={(v) => set({ maxPrice: v ? Number(v) : undefined })}

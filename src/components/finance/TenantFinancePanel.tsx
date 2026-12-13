@@ -29,6 +29,7 @@ import {
 import { formatCurrency } from '../../lib/utils';
 import type { Lease } from '../../types/domain';
 import { Badge } from '../ui/Badge';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Button } from '../ui/Button';
 import { DetailSection } from '../ui/DetailPanel';
 import { AddChargeModal } from './AddChargeModal';
@@ -501,15 +502,14 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             value={checkNumber}
             onChange={(e) => setCheckNumber(e.target.value)}
           />
-          <input
+          <MoneyInput
             aria-label="סכום צ׳ק"
-            name="check-amount"
-            type="number"
-            min="0"
-            placeholder="סכום"
-            className={FINANCE_FIELD_CLASS}
+            decimals={2}
+            dense
             value={checkAmount}
-            onChange={(e) => setCheckAmount(e.target.value)}
+            onChange={setCheckAmount}
+            placeholder="סכום"
+            className="space-y-0"
           />
           <input
             aria-label="תאריך פירעון"

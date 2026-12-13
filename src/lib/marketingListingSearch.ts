@@ -10,6 +10,7 @@ export type MarketingSearchFilters = {
   listingType?: 'sale' | 'rent';
   subtype?: MarketingPropertySubtype;
   minRooms?: number;
+  minPrice?: number;
   maxPrice?: number;
   minAreaSqm?: number;
   city?: string;
@@ -73,6 +74,7 @@ export async function searchPublishedMarketingListings(
     .filter((hit) => {
       if (filters.subtype && hit.subtype !== filters.subtype) return false;
       if (filters.minRooms && (hit.rooms ?? 0) < filters.minRooms) return false;
+      if (filters.minPrice && (hit.asking_price ?? 0) < filters.minPrice) return false;
       if (filters.maxPrice && (hit.asking_price ?? Infinity) > filters.maxPrice) return false;
       if (filters.minAreaSqm && (hit.area_sqm ?? 0) < filters.minAreaSqm) return false;
       if (filters.neighborhood && !hit.neighborhood?.includes(filters.neighborhood)) return false;

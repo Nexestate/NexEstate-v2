@@ -14,6 +14,9 @@ type Props = {
   id?: string;
   placeholder?: string;
   disabled?: boolean;
+  /** Smaller control for table rows and compact finance lines. */
+  dense?: boolean;
+  'aria-label'?: string;
 };
 
 export function MoneyInput({
@@ -28,6 +31,8 @@ export function MoneyInput({
   id,
   placeholder,
   disabled,
+  dense,
+  'aria-label': ariaLabel,
 }: Props) {
   const inputId = id ?? label?.replace(/\s/g, '-');
   const [display, setDisplay] = useState(() => formatMoneyDisplay(value, decimals));
@@ -68,8 +73,10 @@ export function MoneyInput({
           autoComplete="off"
           disabled={disabled}
           placeholder={placeholder}
+          aria-label={ariaLabel}
           className={cn(
-            'flex h-11 w-full rounded-xl border border-border bg-muted/50 ps-9 pe-3 text-sm text-foreground',
+            'flex w-full rounded-xl border border-border bg-muted/50 text-foreground',
+            dense ? 'h-9 ps-8 pe-2 text-xs' : 'h-11 ps-9 pe-3 text-sm',
             'text-end placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
             error && 'border-destructive',
           )}

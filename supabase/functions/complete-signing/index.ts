@@ -73,11 +73,17 @@ Deno.serve(async (req: Request) => {
         signed_at: signedAt,
       })
       .eq('id', link.id)
+      .eq('token', token)
+      .is('signed_at', null)
+      .in('status', ['pending', 'sent'])
       .select()
-      .single();
+      .maybeSingle();
 
-    if (updateError || !updatedLink) {
+    if (updateError) {
       return jsonResponse({ error: 'Failed to save signature' }, 500);
+    }
+    if (!updatedLink) {
+      return jsonResponse({ error: 'This agreement has already been signed or was revised' }, 409);
     }
 
     const pdfUrl = await generateAndStoreAgreementPdf(

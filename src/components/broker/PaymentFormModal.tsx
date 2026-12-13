@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Button } from '../ui/Button';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
 import {
@@ -112,10 +113,11 @@ export function PaymentFormModal({
             )}
           </div>
         )}
-        <Input
-          label="סכום (₪)"
+        <MoneyInput
+          label="סכום"
+          decimals={2}
           value={form.amount}
-          onChange={(e) => setForm({ ...form, amount: e.target.value })}
+          onChange={(amount) => setForm({ ...form, amount })}
           error={errors.amount}
           required
         />

@@ -1,24 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
-
-async function completeSigningWizard(page: import('@playwright/test').Page, tag: string) {
-  const dlg = page.getByRole('dialog');
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await dlg.getByRole('textbox', { name: 'שם מלא*' }).fill('לקוח מבחן');
-  await dlg.getByRole('textbox', { name: 'טלפון*' }).fill('0502223344');
-  await dlg.getByRole('textbox', { name: 'אימייל*' }).fill(`lc-${tag}@test.local`);
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await expect(dlg.getByRole('heading', { name: 'נכס' })).toBeVisible();
-  await dlg.locator('textarea').first().fill('נכס מבחן lifecycle');
-  await dlg.getByRole('textbox', { name: 'כתובת מדויקת*' }).fill('רחוב 9, תל אביב');
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await dlg.getByRole('textbox', { name: /מחיר/ }).fill('1500000');
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await dlg.getByRole('button', { name: 'המשך' }).click();
-  await expect(dlg.getByRole('button', { name: 'צור קישור לחתימה' })).toBeVisible();
-  await dlg.getByRole('button', { name: 'צור קישור לחתימה' }).click();
-}
+import { completeSigningWizard, createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
 test('lifecycle A — create, close modal, reopen from agreements list', async ({ page }) => {
   const tag = suffix();
@@ -239,7 +220,9 @@ test('lifecycle F — mocked email failure then retry without duplicate row', as
   const broker = await createUser('broker', `lc-f-${tag}`);
   const admin = serviceClient();
   let attempts = 0;
+  let routeHit = false;
   await page.route('**/send-signing-link**', async (route) => {
+    routeHit = true;
     attempts++;
     if (attempts === 1) {
       await route.fulfill({
@@ -270,7 +253,8 @@ test('lifecycle F — mocked email failure then retry without duplicate row', as
     .select('id', { count: 'exact', head: true })
     .eq('broker_id', broker.id);
   expect(count).toBe(1);
-  expect(attempts === 0 || attempts >= 2).toBeTruthy();
+  expect(routeHit).toBe(true);
+  expect(attempts).toBeGreaterThanOrEqual(2);
 });
 
 test('lifecycle G — synthetic sign, signed reopen, edit disabled', async ({ page }) => {

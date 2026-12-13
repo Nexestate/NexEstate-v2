@@ -123,13 +123,18 @@ export async function deleteBrokerageDraft(brokerId: string, draftId: string): P
   if (error) throw new Error(error.message);
 }
 
-function generateSigningToken(length = 12): string {
+function parseMoneyFieldNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+function generateSigningToken(length = 16): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
 }
 
 function buildFinalDocumentTitle(form: SigningLinkFormValues): string {
@@ -226,7 +231,7 @@ export async function finalizeBrokerageAgreementDraft(input: {
     exact_address: input.form.exact_address.trim(),
     property_address: input.form.exact_address.trim(),
     show_address_before_signing: input.form.show_address_before_signing,
-    price: input.form.price ? Number(input.form.price) : null,
+    price: parseMoneyFieldNumber(input.form.price),
     hidden_details: buildFinalizedHidden(input.extra, input.draftId),
     broker_name: input.brokerName ?? null,
     document_title: buildFinalDocumentTitle(input.form),
@@ -280,7 +285,7 @@ export async function reviseBrokerageSigningLink(input: {
   const client = requireSupabase();
   const { data: row, error: fetchErr } = await client
     .from('signing_links')
-    .select('id, hidden_details, status, signed_at')
+    .select('id, token, hidden_details, status, signed_at')
     .eq('id', input.linkId)
     .eq('broker_id', input.brokerId)
     .maybeSingle();
@@ -288,6 +293,11 @@ export async function reviseBrokerageSigningLink(input: {
   if (row.signed_at) throw new Error('לא ניתן לערוך הסכם שנחתם');
   if (parseBrokerageDraft(row.hidden_details as string)) {
     throw new Error('ערכו טיוטה דרך המשך עריכה');
+  }
+
+  const currentToken = String((row as { token?: string }).token ?? '');
+  if (!currentToken || currentToken !== input.priorToken) {
+    throw new Error('הסכם עודכן במקביל — סגרו ופתחו מחדש לעריכה');
   }
 
   const prevMeta = parseBrokerageFinalizedDetails(row.hidden_details as string) ?? {};
@@ -322,7 +332,7 @@ export async function reviseBrokerageSigningLink(input: {
     exact_address: input.form.exact_address.trim(),
     property_address: input.form.exact_address.trim(),
     show_address_before_signing: input.form.show_address_before_signing,
-    price: input.form.price ? Number(input.form.price) : null,
+    price: parseMoneyFieldNumber(input.form.price),
     hidden_details,
     broker_name: input.brokerName ?? null,
     document_title: buildFinalDocumentTitle(input.form),
@@ -331,14 +341,20 @@ export async function reviseBrokerageSigningLink(input: {
     pdf_url: null,
   };
 
-  const { error } = await client
+  const { data: revised, error } = await client
     .from('signing_links')
     .update(update)
     .eq('id', input.linkId)
     .eq('broker_id', input.brokerId)
-    .is('signed_at', null);
+    .eq('token', input.priorToken)
+    .is('signed_at', null)
+    .select('id, token')
+    .maybeSingle();
   if (error) throw new Error(error.message);
-  return { id: input.linkId, token };
+  if (!revised?.token) {
+    throw new Error('הסכם עודכן במקביל — סגרו ופתחו מחדש לעריכה');
+  }
+  return { id: input.linkId, token: revised.token as string };
 }
 
 export async function loadBrokerageSigningLinkForEdit(

@@ -33,4 +33,15 @@ describe('moneyInput', () => {
     expect(caretIndexForDigitCount('2,500,000', 2)).toBe(3);
     expect(caretIndexForDigitCount('2,500,000', 4)).toBe(5);
   });
+
+  it('applyMoneyFieldChange handles paste-scale values', () => {
+    const r = applyMoneyFieldChange('2,500,000.50', 14, 2);
+    expect(r.raw).toBe('2500000.50');
+    expect(r.display).toBe('2,500,000.50');
+  });
+
+  it('empty sanitize stays empty not zero', () => {
+    expect(sanitizeMoneyRaw('', 0)).toBe('');
+    expect(formatMoneyDisplay('', 0)).toBe('');
+  });
 });

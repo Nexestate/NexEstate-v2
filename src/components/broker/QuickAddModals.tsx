@@ -60,6 +60,7 @@ import { PaymentFormModal } from './PaymentFormModal';
 import { useToast } from '../../contexts/ToastContext';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Modal } from '../ui/Modal';
 
 const SELECT_CLASS =
@@ -994,7 +995,13 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
     <Modal open={open} onClose={onClose} title={title}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="שם שוכר" value={tenantName} onChange={(e) => setTenantName(e.target.value)} error={errors.tenant_name} required />
-        <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} error={errors.monthly_rent} required />
+        <MoneyInput
+          label='שכ"ד חודשי'
+          value={monthlyRent}
+          onChange={setMonthlyRent}
+          error={errors.monthly_rent}
+          required
+        />
         <LeaseVatFields
           monthlyRent={monthlyRent}
           includeVat={includeVat}
