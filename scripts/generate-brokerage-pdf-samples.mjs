@@ -49,7 +49,11 @@ for (const deal of DEALS) {
       commission_type: 'percentage',
       commission_percent: 2,
       valid_days: 30,
-      hidden_details: JSON.stringify({ vat_mode: 'excluding', wizard_version: 2 }),
+      hidden_details: JSON.stringify({
+        vat_mode: 'excluding',
+        wizard_version: 3,
+        agreement_clauses: 'סעיף בדיקה 1 — תנאי תיווך סינתטי לבדיקת PDF.\nסעיף 2 — Hebrew RTL sample.',
+      }),
       status: 'pending',
     })
     .select('id')
