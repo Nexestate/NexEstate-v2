@@ -176,7 +176,7 @@ export function DocumentsVaultPage() {
             setSearchParams(next, { replace: true });
           }}
         >
-          רק חסרים
+          מסמכים חסרים בלבד
         </button>
       }
       empty={

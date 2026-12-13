@@ -40,22 +40,23 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   }
 
   const client = requireSupabase();
-  const { data, error } = await client.rpc('get_signing_link_by_token', { p_token: token });
+  const { data, error } = await client.rpc('get_signing_link_public_by_token', { p_token: token });
   throwIfError(error);
 
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return null;
 
-  if (row.property_id) {
+  const rowRec = row as Record<string, unknown>;
+  if (rowRec.property_id) {
     const { data: prop } = await client
       .from('properties')
       .select('title, address')
-      .eq('id', row.property_id)
+      .eq('id', rowRec.property_id as string)
       .maybeSingle();
-    return mapSigningRow({ ...row, properties: prop });
+    return mapSigningRow({ ...rowRec, properties: prop });
   }
 
-  return mapSigningRow(row);
+  return mapSigningRow(rowRec);
 }
 
 export async function completeSigning(

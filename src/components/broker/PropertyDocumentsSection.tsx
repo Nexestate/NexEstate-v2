@@ -155,7 +155,7 @@ export function PropertyDocumentsSection({ propertyId }: { propertyId: string })
             setSearchParams(next, { replace: true });
           }}
         >
-          רק חסרים
+          מסמכים חסרים בלבד
         </button>
       }
       empty={

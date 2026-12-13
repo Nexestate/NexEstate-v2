@@ -28,8 +28,9 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   const now = Date.now();
   const expired = link.expires_at ? new Date(link.expires_at).getTime() < now : false;
   const signed = link.status === 'signed' || Boolean(link.signed_at);
+  const emailedAt = link.sent_at ? new Date(String(link.sent_at)).getTime() : 0;
 
-  let lifecycleLabel = 'ממתין לחתימה';
+  let lifecycleLabel = 'קישור פעיל — ממתין לחתימה';
   let lifecycleVariant: SigningChipVariant = 'outline';
   if ((link.status as string) === 'cancelled') {
     lifecycleLabel = 'בוטל';
@@ -40,14 +41,22 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   } else if (expired || link.status === 'expired') {
     lifecycleLabel = 'פג תוקף';
     lifecycleVariant = 'warning';
-  } else if (link.status === 'sent') {
-    lifecycleLabel = 'נשלח לחתימה';
+  } else if (emailedAt > 0) {
+    lifecycleLabel = 'נשלח במייל לחתימה';
     lifecycleVariant = 'primary';
+  } else if (link.status === 'sent') {
+    lifecycleLabel = 'הועבר ללקוח (לא אומת מייל)';
+    lifecycleVariant = 'warning';
   }
 
   let sendLabel: string | null = null;
-  if (link.sent_at) sendLabel = 'נשלח במייל';
-  else if (link.status === 'sent') sendLabel = 'סומן כנשלח';
+  if (emailedAt > 0) {
+    sendLabel = `נשלח במייל · ${new Date(emailedAt).toLocaleString('he-IL')}`;
+  } else if (link.status === 'sent') {
+    sendLabel = 'סומן ידנית כהועבר — לא נשלח מייל מהמערכת';
+  } else {
+    sendLabel = 'טרם נשלח במייל';
+  }
 
   let pdfLabel: string | null = null;
   if (signed) {

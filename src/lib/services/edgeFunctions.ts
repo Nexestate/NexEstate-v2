@@ -117,7 +117,7 @@ export async function sendSigningLinkEmail(input: {
   signingUrl: string;
   brokerName?: string;
 }): Promise<SendSigningLinkEmailResult> {
-  if (isDemoMode()) return { sent: true };
+  if (isDemoMode()) return { sent: false, error: 'מצב דמו — לא נשלח מייל אמיתי. העתיקו את הקישור או השתמשו ב-WhatsApp.' };
 
   try {
     const data = await invokeEdgeFunction<{

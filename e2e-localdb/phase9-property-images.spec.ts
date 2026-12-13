@@ -14,7 +14,7 @@ test('managed wizard shows image uploader and creates property', async ({ page }
   await page.getByLabel('עיר *').fill('תל אביב');
 
   for (let i = 0; i < 5; i++) {
-    const next = page.getByRole('button', { name: 'הבא' });
+    const next = page.getByRole('button', { name: 'המשך' });
     if (await next.isVisible()) await next.click();
   }
   await page.getByRole('button', { name: 'יצירת נכס מנוהל' }).click();

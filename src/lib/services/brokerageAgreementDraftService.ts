@@ -147,7 +147,8 @@ function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: str
   return JSON.stringify({
     vat_mode: extra.vat_mode,
     commission_rent_months: extra.commission_rent_months,
-    wizard_version: 2,
+    agreement_clauses: extra.agreement_clauses,
+    wizard_version: 3,
     finalized_from_draft: draftId,
     finalized_at: new Date().toISOString(),
   });

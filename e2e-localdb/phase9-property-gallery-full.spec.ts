@@ -13,7 +13,7 @@ test('managed property: create without duplicate on retry navigation', async ({ 
   await page.getByLabel('שם הנכס *').fill(`גלריה מנוהל ${suffix()}`);
   await page.getByLabel('עיר *').fill('תל אביב');
   for (let i = 0; i < 5; i++) {
-    const next = page.getByRole('button', { name: 'הבא' });
+    const next = page.getByRole('button', { name: 'המשך' });
     if (await next.isVisible()) await next.click();
   }
   const createBtn = page.getByRole('button', { name: 'יצירת נכס מנוהל' });
@@ -25,7 +25,7 @@ test('managed property: create without duplicate on retry navigation', async ({ 
   await page.getByLabel('שם הנכס *').fill(`גלריה מנוהל B ${suffix()}`);
   await page.getByLabel('עיר *').fill('חיפה');
   for (let i = 0; i < 5; i++) {
-    const next = page.getByRole('button', { name: 'הבא' });
+    const next = page.getByRole('button', { name: 'המשך' });
     if (await next.isVisible()) await next.click();
   }
   await page.getByRole('button', { name: 'יצירת נכס מנוהל' }).click();

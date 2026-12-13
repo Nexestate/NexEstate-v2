@@ -110,6 +110,22 @@ export async function buildAgreementPdfBytes(
     draw(`${label}: ${value}`, 11);
   }
 
+  let clauses = '';
+  try {
+    const hidden = link.hidden_details ? JSON.parse(String(link.hidden_details)) : null;
+    if (hidden?.agreement_clauses) clauses = String(hidden.agreement_clauses);
+  } catch {
+    /* ignore */
+  }
+  if (clauses.trim()) {
+    y -= 6;
+    draw('סעיפי הסכם:', 12, true);
+    for (const line of clauses.split('\n').slice(0, 24)) {
+      if (y < 120) break;
+      draw(line.slice(0, 90), 10);
+    }
+  }
+
   const sig = link.signature_data as { image?: string } | string | null;
   const imageData =
     typeof sig === 'string'
