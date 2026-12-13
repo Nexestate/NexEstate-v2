@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { createUser, loginViaUi, serviceClient, suffix } from './helpers';
 
-test.describe('Video Studio — marketing gallery', () => {
+test('Video Studio listing picker is scoped to the signed-in broker', async ({ page }) => {
   const admin = serviceClient();
+  const tag = suffix();
+  const owner = await createUser('broker', `vs-own-${tag}`);
+  const stranger = await createUser('broker', `vs-str-${tag}`);
 
   async function seedListing(brokerId: string, title: string) {
     const { data: prop } = await admin
@@ -31,34 +34,23 @@ test.describe('Video Studio — marketing gallery', () => {
       })
       .select('id')
       .single();
-    const { data: listing } = await admin
-      .from('marketing_listings')
-      .insert({
-        property_id: prop!.id,
-        unit_id: unit!.id,
-        listing_type: 'sale',
-        lifecycle_status: 'draft',
-        title,
-        created_by: brokerId,
-      })
-      .select('id')
-      .single();
-    return { propId: prop!.id, unitId: unit!.id, listingId: listing!.id as string };
+    await admin.from('marketing_listings').insert({
+      property_id: prop!.id,
+      unit_id: unit!.id,
+      listing_type: 'sale',
+      lifecycle_status: 'draft',
+      title,
+    });
   }
 
-  test('listing picker is scoped to the signed-in broker', async ({ page }) => {
-    const tag = suffix();
-    const owner = await createUser('broker', `vs-own-${tag}`);
-    const stranger = await createUser('broker', `vs-str-${tag}`);
-    const secretTitle = `גלריה סודית ${tag}`;
-    await seedListing(owner.id, secretTitle);
-    await seedListing(stranger.id, `גלריה שלי ${tag}`);
+  const secretTitle = `גלריה סודית ${tag}`;
+  await seedListing(owner.id, secretTitle);
+  await seedListing(stranger.id, `גלריה שלי ${tag}`);
 
-    await loginViaUi(page, stranger.email);
-    await page.goto('/broker/video-studio');
-    await expect(page.getByText('מקור ותמונות').first()).toBeVisible({ timeout: 25_000 });
-    const options = await page.locator('select option').allTextContents();
-    expect(options.some((o) => o.includes(secretTitle))).toBe(false);
-    expect(options.some((o) => o.includes(`גלריה שלי ${tag}`))).toBe(true);
-  });
+  await loginViaUi(page, stranger.email);
+  await page.goto('/broker/video-studio');
+  await expect(page.getByText('מקור ותמונות').first()).toBeVisible({ timeout: 25_000 });
+  const options = await page.locator('select option').allTextContents();
+  expect(options.some((o) => o.includes(secretTitle))).toBe(false);
+  expect(options.some((o) => o.includes(`גלריה שלי ${tag}`))).toBe(true);
 });

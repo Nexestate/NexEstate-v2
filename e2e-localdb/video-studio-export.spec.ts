@@ -8,7 +8,8 @@ const OUT_DIR = path.join('docs', 'samples', 'video-studio');
 type Aspect = '9:16' | '1:1' | '16:9';
 
 async function runUiExport(page: Page, aspect: Aspect, tag: string) {
-  await loginViaUi(page, (await createUser('broker', `vs-${aspect}-${tag}`)).email);
+  const broker = await createUser('broker', `vs-${aspect.replace(':', '')}-${tag}`);
+  await loginViaUi(page, broker.email);
   await page.goto('/broker/video-studio');
   await expect(page.getByText('מקור ותמונות', { exact: false }).first()).toBeVisible({ timeout: 25_000 });
 
@@ -30,13 +31,11 @@ async function runUiExport(page: Page, aspect: Aspect, tag: string) {
     page.waitForEvent('download', { timeout: 180_000 }),
     exportBtn.click(),
   ]);
-  const fileName = download.suggestedFilename();
-  expect(fileName).toMatch(/\.webm$/i);
+  expect(download.suggestedFilename()).toMatch(/\.webm$/i);
   const label = aspect.replace(':', 'x');
   const savePath = path.join(OUT_DIR, `synthetic-${label}-${tag}.webm`);
   await download.saveAs(savePath);
-  const stat = fs.statSync(savePath);
-  expect(stat.size).toBeGreaterThan(2000);
+  expect(fs.statSync(savePath).size).toBeGreaterThan(2000);
 
   const probe = await page.evaluate(async (b64: string) => {
     const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -63,8 +62,10 @@ async function runUiExport(page: Page, aspect: Aspect, tag: string) {
   if (aspect === '1:1') expect(Math.abs(probe.w - probe.h)).toBeLessThanOrEqual(4);
 
   await page.screenshot({ path: path.join(OUT_DIR, `export-ui-${label}-${tag}.png`), fullPage: true });
-  return savePath;
+  return { savePath, probe };
 }
+
+const ASPECTS: Aspect[] = ['9:16', '1:1', '16:9'];
 
 test.describe('Video Studio — synthetic export', () => {
   test.setTimeout(300_000);
@@ -73,11 +74,10 @@ test.describe('Video Studio — synthetic export', () => {
     await fs.promises.mkdir(OUT_DIR, { recursive: true });
   });
 
-  for (const aspect of ['9:16', '1:1', '16:9'] as Aspect[]) {
+  for (const aspect of ASPECTS) {
     test(`UI export — WebM ${aspect} with playback probe`, async ({ page, browserName }) => {
       test.skip(browserName === 'webkit', 'Windows WebKit: MediaRecorder VP9 unstable — documented limitation');
-      const tag = suffix();
-      await runUiExport(page, aspect, tag);
+      await runUiExport(page, aspect, suffix());
     });
   }
 });
