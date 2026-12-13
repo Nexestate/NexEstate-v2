@@ -51,6 +51,9 @@ export const LazyAuctionsPage = lazy(() =>
 export const LazyMarketingPerformancePage = lazy(() =>
   import('./pages/broker/MarketingPerformancePage').then((m) => ({ default: m.MarketingPerformancePage })),
 );
+export const LazyVideoStudioPage = lazy(() =>
+  import('./pages/broker/VideoStudioPage').then((m) => ({ default: m.VideoStudioPage })),
+);
 export const LazyReportsPage = lazy(() =>
   import('./pages/broker/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
