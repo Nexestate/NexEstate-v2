@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
-import { readSignedCopyDelivery, summarizeSignedCopyDelivery } from '../../lib/signedCopyDelivery';
+import { readSignedCopyDelivery } from '../../lib/signedCopyDelivery';
 import { completeSigning, fetchSigningLink } from '../../lib/services';
 import type { SigningLink } from '../../types/domain';
 
@@ -97,8 +97,9 @@ export function SignPage() {
       const pdf = result.pdfUrl ?? refreshed?.pdf_url ?? null;
       if (pdf) setPdfUrl(pdf);
 
-      const delivery = readSignedCopyDelivery(refreshed?.hidden_details);
-      const clientState = delivery?.client?.status;
+      const clientState =
+        refreshed?.signer_copy_delivery_status ??
+        readSignedCopyDelivery(refreshed?.hidden_details)?.client?.status;
       if (email && clientState === 'sent_to_provider' && pdf) {
         setDeliveryNote('עותק ההסכם נשלח לעיבוד במערכת המייל (אם הוגדר ספק מייל בשרת).');
       } else if (
@@ -116,9 +117,8 @@ export function SignPage() {
         setDeliveryNote('לא נמצאה כתובת מייל תקינה למשלוח עותק חתום — השתמשו בהורדה.');
       } else if (clientState === 'preparing' || !pdf) {
         setDeliveryNote('ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.');
-      } else {
-        const summary = summarizeSignedCopyDelivery(delivery);
-        if (summary) setDeliveryNote(`מצב משלוח עותק חתום: ${summary}`);
+      } else if (clientState) {
+        setDeliveryNote(`מצב משלוח עותק חתום: ${clientState}`);
       }
 
       setSigned(true);

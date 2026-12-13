@@ -47,13 +47,11 @@ export function PropertyTasksSection({
 
   const tasks = useMemo(() => {
     const rows = allTasks ?? [];
-    return rows.filter(
-      (t) =>
-        t.property_id === propertyId ||
-        (!t.property_id &&
-          propertyTitle &&
-          (t.property_title === propertyTitle || t.property_title?.includes(propertyTitle))),
-    );
+    return rows.filter((t) => {
+      if (t.property_id) return t.property_id === propertyId;
+      if (!propertyTitle || !t.property_title) return false;
+      return t.property_title.trim() === propertyTitle.trim();
+    });
   }, [allTasks, propertyId, propertyTitle]);
 
   useEffect(() => {

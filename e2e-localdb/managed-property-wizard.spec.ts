@@ -23,8 +23,8 @@ test.describe('Managed property wizard UI → DB', () => {
     await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'המשך' }).click();
 
-    await page.getByRole('textbox', { name: 'שווי משוער' }).fill('2500000');
-    await page.getByRole('textbox', { name: 'שכירות חודשית צפויה' }).fill('18000');
+    await page.locator('input[name="managed-estimated-value"]').fill('2500000');
+    await page.locator('input[name="managed-expected-monthly-rent"]').fill('18000');
     await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'יצירת נכס מנוהל' }).click();

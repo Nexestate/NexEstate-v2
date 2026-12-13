@@ -11,6 +11,7 @@ import {
   type SignedCopyDeliveryMeta,
 } from '../_shared/signed-copy-delivery.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
+import { toPublicSigningLink } from '../_shared/public-signing-link.ts';
 import { createAdminClient } from '../_shared/supabase-admin.ts';
 
 interface SignaturePayload {
@@ -230,24 +231,7 @@ Deno.serve(async (req: Request) => {
       hidden_details,
     });
 
-    const snapshot = {
-      id: enriched.id,
-      token,
-      status: enriched.status,
-      signed_at: enriched.signed_at,
-      client_name: enriched.client_name,
-      client_phone: enriched.client_phone,
-      client_email: enriched.client_email,
-      agreement_type: enriched.agreement_type,
-      property_id: enriched.property_id,
-      property_description: enriched.property_description,
-      property_address: enriched.property_address,
-      property_title: enriched.property_title,
-      document_title: enriched.document_title,
-      pdf_url: pdfUrl,
-      signed_copy_delivery: readSignedCopyDelivery(hidden_details),
-      hidden_details,
-    };
+    const snapshot = toPublicSigningLink(enriched as Record<string, unknown>);
 
     return jsonResponse({
       success: true,

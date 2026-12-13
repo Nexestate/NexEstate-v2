@@ -23,7 +23,12 @@ function mapSigningRow(row: Record<string, unknown>): SigningLink {
     signed_at: (row.signed_at as string | null) ?? undefined,
     expires_at: (row.expires_at as string | null) ?? undefined,
     pdf_url: (row.pdf_url as string | null) ?? undefined,
-    hidden_details: (row.hidden_details as string | null) ?? undefined,
+    hidden_details:
+      row.signer_copy_delivery_status !== undefined
+        ? undefined
+        : ((row.hidden_details as string | null) ?? undefined),
+    signer_copy_delivery_status:
+      (row.signer_copy_delivery_status as string | null | undefined) ?? undefined,
     document_title: (row.document_title as string | null) ?? undefined,
     exact_address: (row.exact_address as string | null) ?? undefined,
   };

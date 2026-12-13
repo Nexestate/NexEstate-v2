@@ -156,6 +156,50 @@ test.describe('A5 signing email lookup (proven scenarios)', () => {
     await expect.poll(() => hit).toBe(1);
   });
 
+  test('get-signing-link strips hidden_details and internal delivery metadata', async () => {
+    const tag = suffix();
+    const broker = await createUser('broker', `a5-privacy-${tag}`);
+    const admin = serviceClient();
+    const token = `priv-${tag}`;
+    const brokerEmail = `broker-${tag}@test.local`;
+    await admin.from('signing_links').insert({
+      broker_id: broker.id,
+      token,
+      client_name: 'לקוח פרטיות',
+      client_phone: '0509998877',
+      client_email: `client-${tag}@test.local`,
+      recipient_email: brokerEmail,
+      agreement_type: 'exclusive',
+      hidden_details: JSON.stringify({
+        agreement_clauses: 'סעיף סודי',
+        signed_copy_delivery: {
+          broker: { status: 'sent_to_provider', email: brokerEmail, resend_id: 're_secret' },
+          client: { status: 'sent_to_provider', email: `client-${tag}@test.local` },
+        },
+      }),
+      status: 'signed',
+      signed_at: new Date().toISOString(),
+      signature_data: { image: 'data:image/png;base64,xx' },
+      pdf_url: 'https://example.invalid/signed.pdf',
+    });
+
+    const res = await fetch(`${LOCAL_URL}/functions/v1/get-signing-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: LOCAL_ANON },
+      body: JSON.stringify({ token }),
+    });
+    expect(res.ok).toBe(true);
+    const body = (await res.json()) as { link: Record<string, unknown> };
+    expect(body.link.hidden_details).toBeUndefined();
+    expect(body.link.signature_data).toBeUndefined();
+    expect(body.link.broker_id).toBeUndefined();
+    expect(body.link.recipient_email).toBeUndefined();
+    expect(JSON.stringify(body.link)).not.toContain('re_secret');
+    expect(JSON.stringify(body.link)).not.toContain('סעיף סודי');
+    expect(body.link.signer_copy_delivery_status).toBe('sent_to_provider');
+    expect(body.link.client_name).toBe('לקוח פרטיות');
+  });
+
   test('preview PDF is generated and returns a PDF document', async () => {
     const tag = suffix();
     const broker = await createUser('broker', `a5-pdf-${tag}`);
