@@ -29,7 +29,7 @@ import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBa
 const STATUSES: TaskStatus[] = ['open', 'in_progress', 'done'];
 
 export function TasksPage() {
-  useSetPageHeader('משימות', 'מעקב משימות לפי סטטוס ועדיפות');
+  useSetPageHeader('כל המשימות', 'מעקב משימות לפי סטטוס, נכס ועדיפות');
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<'table' | 'kanban'>('kanban');

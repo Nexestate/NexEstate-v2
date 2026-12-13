@@ -60,15 +60,27 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'אין הרשאה להפיק מסמך זה', code: 'FORBIDDEN' }, 403);
     }
 
+    const isSigned = link.status === 'signed' || Boolean(link.signed_at);
+
     if (mode === 'signed') {
-      if (link.status !== 'signed' && !link.signed_at) {
-        return jsonResponse({ error: 'Agreement is not signed yet' }, 400);
+      if (!isSigned) {
+        return jsonResponse({ error: 'ההסכם טרם נחתם', code: 'NOT_SIGNED' }, 400);
       }
-    } else if (link.status === 'signed' || link.signed_at) {
-      return jsonResponse(
-        { error: 'Use signed PDF download for completed agreements' },
-        400,
-      );
+      if (link.pdf_url && !body.forceRegenerate) {
+        return jsonResponse({ success: true, pdfUrl: link.pdf_url, mode: 'signed' });
+      }
+    } else if (isSigned) {
+      if (link.pdf_url && !body.forceRegenerate) {
+        return jsonResponse({ success: true, pdfUrl: link.pdf_url, mode: 'signed' });
+      }
+      const pdfUrl = await generateAndStoreAgreementPdf(supabase, link as Record<string, unknown>, {
+        mode: 'signed',
+        forceRegenerate: Boolean(body.forceRegenerate),
+      });
+      if (!pdfUrl) {
+        return jsonResponse({ error: 'הפקת מסמך חתום נכשלה', code: 'PDF_FAILED' }, 500);
+      }
+      return jsonResponse({ success: true, pdfUrl, mode: 'signed' });
     }
 
     const pdfUrl = await generateAndStoreAgreementPdf(supabase, link as Record<string, unknown>, {
@@ -77,7 +89,7 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!pdfUrl) {
-      return jsonResponse({ error: 'Failed to generate or upload PDF' }, 500);
+      return jsonResponse({ error: 'הפקת תצוגה מקדימה נכשלה', code: 'PDF_FAILED' }, 500);
     }
 
     return jsonResponse({ success: true, pdfUrl, mode });

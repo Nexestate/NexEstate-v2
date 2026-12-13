@@ -345,14 +345,21 @@ export function CreateSigningLinkModal({
     setPdfLoading(true);
     setPdfError(null);
     try {
-      const url = await generateAgreementPdf(created.linkId, { preview: created.status !== 'signed' });
-      if (url) setPdfUrl(url);
-      else
+      const result = await generateAgreementPdf(created.linkId, {
+        preview: created.status !== 'signed',
+        token: created.token,
+      });
+      if (result.url) {
+        setPdfUrl(result.url);
+        window.open(result.url, '_blank', 'noopener,noreferrer');
+      } else {
         setPdfError(
-          created.status === 'signed'
-            ? 'הפקת המסמך החתום נכשלה — נסו שוב מאוחר יותר.'
-            : 'הפקת תצוגה מקדימה אינה זמינה כרגע.',
+          result.error ??
+            (created.status === 'signed'
+              ? 'הפקת המסמך החתום נכשלה — נסו שוב מאוחר יותר.'
+              : 'הפקת תצוגה מקדימה אינה זמינה כרגע.'),
         );
+      }
     } catch {
       setPdfError('הפקת המסמך נכשלה');
     } finally {

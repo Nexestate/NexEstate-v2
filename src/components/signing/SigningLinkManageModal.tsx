@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SigningLink } from '../../types/domain';
 import { Modal } from '../ui/Modal';
 import { SigningLinkCompletionView, type SigningCompletionContext } from './SigningLinkCompletionView';
-import { generateAgreementPdf } from '../../lib/services/edgeFunctions';
+import { generateAgreementPdf, sendSignedCopyEmail } from '../../lib/services/edgeFunctions';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,9 +13,17 @@ type Props = {
   onClose: () => void;
   onSendEmail: (link: SigningLink) => Promise<{ sent: boolean; error?: string; providerDetail?: string }>;
   onEditAgreement?: (link: SigningLink) => void;
+  onDeliveryUpdated?: () => void;
 };
 
-export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEditAgreement }: Props) {
+export function SigningLinkManageModal({
+  open,
+  link,
+  onClose,
+  onSendEmail,
+  onEditAgreement,
+  onDeliveryUpdated,
+}: Props) {
   const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
@@ -24,6 +32,15 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(link?.pdf_url ?? null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [signedCopySending, setSignedCopySending] = useState(false);
+  const [signedCopyError, setSignedCopyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPdfUrl(link?.pdf_url ?? null);
+    setPdfError(null);
+    setEmailError(null);
+    setSignedCopyError(null);
+  }, [link?.id, link?.pdf_url]);
 
   const signingUrl = link ? `${window.location.origin}/sign/${link.token}` : '';
   const ctx: SigningCompletionContext | null = useMemo(() => {
@@ -37,6 +54,7 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
       sent_at: link.sent_at,
       agreement_type: link.agreement_type,
       property_description: link.property_description,
+      document_title: link.document_title,
       created_at: link.created_at,
     };
   }, [link]);
@@ -46,17 +64,69 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
   const copyUrl = () => {
     void navigator.clipboard.writeText(signingUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 2500);
   };
 
   const whatsappShare = () => {
     const phone = link.client_phone?.replace(/\D/g, '');
-  const text = encodeURIComponent(
+    const text = encodeURIComponent(
       `שלום ${link.client_name}, מצורף קישור לחתימה דיגיטלית: ${signingUrl}`,
     );
     const base = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
     window.open(base, '_blank', 'noopener,noreferrer');
   };
+
+  const openPdfUrl = (url: string) => {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const runPreview = () => {
+    const isSigned = link.status === 'signed' || Boolean(link.signed_at);
+    if (isSigned) {
+      if (link.pdf_url) {
+        openPdfUrl(link.pdf_url);
+        return;
+      }
+      setPdfLoading(true);
+      setPdfError(null);
+      void generateAgreementPdf(link.id, { preview: false, token: link.token }).then((result) => {
+        setPdfLoading(false);
+        if (result.url) {
+          setPdfUrl(result.url);
+          openPdfUrl(result.url);
+        } else {
+          setPdfError(result.error ?? 'תצוגה מקדימה אינה זמינה כרגע');
+        }
+      });
+      return;
+    }
+    setPdfLoading(true);
+    setPdfError(null);
+    void generateAgreementPdf(link.id, { preview: true, token: link.token }).then((result) => {
+      setPdfLoading(false);
+      if (result.url) {
+        setPdfUrl(result.url);
+        openPdfUrl(result.url);
+      } else {
+        setPdfError(result.error ?? 'תצוגה מקדימה אינה זמינה כרגע');
+      }
+    });
+  };
+
+  const sendSignedCopy = () => {
+    setSignedCopySending(true);
+    setSignedCopyError(null);
+    void sendSignedCopyEmail({ signingLinkId: link.id, recipients: 'both' }).then((result) => {
+      setSignedCopySending(false);
+      if (!result.ok) {
+        setSignedCopyError(result.error ?? 'שליחת העתק חתום נכשלה');
+      } else {
+        onDeliveryUpdated?.();
+      }
+    });
+  };
+
+  const isSigned = link.status === 'signed' || Boolean(link.signed_at);
 
   return (
     <Modal open={open} onClose={onClose} title="ניהול הסכם לחתימה" size="lg">
@@ -65,6 +135,7 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
         ctx={ctx}
         linkForPresentation={link}
         copied={copied}
+        copySuccessLabel="הקישור הועתק"
         onCopy={copyUrl}
         emailError={emailError}
         emailAdminDetail={emailAdminDetail}
@@ -72,10 +143,12 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
         pdfLoading={pdfLoading}
         pdfUrl={pdfUrl}
         pdfError={pdfError}
+        signedCopyError={signedCopyError}
+        signedCopySending={signedCopySending}
         showDemoHint={!isDemoMode()}
         onWhatsApp={link.client_phone ? whatsappShare : undefined}
         onSendEmail={
-          link.client_email && link.status !== 'signed'
+          link.client_email && !isSigned
             ? () => {
                 setEmailSending(true);
                 setEmailError(null);
@@ -91,27 +164,12 @@ export function SigningLinkManageModal({ open, link, onClose, onSendEmail, onEdi
               }
             : undefined
         }
-        onPreviewPdf={
-          !isDemoMode()
-            ? () => {
-                if (link.status === 'signed' && link.pdf_url) {
-                  setPdfUrl(link.pdf_url);
-                  return;
-                }
-                if (link.status === 'signed') return;
-                setPdfLoading(true);
-                setPdfError(null);
-                void generateAgreementPdf(link.id, { preview: true }).then((url) => {
-                  setPdfLoading(false);
-                  if (url) setPdfUrl(url);
-                  else setPdfError('תצוגה מקדימה אינה זמינה כרגע');
-                });
-              }
-            : undefined
+        onPreviewPdf={!isDemoMode() ? runPreview : undefined}
+        onViewSignedPdf={
+          isSigned && pdfUrl ? () => openPdfUrl(pdfUrl) : isSigned ? runPreview : undefined
         }
-        onEditAgreement={
-          link.status !== 'signed' && onEditAgreement ? () => onEditAgreement(link) : undefined
-        }
+        onSendSignedCopy={isSigned && !isDemoMode() ? sendSignedCopy : undefined}
+        onEditAgreement={!isSigned && onEditAgreement ? () => onEditAgreement(link) : undefined}
         onClose={onClose}
       />
     </Modal>

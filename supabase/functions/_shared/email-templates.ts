@@ -52,6 +52,7 @@ export function getSignedAgreementBrokerEmail(data: {
   dealType: string;
   signedAt: string;
   agreementLink: string;
+  pdfDownloadLink?: string;
 }): string {
   return wrap(
     'הסכם נחתם',
@@ -67,7 +68,12 @@ export function getSignedAgreementBrokerEmail(data: {
         <p style="margin:4px 0;"><strong>נחתם ב:</strong> ${data.signedAt}</p>
       </td></tr>
     </table>
-    <p style="text-align:center;margin:24px 0 0;"><a href="${data.agreementLink}" style="display:inline-block;background:#3b82f6;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;">צפייה בהסכם</a></p>`,
+    <p style="text-align:center;margin:24px 0 0;">
+      ${data.pdfDownloadLink
+        ? `<a href="${data.pdfDownloadLink}" style="display:inline-block;background:#10b981;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;margin:0 0 8px;">הורדת העתק חתום (PDF)</a><br/>`
+        : ''}
+      <a href="${data.agreementLink}" style="display:inline-block;background:#3b82f6;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;">צפייה בהסכם</a>
+    </p>`,
   );
 }
 
@@ -78,6 +84,7 @@ export function getSignedAgreementClientEmail(data: {
   dealType: string;
   signedAt: string;
   agreementLink: string;
+  pdfDownloadLink?: string;
 }): string {
   return wrap(
     'אישור חתימה',
@@ -89,7 +96,12 @@ export function getSignedAgreementClientEmail(data: {
         <p style="margin:4px 0;">תאריך חתימה: ${data.signedAt}</p>
       </td></tr>
     </table>
-    <p style="text-align:center;margin:24px 0 0;"><a href="${data.agreementLink}" style="display:inline-block;background:#3b82f6;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;">הורדת ההסכם</a></p>`,
+    <p style="text-align:center;margin:24px 0 0;">
+      ${data.pdfDownloadLink
+        ? `<a href="${data.pdfDownloadLink}" style="display:inline-block;background:#10b981;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;margin:0 0 8px;">הורדת העתק חתום (PDF)</a><br/>`
+        : ''}
+      <a href="${data.agreementLink}" style="display:inline-block;background:#3b82f6;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;">פרטי החתימה</a>
+    </p>`,
   );
 }
 

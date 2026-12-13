@@ -219,3 +219,23 @@ export async function generateAndStoreAgreementPdf(
 
   return pdfUrl;
 }
+
+/** Issue a fresh download URL for an existing signed object without regenerating PDF bytes. */
+export async function refreshSignedPdfDownloadUrl(
+  supabase: SupabaseClient,
+  link: Record<string, unknown>,
+): Promise<string | null> {
+  const id = String(link.id);
+  const brokerFolder = String(link.broker_id || 'public');
+  const path = `${brokerFolder}/${id}.pdf`;
+  const { data: signed, error } = await supabase.storage
+    .from('signed-contracts')
+    .createSignedUrl(path, 60 * 60 * 24 * 7);
+
+  if (error || !signed?.signedUrl) {
+    return link.pdf_url ? String(link.pdf_url) : null;
+  }
+
+  await supabase.from('signing_links').update({ pdf_url: signed.signedUrl }).eq('id', id);
+  return signed.signedUrl;
+}

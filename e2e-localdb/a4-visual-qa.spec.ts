@@ -62,7 +62,7 @@ test.describe('A4 visual QA — signing & money', () => {
       await expect(page.getByRole('dialog', { name: 'ניהול הסכם לחתימה' })).toBeVisible();
       await page.screenshot({ path: `${OUT}/manage-${width}.png`, fullPage: true });
 
-      await page.getByRole('dialog').getByRole('button', { name: 'העתק קישור' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'העתק' }).click();
       await page.screenshot({ path: `${OUT}/manage-copied-${width}.png`, fullPage: true });
     });
   }

@@ -9,6 +9,8 @@ import {
   LOCAL_ANON,
 } from './helpers';
 
+test.use({ trace: 'off' });
+
 async function createFinalizedLink(brokerId: string, tag: string) {
   const admin = serviceClient();
   const token = `syn-${tag}-${Date.now().toString(36).slice(0, 8)}`;
@@ -124,14 +126,25 @@ test.describe('A4 signing revision security', () => {
     const broker = await createUser('broker', `sec-mail-${tag}`);
     const admin = serviceClient();
     let hits = 0;
+    let permitSuccess = false;
     await page.route('**/send-signing-link**', async (route) => {
       hits++;
+      if (!permitSuccess) {
+        await route.fulfill({
+          status: 502,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: false,
+            error: 'mock intercept failure',
+            code: 'EMAIL_PROVIDER',
+          }),
+        });
+        return;
+      }
       await route.fulfill({
-        status: hits === 1 ? 502 : 200,
+        status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          hits === 1 ? { success: false, error: 'mock intercept failure' } : { success: true, sent: true },
-        ),
+        body: JSON.stringify({ success: true }),
       });
     });
 
@@ -142,14 +155,18 @@ test.describe('A4 signing revision security', () => {
     const done = page.getByRole('dialog', { name: 'קישור החתימה מוכן' });
     await expect(done).toBeVisible();
     await done.getByRole('button', { name: 'שליחה במייל' }).click();
-    await page.waitForTimeout(800);
+    await expect.poll(() => hits, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+    await expect(done.getByText(/mock intercept|נכשל|שליחת המייל/)).toBeVisible({
+      timeout: 15_000,
+    });
+    permitSuccess = true;
     await done.getByRole('button', { name: 'שליחה במייל' }).click();
+    await expect.poll(() => hits, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
 
     const { count } = await admin
       .from('signing_links')
       .select('id', { count: 'exact', head: true })
       .eq('broker_id', broker.id);
     expect(count).toBe(1);
-    expect(hits).toBeGreaterThanOrEqual(2);
   });
 });

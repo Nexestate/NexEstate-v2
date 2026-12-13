@@ -129,6 +129,7 @@ export async function sendSigningLinkEmail(input: {
     }>('send-signing-link', {
       signingLinkId: input.signingLinkId,
       signingUrl: input.signingUrl,
+      token: input.signingUrl?.split('/sign/').pop()?.split(/[?#]/)[0],
     });
 
     if (data.success === false) {
@@ -151,24 +152,47 @@ export async function sendSigningLinkEmail(input: {
   }
 }
 
+export type GenerateAgreementPdfResult = { url: string | null; error?: string };
+
 export async function generateAgreementPdf(
   signingLinkId: string,
-  opts?: { preview?: boolean; forceRegenerate?: boolean },
-): Promise<string | null> {
-  if (isDemoMode()) return null;
+  opts?: { preview?: boolean; forceRegenerate?: boolean; token?: string },
+): Promise<GenerateAgreementPdfResult> {
+  if (isDemoMode()) return { url: null, error: 'מצב דמו' };
   try {
-    const data = await invokeEdgeFunction<{ success?: boolean; pdfUrl?: string }>(
+    const data = await invokeEdgeFunction<{ success?: boolean; pdfUrl?: string; error?: string }>(
       'generate-agreement-pdf',
       {
         signingLinkId,
+        token: opts?.token,
         mode: opts?.preview ? 'preview' : 'signed',
         forceRegenerate: opts?.forceRegenerate,
       },
     );
-    return data.pdfUrl ?? null;
+    if (data.error && !data.pdfUrl) {
+      return { url: null, error: data.error };
+    }
+    return { url: data.pdfUrl ?? null };
   } catch (err) {
-    console.warn('generate-agreement-pdf failed:', err);
-    return null;
+    const message = err instanceof ServiceError ? err.message : (err as Error).message;
+    console.warn('generate-agreement-pdf failed:', message);
+    return { url: null, error: message || 'הפקת המסמך נכשלה' };
+  }
+}
+
+export async function sendSignedCopyEmail(input: {
+  signingLinkId: string;
+  recipients?: 'broker' | 'client' | 'both';
+}): Promise<{ ok: boolean; error?: string }> {
+  if (isDemoMode()) {
+    return { ok: false, error: 'מצב דמו — לא נשלח מייל אמיתי' };
+  }
+  try {
+    await invokeEdgeFunction<{ success?: boolean }>('send-signed-copy', input);
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof ServiceError ? err.message : (err as Error).message;
+    return { ok: false, error: message || 'שליחת העתק חתום נכשלה' };
   }
 }
 

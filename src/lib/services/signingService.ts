@@ -16,13 +16,21 @@ function mapSigningRow(row: Record<string, unknown>): SigningLink {
     agreement_type: row.agreement_type as string,
     commission_percent: (row.commission_percent as number | null) ?? undefined,
     property_id: (row.property_id as string | null) ?? undefined,
-    property_title: prop?.title,
+    property_title: (row.property_title as string | null) ?? prop?.title,
     property_address: (row.property_address as string | null) ?? prop?.address,
     property_description: (row.property_description as string | null) ?? undefined,
     status: row.status as SigningLink['status'],
     signed_at: (row.signed_at as string | null) ?? undefined,
     expires_at: (row.expires_at as string | null) ?? undefined,
     pdf_url: (row.pdf_url as string | null) ?? undefined,
+    hidden_details:
+      row.signer_copy_delivery_status !== undefined
+        ? undefined
+        : ((row.hidden_details as string | null) ?? undefined),
+    signer_copy_delivery_status:
+      (row.signer_copy_delivery_status as string | null | undefined) ?? undefined,
+    document_title: (row.document_title as string | null) ?? undefined,
+    exact_address: (row.exact_address as string | null) ?? undefined,
   };
 }
 
@@ -70,7 +78,7 @@ export async function completeSigning(
     signer_company_name?: string;
     signer_address?: string;
   },
-): Promise<{ ok: boolean; pdfUrl?: string | null }> {
+): Promise<{ ok: boolean; pdfUrl?: string | null; link?: SigningLink | null }> {
   if (isDemoMode()) {
     const link = getDemoSigningLink(token);
     if (link) {
@@ -83,12 +91,17 @@ export async function completeSigning(
   try {
     const data = await invokeEdgeFunction<{
       success?: boolean;
-      data?: { pdf_url?: string };
+      data?: Record<string, unknown>;
       error?: string;
     }>('complete-signing', { token, ...payload });
 
-    if (data.success) {
-      return { ok: true, pdfUrl: data.data?.pdf_url ?? null };
+    if (data.success && data.data) {
+      const snap = data.data;
+      return {
+        ok: true,
+        pdfUrl: (snap.pdf_url as string | null) ?? null,
+        link: mapSigningRow(snap),
+      };
     }
   } catch {
     // fallback to RPC + optional PDF

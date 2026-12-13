@@ -141,6 +141,11 @@ html.dashboard-shell #root {
     touch-action: manipulation;
   }
 
+  html[data-modal-open] nav[aria-label='ניווט ראשי'] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .detail-panel-surface {
     background-color: var(--color-detail-panel);
   }

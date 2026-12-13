@@ -44,8 +44,13 @@ type Props = {
   pdfLoading?: boolean;
   pdfUrl?: string | null;
   pdfError?: string | null;
+  copySuccessLabel?: string;
+  signedCopyError?: string | null;
+  signedCopySending?: boolean;
   onSendEmail?: () => void;
   onPreviewPdf?: () => void;
+  onViewSignedPdf?: () => void;
+  onSendSignedCopy?: () => void;
   onWhatsApp?: () => void;
   onClose: () => void;
   showDemoHint?: boolean;
@@ -64,8 +69,13 @@ export function SigningLinkCompletionView({
   pdfLoading,
   pdfUrl,
   pdfError,
+  copySuccessLabel = 'הקישור הועתק',
+  signedCopyError,
+  signedCopySending,
   onSendEmail,
   onPreviewPdf,
+  onViewSignedPdf,
+  onSendSignedCopy,
   onWhatsApp,
   onClose,
   showDemoHint,
@@ -105,10 +115,15 @@ export function SigningLinkCompletionView({
           סוג: {typeLabel}
           {ctx.clientEmail ? ` · ${ctx.clientEmail}` : ''}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={presentation.lifecycleVariant}>{presentation.lifecycleLabel}</Badge>
-          {presentation.sendLabel ? (
-            <span className="text-xs text-muted-foreground">{presentation.sendLabel}</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={presentation.lifecycleVariant}>{presentation.lifecycleLabel}</Badge>
+          </div>
+          {presentation.inviteDeliveryLabel ? (
+            <p className="text-xs text-muted-foreground">{presentation.inviteDeliveryLabel}</p>
+          ) : null}
+          {presentation.signedCopyDeliveryLabel ? (
+            <p className="text-xs text-muted-foreground">עותק חתום: {presentation.signedCopyDeliveryLabel}</p>
           ) : null}
         </div>
         {ctx.created_at ? (
@@ -120,20 +135,22 @@ export function SigningLinkCompletionView({
 
       <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
         <p className="text-xs font-medium text-muted-foreground">קישור לחתימה</p>
-        <div className="flex items-stretch gap-2" dir="ltr">
-          <div className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono text-end">
-            {showFullUrl ? signingUrl : maskSigningUrl(signingUrl)}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch" dir="ltr">
+          <div className="min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono">
+            <span className="block truncate text-end" title={showFullUrl ? signingUrl : undefined}>
+              {showFullUrl ? signingUrl : maskSigningUrl(signingUrl)}
+            </span>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0"
+            className="h-10 shrink-0 sm:min-w-[5.5rem]"
             onClick={onCopy}
-            aria-label={copied ? 'הועתק ללוח' : 'העתק קישור'}
+            aria-label={copied ? copySuccessLabel : 'העתק קישור'}
           >
-            <Copy className="h-4 w-4" />
-            {copied ? 'הועתק' : 'העתק'}
+            <Copy className="h-4 w-4 shrink-0" />
+            <span className="truncate">{copied ? copySuccessLabel : 'העתק'}</span>
           </Button>
         </div>
         <button
@@ -152,6 +169,7 @@ export function SigningLinkCompletionView({
         </p>
       ) : null}
       {pdfError ? <p className="text-sm text-destructive">{pdfError}</p> : null}
+      {signedCopyError ? <p className="text-sm text-destructive">{signedCopyError}</p> : null}
       {showDemoHint ? (
         <p className="text-xs text-muted-foreground">
           שליחה אינה אוטומטית. העתקה או WhatsApp לא מסמנים מייל כנשלח.
@@ -174,7 +192,19 @@ export function SigningLinkCompletionView({
         {onPreviewPdf ? (
           <Button type="button" variant="outline" className="w-full" disabled={pdfLoading} onClick={onPreviewPdf}>
             <FileDown className="h-4 w-4" />
-            {pdfLoading ? 'מפיק…' : 'תצוגה מקדימה'}
+            {pdfLoading ? 'מפיק…' : presentation.isSigned ? 'צפייה בהסכם החתום' : 'תצוגה מקדימה'}
+          </Button>
+        ) : null}
+        {onViewSignedPdf && !onPreviewPdf ? (
+          <Button type="button" variant="outline" className="w-full" onClick={onViewSignedPdf}>
+            <FileDown className="h-4 w-4" />
+            צפייה בהסכם החתום
+          </Button>
+        ) : null}
+        {onSendSignedCopy ? (
+          <Button type="button" variant="outline" className="w-full" disabled={signedCopySending} onClick={onSendSignedCopy}>
+            <Mail className="h-4 w-4" />
+            {signedCopySending ? 'שולח…' : 'שליחת העתק חתום'}
           </Button>
         ) : null}
         {onEditAgreement && ctx.status !== 'signed' ? (
