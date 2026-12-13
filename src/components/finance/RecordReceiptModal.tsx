@@ -112,7 +112,14 @@ export function RecordReceiptModal({ open, onClose, onSaved, tenantId, leaseId, 
       <div className="space-y-4" dir="rtl">
         <p className="text-meta text-xs">רישום ידני של כסף שהתקבל בפועל. אינו מפיק קבלה או מסמך חשבונאי.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <MoneyInput label="סכום" decimals={2} value={amount} onChange={setAmount} className="text-sm" />
+          <MoneyInput
+            label="סכום"
+            name="receipt-amount"
+            decimals={2}
+            value={amount}
+            onChange={setAmount}
+            className="text-sm"
+          />
           <label className="space-y-1 text-sm">
             <span>אמצעי תשלום</span>
             <select
