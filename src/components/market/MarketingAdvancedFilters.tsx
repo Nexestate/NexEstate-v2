@@ -1,6 +1,7 @@
 import type { MarketingSearchFilters as SearchFilters } from '../../lib/marketingListingSearch';
 import { MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype } from '../../lib/marketingListingAttributes';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 
 type Props = {
   filters: SearchFilters;
@@ -33,11 +34,15 @@ export function MarketingAdvancedFilters({ filters, onChange }: Props) {
       />
       <Input label="עיר" value={filters.city ?? ''} onChange={(e) => set({ city: e.target.value || undefined })} />
       <Input label="אזור" value={filters.region ?? ''} onChange={(e) => set({ region: e.target.value || undefined })} />
-      <Input
-        label="מחיר עד (₪)"
-        type="number"
-        value={filters.maxPrice ?? ''}
-        onChange={(e) => set({ maxPrice: e.target.value ? Number(e.target.value) : undefined })}
+      <MoneyInput
+        label="מחיר מ-"
+        value={filters.minPrice != null ? String(filters.minPrice) : ''}
+        onChange={(v) => set({ minPrice: v ? Number(v) : undefined })}
+      />
+      <MoneyInput
+        label="מחיר עד"
+        value={filters.maxPrice != null ? String(filters.maxPrice) : ''}
+        onChange={(v) => set({ maxPrice: v ? Number(v) : undefined })}
       />
       <Input
         label="חדרים מינימום"

@@ -20,6 +20,7 @@ import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { Lease } from '../../types/domain';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { SlidePanel } from '../ui/SlidePanel';
 
 type LeaseRenewalModalProps = {
@@ -146,7 +147,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           </div>
         )}
 
-        <Input label='שכ"ד חודשי (₪)' value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} required />
+        <MoneyInput label='שכ"ד חודשי' value={monthlyRent} onChange={setMonthlyRent} required />
         {basisUnverified ? (
           <p className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
             בסיס המע״מ של החוזה הנוכחי לא אומת. החוזה החדש יישמר באותו מצב — יש לסווג אותו (כולל / ללא מע״מ) לפני הפקת

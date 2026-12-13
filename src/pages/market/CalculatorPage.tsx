@@ -3,7 +3,7 @@ import { PublicLayout } from '../../components/layout/PublicLayout';
 import { PageHero } from '../../components/market/PageHero';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
-import { Input } from '../../components/ui/Input';
+import { MoneyInput } from '../../components/ui/MoneyInput';
 import { formatCurrency } from '../../lib/utils';
 
 export function CalculatorPage() {
@@ -38,10 +38,10 @@ export function CalculatorPage() {
             <CardTitle className="text-base">פרטי הנכס</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Input label="מחיר רכישה (₪)" type="number" value={price} onChange={(e) => setPrice(e.target.value)} />
-            <Input label="שכירות חודשית (₪)" type="number" value={rent} onChange={(e) => setRent(e.target.value)} />
-            <Input label="הוצאות חודשיות (₪)" type="number" value={expenses} onChange={(e) => setExpenses(e.target.value)} />
-            <Input label="הון עצמי (₪)" type="number" value={downPayment} onChange={(e) => setDownPayment(e.target.value)} />
+            <MoneyInput label="מחיר רכישה" value={price} onChange={setPrice} />
+            <MoneyInput label="שכירות חודשית" value={rent} onChange={setRent} />
+            <MoneyInput label="הוצאות חודשיות" value={expenses} onChange={setExpenses} />
+            <MoneyInput label="הון עצמי" value={downPayment} onChange={setDownPayment} />
           </CardContent>
         </Card>
 

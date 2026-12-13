@@ -17,16 +17,16 @@ test.describe('Managed property wizard UI → DB', () => {
     await page.getByLabel('שם הנכס *').fill(title);
     await page.getByLabel('עיר *').fill('רמת גן');
     await page.getByLabel('כתובת').fill('הרצל 9');
-    await page.getByRole('button', { name: 'הבא' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
 
     await page.getByLabel('יחידות מתוכננות').fill('4');
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
 
     await page.getByLabel('שווי משוער (₪)').fill('2500000');
     await page.getByLabel('שכירות חודשית צפויה (₪)').fill('18000');
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'יצירת נכס מנוהל' }).click();
 
     await page.waitForURL(/\/broker\/properties\/[a-f0-9-]+\?tab=units/, { timeout: 20_000 });
@@ -56,11 +56,11 @@ test.describe('Managed property wizard UI → DB', () => {
     await page.getByRole('button', { name: 'עריכה' }).click();
     await expect(page.getByText('עריכת נכס מנוהל')).toBeVisible();
     await page.getByLabel('שם הנכס *').fill(`${title} עודכן`);
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
-    await page.getByRole('button', { name: 'הבא' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: 'שמירת שינויים' }).click();
     await expect(page.getByText('עריכת נכס מנוהל')).not.toBeVisible({ timeout: 15_000 });
     const { data: updated } = await admin.from('properties').select('title').eq('id', propertyId!).single();

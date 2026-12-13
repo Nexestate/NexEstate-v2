@@ -21,8 +21,12 @@ import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
+import { useToast } from '../../contexts/ToastContext';
+import { SigningLinkManageModal } from '../../components/signing/SigningLinkManageModal';
+import { Input } from '../../components/ui/Input';
 
 export function AgreementsPage() {
+  const { toast } = useToast();
   const { openQuickAdd } = useQuickAdd();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,7 +84,21 @@ export function AgreementsPage() {
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [manageLink, setManageLink] = useState<SigningLink | null>(null);
   const openMenuLink = menuOpen ? filteredLinks.find((l) => l.id === menuOpen) : undefined;
+
+  const searchedLinks = useMemo(() => {
+    const q = search.trim();
+    if (!q) return filteredLinks;
+    return filteredLinks.filter(
+      (l) =>
+        l.client_name.includes(q) ||
+        (l.client_email?.includes(q) ?? false) ||
+        (l.property_description?.includes(q) ?? false) ||
+        (l.document_title?.includes(q) ?? false),
+    );
+  }, [filteredLinks, search]);
 
   useEntityCreated('agreement', fetchLinks);
 
@@ -184,7 +202,15 @@ export function AgreementsPage() {
         }
       />
 
-      {filteredLinks.length === 0 ? (
+      <Input
+        label="חיפוש הסכם"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="שם לקוח, אימייל או תיאור נכס"
+        className="max-w-md"
+      />
+
+      {searchedLinks.length === 0 ? (
         <EmptyState
           icon={FileSignature}
           title="אין קישורי חתימה"
@@ -203,10 +229,11 @@ export function AgreementsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredLinks.map((link: SigningLink) => (
-              <TableRow key={link.id}>
+            {searchedLinks.map((link: SigningLink) => (
+              <TableRow key={link.id} className="cursor-pointer hover:bg-muted/40" onClick={() => setManageLink(link)}>
                 <TableCell>
-                  <p className="font-medium">{link.client_name}</p>
+                  <p className="font-medium">{link.document_title ?? link.client_name}</p>
+                  <p className="text-xs text-muted-foreground">{link.client_name}</p>
                   <p className="text-xs text-muted-foreground">{link.client_phone}</p>
                   {link.client_email && (
                     <p className="text-xs text-muted-foreground">{link.client_email}</p>
@@ -242,8 +269,11 @@ export function AgreementsPage() {
                     );
                   })()}
                 </TableCell>
-                <TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
+                    <Button type="button" size="sm" variant="outline" onClick={() => setManageLink(link)}>
+                      פתח
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -289,6 +319,20 @@ export function AgreementsPage() {
         </Table>
       )}
 
+      <SigningLinkManageModal
+        open={Boolean(manageLink)}
+        link={manageLink}
+        onClose={() => setManageLink(null)}
+        onSendEmail={(l) => emailSigningLink(l)}
+        onEditAgreement={(l) => {
+          setManageLink(null);
+          openQuickAdd('agreement', {
+            editSigningLinkId: l.id,
+            propertyId: l.property_id ?? undefined,
+          });
+        }}
+      />
+
       {openMenuLink && (
         <AgreementLinkActionsMenu
           link={openMenuLink}
@@ -303,10 +347,23 @@ export function AgreementsPage() {
           onSendEmail={() =>
             void (async () => {
               setActionLoading(openMenuLink.id);
-              await emailSigningLink(openMenuLink);
+              const result = await emailSigningLink(openMenuLink);
               setActionLoading(null);
               setMenuOpen(null);
               setMenuAnchor(null);
+              if (!result.sent) {
+                toast({
+                  variant: 'error',
+                  title: 'שליחת המייל נכשלה',
+                  description: result.error ?? 'הקישור עדיין תקף — העתיקו או השתמשו ב-WhatsApp',
+                });
+              } else {
+                toast({
+                  variant: 'success',
+                  title: 'המייל נשלח',
+                  description: 'סטטוס ההסכם עודכן',
+                });
+              }
             })()
           }
           onCancel={() => void runAction(openMenuLink.id, () => cancelLink(openMenuLink.id))}

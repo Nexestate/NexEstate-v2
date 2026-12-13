@@ -3,6 +3,7 @@ import { Modal } from '../ui/Modal';
 import { FileInputButton } from '../ui/FileInputButton';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { useToast } from '../../contexts/ToastContext';
 import {
   buildInitialUnitListingDraft,
@@ -389,11 +390,12 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
             </label>
             <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">מחיר שיווקי מבוקש</span>
-              <Input
-                inputMode="decimal"
-                placeholder={unit.monthly_rent != null ? `לדוגמה ${unit.monthly_rent}` : 'מחיר לפרסום'}
+              <MoneyInput
+                label=""
+                placeholder={unit.monthly_rent != null ? String(unit.monthly_rent) : 'מחיר לפרסום'}
                 value={draft.askPrice}
-                onChange={(e) => setDraft((d) => ({ ...d, askPrice: e.target.value }))}
+                onChange={(v) => setDraft((d) => ({ ...d, askPrice: v }))}
+                className="space-y-0"
               />
             </label>
             <label className="space-y-1 text-sm">

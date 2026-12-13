@@ -7,7 +7,7 @@ test.describe('Brokerage (local DB)', () => {
     const tag = suffix();
     await loginViaUi(page, broker.email);
     await page.goto('/broker/agreements');
-    await expect(page.getByRole('heading', { name: /הסכמי חתימה/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /הסכמי תיווך וחתימות/ })).toBeVisible({ timeout: 15_000 });
 
     const admin = serviceClient();
     const token = `pw8-${tag}`;

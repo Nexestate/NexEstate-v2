@@ -27,6 +27,7 @@ import { formatCurrency } from '../../lib/utils';
 import type { Lease } from '../../types/domain';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { MoneyInput } from '../ui/MoneyInput';
 import { DetailSection } from '../ui/DetailPanel';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
 
@@ -264,7 +265,14 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
             <option value="bank_standing_order">הוראת קבע בנקאית</option>
             <option value="card_standing_order">הוראת קבע אשראי</option>
           </select>
-          <input name="so-amount" type="number" placeholder="סכום" className={FINANCE_FIELD_CLASS} value={soAmount} onChange={(e) => setSoAmount(e.target.value)} />
+          <MoneyInput
+            decimals={2}
+            dense
+            value={soAmount}
+            onChange={setSoAmount}
+            placeholder="סכום"
+            className="space-y-0"
+          />
           <input name="so-day" type="number" min="1" max="28" placeholder="יום חיוב" className={FINANCE_FIELD_CLASS} value={soDay} onChange={(e) => setSoDay(e.target.value)} />
           <Button
             type="button"

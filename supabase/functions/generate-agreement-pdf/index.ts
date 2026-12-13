@@ -1,6 +1,6 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { generateAndStoreAgreementPdf } from '../_shared/agreement-pdf.ts';
-import { createAdminClient } from '../_shared/supabase-admin.ts';
+import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 
 interface PdfBody {
   signingLinkId?: string;
@@ -10,10 +10,35 @@ interface PdfBody {
   forceRegenerate?: boolean;
 }
 
+async function actorMayAccessPdf(
+  admin: ReturnType<typeof createAdminClient>,
+  actorId: string,
+  brokerId: string,
+) {
+  if (actorId === brokerId) return true;
+  const { data: profile } = await admin.from('profiles').select('role').eq('id', actorId).maybeSingle();
+  const role = profile?.role as string | undefined;
+  return role === 'admin' || role === 'superadmin';
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
 
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return jsonResponse({ error: 'נדרשת התחברות', code: 'UNAUTHORIZED' }, 401);
+  }
+
   try {
+    const userClient = createUserClient(authHeader);
+    const {
+      data: { user },
+      error: userErr,
+    } = await userClient.auth.getUser();
+    if (userErr || !user) {
+      return jsonResponse({ error: 'נדרשת התחברות', code: 'UNAUTHORIZED' }, 401);
+    }
+
     const body: PdfBody = await req.json();
     if (!body.signingLinkId && !body.token) {
       return jsonResponse({ error: 'signingLinkId or token required' }, 400);
@@ -29,6 +54,10 @@ Deno.serve(async (req: Request) => {
     const { data: link, error } = await query.maybeSingle();
     if (error || !link) {
       return jsonResponse({ error: 'Signing link not found' }, 404);
+    }
+
+    if (!(await actorMayAccessPdf(supabase, user.id, String(link.broker_id)))) {
+      return jsonResponse({ error: 'אין הרשאה להפיק מסמך זה', code: 'FORBIDDEN' }, 403);
     }
 
     if (mode === 'signed') {

@@ -26,6 +26,7 @@ import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields 
 import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -390,17 +391,17 @@ export function UnitOnboardingModal({
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label="חדרים" value={rooms} onChange={(e) => setRooms(e.target.value)} />
             <Input label="שירותים" value={bathrooms} onChange={(e) => setBathrooms(e.target.value)} />
-            <Input
-              label="דמי ניהול (₪)"
+            <MoneyInput
+              label="דמי ניהול"
               value={managementFee}
-              onChange={(e) => setManagementFee(e.target.value)}
+              onChange={setManagementFee}
               error={errors.management_fee}
             />
           </div>
-          <Input
-            label='שכ"ד מבוקש (₪)'
+          <MoneyInput
+            label='שכ"ד מבוקש'
             value={monthlyRent}
-            onChange={(e) => setMonthlyRent(e.target.value)}
+            onChange={setMonthlyRent}
             error={errors.monthly_rent}
           />
         </section>
@@ -614,7 +615,7 @@ function LeaseFields({
         <Input label="סיום חוזה" type="date" value={endDate} onChange={(e) => onEnd(e.target.value)} error={errors.end_date} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="פיקדון (₪)" value={deposit} onChange={(e) => onDeposit(e.target.value)} />
+        <MoneyInput label="פיקדון" value={deposit} onChange={onDeposit} />
         <div className="space-y-1.5">
           <label className="text-sm font-medium">אמצעי תשלום</label>
           <select

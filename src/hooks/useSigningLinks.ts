@@ -81,6 +81,7 @@ function mapRow(row: Record<string, unknown>): SigningLink {
     expires_at: (row.expires_at as string | null) ?? undefined,
     pdf_url: (row.pdf_url as string | null) ?? undefined,
     broker_name: (row.broker_name as string | null) ?? undefined,
+    document_title: (row.document_title as string | null) ?? undefined,
     created_at: (row.created_at as string | null) ?? undefined,
     sent_at: (row.sent_at as string | null) ?? undefined,
   };
@@ -171,7 +172,6 @@ export function useSigningLinks() {
     const propertyDescription = data.property_description?.trim() || null;
     const exactAddress = (data.exact_address ?? data.property_address)?.trim() || null;
 
-    const token = generateToken();
     const validDays = data.valid_days ?? 30;
     const payload = {
       broker_id: user.id,
@@ -196,12 +196,11 @@ export function useSigningLinks() {
       payment_days: data.payment_days ?? 3,
       broker_name: data.broker_name || user.full_name || null,
       document_title: buildDocumentTitle(data),
-      token,
       status: 'pending' as const,
     };
 
     const { data: rpcRow, error: rpcErr } = await supabase.rpc('create_broker_signing_link', {
-      p_payload: payload,
+      p_data: payload,
     });
 
     if (!rpcErr && rpcRow) {
@@ -296,11 +295,7 @@ export function useSigningLinks() {
       };
     }
 
-    if (link.status === 'pending') {
-      await updateLink(link.id, { status: 'sent' });
-    } else {
-      await fetchLinks();
-    }
+    await fetchLinks();
     return { sent: true };
   };
 
@@ -321,9 +316,9 @@ export function useSigningLinks() {
 
       if (!response.ok) {
         if (!supabase) return null;
-        const { data } = await supabase.rpc('get_signing_link_by_token', { p_token: token });
+        const { data } = await supabase.rpc('get_signing_link_public_by_token', { p_token: token });
         const row = Array.isArray(data) ? data[0] : data;
-        return row ? mapRow(row) : null;
+        return row ? mapRow(row as Record<string, unknown>) : null;
       }
 
       const data = await response.json();

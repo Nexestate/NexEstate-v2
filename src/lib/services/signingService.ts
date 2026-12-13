@@ -1,7 +1,7 @@
 import { DEMO_SIGNING_LINKS, getDemoSigningLink } from '../../data/demoData';
 import type { SigningLink } from '../../types/domain';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
-import { generateAgreementPdf, invokeEdgeFunction } from './edgeFunctions';
+import { invokeEdgeFunction } from './edgeFunctions';
 
 function mapSigningRow(row: Record<string, unknown>): SigningLink {
   const prop = row.properties as { title?: string; address?: string } | null;
@@ -40,22 +40,23 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   }
 
   const client = requireSupabase();
-  const { data, error } = await client.rpc('get_signing_link_by_token', { p_token: token });
+  const { data, error } = await client.rpc('get_signing_link_public_by_token', { p_token: token });
   throwIfError(error);
 
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return null;
 
-  if (row.property_id) {
+  const rowRec = row as Record<string, unknown>;
+  if (rowRec.property_id) {
     const { data: prop } = await client
       .from('properties')
       .select('title, address')
-      .eq('id', row.property_id)
+      .eq('id', rowRec.property_id as string)
       .maybeSingle();
-    return mapSigningRow({ ...row, properties: prop });
+    return mapSigningRow({ ...rowRec, properties: prop });
   }
 
-  return mapSigningRow(row);
+  return mapSigningRow(rowRec);
 }
 
 export async function completeSigning(
@@ -108,18 +109,13 @@ export async function completeSigning(
 
   if (!data) return { ok: false };
 
-  // Try to generate PDF after RPC fallback
   const { data: row } = await client
     .from('signing_links')
-    .select('id')
+    .select('pdf_url')
     .eq('token', token)
     .maybeSingle();
-  let pdfUrl: string | null = null;
-  if (row?.id) {
-    pdfUrl = await generateAgreementPdf(row.id);
-  }
 
-  return { ok: true, pdfUrl };
+  return { ok: true, pdfUrl: (row?.pdf_url as string | null) ?? null };
 }
 
 export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[]> {

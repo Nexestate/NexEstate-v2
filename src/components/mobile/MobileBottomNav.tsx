@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileSignature,
   FileText,
+  FolderOpen,
   Gavel,
   Heart,
   Home,
@@ -46,6 +47,7 @@ const BROKER_MORE: NavItem[] = [
   { label: 'לשיווק', to: '/broker/marketing-listings', icon: Home },
   { label: 'ביצועי שיווק', to: '/broker/marketing-performance', icon: BarChart3 },
   { label: 'דוחות', to: '/broker/reports', icon: FileText },
+  { label: 'מסמכים', to: '/broker/documents', icon: FolderOpen },
   { label: 'לקוחות', to: '/broker/clients', icon: Users },
   { label: 'לידים', to: '/broker/leads', icon: Target },
   { label: 'משימות', to: '/broker/tasks', icon: ClipboardList },
@@ -108,12 +110,26 @@ function isNavItemActive(item: NavItem, pathname: string, search: string): boole
   return isPropertySubNavActive(pathname, search, item.to, item.end);
 }
 
+function propertyContextMoreItems(pathname: string): NavItem[] {
+  const m = pathname.match(/^\/broker\/properties\/([^/]+)/);
+  if (!m) return [];
+  const id = m[1];
+  return [
+    { label: 'מסמכי נכס (נוכחי)', to: `/broker/properties/${id}?tab=documents`, icon: FolderOpen },
+    { label: 'סקירת נכס', to: `/broker/properties/${id}`, icon: Building2, end: true },
+  ];
+}
+
 export function MobileBottomNav({ variant }: MobileBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const config = CONFIG[variant];
+  const moreItems =
+    variant === 'broker' && config.more
+      ? [...propertyContextMoreItems(location.pathname), ...config.more]
+      : config.more;
 
   useEffect(() => {
     setMoreOpen(false);
@@ -130,7 +146,7 @@ export function MobileBottomNav({ variant }: MobileBottomNavProps) {
         />
       )}
 
-      {moreOpen && config.more && (
+      {moreOpen && moreItems && moreItems.length > 0 && (
         <div
           role="dialog"
           aria-label="תפריט נוסף"
@@ -151,7 +167,7 @@ export function MobileBottomNav({ variant }: MobileBottomNavProps) {
             </div>
           </div>
           <ul className="grid grid-cols-3 gap-2">
-            {config.more.map((item) => {
+            {moreItems.map((item) => {
               const Icon = item.icon;
               const active = isNavItemActive(item, location.pathname, location.search);
               return (

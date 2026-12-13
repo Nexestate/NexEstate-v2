@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PROPERTY_STATUS_LABELS } from '../../lib/constants';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
+import { MoneyInput } from '../ui/MoneyInput';
 import type { PropertyStatus } from '../../types';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -18,7 +19,6 @@ import {
 } from './PropertyVideoUploader';
 import { isMarketingVideoProductEnabled } from '../../lib/productCapabilities';
 import type { PropertyFormValues } from './PropertyFormModal';
-import { sanitizePrice } from '../../lib/validation';
 import { MarketingSubmitError } from '../../lib/userFacingErrors';
 import {
   CONDITION_LABELS,
@@ -621,24 +621,23 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
 
         {step === priceStep && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
+            <MoneyInput
               className="sm:col-span-2"
-              label={forRent ? 'שכירות חודשית (₪) *' : 'מחיר מבוקש (₪) *'}
+              label={forRent ? 'שכירות חודשית *' : 'מחיר מבוקש *'}
               value={form.price}
-              onChange={(e) => setField('price', sanitizePrice(e.target.value))}
+              onChange={(v) => setField('price', v)}
               error={errors.price}
+              required
             />
-            <Input
-              label="ארנונה (₪)"
+            <MoneyInput
+              label="ארנונה"
               value={attrs.arnonaMonthly != null ? String(attrs.arnonaMonthly) : ''}
-              onChange={(e) =>
-                patchAttrs({ arnonaMonthly: e.target.value ? Number(e.target.value) : undefined })
-              }
+              onChange={(v) => patchAttrs({ arnonaMonthly: v ? Number(v) : undefined })}
             />
-            <Input
-              label="ועד בית / ניהול (₪)"
+            <MoneyInput
+              label="ועד בית / ניהול"
               value={attrs.hoaMonthly != null ? String(attrs.hoaMonthly) : ''}
-              onChange={(e) => patchAttrs({ hoaMonthly: e.target.value ? Number(e.target.value) : undefined })}
+              onChange={(v) => patchAttrs({ hoaMonthly: v ? Number(v) : undefined })}
             />
             {group === 'commercial' ? (
               <div className="space-y-1.5 sm:col-span-2">

@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, FileSignature, FileText, Wrench } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, CheckCircle2, Copy, FileSignature, FileText, Wrench } from 'lucide-react';
 import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -9,6 +10,9 @@ import {
   tenantsFilterHref,
 } from '../../lib/workspaceFilterParams';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
+import { useSigningLinks } from '../../hooks/useSigningLinks';
+import { presentSigningLink } from '../../lib/signingLinkPresentation';
+import { SigningLinkManageModal } from '../signing/SigningLinkManageModal';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import {
   formatShortDate,
@@ -22,7 +26,7 @@ import { sumDisplayRent } from '../../lib/rentVat';
 import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
-import { SIGNING_STATUS_LABELS, TENANT_STATUS_LABELS } from '../../types/domain';
+import { TENANT_STATUS_LABELS } from '../../types/domain';
 import { Badge } from '../ui/Badge';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
 import { Button } from '../ui/Button';
@@ -295,6 +299,15 @@ export function OverviewFacts({
 
 export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; propertyId: string }) {
   const { openQuickAdd } = useQuickAdd();
+  const { emailSigningLink } = useSigningLinks();
+  const [manageLink, setManageLink] = useState<SigningLink | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyToken = (token: string, id: string) => {
+    void navigator.clipboard.writeText(`${window.location.origin}/sign/${token}`);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   return (
     <div className="space-y-4">
@@ -314,20 +327,44 @@ export function AgreementsPanel({ links, propertyId }: { links: SigningLink[]; p
           description="השתמשו בכפתור «הסכם חדש» למעלה ליצירת קישור חתימה דיגיטלי."
         />
       ) : (
-        links.map((link) => (
-          <Card key={link.id}>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div>
-                <p className="font-medium">{link.client_name}</p>
-                <p className="text-meta">{link.agreement_type}</p>
-              </div>
-              <Badge variant={link.status === 'signed' ? 'success' : 'outline'}>
-                {SIGNING_STATUS_LABELS[link.status]}
-              </Badge>
-            </CardContent>
-          </Card>
-        ))
+        links.map((link) => {
+          const p = presentSigningLink(link);
+          return (
+            <Card key={link.id}>
+              <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-medium">{link.document_title ?? link.client_name}</p>
+                  <p className="text-meta">{p.lifecycleLabel}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" onClick={() => setManageLink(link)}>
+                    ניהול
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => copyToken(link.token, link.id)}
+                  >
+                    <Copy className="h-4 w-4" />
+                    {copiedId === link.id ? 'הועתק' : 'העתק קישור'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })
       )}
+      <SigningLinkManageModal
+        open={Boolean(manageLink)}
+        link={manageLink}
+        onClose={() => setManageLink(null)}
+        onSendEmail={(l) => emailSigningLink(l)}
+        onEditAgreement={(l) => {
+          setManageLink(null);
+          openQuickAdd('agreement', { editSigningLinkId: l.id, propertyId });
+        }}
+      />
     </div>
   );
 }

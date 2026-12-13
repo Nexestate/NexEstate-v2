@@ -31,6 +31,7 @@ import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields 
 import { inferRentAmountBasis, STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -501,13 +502,17 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   <Input label="סיום" type="date" value={row.endDate} onChange={(e) => updateLeaseRow(row.leaseId, { endDate: e.target.value })} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input
-                    label='שכ"ד (₪)'
+                  <MoneyInput
+                    label='שכ"ד'
                     value={row.monthlyRent}
-                    onChange={(e) => updateLeaseRow(row.leaseId, { monthlyRent: e.target.value })}
+                    onChange={(v) => updateLeaseRow(row.leaseId, { monthlyRent: v })}
                     error={errors[`rent_${row.leaseId}`]}
                   />
-                  <Input label="פיקדון" value={row.deposit} onChange={(e) => updateLeaseRow(row.leaseId, { deposit: e.target.value })} />
+                  <MoneyInput
+                    label="פיקדון"
+                    value={row.deposit}
+                    onChange={(v) => updateLeaseRow(row.leaseId, { deposit: v })}
+                  />
                 </div>
                 <LeaseVatFields
                   monthlyRent={row.monthlyRent}
@@ -590,10 +595,10 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   error={errors[`end_${row.leaseId}`]}
                 />
               </div>
-              <Input
-                label='שכ"ד (₪)'
+              <MoneyInput
+                label='שכ"ד'
                 value={row.monthlyRent}
-                onChange={(e) => updateNewLeaseRow(row.leaseId, { monthlyRent: e.target.value })}
+                onChange={(v) => updateNewLeaseRow(row.leaseId, { monthlyRent: v })}
                 error={errors[`rent_${row.leaseId}`]}
               />
               <LeaseVatFields

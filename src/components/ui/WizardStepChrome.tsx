@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from './Button';
@@ -16,8 +16,24 @@ type Props = {
   nextLabel?: string;
   nextDisabled?: boolean;
   footerLeading?: ReactNode;
+  /** Short instruction shown under the mobile step line (what to do on this step). */
+  stepAction?: string;
   className?: string;
 };
+
+function useMinViewportWidth(px: number): boolean {
+  const [wide, setWide] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(`(min-width: ${px}px)`).matches : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${px}px)`);
+    const onChange = () => setWide(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [px]);
+  return wide;
+}
 
 /** Mobile: compact step line + progress + fields. Desktop: full horizontal step rail (non-clickable). */
 export function WizardStepChrome({
@@ -32,6 +48,7 @@ export function WizardStepChrome({
   nextLabel,
   nextDisabled,
   footerLeading,
+  stepAction,
   className,
 }: Props) {
   const normalized: ProcessFlowStep[] = steps.map((s) => (typeof s === 'string' ? { title: s } : s));
@@ -39,6 +56,7 @@ export function WizardStepChrome({
   const title = normalized[stepIndex]?.title ?? '';
   const headingId = useId();
   const formRef = useRef<HTMLDivElement>(null);
+  const wideViewport = useMinViewportWidth(640);
 
   useEffect(() => {
     const el = formRef.current;
@@ -51,33 +69,38 @@ export function WizardStepChrome({
 
   return (
     <div className={cn('flex min-h-0 flex-col gap-4', className)}>
-      <div className="sm:hidden space-y-2" aria-live="polite">
-        <p className="text-sm font-medium text-foreground">
-          שלב {stepIndex + 1} מתוך {total} — {title}
-        </p>
-        <div
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          aria-label={`התקדמות ${progress} אחוז`}
-          className="h-1.5 overflow-hidden rounded-full bg-muted"
-        >
+      {!wideViewport ? (
+        <div className="space-y-2" aria-live="polite">
+          <p className="text-sm font-medium text-foreground">
+            שלב {stepIndex + 1} מתוך {total} — {title}
+          </p>
+          {stepAction ? (
+            <p id={headingId} className="text-sm text-muted-foreground">
+              {stepAction}
+            </p>
+          ) : null}
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-            style={{ width: `${progress}%` }}
-          />
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            aria-label={`התקדמות ${progress} אחוז`}
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <div className="hidden sm:block">
+      {wideViewport ? (
         <ProcessFlowSteps activeIndex={stepIndex} steps={normalized} stackOnMobile={false} />
-      </div>
+      ) : null}
 
-      <div ref={formRef} className="min-h-0 flex-1 space-y-4">
-        <h2 id={headingId} className="sr-only sm:not-sr-only sm:text-lg sm:font-semibold">
-          {title}
-        </h2>
+      <div ref={formRef} className="min-h-0 flex-1 space-y-3">
+        {wideViewport ? <h2 className="text-lg font-semibold">{title}</h2> : null}
         {children}
       </div>
 

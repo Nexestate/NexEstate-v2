@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { Client, Lead, SigningLink } from '../../types/domain';
-import { SIGNING_STATUS_LABELS } from '../../types/domain';
 import { CLIENT_TYPE_LABELS } from '../../types/domain';
 import type { PropertyKind } from '../../types/domain';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
@@ -20,6 +19,10 @@ import {
 } from '../../lib/clientMatchingPreferences';
 import { Button } from '../ui/Button';
 import { Pencil } from 'lucide-react';
+import { useQuickAdd } from '../../contexts/QuickAddContext';
+import { useSigningLinks } from '../../hooks/useSigningLinks';
+import { SigningLinkManageModal } from '../signing/SigningLinkManageModal';
+import { presentSigningLink } from '../../lib/signingLinkPresentation';
 
 type Panel = 'overview' | 'preferences' | 'offers' | 'agreements' | 'links' | 'activity';
 
@@ -100,6 +103,9 @@ export function CrmClientWorkspacePanel({
   const [activityLoading, setActivityLoading] = useState(false);
   const [clientAgreements, setClientAgreements] = useState<SigningLink[]>([]);
   const [agreementsLoading, setAgreementsLoading] = useState(false);
+  const [manageAgreement, setManageAgreement] = useState<SigningLink | null>(null);
+  const { openQuickAdd } = useQuickAdd();
+  const { emailSigningLink } = useSigningLinks();
 
   useEffect(() => {
     if (panel !== 'activity') return;
@@ -303,19 +309,23 @@ export function CrmClientWorkspacePanel({
             <p className="text-sm text-muted-foreground">אין הסכמי חתימה משויכים ללקוח זה.</p>
           ) : (
             <ul className="space-y-2">
-              {clientAgreements.map((a) => (
+              {clientAgreements.map((a) => {
+                const pres = presentSigningLink(a);
+                return (
                 <li key={a.id} className="rounded-xl border border-border px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">{a.property_description ?? a.property_title ?? 'הסכם תיווך'}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {SIGNING_STATUS_LABELS[a.status] ?? a.status}
-                    </span>
+                    <span className="text-xs text-muted-foreground">{pres.lifecycleLabel}</span>
                   </div>
                   {a.signed_at ? (
                     <p className="text-meta mt-1 text-xs">נחתם {new Date(a.signed_at).toLocaleDateString('he-IL')}</p>
                   ) : null}
+                  <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setManageAgreement(a)}>
+                    ניהול
+                  </Button>
                 </li>
-              ))}
+              );
+              })}
             </ul>
           )}
         </PageSection>
@@ -351,6 +361,20 @@ export function CrmClientWorkspacePanel({
       {panel === 'overview' ? (
         <CrmLinkedTasks userId={userId} clientId={client.id} onOpenTask={onOpenTask} />
       ) : null}
+
+      <SigningLinkManageModal
+        open={Boolean(manageAgreement)}
+        link={manageAgreement}
+        onClose={() => setManageAgreement(null)}
+        onSendEmail={(l) => emailSigningLink(l)}
+        onEditAgreement={(l) => {
+          setManageAgreement(null);
+          openQuickAdd('agreement', {
+            editSigningLinkId: l.id,
+            propertyId: l.property_id ?? undefined,
+          });
+        }}
+      />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
 } from '../../lib/validation';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { MoneyInput } from '../ui/MoneyInput';
 import { Modal } from '../ui/Modal';
 
 const SELECT_CLASS =
@@ -246,16 +247,16 @@ export function ClientFormModal({
           <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
             <p className="text-sm font-medium text-primary">פרופיל ביקוש</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                label="תקציב מינימלי (₪)"
+              <MoneyInput
+                label="תקציב מינימלי"
                 value={budgetMin}
-                onChange={(e) => setBudgetMin(e.target.value)}
+                onChange={setBudgetMin}
                 error={errors.budget_min}
               />
-              <Input
-                label="תקציב מקסימלי (₪)"
+              <MoneyInput
+                label="תקציב מקסימלי"
                 value={budgetMax}
-                onChange={(e) => setBudgetMax(e.target.value)}
+                onChange={setBudgetMax}
                 error={errors.budget_max}
               />
             </div>

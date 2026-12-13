@@ -123,13 +123,18 @@ export async function deleteBrokerageDraft(brokerId: string, draftId: string): P
   if (error) throw new Error(error.message);
 }
 
-function generateSigningToken(length = 12): string {
+function parseMoneyFieldNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+function generateSigningToken(length = 16): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
 }
 
 function buildFinalDocumentTitle(form: SigningLinkFormValues): string {
@@ -143,14 +148,26 @@ function buildFinalDocumentTitle(form: SigningLinkFormValues): string {
   return title;
 }
 
-function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: string): string {
-  return JSON.stringify({
+/** Persist wizard metadata + edited clauses for direct create and draft finalize paths. */
+export function buildBrokerageHiddenDetailsForCreate(
+  extra: typeof brokerageExtraDefaults,
+  opts?: { draftId?: string },
+): string {
+  const body: Record<string, unknown> = {
     vat_mode: extra.vat_mode,
     commission_rent_months: extra.commission_rent_months,
-    wizard_version: 2,
-    finalized_from_draft: draftId,
-    finalized_at: new Date().toISOString(),
-  });
+    agreement_clauses: extra.agreement_clauses,
+    wizard_version: 3,
+  };
+  if (opts?.draftId) {
+    body.finalized_from_draft = opts.draftId;
+    body.finalized_at = new Date().toISOString();
+  }
+  return JSON.stringify(body);
+}
+
+function buildFinalizedHidden(extra: typeof brokerageExtraDefaults, draftId: string): string {
+  return buildBrokerageHiddenDetailsForCreate(extra, { draftId });
 }
 
 /** Convert server draft row to live signing link (same id — no duplicate insert). Idempotent if already finalized. */
@@ -214,7 +231,7 @@ export async function finalizeBrokerageAgreementDraft(input: {
     exact_address: input.form.exact_address.trim(),
     property_address: input.form.exact_address.trim(),
     show_address_before_signing: input.form.show_address_before_signing,
-    price: input.form.price ? Number(input.form.price) : null,
+    price: parseMoneyFieldNumber(input.form.price),
     hidden_details: buildFinalizedHidden(input.extra, input.draftId),
     broker_name: input.brokerName ?? null,
     document_title: buildFinalDocumentTitle(input.form),
@@ -230,6 +247,164 @@ export async function finalizeBrokerageAgreementDraft(input: {
     .is('signed_at', null);
   if (error) throw new Error(error.message);
   return { id: input.draftId, token, status: 'pending', alreadyFinalized: false };
+}
+
+export type BrokerageFinalizedDetails = {
+  vat_mode?: string;
+  commission_rent_months?: string;
+  agreement_clauses?: string;
+  wizard_version?: number;
+  content_revision?: number;
+  superseded_tokens?: string[];
+  revised_at?: string;
+};
+
+export function parseBrokerageFinalizedDetails(
+  hidden: string | null | undefined,
+): BrokerageFinalizedDetails | null {
+  if (!hidden || hidden.includes('isBrokerageDraft')) return null;
+  try {
+    return JSON.parse(hidden) as BrokerageFinalizedDetails;
+  } catch {
+    return null;
+  }
+}
+
+/** Revise a finalized (non-draft) unsigned link: rotate token and invalidate prior signing URL. */
+export async function reviseBrokerageSigningLink(input: {
+  brokerId: string;
+  brokerName?: string | null;
+  linkId: string;
+  priorToken: string;
+  form: SigningLinkFormValues;
+  extra: typeof brokerageExtraDefaults;
+}): Promise<{ id: string; token: string }> {
+  if (isDemoMode()) {
+    return { id: input.linkId, token: generateSigningToken() };
+  }
+  const client = requireSupabase();
+  const { data: row, error: fetchErr } = await client
+    .from('signing_links')
+    .select('id, token, hidden_details, status, signed_at')
+    .eq('id', input.linkId)
+    .eq('broker_id', input.brokerId)
+    .maybeSingle();
+  if (fetchErr || !row) throw new Error('הסכם לא נמצא');
+  if (row.signed_at) throw new Error('לא ניתן לערוך הסכם שנחתם');
+  if (parseBrokerageDraft(row.hidden_details as string)) {
+    throw new Error('ערכו טיוטה דרך המשך עריכה');
+  }
+
+  const currentToken = String((row as { token?: string }).token ?? '');
+  if (!currentToken || currentToken !== input.priorToken) {
+    throw new Error('הסכם עודכן במקביל — סגרו ופתחו מחדש לעריכה');
+  }
+
+  const prevMeta = parseBrokerageFinalizedDetails(row.hidden_details as string) ?? {};
+  const superseded = [...(prevMeta.superseded_tokens ?? []), input.priorToken];
+  const baseHidden = JSON.parse(
+    buildBrokerageHiddenDetailsForCreate(input.extra),
+  ) as Record<string, unknown>;
+  const hidden_details = JSON.stringify({
+    ...baseHidden,
+    content_revision: (prevMeta.content_revision ?? 1) + 1,
+    superseded_tokens: superseded,
+    revised_at: new Date().toISOString(),
+  });
+
+  const validDays = Number(input.form.valid_days) || 30;
+  const token = generateSigningToken();
+  const clientEmail = input.form.client_email.trim();
+  const update = {
+    client_name: input.form.client_name.trim(),
+    client_phone: input.form.client_phone.trim(),
+    recipient_email: clientEmail,
+    client_email: clientEmail,
+    agreement_type: input.form.agreement_type || 'exclusive',
+    deal_type: input.form.deal_type || 'sale',
+    commission_percent: Number(input.form.commission_percent) || 2,
+    commission_type: input.form.commission_type || 'percentage',
+    minimum_commission: input.form.minimum_commission ? Number(input.form.minimum_commission) : null,
+    valid_days: validDays,
+    payment_days: Number(input.form.payment_days) || 3,
+    expires_at: new Date(Date.now() + validDays * 86_400_000).toISOString(),
+    property_description: input.form.property_description.trim(),
+    exact_address: input.form.exact_address.trim(),
+    property_address: input.form.exact_address.trim(),
+    show_address_before_signing: input.form.show_address_before_signing,
+    price: parseMoneyFieldNumber(input.form.price),
+    hidden_details,
+    broker_name: input.brokerName ?? null,
+    document_title: buildFinalDocumentTitle(input.form),
+    token,
+    status: 'pending' as const,
+    pdf_url: null,
+  };
+
+  const { data: revised, error } = await client
+    .from('signing_links')
+    .update(update)
+    .eq('id', input.linkId)
+    .eq('broker_id', input.brokerId)
+    .eq('token', input.priorToken)
+    .is('signed_at', null)
+    .select('id, token')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!revised?.token) {
+    throw new Error('הסכם עודכן במקביל — סגרו ופתחו מחדש לעריכה');
+  }
+  return { id: input.linkId, token: revised.token as string };
+}
+
+export async function loadBrokerageSigningLinkForEdit(
+  brokerId: string,
+  linkId: string,
+): Promise<{
+  form: SigningLinkFormValues;
+  extra: typeof brokerageExtraDefaults;
+  token: string;
+  status: SigningLink['status'];
+} | null> {
+  if (isDemoMode() || !supabase) return null;
+  const { data: row, error } = await supabase
+    .from('signing_links')
+    .select('*')
+    .eq('id', linkId)
+    .eq('broker_id', brokerId)
+    .maybeSingle();
+  if (error || !row) return null;
+  if (row.signed_at) return null;
+  const meta = parseBrokerageFinalizedDetails(row.hidden_details as string);
+  const form: SigningLinkFormValues = {
+    client_name: String(row.client_name ?? ''),
+    client_phone: String(row.client_phone ?? ''),
+    client_email: String(row.client_email ?? row.recipient_email ?? ''),
+    deal_type: String(row.deal_type ?? 'sale'),
+    agreement_type: String(row.agreement_type ?? 'exclusive'),
+    property_description: String(row.property_description ?? ''),
+    exact_address: String(row.exact_address ?? row.property_address ?? ''),
+    show_address_before_signing: Boolean(row.show_address_before_signing),
+    price: row.price != null ? String(row.price) : '',
+    hidden_details: String(row.hidden_details ?? ''),
+    commission_type: String(row.commission_type ?? 'percentage'),
+    commission_percent: row.commission_percent != null ? String(row.commission_percent) : '2',
+    minimum_commission: row.minimum_commission != null ? String(row.minimum_commission) : '',
+    valid_days: row.valid_days != null ? String(row.valid_days) : '30',
+    payment_days: row.payment_days != null ? String(row.payment_days) : '3',
+  };
+  const extra = {
+    ...brokerageExtraDefaults,
+    vat_mode: (meta?.vat_mode as typeof brokerageExtraDefaults.vat_mode) ?? brokerageExtraDefaults.vat_mode,
+    commission_rent_months: meta?.commission_rent_months ?? brokerageExtraDefaults.commission_rent_months,
+    agreement_clauses: meta?.agreement_clauses ?? brokerageExtraDefaults.agreement_clauses,
+  };
+  return {
+    form,
+    extra,
+    token: String(row.token),
+    status: (row.status as SigningLink['status']) ?? 'pending',
+  };
 }
 
 export async function fetchBrokerageDrafts(brokerId: string): Promise<SigningLink[]> {
