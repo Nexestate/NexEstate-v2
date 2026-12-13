@@ -7,10 +7,10 @@ export type VideoExportCapabilities = {
 };
 
 const CANDIDATE_MIMES = [
+  'video/mp4',
   'video/webm;codecs=vp9',
   'video/webm;codecs=vp8',
   'video/webm',
-  'video/mp4',
 ];
 
 export function detectVideoExportCapabilities(): VideoExportCapabilities {

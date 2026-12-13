@@ -18,6 +18,19 @@ import { buildExportTimeline, renderSlideToCanvas } from '../../lib/videoStudio/
 import { fetchVideoStudioGalleryImages, fetchVideoStudioListings, type VideoGalleryListing } from '../../lib/videoStudio/gallery';
 import { VIDEO_TEMPLATES } from '../../lib/videoStudio/templates';
 import {
+  deleteLocalSlideBlob,
+  loadLocalSlideBlob,
+  localSlideStoreKey,
+  saveLocalSlideBlob,
+} from '../../lib/videoStudio/localSlideStore';
+import {
+  clearSessionDraft,
+  readSessionDraft,
+  writeSessionDraft,
+  type SessionDraftV2,
+} from '../../lib/videoStudio/sessionDraft';
+import type { PersistedSlideRef } from '../../lib/videoStudio/slideSource';
+import {
   ASPECT_DIMENSIONS,
   DEFAULT_SLIDE_DURATION_MS,
   DEFAULT_TRANSITION_MS,
@@ -28,26 +41,11 @@ import {
 } from '../../lib/videoStudio/types';
 
 const STEPS = ['מקור ותמונות', 'תוכן', 'עיצוב', 'תצוגה וייצוא'] as const;
-const SESSION_KEY = 'nexestate-video-studio-draft-v1';
 const MAX_SLIDES = 12;
 
 function uid() {
   return crypto.randomUUID();
 }
-
-type DraftSnapshot = {
-  aspect: VideoAspect;
-  template: VideoTemplateId;
-  title: string;
-  description: string;
-  priceLabel: string;
-  locationLabel: string;
-  factsLine: string;
-  contactLine: string;
-  logoUrl: string | null;
-  slideMeta: { id: string; durationMs: number }[];
-  listingId: string | null;
-};
 
 export function VideoStudioPage() {
   useSetPageHeader('סטודיו וידאו', 'סרטון שיווקי מתמונות הנכס — ייצוא מקומי בדפדפן (ללא העלאה מחדש של גלריה קיימת)');
@@ -71,6 +69,8 @@ export function VideoStudioPage() {
   const [factsLine, setFactsLine] = useState('');
   const [contactLine, setContactLine] = useState('');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [transitionMs, setTransitionMs] = useState(DEFAULT_TRANSITION_MS);
+  const [pendingSlideRefs, setPendingSlideRefs] = useState<PersistedSlideRef[] | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewFrame, setPreviewFrame] = useState(0);
@@ -78,11 +78,38 @@ export function VideoStudioPage() {
   const [exportPct, setExportPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
 
   useEffect(() => {
+    if (!enabled || draftReady || !user?.id) return;
+    const snap = readSessionDraft();
+    if (snap && snap.ownerUserId !== user.id) {
+      clearSessionDraft();
+      setDraftReady(true);
+      return;
+    }
+    if (snap) {
+      setAspect(snap.aspect);
+      setTemplate(snap.template);
+      setTitle(snap.title);
+      setDescription(snap.description);
+      setPriceLabel(snap.priceLabel);
+      setLocationLabel(snap.locationLabel);
+      setFactsLine(snap.factsLine);
+      setContactLine(snap.contactLine);
+      setLogoUrl(snap.logoUrl);
+      setTransitionMs(snap.transitionMs ?? DEFAULT_TRANSITION_MS);
+      if (snap.listingId) setListingId(snap.listingId);
+      if (snap.slideRefs.length > 0) setPendingSlideRefs(snap.slideRefs);
+    }
+    setDraftReady(true);
+  }, [enabled, draftReady, user?.id]);
+
+  useEffect(() => {
+    if (!draftReady || contactLine.trim()) return;
     const phone = user?.phone?.trim() || '';
     setContactLine(phone ? phone : 'יצירת קשר באתר');
-  }, [user?.phone]);
+  }, [user?.phone, draftReady, contactLine]);
 
   useEffect(() => {
     if (!user?.id || !enabled) return;
@@ -110,14 +137,19 @@ export function VideoStudioPage() {
       template,
       slides,
       content,
-      transitionMs: DEFAULT_TRANSITION_MS,
+      transitionMs,
     }),
-    [aspect, template, slides, content],
+    [aspect, template, slides, content, transitionMs],
   );
 
   const persistDraft = useCallback(() => {
-    if (typeof sessionStorage === 'undefined') return;
-    const snap: DraftSnapshot = {
+    if (!user?.id) return;
+    const slideRefs: PersistedSlideRef[] = slides
+      .filter((s): s is VideoStudioSlide & { source: NonNullable<VideoStudioSlide['source']> } => Boolean(s.source))
+      .map((s) => ({ id: s.id, durationMs: s.durationMs, source: s.source }));
+    const draft: SessionDraftV2 = {
+      version: 2,
+      ownerUserId: user.id,
       aspect,
       template,
       title,
@@ -128,10 +160,12 @@ export function VideoStudioPage() {
       contactLine,
       logoUrl,
       listingId,
-      slideMeta: slides.map((s) => ({ id: s.id, durationMs: s.durationMs })),
+      transitionMs,
+      slideRefs,
     };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+    writeSessionDraft(draft);
   }, [
+    user?.id,
     aspect,
     template,
     title,
@@ -142,26 +176,137 @@ export function VideoStudioPage() {
     contactLine,
     logoUrl,
     listingId,
+    transitionMs,
     slides,
   ]);
 
   useEffect(() => {
+    if (!draftReady) return;
     persistDraft();
-  }, [persistDraft]);
+  }, [persistDraft, draftReady]);
 
-  const onPickImages = useCallback((files: FileList | null) => {
-    if (!files?.length) return;
-    const next: VideoStudioSlide[] = [];
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue;
-      if (slides.length + next.length >= MAX_SLIDES) break;
-      const url = URL.createObjectURL(file);
-      next.push({ id: uid(), imageUrl: url, durationMs: DEFAULT_SLIDE_DURATION_MS });
-    }
-    setSlides((s) => [...s, ...next]);
-  }, [slides.length]);
+  const galleryRestoreStarted = useRef(false);
 
-  const loadListingGallery = async (id: string) => {
+  useEffect(() => {
+    if (!draftReady || !listingId || listings.length === 0) return;
+    if (galleryRestoreStarted.current) return;
+    if (galleryUrls.length > 0) return;
+    const restoring = Boolean(pendingSlideRefs?.some((r) => r.source.kind === 'gallery'));
+    galleryRestoreStarted.current = true;
+    void loadListingGallery(listingId, { applyListingMeta: !restoring });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate gallery after draft restore
+  }, [draftReady, listingId, listings.length, galleryUrls.length, pendingSlideRefs]);
+
+  useEffect(() => {
+    galleryRestoreStarted.current = false;
+  }, [listingId]);
+
+  useEffect(() => {
+    if (!draftReady || !user?.id || !pendingSlideRefs?.length) return;
+    const needsGallery = pendingSlideRefs.some((r) => r.source.kind === 'gallery');
+    if (needsGallery && listingId && (galleryUrls.length === 0 || loadingGallery)) return;
+
+    let cancelled = false;
+    void (async () => {
+      const rebuilt: VideoStudioSlide[] = [];
+      let missing = 0;
+      for (const ref of pendingSlideRefs) {
+        if (ref.source.kind === 'gallery') {
+          const imageId = ref.source.marketingImageId;
+          const g = galleryUrls.find((x) => x.id === imageId);
+          if (!g) {
+            missing += 1;
+            continue;
+          }
+          rebuilt.push({
+            id: ref.id,
+            imageUrl: g.url,
+            durationMs: ref.durationMs,
+            source: ref.source,
+          });
+        } else {
+          const blob = await loadLocalSlideBlob(ref.source.storeKey);
+          if (!blob) {
+            missing += 1;
+            continue;
+          }
+          rebuilt.push({
+            id: ref.id,
+            imageUrl: URL.createObjectURL(blob),
+            durationMs: ref.durationMs,
+            source: ref.source,
+          });
+        }
+      }
+      if (cancelled) {
+        rebuilt.forEach((s) => {
+          if (s.imageUrl.startsWith('blob:')) URL.revokeObjectURL(s.imageUrl);
+        });
+        return;
+      }
+      if (missing > 0) {
+        setError((prev) =>
+          prev ?? `חלק מהשקפים לא נטענו (${missing}) — ייתכן שהתמונה הוסרה מהמודעה או שלא נשמרה מקומית.`,
+        );
+      }
+      setSlides(rebuilt);
+      setPendingSlideRefs(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [draftReady, user?.id, pendingSlideRefs, galleryUrls, listingId, loadingGallery]);
+
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (slides.length > 0 && !exporting) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [slides.length, exporting]);
+
+  const onPickImages = useCallback(
+    (files: FileList | null) => {
+      if (!files?.length || !user?.id) return;
+      void (async () => {
+        const next: VideoStudioSlide[] = [];
+        for (const file of Array.from(files)) {
+          if (!file.type.startsWith('image/')) continue;
+          if (slides.length + next.length >= MAX_SLIDES) break;
+          const slideId = uid();
+          const storeKey = localSlideStoreKey(user.id, slideId);
+          try {
+            await saveLocalSlideBlob(storeKey, file);
+          } catch {
+            setError('לא ניתן לשמור תמונה מקומית לשחזור — ייצוא בסשן הנוכחי עדיין אפשרי');
+          }
+          const url = URL.createObjectURL(file);
+          next.push({
+            id: slideId,
+            imageUrl: url,
+            durationMs: DEFAULT_SLIDE_DURATION_MS,
+            source: { kind: 'local', storeKey },
+          });
+        }
+        if (next.length) setSlides((s) => [...s, ...next]);
+      })();
+    },
+    [slides.length, user?.id],
+  );
+
+  const removeSlide = useCallback(
+    (id: string) => {
+      setSlides((list) => {
+        const sl = list.find((x) => x.id === id);
+        if (sl?.imageUrl.startsWith('blob:')) URL.revokeObjectURL(sl.imageUrl);
+        if (sl?.source?.kind === 'local') void deleteLocalSlideBlob(sl.source.storeKey);
+        return list.filter((x) => x.id !== id);
+      });
+    },
+    [],
+  );
+
+  const loadListingGallery = async (id: string, opts?: { applyListingMeta?: boolean }) => {
     setLoadingGallery(true);
     setError(null);
     try {
@@ -169,7 +314,7 @@ export function VideoStudioPage() {
       setGalleryUrls(images.map((i) => ({ id: i.id, url: i.previewUrl })));
       setSelectedGallery(new Set());
       const listing = listings.find((l) => l.id === id);
-      if (listing) {
+      if (listing && opts?.applyListingMeta !== false) {
         setTitle(listing.title);
         setLocationLabel(listing.city ?? locationLabel);
         if (listing.askingPrice != null) setPriceLabel(`₪ ${listing.askingPrice.toLocaleString('he-IL')}`);
@@ -193,6 +338,7 @@ export function VideoStudioPage() {
           id: uid(),
           imageUrl: g.url,
           durationMs: DEFAULT_SLIDE_DURATION_MS,
+          source: { kind: 'gallery' as const, marketingImageId: g.id },
         })),
       ];
     });
@@ -297,7 +443,7 @@ export function VideoStudioPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-2 pb-24 sm:px-0">
       <Card className="border-border/80 bg-muted/20 p-3 text-xs text-muted-foreground">
-        הפרויקט נשמר במהלך הסשן בלבד ({SESSION_KEY}). סגירת הדפדפן תמחק בחירות שלא יוצאו לקובץ.
+        הפרויקט נשמר בדפדפן: מזהי תמונות מהמודעה (ללא כתובות חתומות), תמונות מהמחשב ב-IndexedDB (עד ~4MB לקובץ, לא מועלות לשרת). מיון ומשכי שקפים נשמרים ב-session. חשבון אחר באותו דפדפן לא רואה את הטיוטה.
       </Card>
 
       {!caps.supported ? (
@@ -348,7 +494,7 @@ export function VideoStudioPage() {
                   onChange={(e) => {
                     const id = e.target.value || null;
                     setListingId(id);
-                    if (id) void loadListingGallery(id);
+                    if (id) void loadListingGallery(id, { applyListingMeta: true });
                   }}
                 >
                   <option value="">— בחרו מודעה —</option>
@@ -432,7 +578,7 @@ export function VideoStudioPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      onClick={() => setSlides((list) => list.filter((x) => x.id !== sl.id))}
+                      onClick={() => removeSlide(sl.id)}
                       aria-label="הסר"
                     >
                       <X className="h-4 w-4" />

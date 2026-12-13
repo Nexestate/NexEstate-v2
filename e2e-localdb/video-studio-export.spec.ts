@@ -24,16 +24,17 @@ async function runUiExport(page: Page, aspect: Aspect, tag: string) {
   await page.getByRole('button', { name: 'המשך' }).click();
   await page.getByRole('button', { name: aspect, exact: true }).click();
   await page.getByRole('button', { name: 'המשך' }).click();
-  const exportBtn = page.getByRole('button', { name: /ייצוא WebM/i });
+  const exportBtn = page.getByRole('button', { name: /ייצוא (WebM|MP4)/i });
   await expect(exportBtn).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 180_000 }),
     exportBtn.click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/\.webm$/i);
+  expect(download.suggestedFilename()).toMatch(/\.(webm|mp4)$/i);
   const label = aspect.replace(':', 'x');
-  const savePath = path.join(OUT_DIR, `synthetic-${label}-${tag}.webm`);
+  const ext = download.suggestedFilename().toLowerCase().endsWith('.mp4') ? 'mp4' : 'webm';
+  const savePath = path.join(OUT_DIR, `synthetic-${label}-${tag}.${ext}`);
   await download.saveAs(savePath);
   expect(fs.statSync(savePath).size).toBeGreaterThan(2000);
 

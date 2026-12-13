@@ -1,3 +1,5 @@
+import type { VideoSlideSource } from './slideSource';
+
 export type VideoAspect = '9:16' | '1:1' | '16:9';
 
 export type VideoTemplateId = 'residential' | 'luxury' | 'commercial' | 'minimal';
@@ -6,6 +8,8 @@ export type VideoStudioSlide = {
   id: string;
   imageUrl: string;
   durationMs: number;
+  /** Stable ref for session restore — never persist signed URLs. */
+  source?: VideoSlideSource;
 };
 
 export type VideoStudioContent = {
