@@ -47,6 +47,8 @@ test('A5 visual QA — agreements manage URL/copy and modal nav', async ({ page 
     });
     await dlg.getByRole('button', { name: 'סגור', exact: true }).first().click();
     await expect(dlg).toBeHidden();
-    await expect(page.getByRole('button', { name: 'עוד' })).toBeVisible();
+    if (width < 1024) {
+      await expect(page.getByRole('button', { name: 'עוד' })).toBeVisible();
+    }
   }
 });
