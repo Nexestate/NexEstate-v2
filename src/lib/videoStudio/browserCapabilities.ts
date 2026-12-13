@@ -32,3 +32,12 @@ export function detectVideoExportCapabilities(): VideoExportCapabilities {
   const supported = captureStream && mediaRecorder && preferredMimeType != null;
   return { supported, captureStream, mediaRecorder, preferredMimeType, notes };
 }
+
+/** User-facing label — never imply MP4 when export is WebM-only. */
+export function formatExportContainerLabel(preferredMimeType: string | null): string {
+  if (!preferredMimeType) return 'לא נתמך';
+  if (preferredMimeType.includes('mp4')) return 'MP4 (H.264)';
+  if (preferredMimeType.includes('vp9')) return 'WebM (VP9)';
+  if (preferredMimeType.includes('vp8')) return 'WebM (VP8)';
+  return 'WebM';
+}

@@ -12,8 +12,8 @@ export type TemplatePalette = {
 
 export const VIDEO_TEMPLATES: TemplatePalette[] = [
   {
-    id: 'classic',
-    label: 'קלאסי',
+    id: 'residential',
+    label: 'מגורים',
     background: '#0f172a',
     overlay: 'rgba(15,23,42,0.55)',
     titleColor: '#f8fafc',
@@ -21,8 +21,17 @@ export const VIDEO_TEMPLATES: TemplatePalette[] = [
     accent: '#3b82f6',
   },
   {
-    id: 'bold',
-    label: 'בולט',
+    id: 'luxury',
+    label: 'יוקרה',
+    background: '#0c0a09',
+    overlay: 'rgba(180,83,9,0.28)',
+    titleColor: '#fef3c7',
+    bodyColor: '#fde68a',
+    accent: '#d97706',
+  },
+  {
+    id: 'commercial',
+    label: 'מסחרי',
     background: '#111827',
     overlay: 'rgba(59,130,246,0.35)',
     titleColor: '#ffffff',

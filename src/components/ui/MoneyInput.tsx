@@ -16,6 +16,7 @@ type Props = {
   disabled?: boolean;
   /** Smaller control for table rows and compact finance lines. */
   dense?: boolean;
+  name?: string;
   'aria-label'?: string;
 };
 
@@ -32,6 +33,7 @@ export function MoneyInput({
   placeholder,
   disabled,
   dense,
+  name,
   'aria-label': ariaLabel,
 }: Props) {
   const inputId = id ?? label?.replace(/\s/g, '-');
@@ -68,6 +70,7 @@ export function MoneyInput({
         <input
           ref={inputRef}
           id={inputId}
+          name={name}
           type="text"
           inputMode={decimals === 2 ? 'decimal' : 'numeric'}
           autoComplete="off"

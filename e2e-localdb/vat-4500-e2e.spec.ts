@@ -148,7 +148,7 @@ test.describe.serial('VAT ₪4,500 gross — end to end (Supabase Local)', () =>
     await dlg.getByLabel('יחידה בנכס').selectOption({ label: '4' });
     await dlg.getByLabel('תאריך התחלה').fill(`${year}-01-01`);
     await dlg.getByLabel('תאריך סיום').fill(`${year}-12-31`);
-    await dlg.getByLabel('שכ"ד חודשי (₪)').fill('4500');
+    await dlg.getByRole('textbox', { name: 'שכ"ד חודשי' }).fill('4500');
     await dlg.getByRole('checkbox', { name: 'חוזה חייב במע״מ' }).check();
     await expect(dlg.getByRole('checkbox', { name: 'הסכום שהוזן למעלה כולל מע״מ' })).toBeChecked();
     await expect(dlg.getByLabel('שיעור מע״מ (%)')).toHaveValue('18');

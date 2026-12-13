@@ -1,6 +1,6 @@
 export type VideoAspect = '9:16' | '1:1' | '16:9';
 
-export type VideoTemplateId = 'classic' | 'bold' | 'minimal';
+export type VideoTemplateId = 'residential' | 'luxury' | 'commercial' | 'minimal';
 
 export type VideoStudioSlide = {
   id: string;
@@ -13,11 +13,19 @@ export type VideoStudioContent = {
   description: string;
   priceLabel: string;
   locationLabel: string;
+  factsLine: string;
   brokerName: string;
   brokerPhone: string;
   brokerLogoUrl: string | null;
   contactLine: string;
 };
+
+export type VideoSlideFrameKind = 'opening' | 'image' | 'closing';
+
+export type VideoExportTimelineSlide =
+  | { kind: 'opening' }
+  | { kind: 'image'; slideId: string }
+  | { kind: 'closing' };
 
 export type VideoStudioProject = {
   aspect: VideoAspect;
