@@ -74,36 +74,82 @@ test.describe('Video Studio — realistic marketing sample', () => {
         v.onloadedmetadata = () => res();
         v.onerror = () => rej(new Error('load failed'));
       });
-      const marks = [0.08, 0.28, 0.48, 0.68, 0.88];
-      const frames: { t: number; mean: number }[] = [];
-      const c = document.createElement('canvas');
-      const ctx = c.getContext('2d')!;
-      for (const m of marks) {
-        v.currentTime = Math.min(v.duration * m, v.duration - 0.05);
-        await new Promise<void>((r) => {
-          v.onseeked = () => r();
-        });
+      const captureFrame = () => {
+        const c = document.createElement('canvas');
         c.width = v.videoWidth;
         c.height = v.videoHeight;
+        const ctx = c.getContext('2d')!;
         ctx.drawImage(v, 0, 0);
-        const data = ctx.getImageData(0, 0, c.width, c.height).data;
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
-        frames.push({ t: v.currentTime, mean: sum / (data.length / 4) / 3 });
+        return ctx.getImageData(0, 0, c.width, c.height).data;
+      };
+
+      const fingerprint = (data: Uint8ClampedArray) => {
+        let rSum = 0;
+        let gSum = 0;
+        let bSum = 0;
+        let n = 0;
+        for (let i = 0; i < data.length; i += 32) {
+          rSum += data[i]!;
+          gSum += data[i + 1]!;
+          bSum += data[i + 2]!;
+          n += 1;
+        }
+        return { sig: [rSum / n, gSum / n, bSum / n] as [number, number, number], n };
+      };
+
+      const pixelDiff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+        let d = 0;
+        let n = 0;
+        for (let i = 0; i < Math.min(a.length, b.length); i += 32) {
+          d += Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!);
+          n += 1;
+        }
+        return d / n;
+      };
+
+      const raws: Uint8ClampedArray[] = [];
+      const frames: { t: number; sig: [number, number, number] }[] = [];
+      v.currentTime = 0;
+      await v.play();
+      const deadline = Date.now() + 22_000;
+      while (frames.length < 6 && Date.now() < deadline && (v.ended === false || frames.length === 0)) {
+        await new Promise((r) => setTimeout(r, 750));
+        const raw = captureFrame();
+        raws.push(raw);
+        frames.push({ t: v.currentTime, sig: fingerprint(raw).sig });
       }
+      const advanced = frames.length >= 2 && frames[frames.length - 1]!.t > frames[0]!.t + 0.5;
+      v.pause();
+
+      const pairDiffs: number[] = [];
+      const pairSigs: number[] = [];
+      const sigDist = (a: [number, number, number], b: [number, number, number]) =>
+        Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      for (let i = 0; i < raws.length - 1; i++) {
+        for (let j = i + 1; j < raws.length; j++) {
+          pairDiffs.push(pixelDiff(raws[i]!, raws[j]!));
+          pairSigs.push(sigDist(frames[i]!.sig, frames[j]!.sig));
+        }
+      }
+
       const out = {
         w: v.videoWidth,
         h: v.videoHeight,
         d: v.duration,
         frames,
+        advanced,
+        maxPairDiff: Math.max(...pairDiffs, 0),
+        sigPairsAbove2: pairSigs.filter((d) => d > 2).length,
+        lastT: frames[frames.length - 1]?.t ?? 0,
       };
       URL.revokeObjectURL(url);
       return out;
     }, { b64: fs.readFileSync(savePath).toString('base64'), mime: ext === 'mp4' ? 'video/mp4' : 'video/webm' });
 
-    const means = probe.frames.map((f) => f.mean);
-    expect(means.length).toBeGreaterThanOrEqual(3);
-    expect(Math.max(...means) - Math.min(...means)).toBeGreaterThan(1.5);
+    expect(probe.advanced).toBe(true);
+    expect(probe.maxPairDiff).toBeGreaterThan(3);
+    expect(probe.sigPairsAbove2).toBeGreaterThanOrEqual(3);
+    expect(probe.lastT).toBeGreaterThan(3);
 
     expect(probe.d).toBeGreaterThanOrEqual(14);
     expect(probe.d).toBeLessThanOrEqual(30);
@@ -119,7 +165,7 @@ test.describe('Video Studio — realistic marketing sample', () => {
 | Dimensions | ${probe.w}×${probe.h} |
 | Duration | ${probe.d.toFixed(2)}s |
 | Container | ${ext} |
-| Frame luminance samples | ${probe.frames.map((f) => `${f.t.toFixed(2)}s:${f.mean.toFixed(1)}`).join(', ')} |
+| Playback samples | t=${probe.frames.map((f) => f.t.toFixed(2)).join('s, ')}s; maxPairDiff=${probe.maxPairDiff.toFixed(2)} |
 | Image source | 4× synthetic 800×600 photo-like PNGs in storage |
 
 Synthetic listing images only — no production property media.
