@@ -44,7 +44,7 @@ function MarketPageDemo() {
     <PublicLayout>
       <PageHero
         title="שוק נכסים"
-        subtitle="אלפי נכסים למכירה ולהשכרה — דירות, משרדים, מסחרי ועוד"
+        subtitle="מודעות שפורסמו לשוק הפתוח — דירות, משרדים, מסחרי ועוד"
       >
         <div className="search-bar-glow flex flex-col gap-2 rounded-2xl border border-primary/20 bg-card/80 p-2 backdrop-blur-xl sm:flex-row sm:items-center sm:rounded-full sm:ps-4">
           <AnimatedSearchInput

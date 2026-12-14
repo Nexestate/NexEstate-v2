@@ -25,8 +25,7 @@ import { Button } from '../ui/Button';
 import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { cn, formatCurrency } from '../../lib/utils';
 import { AnimatedSearchInput } from './AnimatedSearchInput';
-import { DashboardMockup } from './DashboardMockup';
-import { SigningMockup } from './SigningMockup';
+import { ProductScreenshot } from './ProductScreenshot';
 
 /* ─── Data ─── */
 
@@ -94,11 +93,15 @@ const SERVICE_TABS = [
     icon: Building2,
     features: [
       { icon: Sparkles, title: 'פרסום מהיר', desc: 'העלה נכס ב-5 דקות עם תמונות ופרטים מלאים' },
-      { icon: TrendingUp, title: 'חשיפה מקסימלית', desc: 'הגע לאלפי קונים ומשקיעים פעילים' },
+      { icon: TrendingUp, title: 'חשיפה בשוק הפתוח', desc: 'מודעות שפורסמו במפורש מוצגות בשוק הציבורי' },
       { icon: BarChart3, title: 'סטטיסטיקות בזמן אמת', desc: 'מעקב צפיות, פניות ומועדפים' },
       { icon: Users, title: 'גישה למתווכים', desc: 'רשת מתווכים מוסמכים לסגירת עסקה' },
     ],
-    mockup: 'dashboard' as const,
+    screenshot: {
+      src: '/landing/solutions/brokers-dashboard.png',
+      alt: 'לוח בקרה למתווך',
+      caption: 'לוח בקרה (הדגמה מקומית)',
+    },
   },
   {
     id: 'crm',
@@ -109,7 +112,11 @@ const SERVICE_TABS = [
       { icon: Users, title: 'CRM מתקדם', desc: 'לקוחות, משימות והתראות במקום אחד' },
       { icon: BarChart3, title: 'דוחות וניתוח', desc: 'סטטיסטיקות ביצועים ותחזיות' },
     ],
-    mockup: 'dashboard' as const,
+    screenshot: {
+      src: '/landing/solutions/brokers-leads.png',
+      alt: 'מסך לידים',
+      caption: 'ניהול לידים (הדגמה מקומית)',
+    },
   },
   {
     id: 'signing',
@@ -120,7 +127,11 @@ const SERVICE_TABS = [
       { icon: Sparkles, title: 'חתימה מהנייד', desc: 'הלקוח חותם על Canvas ומקבל PDF' },
       { icon: TrendingUp, title: 'מעקב סטטוס', desc: 'ניהול קישורים, תוקף וסטטוס חתימה' },
     ],
-    mockup: 'signing' as const,
+    screenshot: {
+      src: '/landing/solutions/brokers-signing.png',
+      alt: 'חתימה דיגיטלית מהנייד',
+      caption: 'זרימת חתימה (הדגמה מקומית)',
+    },
   },
   {
     id: 'auctions',
@@ -131,7 +142,11 @@ const SERVICE_TABS = [
       { icon: Clock, title: 'טיימר בזמן אמת', desc: 'ספירה לאחור אוטומטית לסיום מכרז' },
       { icon: Users, title: 'מגוון מציעים', desc: 'התראות על הצעות חדשות ומעקב מתמיד' },
     ],
-    mockup: 'dashboard' as const,
+    screenshot: {
+      src: '/landing/solutions/brokers-marketing-performance.png',
+      alt: 'ביצועי שיווק',
+      caption: 'מדידת מודעות (הדגמה מקומית)',
+    },
   },
 ] as const;
 
@@ -160,10 +175,11 @@ export const FAQ = [
 
 const FOOTER_LINKS: Record<string, { label: string; to: string }[]> = {
   'שירותי האתר': [
+    { label: 'פתרונות לפי תפקיד', to: '/solutions' },
     { label: 'שוק נכסים', to: '/market' },
     { label: 'מכירות פומביות', to: '/auctions' },
     { label: 'מחשבון תשואה', to: '/calculator' },
-    { label: 'מחירים', to: '/prices' },
+    { label: 'מחירי שוק', to: '/prices' },
     { label: 'מפת עסקאות', to: '/deals' },
     { label: 'הזדמנויות', to: '/opportunities' },
     { label: 'שחקני שוק', to: '/players' },
@@ -171,7 +187,7 @@ const FOOTER_LINKS: Record<string, { label: string; to: string }[]> = {
   עזרה: [
     { label: 'מרכז תמיכה', to: '/login' },
     { label: 'שאלות נפוצות', to: '/#faq' },
-    { label: 'צור קשר', to: 'mailto:info@nexestate.co' },
+    { label: 'צור קשר', to: '/contact' },
     { label: 'תנאי שימוש', to: '/terms' },
     { label: 'מדיניות פרטיות', to: '/privacy' },
   ],
@@ -212,8 +228,8 @@ function AuctionCard({ auction }: { auction: typeof AUCTIONS[0] }) {
           <Clock className="h-3 w-3" />
           {countdown}
         </div>
-        <div className="absolute top-3 end-3 rounded-full bg-warning/90 px-2.5 py-1 text-[10px] font-bold text-black">
-          חדש
+        <div className="absolute top-3 end-3 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground">
+          דוגמה להדגמה
         </div>
       </div>
       <div className="flex flex-1 flex-col p-5">
@@ -260,7 +276,7 @@ export function HeroSection() {
         </h1>
 
         <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
-          הפלטפורמה המובילה לנכסים, פרויקטים ומכירות פומביות.
+          פלטפורמת נדל״ן לשוק הישראלי — שוק ציבורי, כלי מתווך, חתימה דיגיטלית וניהול נכסים במקום אחד.
         </p>
 
         <div className="mx-auto mt-10 max-w-3xl animate-fade-up pt-3" style={{ animationDelay: '0.2s' }}>
@@ -366,7 +382,7 @@ export function RecentDealsSection() {
               <span className="grid h-8 w-8 place-items-center rounded-full bg-warning/15 text-base">🔥</span>
               עסקאות אחרונות בשוק
             </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">נתונים אמיתיים מרשם המקרקעין</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">תוכן לדוגמה בלבד — לא מבוסס על רשם המקרקעין</p>
           </div>
           <Link to="/deals" className="hidden text-sm font-medium text-primary transition-colors hover:underline sm:block">
             <ForwardLinkText>לכל העסקאות</ForwardLinkText>
@@ -380,6 +396,9 @@ export function RecentDealsSection() {
                 to="/deals"
                 className="deal-card flex h-full min-w-0 flex-col rounded-xl border border-border/60 p-5 transition-all"
               >
+                <span className="mb-2 w-fit rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  דוגמה
+                </span>
                 <div className="text-xl font-bold text-primary sm:text-2xl">{formatCurrency(deal.price)}</div>
                 <div className="mt-2 text-base font-semibold">{deal.address}</div>
                 <div className="mt-1.5 flex items-center gap-1 text-sm text-muted-foreground">
@@ -435,8 +454,8 @@ export function FeaturesSection() {
     <section id="features" className="px-4 py-20 sm:py-24">
       <div className="mx-auto max-w-7xl">
         <div className="mb-10 text-center">
-          <h2 className="text-2xl font-bold sm:text-3xl">פרסם והגע לאלפי קונים</h2>
-          <p className="mt-2 text-muted-foreground">הכלים שיעזרו לך לסגור עסקאות מהר יותר</p>
+          <h2 className="text-2xl font-bold sm:text-3xl">כלים שקיימים במוצר היום</h2>
+          <p className="mt-2 text-muted-foreground">צילומי מסך אמיתיים מהמערכת — נתוני הדגמה מקומיים, לא תוצאות לקוח</p>
         </div>
 
         <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
@@ -479,19 +498,27 @@ export function FeaturesSection() {
                 </div>
               </div>
             ))}
-            <Link to="/register">
-              <Button size="lg" className="mt-4 w-full shadow-lg shadow-primary/30 sm:w-auto">
-                פרסם מודעה חדשה
-              </Button>
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link to="/contact?type=demo">
+                <Button size="lg" variant="outline" className="w-full rounded-full sm:w-auto">
+                  בקשת הדגמה
+                </Button>
+              </Link>
+              <Link to="/register">
+                <Button size="lg" className="w-full rounded-full shadow-lg shadow-primary/30 sm:w-auto">
+                  הרשמה
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <div className="relative">
-            {tab.mockup === 'signing' ? (
-              <SigningMockup className="mockup-glow animate-float mx-auto max-w-sm" />
-            ) : (
-              <DashboardMockup className="mockup-glow animate-float" />
-            )}
+            <ProductScreenshot
+              className="mockup-glow animate-float"
+              src={tab.screenshot.src}
+              alt={tab.screenshot.alt}
+              caption={tab.screenshot.caption}
+            />
             <div className="pointer-events-none absolute -inset-8 -z-10 rounded-3xl bg-primary/8 blur-3xl" />
           </div>
         </div>
@@ -551,7 +578,7 @@ export function CtaSection() {
           <div className="pointer-events-none absolute -top-20 start-1/2 h-40 w-80 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
           <h2 className="relative text-3xl font-bold sm:text-4xl">מוכנים להתחיל?</h2>
           <p className="relative mt-3 text-muted-foreground">
-            הצטרפו לאלפי מתווכים, משקיעים ובעלי נכסים שכבר סוגרים עסקאות עם NexEstate
+            גלו מודעות, בקשו הדגמה או הירשמו — בלי מספרי לקוחות או הבטחות תשואה
           </p>
           <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link to="/market">
@@ -560,9 +587,9 @@ export function CtaSection() {
                 חפש נכסים עכשיו
               </Button>
             </Link>
-            <Link to="/register">
+            <Link to="/contact?type=demo">
               <Button size="lg" variant="outline" className="rounded-full border-primary/30 px-10 hover:bg-primary/10">
-                הוסף נכס
+                בקשת הדגמה
               </Button>
             </Link>
           </div>

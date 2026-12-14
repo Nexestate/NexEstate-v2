@@ -1,13 +1,13 @@
-# Realistic marketing sample (e987e529)
+# Realistic marketing sample (981f480c)
 
 | Field | Value |
 |-------|-------|
-| File | `docs/samples/video-studio/marketing-realistic-9x16-e987e529.webm` |
-| Size | 16168 bytes |
+| File | `docs/samples/video-studio/marketing-realistic-9x16-981f480c.webm` |
+| Size | 16150 bytes |
 | Dimensions | 720×1280 |
 | Duration | 17.55s |
-| Container | WebM |
-| Codec | VP9 (Chromium MediaRecorder) |
-| Seek checkpoints | 1.40s, 4.91s, 8.42s, 11.93s, 15.44s |
+| Container | mp4 |
+| Playback samples | t=0.77s, 1.55s, 2.31s, 3.07s, 3.83s, 4.60s; maxPairDiff=6.59 |
+| Image source | 4× synthetic 800×600 photo-like PNGs in storage |
 
 Synthetic listing images only — no production property media.

@@ -53,6 +53,8 @@ import { SharedPropertyDetailPage } from './pages/buyer/SharedPropertyDetailPage
 import { PrivacyPage, TermsPage } from './pages/legal/LegalPage';
 import { AuctionsPublicPage } from './pages/market/AuctionsPublicPage';
 import { CalculatorPage } from './pages/market/CalculatorPage';
+import { ContactPage } from './pages/landing/ContactPage';
+import { SolutionAudiencePage, SolutionsHubPage } from './pages/landing/SolutionAudiencePage';
 import { DealsPage } from './pages/market/DealsPage';
 import { MarketPage } from './pages/market/MarketPage';
 import { PropertyReelsPage } from './pages/market/PropertyReelsPage';
@@ -85,6 +87,9 @@ export function App() {
       <Route path="/players" element={<PlayersPage />} />
       <Route path="/opportunities" element={<OpportunitiesPage />} />
       <Route path="/calculator" element={<CalculatorPage />} />
+      <Route path="/solutions" element={<SolutionsHubPage />} />
+      <Route path="/solutions/:audience" element={<SolutionAudiencePage />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route path="/prices" element={<PricesPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />

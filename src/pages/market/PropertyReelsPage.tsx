@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { isPropertyReelsFeedEnabled } from '../../lib/productCapabilities';
 import { recordMarketingListingEvent } from '../../lib/marketingAnalytics';
+import { bindMarketingVideoComplete } from '../../lib/marketingVideoComplete';
 import { fetchPublicReelsFeed, type ReelFeedItem } from '../../lib/services/publicMarketingService';
 import { formatListingPrice } from '../../lib/utils';
 
@@ -45,6 +46,16 @@ export function PropertyReelsPage() {
         el.pause();
         el.currentTime = 0;
       }
+    });
+  }, [active, enabled, items]);
+
+  useEffect(() => {
+    if (!enabled || items.length === 0) return;
+    const el = videoRefs.current.get(active);
+    const row = items[active];
+    if (!el || !row) return;
+    return bindMarketingVideoComplete(el, () => {
+      void recordMarketingListingEvent(row.id, 'video_complete', { video_id: row.video.id });
     });
   }, [active, enabled, items]);
 

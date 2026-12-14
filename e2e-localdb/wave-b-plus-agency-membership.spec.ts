@@ -313,6 +313,17 @@ test.describe('Wave B+ — agency membership with consent', () => {
     await page.getByRole('button', { name: 'פרופיל שיווקי' }).click();
     await page.getByLabel(/כתובת הפרופיל הציבורי של המתווך/).fill(`https://www.nexestate.co/agent/${member.slug}`);
     await page.getByRole('button', { name: 'הזמנה' }).click();
+    await expect
+      .poll(async () => {
+        const { count } = await serviceClient()
+          .from('notifications')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', member.id)
+          .eq('type', 'info')
+          .ilike('title', '%הזמנה להצטרף למשרד%');
+        return count ?? 0;
+      })
+      .toBeGreaterThanOrEqual(1);
     const roster = page.getByRole('list', { name: 'חברי המשרד' });
     await expect(roster.getByText(member.name, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(roster.getByText('ממתין לאישור')).toBeVisible();
@@ -327,6 +338,7 @@ test.describe('Wave B+ — agency membership with consent', () => {
     await page.getByRole('button', { name: 'פרופיל שיווקי' }).click();
     const invites = page.getByRole('list', { name: 'הזמנות וחברות במשרדים' });
     await expect(invites.getByText(`משרד ${tag}`)).toBeVisible({ timeout: 10_000 });
+    await expect(invites.getByText(/הוזמנת על ידי/)).toBeVisible();
     const optIn = invites.getByRole('checkbox', { name: 'הצגת הפרופיל שלי בעמוד המשרד' });
     await expect(optIn).not.toBeChecked();
     await optIn.check();

@@ -109,10 +109,11 @@ test.describe('Wave D — real marketing performance', () => {
     const row = page.getByRole('list', { name: 'ביצועים לפי מודעה' }).getByRole('listitem').filter({ hasText: title });
     await expect(row).toBeVisible({ timeout: 20_000 });
     for (const [label, value] of [
-      ['צפיות', '1'],
+      ['סשנים', '1'],
       ['לחיצות', '1'],
       ['לידים', '1'],
       ['סרטון', '0'],
+      ['השלמה', '0'],
     ] as const) {
       await expect(row.locator('div', { has: page.locator('dt', { hasText: label }) }).locator('dd')).toHaveText(value);
     }
@@ -132,11 +133,77 @@ test.describe('Wave D — real marketing performance', () => {
     expect(anonRows.error).not.toBeNull();
   });
 
+  test('video completion is counted; contact is not a lead', async () => {
+    const admin = serviceClient();
+    const tag = suffix();
+    const broker = await createUser('broker', `wd-vid-${tag}`);
+    const { data: prop } = await admin
+      .from('properties')
+      .insert({
+        title: `Vid ${tag}`,
+        address: 'רח 1',
+        city: 'חיפה',
+        broker_id: broker.id,
+        owner_id: broker.id,
+        created_by: broker.id,
+        price: 1,
+        visibility: 'public',
+        kind: 'apartment',
+        status: 'for_rent',
+      })
+      .select('id')
+      .single();
+    const { data: unit } = await admin
+      .from('property_units')
+      .insert({ property_id: prop!.id, broker_id: broker.id, unit_number: 'V1', unit_status: 'available' })
+      .select('id')
+      .single();
+    const { data: listing } = await broker.client
+      .from('marketing_listings')
+      .insert({
+        property_id: prop!.id,
+        unit_id: unit!.id,
+        listing_type: 'rent',
+        lifecycle_status: 'published',
+        title: `סרטון ${tag}`,
+        marketing_city: 'חיפה',
+        asking_price: 5000,
+      })
+      .select('id')
+      .single();
+    const listingId = listing!.id as string;
+
+    await admin.from('marketing_listing_videos').insert({
+      listing_id: listingId,
+      storage_path: `${listingId}/test-${tag}.mp4`,
+      status: 'ready',
+      video_role: 'primary',
+      sort_order: 0,
+      file_size_bytes: 1024,
+      mime_type: 'video/mp4',
+    });
+
+    const { error: vcErr } = await anonClient().rpc('record_marketing_listing_event', {
+      p_listing_id: listingId,
+      p_event_type: 'video_complete',
+      p_metadata: {},
+      p_session_key: `wd-vid-${tag}`,
+    });
+    expect(vcErr).toBeNull();
+
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const rows = await broker.client.rpc('my_marketing_listing_performance', { p_since: since });
+    expect(rows.error).toBeNull();
+    const row = (rows.data ?? []).find((r: { listing_id: string }) => r.listing_id === listingId);
+    expect(row?.video_completes).toBe(1);
+    expect(row?.leads).toBe(0);
+  });
+
   test('broker with no listings gets an honest empty state', async ({ page }) => {
     const broker = await createUser('broker', `wd-empty-${suffix()}`);
     await loginViaUi(page, broker.email);
     await page.goto('/broker/marketing-performance');
     await expect(page.getByText('אין עדיין מודעות לשיווק')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText('צפיות ייחודיות')).toHaveCount(0);
+    await expect(page.getByText('סשנים ייחודיים')).toHaveCount(0);
   });
 });
