@@ -16,11 +16,12 @@ if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3
   process.exit(0);
 }
 const ftyp = buf.indexOf('ftyp');
-if (ftyp >= 0 && ftyp < 12) {
+if (ftyp >= 0 && ftyp >= 4 && ftyp <= 8) {
   const brand = ascii(buf.subarray(ftyp + 4, ftyp + 8));
   let codecHint = 'unknown';
-  const avc = buf.indexOf('avc1');
-  const hvc = buf.indexOf('hvc1');
+  const avc = buf.indexOf(Buffer.from('avc1'));
+  const hvc = buf.indexOf(Buffer.from('hvc1'));
+  const vp09 = buf.indexOf(Buffer.from('vp09'));
   const mp4a = buf.indexOf('mp4a');
   if (avc >= 0) codecHint = 'likely H.264 (avc1)';
   else if (hvc >= 0) codecHint = 'likely HEVC (hvc1)';
