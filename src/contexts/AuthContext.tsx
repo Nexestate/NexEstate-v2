@@ -338,6 +338,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       return;
     }
+    try {
+      const { clearVideoStudioSessionOnLogout } = await import('../lib/videoStudio/clearStudioSession');
+      clearVideoStudioSessionOnLogout();
+    } catch {
+      /* studio optional */
+    }
     if (supabase) await supabase.auth.signOut();
     setUser(null);
   }, [isDemoMode]);

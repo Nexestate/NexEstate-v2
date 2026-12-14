@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createUser, loginViaUi, suffix } from './helpers';
+import { photoLikePngFiles } from './testImageFactory';
 import { seedMarketingListingWithImages } from './videoStudioSeed';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -19,9 +20,10 @@ test.describe('Video Studio — realistic marketing sample', () => {
     const tag = suffix();
     const broker = await createUser('broker', `vsreal-${tag}`);
     const title = `דירת 4 חדרים בתל אביב ${tag}`;
-    const { listingId } = await seedMarketingListingWithImages(broker.id, title, 4);
-
     await loginViaUi(page, broker.email);
+    const photoBuffers = (await photoLikePngFiles(page, 4)).map((f) => f.buffer);
+    expect(photoBuffers.every((b) => b.length > 8_000)).toBe(true);
+    const { listingId } = await seedMarketingListingWithImages(broker.id, title, 4, photoBuffers);
     await page.goto('/broker/video-studio');
     await page.locator('select').selectOption(listingId);
     await expect(page.locator('.grid.grid-cols-3 button img')).toHaveCount(4, { timeout: 20_000 });
@@ -52,14 +54,19 @@ test.describe('Video Studio — realistic marketing sample', () => {
       page.waitForEvent('download', { timeout: 300_000 }),
       exportBtn.click(),
     ]);
-    const savePath = path.join(OUT_DIR, `marketing-realistic-9x16-${tag}.webm`);
+    const ext = download.suggestedFilename().toLowerCase().endsWith('.mp4') ? 'mp4' : 'webm';
+    const savePath = path.join(OUT_DIR, `marketing-realistic-9x16-${tag}.${ext}`);
+    const canonical = path.join(OUT_DIR, 'marketing-realistic-9x16.webm');
     await download.saveAs(savePath);
     const size = fs.statSync(savePath).size;
     expect(size).toBeGreaterThan(8_000);
 
-    const probe = await page.evaluate(async (b64: string) => {
+    await fs.promises.copyFile(savePath, canonical.replace(/\.webm$/, `.${ext}`)).catch(() => undefined);
+    if (ext === 'webm') await fs.promises.copyFile(savePath, canonical).catch(() => undefined);
+
+    const probe = await page.evaluate(async ({ b64, mime }) => {
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bin], { type: 'video/webm' }));
+      const url = URL.createObjectURL(new Blob([bin], { type: mime }));
       const v = document.createElement('video');
       v.muted = true;
       v.src = url;
@@ -67,24 +74,35 @@ test.describe('Video Studio — realistic marketing sample', () => {
         v.onloadedmetadata = () => res();
         v.onerror = () => rej(new Error('load failed'));
       });
-      const checkpoints: number[] = [];
       const marks = [0.08, 0.28, 0.48, 0.68, 0.88];
+      const frames: { t: number; mean: number }[] = [];
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d')!;
       for (const m of marks) {
         v.currentTime = Math.min(v.duration * m, v.duration - 0.05);
         await new Promise<void>((r) => {
           v.onseeked = () => r();
         });
-        checkpoints.push(v.currentTime);
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        ctx.drawImage(v, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height).data;
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
+        frames.push({ t: v.currentTime, mean: sum / (data.length / 4) / 3 });
       }
       const out = {
         w: v.videoWidth,
         h: v.videoHeight,
         d: v.duration,
-        checkpoints,
+        frames,
       };
       URL.revokeObjectURL(url);
       return out;
-    }, fs.readFileSync(savePath).toString('base64'));
+    }, { b64: fs.readFileSync(savePath).toString('base64'), mime: ext === 'mp4' ? 'video/mp4' : 'video/webm' });
+
+    const means = probe.frames.map((f) => f.mean);
+    expect(new Set(means.map((m) => Math.round(m / 5))).size).toBeGreaterThan(2);
 
     expect(probe.d).toBeGreaterThanOrEqual(14);
     expect(probe.d).toBeLessThanOrEqual(30);
@@ -99,9 +117,9 @@ test.describe('Video Studio — realistic marketing sample', () => {
 | Size | ${size} bytes |
 | Dimensions | ${probe.w}×${probe.h} |
 | Duration | ${probe.d.toFixed(2)}s |
-| Container | WebM |
-| Codec | VP9 (Chromium MediaRecorder) |
-| Seek checkpoints | ${probe.checkpoints.map((t) => t.toFixed(2)).join('s, ')}s |
+| Container | ${ext} |
+| Frame luminance samples | ${probe.frames.map((f) => `${f.t.toFixed(2)}s:${f.mean.toFixed(1)}`).join(', ')} |
+| Image source | 4× synthetic 800×600 photo-like PNGs in storage |
 
 Synthetic listing images only — no production property media.
 `;

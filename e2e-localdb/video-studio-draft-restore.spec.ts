@@ -81,4 +81,24 @@ test.describe('Video Studio — draft slide restoration', () => {
     expect(raw).not.toContain(brokerA.id);
     expect(raw).not.toContain('ghost');
   });
+
+  test('logout clears session draft refs', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `vsout-${tag}`);
+    await loginViaUi(page, broker.email);
+    await page.goto('/broker/video-studio');
+    await page.locator('#vs-extra-images').setInputFiles({
+      name: 'x.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(page.getByText('שקף 1')).toBeVisible();
+    await page.getByRole('button', { name: 'התנתקות' }).click();
+    await page.waitForURL(/\/login/);
+    const raw = await page.evaluate((key) => sessionStorage.getItem(key), SESSION_DRAFT_KEY);
+    expect(raw).toBeNull();
+  });
 });
