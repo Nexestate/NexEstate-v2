@@ -6,6 +6,7 @@ export async function seedMarketingListingWithImages(
   brokerId: string,
   title: string,
   imageCount = 2,
+  imageBuffers?: Buffer[],
 ): Promise<{ listingId: string; propertyId: string; imageRowCount: number }> {
   const admin = serviceClient();
   const tag = suffix();
@@ -52,7 +53,8 @@ export async function seedMarketingListingWithImages(
 
   for (let i = 0; i < imageCount; i++) {
     const path = `${listingId}/vs-${tag}-${i}.png`;
-    const { error: upErr } = await admin.storage.from(BUCKET).upload(path, pngBuffer(), {
+    const body = imageBuffers?.[i] ?? pngBuffer();
+    const { error: upErr } = await admin.storage.from(BUCKET).upload(path, body, {
       contentType: 'image/png',
       upsert: true,
     });

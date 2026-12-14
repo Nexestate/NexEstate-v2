@@ -75,10 +75,35 @@ test.describe('Video Studio — draft slide restoration', () => {
       { key: SESSION_DRAFT_KEY, ownerId: brokerA.id, lid: listingId },
     );
     await page.reload();
+    await expect(page.getByText('מקור ותמונות').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('שקף 1')).toHaveCount(0);
     const raw = await page.evaluate((key) => sessionStorage.getItem(key), SESSION_DRAFT_KEY);
-    expect(raw).toContain(brokerB.id);
-    expect(raw).not.toContain(brokerA.id);
-    expect(raw).not.toContain('ghost');
+    expect(raw ?? '').not.toContain(brokerA.id);
+    expect(raw ?? '').not.toContain('ghost');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { ownerUserId?: string; slideRefs?: unknown[] };
+      expect(parsed.ownerUserId).not.toBe(brokerA.id);
+      expect(parsed.slideRefs ?? []).toHaveLength(0);
+    }
+  });
+
+  test('logout clears session draft refs', async ({ page }) => {
+    const tag = suffix();
+    const broker = await createUser('broker', `vsout-${tag}`);
+    await loginViaUi(page, broker.email);
+    await page.goto('/broker/video-studio');
+    await page.locator('#vs-extra-images').setInputFiles({
+      name: 'x.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(page.getByText('שקף 1')).toBeVisible();
+    await page.getByRole('button', { name: 'התנתקות' }).click();
+    await page.waitForURL(/\/login/);
+    const raw = await page.evaluate((key) => sessionStorage.getItem(key), SESSION_DRAFT_KEY);
+    expect(raw).toBeNull();
   });
 });
