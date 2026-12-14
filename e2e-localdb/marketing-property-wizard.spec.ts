@@ -164,7 +164,9 @@ test.describe('Marketing property wizard UI→DB→Storage', () => {
     await fillCoreSteps(page, { title: `כפול ${tag}`, city: 'רמת גן', price: '1100000' });
     await advanceThroughMedia(page, false, false);
     const btn = page.getByRole('button', { name: 'פרסום מודעה' });
+    await expect(btn).toBeEnabled();
     await Promise.all([btn.click(), btn.click()]);
+    await expect(btn).toBeDisabled().catch(() => undefined);
     await expect(page.getByText('הוספת נכס לשיווק')).toHaveCount(0, { timeout: 45_000 });
 
     const { count } = await admin

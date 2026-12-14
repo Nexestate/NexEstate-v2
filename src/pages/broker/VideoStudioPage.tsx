@@ -106,6 +106,16 @@ export function VideoStudioPage() {
   }, [enabled, draftReady, user?.id]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    const snap = readSessionDraft();
+    if (snap && snap.ownerUserId !== user.id) {
+      clearSessionDraft();
+      setPendingSlideRefs(null);
+      setSlides([]);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
     if (!draftReady || contactLine.trim()) return;
     const phone = user?.phone?.trim() || '';
     setContactLine(phone ? phone : 'יצירת קשר באתר');
@@ -144,6 +154,11 @@ export function VideoStudioPage() {
 
   const persistDraft = useCallback(() => {
     if (!user?.id) return;
+    const existing = readSessionDraft();
+    if (existing && existing.ownerUserId !== user.id) {
+      clearSessionDraft();
+      return;
+    }
     const slideRefs: PersistedSlideRef[] = slides
       .filter((s): s is VideoStudioSlide & { source: NonNullable<VideoStudioSlide['source']> } => Boolean(s.source))
       .map((s) => ({ id: s.id, durationMs: s.durationMs, source: s.source }));

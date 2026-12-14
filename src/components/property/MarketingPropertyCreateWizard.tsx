@@ -128,6 +128,7 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
   const [intent, setIntent] = useState<MarketingPublishIntent>('draft');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
   const [resumePropertyId, setResumePropertyId] = useState<string | null>(null);
   const [resumeListingId, setResumeListingId] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -369,6 +370,8 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
         }
       }
     }
+    if (saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setSaving(true);
     setIntent(publishIntent);
     try {
@@ -404,6 +407,7 @@ export function MarketingPropertyCreateWizard({ open, editListingId, freshCreate
       const msg = (e as Error).message || 'לא הצלחנו לשמור את המודעה. נסו שוב.';
       setErrors({ form: msg });
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
   };
