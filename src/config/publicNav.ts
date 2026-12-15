@@ -76,8 +76,9 @@ export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
 ];
 
 export const PUBLIC_HELP_LINKS: PublicNavLink[] = [
+  { to: '/help', label: 'עזרה למבקרים', icon: Users },
+  { to: '/help#faq', label: 'שאלות נפוצות', icon: Users },
   { to: '/contact', label: 'יצירת קשר', icon: Users },
-  { to: '/contact?intent=visitor-help', label: 'עזרה למבקרים', icon: Users },
 ];
 
 export const PUBLIC_FOOTER_SECTIONS: Record<string, { label: string; to: string }[]> = {

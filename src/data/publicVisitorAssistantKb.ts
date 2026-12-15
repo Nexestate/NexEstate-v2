@@ -6,13 +6,68 @@ export type VisitorAssistantOption = {
   link?: { to: string; label: string };
 };
 
+export const VISITOR_ASSISTANT_TITLE = 'העוזר הדיגיטלי של NexEstate';
+
+export const VISITOR_ASSISTANT_SUBTITLE = 'מענה אוטומטי לשאלות נפוצות';
+
 export const VISITOR_ASSISTANT_GREETING =
-  'שלום — אני העוזר הציבורי של NexEstate (הנחיה אוטומטית, לא צ׳אט חי עם נציג). בחרו נושא או חפשו מילה.';
+  'שלום! איך אפשר לעזור לכם היום? אשמח לספר לכם על NexEstate ולעזור לכם למצוא את הפתרון המתאים.';
 
 export const VISITOR_ASSISTANT_FALLBACK =
-  'לא מצאתי תשובה מוכנה לנושא הזה. אפשר לשאול על הרשמה, פתרונות לפי תפקיד, פרסום מודעה או ליצור קשר בטופס.';
+  'לא מצאתי תשובה מוכנה לנושא הזה. אפשר לבחור נושא מוצע, לחפש מילה אחרת, או להשאיר פנייה מהירה.';
+
+/** Primary suggested topics shown first in the assistant. */
+export const VISITOR_ASSISTANT_SUGGESTED_TOPICS: VisitorAssistantOption[] = [
+  {
+    id: 'publish-property',
+    label: 'אני רוצה לפרסם נכס',
+    keywords: ['פרסם', 'פרסום', 'מודעה', 'להעלות נכס'],
+    answer:
+      'כדי לפרסם מודעה לשוק הציבורי נדרשת הרשמה והתחברות. לאחר מכן יוצרים מודעה ומפרסמים במפורש — לפי כללי הפרסום.',
+    link: { to: '/register', label: 'להרשמה ופרסום' },
+  },
+  {
+    id: 'find-property',
+    label: 'אני מחפש נכס',
+    keywords: ['מחפש', 'חיפוש', 'דירה', 'שוק'],
+    answer: 'בשוק הציבורי מוצגות רק מודעות שפורסמו במפורש. אפשר לחפש לפי סוג עסקה, קטגוריה ועיר.',
+    link: { to: '/market', label: 'לשוק הנכסים' },
+  },
+  {
+    id: 'broker-agency',
+    label: 'אני מתווך או בעל משרד תיווך',
+    keywords: ['מתווך', 'משרד', 'crm', 'סוכנות'],
+    answer:
+      'למתווכים ומשרדים יש דפי פתרון נפרדים: CRM, לידים, מודעות, שיתוף וחתימה דיגיטלית — לפי הרשאות חשבון.',
+    link: { to: '/solutions/brokers', label: 'פתרון למתווכים' },
+  },
+  {
+    id: 'manage-assets',
+    label: 'אני רוצה לנהל את הנכסים שלי',
+    keywords: ['ניהול', 'בעל נכס', 'שוכר', 'יחידות'],
+    answer:
+      'ניהול יחידות, שוכרים ומשימות זמין לנכסים שיש לכם גישה אליהם — בלי לחשוף נתונים פרטיים לציבור.',
+    link: { to: '/solutions/owners', label: 'לבעלי נכסים' },
+  },
+  {
+    id: 'how-register',
+    label: 'איך נרשמים למערכת?',
+    keywords: ['הרשמה', 'נרשם', 'חשבון', 'להירשם'],
+    answer: 'נרשמים בדף ההרשמה, בוחרים תפקיד מתאים, ואז ניתן לגשת לדשבורד לפי ההרשאות.',
+    link: { to: '/register', label: 'דף הרשמה' },
+  },
+  {
+    id: 'need-more-help',
+    label: 'אני צריך עזרה נוספת',
+    keywords: ['עזרה', 'תמיכה', 'פנייה', 'צור קשר'],
+    answer:
+      'אפשר להשאיר פנייה מהירה כאן בעוזר, לפתוח את מרכז העזרה הציבורי, או להתחבר לתמיכה אישית בחשבון.',
+    link: { to: '/help', label: 'למרכז העזרה' },
+  },
+];
 
 export const VISITOR_ASSISTANT_OPTIONS: VisitorAssistantOption[] = [
+  ...VISITOR_ASSISTANT_SUGGESTED_TOPICS,
   {
     id: 'what-is',
     label: 'מה זה NexEstate?',
@@ -29,61 +84,25 @@ export const VISITOR_ASSISTANT_OPTIONS: VisitorAssistantOption[] = [
     link: { to: '/solutions', label: 'פתרונות לפי תפקיד' },
   },
   {
-    id: 'broker',
-    label: 'יכולות למתווכים',
-    keywords: ['מתווך', 'crm', 'לידים'],
-    answer: 'CRM, לידים, מודעות שיווק, שיתוף נכסים וחתימה דיגיטלית — לפי הרשאות חשבון.',
-    link: { to: '/solutions/brokers', label: 'פתרון למתווכים' },
-  },
-  {
-    id: 'agency',
-    label: 'יכולות למשרדי תיווך',
-    keywords: ['משרד', 'צוות', 'סוכנות'],
-    answer: 'פרופיל משרד, הזמנות צוות בהסכמה וניהול הרשאות.',
-    link: { to: '/solutions/agencies', label: 'פתרון למשרד' },
-  },
-  {
-    id: 'manager',
-    label: 'ניהול נכסים / בעלים',
-    keywords: ['מנהל', 'בעל', 'שוכר', 'יחידות'],
-    answer: 'ניהול יחידות, שוכרים ומשימות רק לנכסים שיש לכם גישה אליהם — ללא חשיפת נתונים פרטיים לציבור.',
-    link: { to: '/solutions/owners', label: 'לבעלי נכסים' },
-  },
-  {
-    id: 'buyer',
-    label: 'רוכשי נכסים',
-    keywords: ['קונה', 'רוכש', 'שיתוף'],
-    answer: 'לאחר שיתוף מורשה ממתווך או בעלים תראו נכסים בדשבורד הקונה.',
-    link: { to: '/solutions/buyers', label: 'פתרון לרוכשים' },
-  },
-  {
-    id: 'publish',
-    label: 'איך מפרסמים מודעה?',
-    keywords: ['פרסום', 'מודעה', 'להעלות'],
-    answer: 'נדרשת הרשמה והתחברות. לאחר מכן ניתן ליצור מודעה ולפרסם לשוק בהתאם לכללי הפרסום.',
-    link: { to: '/register', label: 'הרשמה' },
+    id: 'pricing',
+    label: 'מחירים ומסלולים',
+    keywords: ['מחיר', 'מנוי', 'תשלום', 'מודל מנוי מסחרי'],
+    answer: 'אין מחירון מנוי סופי באתר בשלב זה. לפנייה או בקשת הדגמה השאירו פרטים בטופס יצירת הקשר.',
+    link: { to: '/contact?type=demo&from=assistant', label: 'בקשת הדגמה' },
   },
   {
     id: 'demo',
     label: 'הדגמה או ייעוץ מוצר',
     keywords: ['הדגמה', 'דמו', 'פגישה'],
     answer: 'ניתן לבקש הדגמה או מידע בטופס הציבורי — ללא חשבון חובה.',
-    link: { to: '/contact?type=demo', label: 'בקשת הדגמה' },
-  },
-  {
-    id: 'pricing',
-    label: 'מחירים ומסלולים',
-    keywords: ['מחיר', 'מנוי', 'תשלום'],
-    answer: 'אין מחירון מנוי סופי באתר בשלב זה. לפנייה או בקשת הדגמה השאירו פרטים בטופס יצירת הקשר.',
-    link: { to: '/contact', label: 'טופס צור קשר' },
+    link: { to: '/contact?type=demo&from=assistant', label: 'בקשת הדגמה' },
   },
   {
     id: 'support',
     label: 'תמיכה לאחר התחברות',
     keywords: ['תמיכה', 'בעיה', 'טכני'],
-    answer:
-      'משתמשים מחוברים יכולים לפתוח פניית תמיכה בהגדרות. זו הודעה אסינכרונית — לא צ׳אט חי.',
-    link: { to: '/login?next=%2Fbroker%2Fsettings%3Ftab%3Dsupport', label: 'התחברות לתמיכה' },
+    answer: 'משתמשים מחוברים פותחים פניית תמיכה בהגדרות החשבון. זו הודעה אסינכרונית — לא צ׳אט חי.',
+    link: { to: '/help#personal-support', label: 'תמיכה אישית' },
   },
 ];
 
@@ -97,4 +116,8 @@ export function matchVisitorAssistantQuery(query: string): VisitorAssistantOptio
     }
   }
   return null;
+}
+
+export function visitorAssistantOptionById(id: string): VisitorAssistantOption | null {
+  return VISITOR_ASSISTANT_OPTIONS.find((o) => o.id === id) ?? null;
 }

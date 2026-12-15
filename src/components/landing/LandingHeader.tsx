@@ -11,10 +11,13 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { PUBLIC_NAV_GROUPS, type PublicNavLink } from '../../config/publicNav';
+import { PUBLIC_HELP_LINKS, PUBLIC_NAV_GROUPS, type PublicNavLink } from '../../config/publicNav';
 import { useAuth } from '../../contexts/AuthContext';
 import { getDashboardPath } from '../../lib/roles';
-import { loginPathWithNext, resolvePublicSupportPath } from '../../lib/publicSupportNavigation';
+import {
+  anonymousPersonalSupportLoginPath,
+  resolvePublicSupportPath,
+} from '../../lib/publicSupportNavigation';
 import { cn } from '../../lib/utils';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Logo } from '../layout/Logo';
@@ -117,7 +120,7 @@ function HeaderDropdown({
               const ChildIcon = child.icon;
               return (
                 <Link
-                  key={child.to}
+                  key={`${child.label}:${child.to}`}
                   to={child.to}
                   role="menuitem"
                   ref={(el) => {
@@ -165,24 +168,23 @@ export function LandingHeader() {
 
   const favoritesHref = user?.role === 'buyer' ? '/buyer/favorites' : '/login';
   const dashboardHref = user ? getDashboardPath(user.role) : '/login';
-  const supportHref = user ? resolvePublicSupportPath(user) : loginPathWithNext('/broker/settings?tab=support');
+  const supportHref = user ? resolvePublicSupportPath(user) : anonymousPersonalSupportLoginPath('broker');
 
   const isActive = (to: string) => {
-    const base = to.split('?')[0];
+    const base = to.split(/[?#]/)[0];
     return pathname === base || pathname.startsWith(`${base}/`);
   };
 
   const dropdownActive = (children: PublicNavLink[]) =>
-    children.some((c) => isActive(c.to.split('?')[0]));
+    children.some((c) => isActive(c.to.split(/[?#]/)[0]));
 
   const closeDropdowns = () => setOpenDropdown(null);
 
   const helpLinks: PublicNavLink[] = [
-    { to: '/contact', label: 'יצירת קשר', icon: PUBLIC_NAV_GROUPS[0]!.icon },
-    { to: '/contact?intent=visitor-help', label: 'עזרה למבקרים', icon: PUBLIC_NAV_GROUPS[0]!.icon },
+    ...PUBLIC_HELP_LINKS,
     {
       to: supportHref,
-      label: user ? 'תמיכת משתמשים' : 'תמיכה (נדרשת התחברות)',
+      label: user ? 'תמיכת משתמשים' : 'תמיכה אישית (התחברות)',
       icon: PUBLIC_NAV_GROUPS[0]!.icon,
     },
   ];
@@ -230,7 +232,7 @@ export function LandingHeader() {
                 onToggle={() => setOpenDropdown((prev) => (prev === 'help' ? null : 'help'))}
                 onClose={closeDropdowns}
                 children={helpLinks}
-                active={pathname === '/contact'}
+                active={pathname === '/contact' || pathname === '/help'}
                 menuFooter={<ThemeToggleButton onDone={closeDropdowns} />}
               />
             </ul>

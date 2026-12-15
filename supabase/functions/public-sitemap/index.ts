@@ -18,6 +18,7 @@ const STATIC_PATHS = [
   '/solutions/managers',
   '/solutions/buyers',
   '/contact',
+  '/help',
   '/terms',
   '/privacy',
 ];

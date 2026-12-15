@@ -15,17 +15,19 @@ export type LegalDocument = {
   sections: LegalSection[];
 };
 
-export const LEGAL_OWNER_DECISIONS: { id: string; question: string; status: 'open' }[] = [
-  { id: 'legal-entity', question: 'מהו שם הישות המשפטית המדויק של מפעילת NexEstate?', status: 'open' },
-  { id: 'company-id', question: 'מספר ח.פ. / עוסק / עמותה (אם רלוונטי)?', status: 'open' },
-  { id: 'registered-address', question: 'כתובת רשומה למשלוח הודעות משפטיות?', status: 'open' },
-  { id: 'privacy-contact', question: 'אימייל / ערוץ רשמי לפניות פרטיות (מעבר לטופס באתר)?', status: 'open' },
-  { id: 'dpo', question: 'האם חלה חובת מינוי ממונה הגנת פרטיות (DPO) ומי ימלא אותה?', status: 'open' },
-  { id: 'retention', question: 'מהן תקופות שמירת מידע לפי קטגוריה (חשבונות, פניות, מסמכים, חתימות)?', status: 'open' },
-  { id: 'hosting-region', question: 'אישור מיקום אחסון עיקרי (ישראל / חו״ל) וספקי ענן רלוונטיים?', status: 'open' },
-  { id: 'cookies', question: 'האם יופעלו עוגיות אנליטיקה / שיווק מעבר לנדרש טכנית?', status: 'open' },
-  { id: 'pricing', question: 'תנאי מנוי, ביטול והחזרים — טרם נקבעו לפרסום.', status: 'open' },
-  { id: 'governing-law', question: 'אישור דין ומקום שיפוט (ברירת מחדל מוצעת: ישראל / בתי משפט מוסמכים בישראל).', status: 'open' },
+export const LEGAL_OWNER_DECISIONS: { id: string; question: string; status: 'open'; docs: string[] }[] = [
+  { id: 'legal-entity', question: 'מהו שם הישות המשפטית המדויק של מפעילת NexEstate?', status: 'open', docs: ['terms', 'privacy', 'listing-terms'] },
+  { id: 'company-id', question: 'מספר ח.פ. / עוסק / עמותה (אם רלוונטי)?', status: 'open', docs: ['terms', 'privacy'] },
+  { id: 'registered-address', question: 'כתובת רשומה למשלוח הודעות משפטיות?', status: 'open', docs: ['terms', 'privacy'] },
+  { id: 'privacy-contact', question: 'אימייל / ערוץ רשמי לפניות פרטיות (מעבר לטופס באתר)?', status: 'open', docs: ['privacy'] },
+  { id: 'dpo', question: 'האם חלה חובת מינוי ממונה הגנת פרטיות (DPO) ומי ימלא אותה?', status: 'open', docs: ['privacy'] },
+  { id: 'retention', question: 'מהן תקופות שמירת מידע לפי קטגוריה (חשבונות, פניות, מסמכים, חתימות)?', status: 'open', docs: ['privacy'] },
+  { id: 'hosting-region', question: 'אישור מיקום אחסון עיקרי (ישראל / חו״ל) וספקי ענן רלוונטיים?', status: 'open', docs: ['privacy'] },
+  { id: 'cookies', question: 'האם יופעלו עוגיות אנליטיקה / שיווק מעבר לנדרש טכנית?', status: 'open', docs: ['cookies'] },
+  { id: 'pricing', question: 'תנאי מנוי, ביטול והחזרים — טרם נקבעו לפרסום.', status: 'open', docs: ['terms'] },
+  { id: 'governing-law', question: 'אישור דין ומקום שיפוט (ברירת מחדל מוצעת: ישראל / בתי משפט מוסמכים בישראל).', status: 'open', docs: ['terms'] },
+  { id: 'accessibility-officer', question: 'פרטי אחראי נגישות / דרך פנייה ייעודית להנגשה?', status: 'open', docs: ['accessibility'] },
+  { id: 'listing-moderation', question: 'מדיניות הסרת מודעות וזמני טיפול בתלונות על תוכן?', status: 'open', docs: ['listing-terms'] },
 ];
 
 const DRAFT_BANNER =

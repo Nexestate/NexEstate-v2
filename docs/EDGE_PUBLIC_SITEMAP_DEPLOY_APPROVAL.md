@@ -17,8 +17,14 @@
    '/calculator',
    '/prices',
    ...
+   '/contact',
++  '/help',
+   '/terms',
+   '/privacy',
  ];
 ```
+
+**שים לב:** `/help` נוסף למלאי המקומי ולקוד ה-Edge — **אין לפרוס** עד אישור בעלים נפרד.
 
 ## כתובות סטטיות צפויות אחרי פריסה
 
@@ -41,6 +47,7 @@
 | https://www.nexestate.co/solutions/managers |
 | https://www.nexestate.co/solutions/buyers |
 | https://www.nexestate.co/contact |
+| https://www.nexestate.co/help |
 | https://www.nexestate.co/terms |
 | https://www.nexestate.co/privacy |
 
