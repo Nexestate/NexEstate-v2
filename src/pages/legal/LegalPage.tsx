@@ -19,6 +19,8 @@ function LegalDocumentView({ doc }: { doc: LegalDocument }) {
         title: `${doc.title} | NexEstate`,
         description: doc.metaDescription,
         canonicalPath: `/${doc.slug === 'listing-terms' ? 'listing-terms' : doc.slug}`,
+        // Draft legal pages stay reachable but must not be indexed until owner legal approval.
+        robots: 'noindex, follow',
       }),
     [doc],
   );

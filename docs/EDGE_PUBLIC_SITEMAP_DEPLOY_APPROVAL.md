@@ -1,73 +1,80 @@
 # אישור פריסה נפרד — Edge Function `public-sitemap`
 
-**פרויקט:** Supabase `ynpdtbgmbunntckqmcaf` בלבד. **לא לפרוס** עד אישור בעלים מפורש.
+**פרויקט:** Supabase `ynpdtbgmbunntckqmcaf` בלבד.  
+**URL:** `https://www.nexestate.co`  
+**Rewrite (קיים ב־Vercel):** `/sitemap.xml` → `https://ynpdtbgmbunntckqmcaf.supabase.co/functions/v1/public-sitemap`  
+**סטטוס:** **לא לפרוס** עד אישור בעלים מפורש על ה־artifact המעודכן.
 
-## שינוי בקוד (מקומי)
+## שינוי checksum (חובה לאישור מחדש)
 
-קובץ: `supabase/functions/public-sitemap/index.ts`
-
-```diff
- const STATIC_PATHS = [
-   '/',
-   '/market',
-+  '/reels',
-   '/auctions',
-   '/deals',
-+  '/opportunities',
-   '/calculator',
-   '/prices',
-   ...
-   '/contact',
-+  '/help',
-   '/terms',
-   '/privacy',
- ];
-```
-
-**שים לב:** `/help` נוסף למלאי המקומי ולקוד ה-Edge — **אין לפרוס** עד אישור בעלים נפרד.
-
-## כתובות סטטיות צפויות אחרי פריסה
-
-(בנוסף למודעות/פרופילים מפורסמים מ-`public_*` views)
-
-| URL |
-|-----|
-| https://www.nexestate.co/ |
-| https://www.nexestate.co/market |
-| https://www.nexestate.co/reels |
-| https://www.nexestate.co/auctions |
-| https://www.nexestate.co/deals |
-| https://www.nexestate.co/opportunities |
-| https://www.nexestate.co/calculator |
-| https://www.nexestate.co/prices |
-| https://www.nexestate.co/solutions |
-| https://www.nexestate.co/solutions/brokers |
-| https://www.nexestate.co/solutions/agencies |
-| https://www.nexestate.co/solutions/owners |
-| https://www.nexestate.co/solutions/managers |
-| https://www.nexestate.co/solutions/buyers |
-| https://www.nexestate.co/contact |
-| https://www.nexestate.co/help |
-| https://www.nexestate.co/terms |
-| https://www.nexestate.co/privacy |
-
-**לא כלול:** `/sign/*`, `/broker/*`, `/admin/*`, `/buyer/*`, dashboard, auth.
-
-## פרודקשן נוכחי (לפני Edge deploy)
-
-נבדק בעבר: ~8 כתובות סטטיות בלבד (ללא reels/opportunities). **קוד מקור כבר כלל רוב דפי הפתרונות** — פרודקשן לא עודכן.
-
-## אימות אחרי פריסה (בעלים)
+| שדה | ערך קודם (נדחה אחרי מדיניות טיוטות) | ערך נוכחי לאישור |
+|-----|--------------------------------------|------------------|
+| SHA-256 | `3BB910D4937C172F638EA4B937D98EF242469DF8A65AC610B9668760727370ED` | **`19A7BFCFDE7C22A356B753345846A9B3C37B6A67FA3DB92C1CA9AF0D323C227F`** |
+| Size | 2685 | **2690** |
+| סיבה | הוסרו נתיבי טיוטות משפטיות מה־sitemap | טיוטות נשארות נגישות באתר עם `noindex`, מחוץ ל־sitemap |
 
 ```powershell
-(Invoke-WebRequest -Uri "https://www.nexestate.co/sitemap.xml" -UseBasicParsing).Content |
-  Select-String "solutions/brokers|/reels|/opportunities"
+Get-FileHash -Algorithm SHA256 supabase\functions\public-sitemap\index.ts
+# Expected: 19A7BFCFDE7C22A356B753345846A9B3C37B6A67FA3DB92C1CA9AF0D323C227F
 ```
 
-## פקודת פריסה (רק בעלים)
+## מלאי מול sitemap
+
+| שכבה | מספר | תוכן |
+|------|------|------|
+| מלאי HTML ציבורי (`publicRouteMeta`) | **21** | כולל טיוטות משפטיות |
+| ערכים ל־sitemap / Edge `STATIC_PATHS` | **16** | בלי טיוטות משפטיות |
+| דינמי מ־`public_*` | 0 כיום | מודעות/מתווכים/משרדים מפורסמים בלבד |
+
+### `STATIC_PATHS` (16)
+
+`/`, `/market`, `/reels`, `/auctions`, `/deals`, `/opportunities`, `/calculator`, `/prices`, `/solutions`, `/solutions/brokers`, `/solutions/agencies`, `/solutions/owners`, `/solutions/managers`, `/solutions/buyers`, `/contact`, `/help`
+
+### מוחרגים מה־sitemap (נגישים + noindex)
+
+`/terms`, `/privacy`, `/cookies`, `/listing-terms`, `/accessibility`
+
+### מוחרגים תמיד
+
+`/sign/*`, auth, `/broker/*`, `/buyer/*`, `/admin/*`, `/dashboard`, `/players` (הדגמה סינתטית)
+
+## גרסה מאוחסנת כיום בפרודקשן (לפני פריסה)
+
+`/sitemap.xml` החי מחזיר **8** כתובות ישנות (כולל `/terms` ו־`/privacy` — יש להסיר בפריסה החדשה לפי מדיניות הטיוטות).
+
+## אימות מקומי
+
+```powershell
+node scripts/compare-sitemap-static-paths.mjs
+# PASS inventory 21 | sitemap indexable 16 | Edge 16
+```
+
+## פקודת פריסה (רק אחרי אישור checksum החדש)
+
+**זרימת בעלים מבוקרת** — לא לטעון אוטומטית מפתחות פרודקשן מצד הסוכן. הפקודה לביצוע ע״י בעלים / תהליך מאושר:
 
 ```bash
 supabase functions deploy public-sitemap --project-ref ynpdtbgmbunntckqmcaf
 ```
 
-אין שינוי env. אין מיגרציה DB.
+אין שינוי Environment Variables. אין SQL/migrations.
+
+## Rollback
+
+Redeploy של גרסת המקור הקודמת הידועה (או ה־artifact עם 8 הנתיבים החיים כיום), ואז:
+
+```powershell
+(Invoke-WebRequest https://www.nexestate.co/sitemap.xml).Content
+```
+
+## אימות אחרי פריסה
+
+```powershell
+$xml = (Invoke-WebRequest https://www.nexestate.co/sitemap.xml -UseBasicParsing).Content
+($xml | Select-String '<loc>' -AllMatches).Matches.Count   # ≥ 16
+$xml | Select-String '/help|/contact|/solutions/brokers|/reels'
+# חייב להיות ריק:
+$xml | Select-String '/terms|/privacy|/cookies|/listing-terms|/accessibility|/sign/'
+```
+
+**אין** לבקש אינדוקס ב־Search Console בשלב זה.

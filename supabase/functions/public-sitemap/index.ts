@@ -19,8 +19,7 @@ const STATIC_PATHS = [
   '/solutions/buyers',
   '/contact',
   '/help',
-  '/terms',
-  '/privacy',
+  // Legal drafts stay public URLs but are noindex + omitted until owner legal approval.
 ];
 const MAX_ROWS = 5000;
 

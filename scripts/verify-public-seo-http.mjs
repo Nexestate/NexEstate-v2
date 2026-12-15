@@ -17,12 +17,14 @@ for (const route of routes) {
     continue;
   }
   const html = readFileSync(file, 'utf8');
+  const canonical = `https://www.nexestate.co${route.path === '/' ? '/' : route.path}`;
   const checks = [
     () => html.includes(`<title>${route.title}</title>`) || html.includes(route.title),
     () => html.includes(route.description.slice(0, 40)),
     () => html.includes('id="public-static-content"'),
     () => html.includes('<h1>'),
-    () => html.includes('rel="canonical"'),
+    () => html.includes(`rel="canonical" href="${canonical}"`),
+    () => !route.robots || html.includes(`name="robots" content="${route.robots}"`),
   ];
   if (checks.every((c) => c())) {
     ok += 1;
