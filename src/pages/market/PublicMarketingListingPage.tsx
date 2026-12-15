@@ -134,6 +134,7 @@ export function PublicMarketingListingPage() {
               images={images}
               videos={videos}
               onVideoPlay={() => id && void recordMarketingListingEvent(id, 'video_start')}
+              onVideoComplete={() => id && void recordMarketingListingEvent(id, 'video_complete')}
             />
             {meta ? (
               <MarketingListingPublicFacts
@@ -153,15 +154,16 @@ export function PublicMarketingListingPage() {
                   <p className="text-meta text-xs">הפרטים יועברו למתווך המפרסם בלבד, לצורך חזרה אליכם בנוגע למודעה זו.</p>
                   <PublicLeadForm
                     requirePhone
-                    onSubmit={(v) =>
-                      submitMarketingListingLead({
+                    onSubmit={async (v) => {
+                      await submitMarketingListingLead({
                         listingId: id,
                         name: v.name,
                         phone: v.phone,
                         email: v.email,
                         message: v.message,
-                      })
-                    }
+                      });
+                      void recordMarketingListingEvent(id, 'lead_submit');
+                    }}
                   />
                 </CardContent>
               </Card>

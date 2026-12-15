@@ -1,75 +1,73 @@
-import { TrendingDown, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
 import { PublicLayout } from '../../components/layout/PublicLayout';
+import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import { PageHero } from '../../components/market/PageHero';
-import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
-import { PRICE_TRENDS } from '../../data/marketDemo';
-import { formatCurrency } from '../../lib/utils';
 
 export function PricesPage() {
-  const maxPrice = Math.max(...PRICE_TRENDS.map((t) => t.avgPrice));
+  useEffect(() => {
+    return setPublicPageMeta({
+      title: 'מחירי שוק — מידע ומקורות | NexEstate',
+      description:
+        'מחירי שוק ועסקאות: הבחנה בין מחירי שאילתה, עסקאות שנסגרו והערכות. נתוני שוק מאומתים יפורסמו לאחר אישור מקור.',
+      canonicalPath: '/prices',
+    });
+  }, []);
 
   return (
     <PublicLayout>
       <PageHero
-        title="מחירים"
-        subtitle="מגמות מחירים לפי עיר — מחיר ממוצע, שינוי חודשי ומחיר למ&quot;ר"
+        title="מחירי שוק"
+        subtitle="מידע על מקורות נתונים — לא מדד מחירים חי עד לחיבור מקור רשמי מאושר"
       />
 
-      <div className="mx-auto max-w-7xl space-y-10 px-4 py-10">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PRICE_TRENDS.map((trend) => (
-            <Card key={trend.city}>
-              <CardContent className="space-y-3 p-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold">{trend.city}</h3>
-                  <Badge variant={trend.change >= 0 ? 'success' : 'destructive'}>
-                    {trend.change >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                    {trend.change > 0 ? '+' : ''}{trend.change}%
-                  </Badge>
-                </div>
-                <p className="text-2xl font-bold text-primary">{formatCurrency(trend.avgPrice)}</p>
-                <p className="text-sm text-muted-foreground">{formatCurrency(trend.perSqm)}/מ&quot;ר</p>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${(trend.avgPrice / maxPrice) * 100}%` }}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>עיר</TableHead>
-                  <TableHead>מחיר ממוצע</TableHead>
-                  <TableHead>מחיר למ&quot;ר</TableHead>
-                  <TableHead>שינוי חודשי</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {PRICE_TRENDS.map((t) => (
-                  <TableRow key={t.city}>
-                    <TableCell className="font-medium">{t.city}</TableCell>
-                    <TableCell>{formatCurrency(t.avgPrice)}</TableCell>
-                    <TableCell>{formatCurrency(t.perSqm)}</TableCell>
-                    <TableCell>
-                      <span className={t.change >= 0 ? 'text-success' : 'text-destructive'}>
-                        {t.change > 0 ? '+' : ''}{t.change}%
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+      <div className="mx-auto max-w-3xl space-y-8 px-4 py-12">
+        <Card className="border-primary/20">
+          <CardContent className="space-y-4 p-6 text-sm leading-relaxed text-muted-foreground">
+            <p className="text-base font-semibold text-foreground">אין כרגע נתוני שוק חיים באתר</p>
+            <p>
+              לצורך מסחרי איננו מציגים טבלאות מחירים מלאכותיות כאילו הן מידע שוק אמיתי. עד לאישור בעלים על מקור
+              נתונים חוקי ואמין, הדף משמש להסבר בלבד.
+            </p>
+            <ul className="list-inside list-disc space-y-2">
+              <li>
+                <strong className="text-foreground">מחיר שאילתה (asking)</strong> — מחיר המודעה; לא עסקה שנסגרה.
+              </li>
+              <li>
+                <strong className="text-foreground">עסקה שנסגרה</strong> — מחיר רישום או דיווח רשמי (עתידי במפת עסקאות).
+              </li>
+              <li>
+                <strong className="text-foreground">הערכה / מדד</strong> — מודל או סטטיסטיקה מוסדרת; ייפרסם רק עם מקור
+                מזוהה.
+              </li>
+            </ul>
+            <p>
+              מחקר היתכנות:{' '}
+              <Link to="/deals" className="text-primary underline">
+                מפת עסקאות
+              </Link>{' '}
+              (תכנון; ללא סריקה לא מורשית).
+            </p>
           </CardContent>
         </Card>
+
+        <div className="flex flex-wrap gap-3">
+          <Link to="/calculator">
+            <Button variant="outline" className="rounded-full">
+              מחשבון תשואה (הערכה)
+            </Button>
+          </Link>
+          <Link to="/market">
+            <Button className="rounded-full">מודעות בשוק הפתוח</Button>
+          </Link>
+          <Link to="/contact?type=general">
+            <Button variant="ghost" className="rounded-full">
+              עדכון כשיהיו נתוני שוק
+            </Button>
+          </Link>
+        </div>
       </div>
     </PublicLayout>
   );

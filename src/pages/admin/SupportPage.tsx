@@ -10,9 +10,16 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import {
+  fetchAdminPublicSiteInquiries,
+  type PublicSiteInquiry,
+} from '../../lib/services/publicSiteInquiryService';
+import {
+  appendSupportTicketMessage,
   fetchAdminSupportTickets,
+  fetchSupportTicketMessages,
   updateSupportTicketStatus,
   type SupportTicket,
+  type SupportTicketMessage,
   type SupportTicketStatus,
 } from '../../lib/services/supportTicketsService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
@@ -36,12 +43,15 @@ export function AdminSupportPage() {
   const [debounced, setDebounced] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [publicInquiries, setPublicInquiries] = useState<PublicSiteInquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<SupportTicket | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
+  const [thread, setThread] = useState<SupportTicketMessage[]>([]);
+  const [staffReply, setStaffReply] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -52,7 +62,12 @@ export function AdminSupportPage() {
     setLoading(true);
     setError('');
     try {
-      setTickets(await fetchAdminSupportTickets(debounced));
+      const [t, pub] = await Promise.all([
+        fetchAdminSupportTickets(debounced),
+        fetchAdminPublicSiteInquiries().catch(() => [] as PublicSiteInquiry[]),
+      ]);
+      setTickets(t);
+      setPublicInquiries(pub);
     } catch (err) {
       setError(
         err instanceof ServiceError
@@ -84,10 +99,16 @@ export function AdminSupportPage() {
     [tickets],
   );
 
-  const openTicket = (ticket: SupportTicket) => {
+  const openTicket = async (ticket: SupportTicket) => {
     setSelected(ticket);
     setAdminNotes(ticket.admin_notes ?? '');
     setSaveMsg('');
+    setStaffReply('');
+    try {
+      setThread(await fetchSupportTicketMessages(ticket.id));
+    } catch {
+      setThread([]);
+    }
   };
 
   const saveTicket = async (status?: SupportTicketStatus) => {
@@ -206,7 +227,7 @@ export function AdminSupportPage() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        תשובות במייל ללקוח לא מיושמות בשלב זה — עדכון סטטוס והערות אדמין בלבד.
+        תמיכה אסינכרונית: תשובה בשרשור נשמרת להיסטוריית הפנייה. אין שליחת מייל אמיתית בשלב זה.
       </p>
 
       <Link to="/admin/users">
@@ -216,7 +237,46 @@ export function AdminSupportPage() {
       <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.subject ?? 'פנייה'}>
         {selected && (
           <div className="space-y-4 text-sm">
-            <p className="text-muted-foreground whitespace-pre-wrap">{selected.message}</p>
+            <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-border/60 p-2">
+              <p className="whitespace-pre-wrap text-muted-foreground">{selected.message}</p>
+              {thread.map((m) => (
+                <p key={m.id} className={m.is_staff ? 'rounded bg-primary/10 p-2' : 'rounded bg-muted/50 p-2'}>
+                  <span className="text-[10px] font-semibold">{m.is_staff ? 'צוות' : 'לקוח'}</span>
+                  <br />
+                  {m.body}
+                </p>
+              ))}
+            </div>
+            <label className="block">
+              <span className="text-muted-foreground">תשובה ללקוח (בשרשור)</span>
+              <textarea
+                className="mt-1 w-full min-h-20 rounded-lg border border-border bg-background p-2"
+                value={staffReply}
+                onChange={(e) => setStaffReply(e.target.value)}
+                placeholder="טקסט שיוצג להיסטוריית הפנייה..."
+              />
+            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saving || !staffReply.trim()}
+              onClick={async () => {
+                if (!selected) return;
+                setSaving(true);
+                try {
+                  await appendSupportTicketMessage(selected.id, staffReply, true);
+                  setStaffReply('');
+                  setThread(await fetchSupportTicketMessages(selected.id));
+                  setSaveMsg('התשובה נשמרה בשרשור');
+                } catch (err) {
+                  setSaveMsg(err instanceof ServiceError ? err.message : 'שגיאה');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              שלח תשובה בשרשור
+            </Button>
             <p>
               <span className="text-muted-foreground">מאת: </span>
               {selected.user_name} ({selected.user_email})
@@ -244,6 +304,38 @@ export function AdminSupportPage() {
           </div>
         )}
       </Modal>
+
+      <section className="space-y-4 border-t border-border pt-8">
+        <PageHeader title="פניות מהאתר הציבורי" description={`${publicInquiries.length} פניות (אדמין בלבד)`} />
+        {publicInquiries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">אין פניות ציבוריות או שמיגרציית public_site_inquiries טרם הופעלה.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>סוג</TableHead>
+                <TableHead>שם</TableHead>
+                <TableHead>דוא״ל</TableHead>
+                <TableHead>נושא</TableHead>
+                <TableHead>מקור</TableHead>
+                <TableHead>תאריך</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {publicInquiries.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>{row.inquiry_type}</TableCell>
+                  <TableCell>{row.full_name}</TableCell>
+                  <TableCell>{row.email}</TableCell>
+                  <TableCell>{row.subject}</TableCell>
+                  <TableCell className="max-w-[8rem] truncate text-xs">{row.source_path}</TableCell>
+                  <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('he-IL')}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
     </div>
   );
 }

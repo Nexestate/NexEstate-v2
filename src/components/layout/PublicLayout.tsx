@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { AccessibilityProvider } from '../../contexts/AccessibilityContext';
+import { ContextualAudiencePrompt } from '../landing/ContextualAudiencePrompt';
 import { LandingFooter } from '../landing/LandingSections';
 import { LandingHeader } from '../landing/LandingHeader';
 import { AccessibilityWidget, ScrollToTopButton } from '../landing/LandingFloatingActions';
+import { PublicVisitorAssistant } from '../landing/PublicVisitorAssistant';
 
 interface PublicLayoutProps {
   children: ReactNode;
@@ -24,6 +26,8 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
         <ScrollToTopButton />
         <AccessibilityWidget />
+        <ContextualAudiencePrompt />
+        <PublicVisitorAssistant />
       </div>
     </AccessibilityProvider>
   );

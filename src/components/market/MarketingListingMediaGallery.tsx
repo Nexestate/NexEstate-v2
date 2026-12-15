@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, ImageIcon, Play } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { bindMarketingVideoComplete } from '../../lib/marketingVideoComplete';
 import type { PublicMarketingVideo } from '../../lib/services/publicMarketingService';
 import { cn } from '../../lib/utils';
 import { EmptyState } from '../ui/EmptyState';
@@ -11,13 +12,51 @@ type Props = {
   videos: PublicMarketingVideo[];
   className?: string;
   onVideoPlay?: (videoId: string) => void;
+  onVideoComplete?: (videoId: string) => void;
 };
 
 type Slide =
   | { kind: 'image'; id: string; src: string }
   | { kind: 'video'; video: PublicMarketingVideo };
 
-export function MarketingListingMediaGallery({ images, videos, className, onVideoPlay }: Props) {
+function MarketingListingVideo({
+  video,
+  onVideoPlay,
+  onVideoComplete,
+}: {
+  video: PublicMarketingVideo;
+  onVideoPlay?: (videoId: string) => void;
+  onVideoComplete?: (videoId: string) => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !onVideoComplete) return;
+    return bindMarketingVideoComplete(el, () => onVideoComplete(video.id));
+  }, [onVideoComplete, video.id]);
+  return (
+    <video
+      ref={ref}
+      key={video.id}
+      src={video.src}
+      poster={video.posterSrc ?? undefined}
+      className="h-full w-full object-contain"
+      controls
+      playsInline
+      preload="metadata"
+      muted
+      onPlay={() => onVideoPlay?.(video.id)}
+    />
+  );
+}
+
+export function MarketingListingMediaGallery({
+  images,
+  videos,
+  className,
+  onVideoPlay,
+  onVideoComplete,
+}: Props) {
   const slides: Slide[] = [
     ...images.map((i) => ({ kind: 'image' as const, id: i.id, src: i.src })),
     ...videos.map((v) => ({ kind: 'video' as const, video: v })),
@@ -51,16 +90,10 @@ export function MarketingListingMediaGallery({ images, videos, className, onVide
         {active?.kind === 'image' ? (
           <img src={active.src} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : active?.kind === 'video' ? (
-          <video
-            key={active.video.id}
-            src={active.video.src}
-            poster={active.video.posterSrc ?? undefined}
-            className="h-full w-full object-contain"
-            controls
-            playsInline
-            preload="metadata"
-            muted
-            onPlay={() => onVideoPlay?.(active.video.id)}
+          <MarketingListingVideo
+            video={active.video}
+            onVideoPlay={onVideoPlay}
+            onVideoComplete={onVideoComplete}
           />
         ) : null}
       </div>

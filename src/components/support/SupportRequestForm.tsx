@@ -40,7 +40,7 @@ export function SupportRequestForm() {
           <CardTitle className="text-base">פנייה לתמיכה</CardTitle>
         </div>
         <p className="text-sm text-muted-foreground">
-          תארו בקצרה את הבעיה — צוות NexEstate יעדכן את הסטטוס בלוח הניהול.
+          תארו בקצרה את הבעיה — זו הודעה אסינכרונית (לא צ׳אט חי). צוות NexEstate ישיב בפנייה הקיימת.
         </p>
         <Input
           label="נושא"

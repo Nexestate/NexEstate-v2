@@ -7,12 +7,15 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { assertLocalSupabaseTarget } from './lib/sql-target-guard.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LOCAL_API = process.env.LOCAL_SUPABASE_URL || 'http://127.0.0.1:54421';
 
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(LOCAL_API)) {
-  console.error('Refusing non-local Supabase URL:', LOCAL_API);
+try {
+  assertLocalSupabaseTarget({ apiUrl: LOCAL_API, label: 'local-db-full-bootstrap' });
+} catch (e) {
+  console.error(e.message || e);
   process.exit(1);
 }
 

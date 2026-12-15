@@ -2,7 +2,23 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 // Public pages only. Data comes from the anon-readable public_* views, so anything
 // unpublished (or managed/private) can never appear here.
-const STATIC_PATHS = ['/', '/market', '/auctions', '/deals', '/calculator', '/prices', '/terms', '/privacy'];
+const STATIC_PATHS = [
+  '/',
+  '/market',
+  '/auctions',
+  '/deals',
+  '/calculator',
+  '/prices',
+  '/solutions',
+  '/solutions/brokers',
+  '/solutions/agencies',
+  '/solutions/owners',
+  '/solutions/managers',
+  '/solutions/buyers',
+  '/terms',
+  '/privacy',
+  '/contact',
+];
 const MAX_ROWS = 5000;
 
 type Entry = { path: string; lastmod?: string | null };

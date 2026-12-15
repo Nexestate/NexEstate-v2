@@ -26,7 +26,11 @@ Use **official** specs when preparing files for **manual upload** after download
 
 Sources: Meta/Instagram publishing specs (MP4/MOV, H.264/HEVC, AAC) — see e.g. [Instagram media guidelines](https://developers.facebook.com/docs/instagram-api/reference/ig-user/media#video-specifications) and help center Reels requirements.
 
-## MP4 / H.264 feasibility in-browser (no paid services)
+## MP4 / H.264
+
+**סטטוס 14.12.2026:** קודק H.264 **לא אומת** במכונה המקומית (`ffprobe` לא מותקן). בדיקת מיכל בלבד: `node scripts/inspect-media-container.mjs <file>`. לא לתייג ייצוא כ-H.264 ללא פלט `ffprobe`.
+
+## Feasibility in-browser MP4 mux (no paid services)
 
 | Approach | Verdict |
 |---------|---------|

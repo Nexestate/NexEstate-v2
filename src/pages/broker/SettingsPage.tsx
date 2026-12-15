@@ -28,6 +28,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { StickyWorkspaceNav, type WorkspaceNavItem } from '../../components/ui/StickyWorkspaceNav';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { SupportRequestForm } from '../../components/support/SupportRequestForm';
+import { SupportTicketsPanel } from '../../components/support/SupportTicketsPanel';
 import { IntegrationsHub } from '../../components/settings/IntegrationsHub';
 import { cn } from '../../lib/utils';
 
@@ -522,6 +523,7 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                   הנתונים שלך מוגנים ומוצפנים. אנחנו לא משתפים מידע עם צד שלישי ללא הסכמתך.
                 </p>
                 <SupportRequestForm />
+                <SupportTicketsPanel />
               </div>
             )}
           </CardContent>

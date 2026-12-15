@@ -119,6 +119,59 @@ export async function fetchAdminSupportTickets(search?: string): Promise<Support
   );
 }
 
+export interface SupportTicketMessage {
+  id: string;
+  ticket_id: string;
+  author_id: string;
+  body: string;
+  is_staff: boolean;
+  created_at: string;
+}
+
+export async function fetchSupportTicketMessages(ticketId: string): Promise<SupportTicketMessage[]> {
+  if (isDemoMode()) {
+    return [
+      {
+        id: 'demo-1',
+        ticket_id: ticketId,
+        author_id: 'demo-user',
+        body: 'הודעה ראשונית (הדגמה מקומית).',
+        is_staff: false,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
+
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('support_ticket_messages')
+    .select('id, ticket_id, author_id, body, is_staff, created_at')
+    .eq('ticket_id', ticketId)
+    .order('created_at', { ascending: true });
+
+  throwIfError(error);
+  return (data ?? []) as SupportTicketMessage[];
+}
+
+export async function appendSupportTicketMessage(
+  ticketId: string,
+  body: string,
+  asStaff = false,
+): Promise<string> {
+  if (!body.trim()) throw new ServiceError('נא לכתוב הודעה');
+  if (isDemoMode()) return `demo-msg-${Date.now()}`;
+
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('append_support_ticket_message', {
+    p_ticket_id: ticketId,
+    p_body: body.trim(),
+    p_as_staff: asStaff,
+  });
+
+  throwIfError(error);
+  return data as string;
+}
+
 export async function updateSupportTicketStatus(
   ticketId: string,
   updates: { status?: SupportTicketStatus; admin_notes?: string | null },

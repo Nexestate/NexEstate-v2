@@ -83,6 +83,22 @@ export function MyAgencyMembershipsPanel() {
 
                   {m.status === 'invited' ? (
                     <>
+                      {m.invitedByName ? (
+                        <p className="text-sm text-muted-foreground">
+                          הוזמנת על ידי{' '}
+                          {m.invitedBySlug ? (
+                            <Link
+                              to={`/agent/${m.invitedBySlug}`}
+                              target="_blank"
+                              className="font-medium text-foreground hover:text-primary"
+                            >
+                              {m.invitedByName}
+                            </Link>
+                          ) : (
+                            <span className="font-medium text-foreground">{m.invitedByName}</span>
+                          )}
+                        </p>
+                      ) : null}
                       <label className="flex items-center gap-2 text-sm">
                         <input
                           type="checkbox"

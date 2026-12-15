@@ -56,13 +56,27 @@ export function setPublicPageMeta(input: PublicPageMetaInput): () => void {
         ? publicCanonicalUrl(input.canonicalPath)
         : window.location.href.split('#')[0]!;
 
+  const removeHead = (selector: string) => {
+    const el = document.head.querySelector(selector);
+    if (!el) return;
+    const parent = el.parentNode;
+    const node = el;
+    restores.push(() => {
+      if (parent) parent.appendChild(node);
+    });
+    node.remove();
+  };
+
   const desc = input.description?.trim();
   if (desc) {
     setTag('meta', 'name', 'description', 'content', desc);
     setTag('meta', 'property', 'og:description', 'content', desc);
   }
   setTag('meta', 'property', 'og:title', 'content', input.title);
-  if (canonical) {
+  if (input.canonicalPath === null) {
+    removeHead('link[rel="canonical"]');
+    removeHead('meta[property="og:url"]');
+  } else if (canonical) {
     setTag('meta', 'property', 'og:url', 'content', canonical);
     setTag('link', 'rel', 'canonical', 'href', canonical);
   }

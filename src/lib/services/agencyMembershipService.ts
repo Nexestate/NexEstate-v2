@@ -22,6 +22,8 @@ export type MyAgencyMembership = {
   status: 'invited' | 'active';
   displayOnProfile: boolean;
   invitedAt: string;
+  invitedByName: string | null;
+  invitedBySlug: string | null;
 };
 
 export type PublicAgencyBroker = {
@@ -50,6 +52,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   already_member: 'המתווך כבר חבר במשרד או שהוזמן.',
   invalid_role: 'תפקיד לא תקין.',
   rate_limited: 'יותר מדי הזמנות ממתינות. בטלו הזמנות ישנות ונסו שוב.',
+  daily_invite_limit: 'הגעתם למכסת ההזמנות היומית (25). נסו שוב מחר.',
   recently_declined: 'ההזמנה נדחתה ב-30 הימים האחרונים. אפשר להזמין שוב לאחר מכן.',
   invite_not_found: 'ההזמנה אינה זמינה עוד.',
   membership_not_found: 'החברות במשרד אינה זמינה עוד.',
@@ -132,6 +135,8 @@ export async function fetchMyAgencyMemberships(): Promise<MyAgencyMembership[]> 
     status: r.status as 'invited' | 'active',
     displayOnProfile: Boolean(r.display_on_profile),
     invitedAt: r.invited_at as string,
+    invitedByName: (r.invited_by_name as string | null) ?? null,
+    invitedBySlug: (r.invited_by_slug as string | null) ?? null,
   }));
 }
 
