@@ -23,7 +23,7 @@ import { Button } from '../ui/Button';
 import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { PUBLIC_FOOTER_SECTIONS } from '../../config/publicNav';
 import { useAuth } from '../../contexts/AuthContext';
-import { loginPathWithNext, resolvePublicSupportPath } from '../../lib/publicSupportNavigation';
+import { resolvePublicSupportPath } from '../../lib/publicSupportNavigation';
 import { cn, formatCurrency } from '../../lib/utils';
 import { AnimatedSearchInput } from './AnimatedSearchInput';
 import { ProductScreenshot } from './ProductScreenshot';
@@ -582,7 +582,7 @@ export function CtaSection() {
 
 function FooterSupportLink() {
   const { user } = useAuth();
-  const to = user ? resolvePublicSupportPath(user) : loginPathWithNext('/broker/settings?tab=support');
+  const to = user ? resolvePublicSupportPath(user) : '/help#personal-support';
   return <Link to={to}>מרכז התמיכה</Link>;
 }
 
@@ -624,7 +624,10 @@ export function LandingFooter() {
               </Link>
             </li>
             <li>
-              <Link to="/#faq">שאלות נפוצות</Link>
+              <Link to="/help#faq">שאלות נפוצות</Link>
+            </li>
+            <li>
+              <Link to="/help">עזרה למבקרים</Link>
             </li>
             <li>
               <FooterSupportLink />

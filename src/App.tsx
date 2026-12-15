@@ -60,6 +60,7 @@ import {
 import { AuctionsPublicPage } from './pages/market/AuctionsPublicPage';
 import { CalculatorPage } from './pages/market/CalculatorPage';
 import { ContactPage } from './pages/landing/ContactPage';
+import { HelpPage } from './pages/landing/HelpPage';
 import { SolutionAudiencePage, SolutionsHubPage } from './pages/landing/SolutionAudiencePage';
 import { DealsPage } from './pages/market/DealsPage';
 import { MarketPage } from './pages/market/MarketPage';
@@ -96,6 +97,7 @@ export function App() {
       <Route path="/solutions" element={<SolutionsHubPage />} />
       <Route path="/solutions/:audience" element={<SolutionAudiencePage />} />
       <Route path="/contact" element={<ContactPage />} />
+      <Route path="/help" element={<HelpPage />} />
       <Route path="/prices" element={<PricesPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />

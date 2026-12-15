@@ -71,7 +71,11 @@ export function ContactPage() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setParams({ type: t })}
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set('type', t);
+                  setParams(next);
+                }}
                 className={`rounded-xl px-3 py-2 text-start text-sm ${
                   t === inquiryType ? 'bg-primary/10 font-semibold text-primary' : 'hover:bg-muted'
                 }`}

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { submitPublicSiteInquiry, type PublicInquiryType } from '../../lib/services/publicSiteInquiryService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
@@ -38,18 +38,30 @@ export function PublicInquiryForm({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
+  useEffect(() => {
+    if (defaultSubject) setSubject(defaultSubject);
+    else setSubject(TYPE_LABELS[inquiryType]);
+  }, [defaultSubject, inquiryType]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const name = fullName.trim();
+    const mail = email.trim();
+    const subj = subject.trim();
+    if (!name || !mail || !subj) {
+      setError('נא למלא שם, דוא״ל ונושא.');
+      return;
+    }
     setLoading(true);
     setError('');
     setSuccess(false);
     try {
       await submitPublicSiteInquiry({
         inquiryType,
-        fullName,
-        email,
+        fullName: name,
+        email: mail,
         phone: phone || undefined,
-        subject,
+        subject: subj,
         message: message || undefined,
         sourcePath,
         websiteTrap: trap,
@@ -75,7 +87,7 @@ export function PublicInquiryForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={submit} className="relative space-y-4" noValidate>
       <p className="text-xs text-muted-foreground">
         הפרטים נשמרים לצוות NexEstate בלבד ולא נחשפים למתווכים אחרים.{' '}
         <Link to="/privacy" className="text-primary underline">
