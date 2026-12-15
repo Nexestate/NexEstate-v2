@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { sanitizeInternalNext } from '../../lib/safeLoginRedirect';
 import { AuthShell } from '../../components/auth/AuthShell';
 import { GoogleOAuthHint } from '../../components/auth/GoogleOAuthHint';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,7 +13,16 @@ export function LoginPage() {
   const { signIn, getRedirectPath, isDemoMode, signInWithGoogle, resendConfirmationEmail } =
     useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+  const fromPath = fromState?.pathname
+    ? `${fromState.pathname}${fromState.search ?? ''}`
+    : null;
+  const postLoginPath =
+    sanitizeInternalNext(searchParams.get('next')) ??
+    sanitizeInternalNext(fromPath) ??
+    getRedirectPath();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -48,7 +58,7 @@ export function LoginPage() {
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
-      if (isDemoMode) navigate(getRedirectPath());
+      if (isDemoMode) navigate(postLoginPath, { replace: true });
     } catch (err) {
       const { message, detail } = getAuthErrorDisplay(err);
       const detailText = detail ?? '';
@@ -73,7 +83,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await signIn(email, password);
-      navigate(getRedirectPath());
+      navigate(postLoginPath, { replace: true });
     } catch (err) {
       const { message, detail } = getAuthErrorDisplay(err);
       setError(message);

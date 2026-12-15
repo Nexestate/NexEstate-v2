@@ -1,0 +1,445 @@
+/* Public marketing / solution pages — NexEstate navy · slate · blue */
+
+.public-marketing {
+  --pm-max: 72rem;
+  --pm-narrow: 42rem;
+  --pm-section-y: clamp(3rem, 6vw, 5.5rem);
+  --pm-radius: 1.25rem;
+  --pm-hero-grad: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--theme-shell) 70%, transparent) 0%,
+    color-mix(in oklab, var(--color-primary) 12%, var(--theme-background)) 45%,
+    var(--theme-background) 100%
+  );
+}
+
+.public-marketing .pm-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--pm-max);
+  padding-inline: clamp(1rem, 3vw, 1.75rem);
+}
+
+.public-marketing .pm-narrow {
+  max-width: var(--pm-narrow);
+}
+
+.public-marketing .pm-section {
+  padding-block: var(--pm-section-y);
+}
+
+.public-marketing .pm-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, transparent);
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.public-marketing .pm-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--pm-hero-grad);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+}
+
+.public-marketing .pm-hero-grid {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  padding-block: clamp(2rem, 5vw, 3.5rem);
+}
+
+@media (min-width: 1024px) {
+  .public-marketing .pm-hero-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 2.5rem;
+  }
+}
+
+.public-marketing .pm-title {
+  font-size: clamp(1.75rem, 3.5vw, 2.65rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+}
+
+.public-marketing .pm-lead {
+  margin-top: 1rem;
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--color-muted-foreground);
+}
+
+.public-marketing .pm-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.public-marketing .pm-section-title {
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.public-marketing .pm-section-sub {
+  margin-top: 0.5rem;
+  max-width: 40rem;
+  font-size: 0.975rem;
+  line-height: 1.6;
+  color: var(--color-muted-foreground);
+}
+
+.public-marketing .pm-card-grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+@media (min-width: 640px) {
+  .public-marketing .pm-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .public-marketing .pm-card-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.public-marketing .pm-benefit-card {
+  height: 100%;
+  border-radius: var(--pm-radius);
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-card) 88%, transparent);
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 12px 32px -20px rgb(0 0 0 / 0.35);
+}
+
+.public-marketing .pm-benefit-card h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.public-marketing .pm-benefit-card p {
+  margin-top: 0.45rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
+.public-marketing .pm-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.85rem;
+  border-radius: 0.85rem;
+  background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+
+.public-marketing .pm-steps {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+@media (min-width: 768px) {
+  .public-marketing .pm-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .public-marketing .pm-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.public-marketing .pm-step {
+  position: relative;
+  border-radius: var(--pm-radius);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 22%, var(--color-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-primary) 8%, var(--color-card)) 0%,
+    var(--color-card) 100%
+  );
+  padding: 1.25rem;
+}
+
+.public-marketing .pm-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.public-marketing .pm-band {
+  background: color-mix(in oklab, var(--theme-shell) 55%, var(--theme-background));
+  border-block: 1px solid color-mix(in oklab, var(--color-border) 65%, transparent);
+}
+
+.public-marketing .pm-demo-grid {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+}
+
+@media (min-width: 900px) {
+  .public-marketing .pm-demo-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: start;
+  }
+}
+
+.public-marketing .pm-faq details {
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  background: var(--color-card);
+  padding: 1rem 1.15rem;
+}
+
+.public-marketing .pm-faq details + details {
+  margin-top: 0.65rem;
+}
+
+.public-marketing .pm-faq summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.public-marketing .pm-faq p {
+  margin-top: 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--color-muted-foreground);
+}
+
+.public-marketing .pm-final-cta {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 30%, transparent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-primary) 18%, var(--color-card)) 0%,
+    color-mix(in oklab, var(--theme-shell) 40%, var(--color-card)) 100%
+  );
+  padding: clamp(1.75rem, 4vw, 3rem);
+  text-align: center;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 12%, transparent),
+    0 24px 60px -24px color-mix(in oklab, var(--color-primary) 35%, transparent);
+}
+
+.public-marketing .pm-shot-hero {
+  border-radius: 1.25rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 12%, transparent),
+    0 28px 64px -20px rgb(0 0 0 / 0.55);
+}
+
+.public-marketing .pm-shot-hero img {
+  display: block;
+  width: 100%;
+  min-height: min(48vh, 380px);
+  height: auto;
+  max-height: min(62vh, 520px);
+  object-fit: cover;
+  object-position: top center;
+}
+
+.public-marketing .pm-demo-badge {
+  display: inline-flex;
+  margin-top: 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-warning) 18%, transparent);
+  color: color-mix(in oklab, var(--color-warning) 70%, var(--color-foreground));
+  padding: 0.2rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.public-marketing .pm-hub-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .public-marketing .pm-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .public-marketing .pm-hub-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.public-marketing .pm-hub-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: var(--pm-radius);
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  background: var(--color-card);
+  padding: 1.5rem;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.public-marketing .pm-hub-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px -24px color-mix(in oklab, var(--color-primary) 40%, transparent);
+}
+
+.public-legal {
+  --legal-max: 46rem;
+}
+
+.public-legal .legal-shell {
+  margin-inline: auto;
+  max-width: var(--legal-max);
+  padding: clamp(1.5rem, 4vw, 2.5rem) clamp(1rem, 3vw, 1.5rem) 3.5rem;
+}
+
+.public-legal .legal-toc {
+  margin: 1.25rem 0 2rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: color-mix(in oklab, var(--color-card) 90%, transparent);
+  padding: 1rem 1.15rem;
+}
+
+.public-legal .legal-toc a {
+  display: block;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+  color: var(--color-primary);
+}
+
+.public-legal .legal-section + .legal-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+}
+
+.public-legal .legal-section h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+}
+
+.public-legal .legal-section p,
+.public-legal .legal-section li {
+  font-size: 0.925rem;
+  line-height: 1.7;
+  color: var(--color-muted-foreground);
+}
+
+.public-legal .legal-section ul {
+  margin-top: 0.5rem;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+
+.public-legal .legal-draft-banner {
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
+  background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+  padding: 0.85rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--color-foreground);
+}
+
+.public-footer {
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  background: color-mix(in oklab, var(--theme-shell) 45%, var(--color-card));
+  padding: 2.5rem 1rem 1.5rem;
+}
+
+.public-footer .pf-grid {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+  .public-footer .pf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .public-footer .pf-grid {
+    grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}
+
+.public-footer h4 {
+  margin-bottom: 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-foreground);
+}
+
+.public-footer ul {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.public-footer a {
+  font-size: 0.875rem;
+  color: var(--color-muted-foreground);
+}
+
+.public-footer a:hover {
+  color: var(--color-foreground);
+}
+
+.public-footer .pf-brand p {
+  margin-top: 0.75rem;
+  max-width: 18rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
+.public-footer .pf-bottom {
+  max-width: 72rem;
+  margin: 2rem auto 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 65%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+}

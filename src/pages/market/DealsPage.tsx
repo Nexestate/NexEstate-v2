@@ -42,14 +42,15 @@ export function DealsPage() {
     <PublicLayout>
       <PageHero
         title="מפת עסקאות"
-        subtitle={
-          tab === 'ended'
-            ? 'עסקאות שהסתיימו — ארכיון עסקאות אחרונות'
-            : 'עסקאות שנסגרו לאחרונה ברחבי הארץ — נתונים בזמן אמת'
-        }
+        subtitle="מקור עסקאות מאומת טרם פורסם — אין מפת שוק חיה באתר בשלב זה"
       />
 
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-10">
+        <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-muted-foreground">
+          הנתונים והמפה בעמוד זה הם{' '}
+          <strong className="text-foreground">הדגמה לפיתוח בלבד</strong> — לא מייצגים רישום עסקאות אמיתי או
+          מקור רשמי. לא להסתמך עליהם להחלטות השקעה.
+        </p>
         <div className="overflow-hidden rounded-2xl border border-border bg-card/30">
           <div className="relative flex h-72 items-center justify-center bg-gradient-to-br from-primary/5 via-card to-accent/5 sm:h-96">
             <div className="absolute inset-0 opacity-20">

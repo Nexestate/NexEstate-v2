@@ -4,10 +4,12 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { App } from './App';
+import { PublicScrollRestoration } from './components/routing/PublicScrollRestoration';
 
 export function Providers() {
   return (
     <BrowserRouter>
+      <PublicScrollRestoration />
       <ThemeProvider>
         <AuthProvider>
           <ToastProvider>

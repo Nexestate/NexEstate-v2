@@ -9,9 +9,7 @@ import {
   FileSignature,
   Gavel,
   Home,
-  Mail,
   MapPin,
-  Phone,
   Search,
   Sparkles,
   Store,
@@ -23,6 +21,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { ForwardLinkText } from '../ui/ForwardLinkText';
+import { PUBLIC_FOOTER_SECTIONS } from '../../config/publicNav';
+import { useAuth } from '../../contexts/AuthContext';
+import { loginPathWithNext, resolvePublicSupportPath } from '../../lib/publicSupportNavigation';
 import { cn, formatCurrency } from '../../lib/utils';
 import { AnimatedSearchInput } from './AnimatedSearchInput';
 import { ProductScreenshot } from './ProductScreenshot';
@@ -172,26 +173,6 @@ export const FAQ = [
     a: 'כן — ניהול יחידות, שוכרים, חוזי שכירות, מעקב תשלומים והתראות על חוזים שעומדים להסתיים.',
   },
 ];
-
-const FOOTER_LINKS: Record<string, { label: string; to: string }[]> = {
-  'שירותי האתר': [
-    { label: 'פתרונות לפי תפקיד', to: '/solutions' },
-    { label: 'שוק נכסים', to: '/market' },
-    { label: 'מכירות פומביות', to: '/auctions' },
-    { label: 'מחשבון תשואה', to: '/calculator' },
-    { label: 'מחירי שוק', to: '/prices' },
-    { label: 'מפת עסקאות', to: '/deals' },
-    { label: 'הזדמנויות', to: '/opportunities' },
-    { label: 'שחקני שוק', to: '/players' },
-  ],
-  עזרה: [
-    { label: 'מרכז תמיכה', to: '/login' },
-    { label: 'שאלות נפוצות', to: '/#faq' },
-    { label: 'צור קשר', to: '/contact' },
-    { label: 'תנאי שימוש', to: '/terms' },
-    { label: 'מדיניות פרטיות', to: '/privacy' },
-  ],
-};
 
 /* ─── Countdown hook ─── */
 function useCountdown(target: number) {
@@ -599,74 +580,70 @@ export function CtaSection() {
   );
 }
 
+function FooterSupportLink() {
+  const { user } = useAuth();
+  const to = user ? resolvePublicSupportPath(user) : loginPathWithNext('/broker/settings?tab=support');
+  return <Link to={to}>מרכז התמיכה</Link>;
+}
+
 export function LandingFooter() {
   return (
-    <footer className="border-t border-border/50 bg-card/20 px-4 py-14">
-      <div className="mx-auto max-w-7xl">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="sm:col-span-2 lg:col-span-3">
-            <Link to="/" className="inline-block">
-              <span className="text-2xl font-extrabold">
-                <span className="text-foreground">Nex</span>
-                <span className="text-primary">Estate</span>
-              </span>
-            </Link>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              פלטפורמת הנדל&quot;ן המתקדמת בישראל — שוק נכסים, CRM, חתימה דיגיטלית, ניהול שוכרים ומכירות פומביות במקום אחד.
-            </p>
-          </div>
-
-          {Object.entries(FOOTER_LINKS).map(([title, links]) => (
-            <div key={title} className="lg:col-span-3">
-              <h4 className="mb-4 text-sm font-bold">{title}</h4>
-              <ul className="space-y-2.5">
-                {links.map((link) => (
-                  <li key={link.label}>
-                    {link.to.startsWith('mailto:') ? (
-                      <a href={link.to} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                        {link.label}
-                      </a>
-                    ) : (
-                      <Link to={link.to} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                        {link.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
-          <div className="sm:col-span-2 lg:col-span-3">
-            <h4 className="mb-4 text-sm font-bold">יצירת קשר</h4>
-            <ul className="space-y-3 text-sm text-muted-foreground">
-              <li className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <a href="mailto:info@nexestate.co" className="hover:text-foreground">info@nexestate.co</a>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <a href="tel:+97231234567" className="hover:text-foreground">03-1234567</a>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>רחוב הרצל 1, תל אביב</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>א׳–ה׳ 09:00–18:00</span>
-              </li>
-            </ul>
-          </div>
+    <footer className="public-footer" dir="rtl">
+      <div className="pf-grid">
+        <div className="pf-brand">
+          <Link to="/" className="inline-block">
+            <span className="text-xl font-extrabold">
+              <span className="text-foreground">Nex</span>
+              <span className="text-primary">Estate</span>
+            </span>
+          </Link>
+          <p>
+            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, כלים מקצועיים, חתימה דיגיטלית וניהול נכסים מורשה.
+          </p>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border/50 pt-8 sm:flex-row">
-          <p className="text-xs text-muted-foreground">© 2026 NexEstate. כל הזכויות שמורות.</p>
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <Link to="/terms" className="hover:text-foreground">תנאי שימוש</Link>
-            <Link to="/privacy" className="hover:text-foreground">מדיניות פרטיות</Link>
-            <span>נבנה בישראל 🇮🇱</span>
+        {Object.entries(PUBLIC_FOOTER_SECTIONS).map(([title, links]) => (
+          <div key={title}>
+            <h4>{title}</h4>
+            <ul>
+              {links.map((link) => (
+                <li key={link.label}>
+                  <Link to={link.to}>{link.label}</Link>
+                </li>
+              ))}
+            </ul>
           </div>
+        ))}
+
+        <div>
+          <h4>יצירת קשר</h4>
+          <ul>
+            <li>
+              <Link to="/contact" className="font-medium text-primary">
+                יצירת קשר
+              </Link>
+            </li>
+            <li>
+              <Link to="/#faq">שאלות נפוצות</Link>
+            </li>
+            <li>
+              <FooterSupportLink />
+            </li>
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            אנחנו כאן כדי לעזור לכם להפיק יותר מ-NexEstate.
+          </p>
+        </div>
+      </div>
+
+      <div className="pf-bottom">
+        <p>© 2026 NexEstate. כל הזכויות שמורות.</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/terms">תנאי שימוש</Link>
+          <Link to="/privacy">מדיניות פרטיות</Link>
+          <Link to="/cookies">עוגיות</Link>
+          <Link to="/listing-terms">תנאי פרסום</Link>
+          <Link to="/accessibility">נגישות</Link>
         </div>
       </div>
     </footer>

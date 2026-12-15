@@ -2,7 +2,7 @@ import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { MarketPageLive } from './MarketPageLive';
 import { Film, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedSearchInput } from '../../components/landing/AnimatedSearchInput';
 import { PublicLayout } from '../../components/layout/PublicLayout';
@@ -14,7 +14,7 @@ import { MARKET_CATEGORIES, MARKET_LISTINGS } from '../../data/marketDemo';
 import { cn } from '../../lib/utils';
 
 function MarketPageDemo() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const initialCategory = searchParams.get('category') ?? 'הכל';
   const initialQuery = searchParams.get('q') ?? '';
@@ -24,6 +24,15 @@ function MarketPageDemo() {
     initialType === 'rent' ? 'rent' : initialType === 'sale' ? 'sale' : 'all',
   );
   const [search, setSearch] = useState(initialQuery);
+
+  useEffect(() => {
+    const cat = searchParams.get('category');
+    if (cat) setCategory(cat);
+    const t = searchParams.get('type');
+    if (t === 'rent' || t === 'sale') setType(t);
+    const q = searchParams.get('q');
+    if (q != null) setSearch(q);
+  }, [searchParams]);
 
   const filtered = useMemo(
     () =>
@@ -43,7 +52,7 @@ function MarketPageDemo() {
   return (
     <PublicLayout>
       <PageHero
-        title="שוק נכסים"
+        title="חיפוש נכסים"
         subtitle="מודעות שפורסמו לשוק הפתוח — דירות, משרדים, מסחרי ועוד"
       >
         <div className="search-bar-glow flex flex-col gap-2 rounded-2xl border border-primary/20 bg-card/80 p-2 backdrop-blur-xl sm:flex-row sm:items-center sm:rounded-full sm:ps-4">
@@ -74,7 +83,13 @@ function MarketPageDemo() {
             <button
               key={t}
               type="button"
-              onClick={() => setType(t)}
+              onClick={() => {
+                setType(t);
+                const sp = new URLSearchParams(searchParams);
+                if (t === 'all') sp.delete('type');
+                else sp.set('type', t);
+                setSearchParams(sp, { replace: true });
+              }}
               className={cn(
                 'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
                 type === t ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground',

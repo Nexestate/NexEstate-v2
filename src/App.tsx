@@ -50,7 +50,13 @@ import { BuyerNotificationsPage } from './pages/buyer/NotificationsPage';
 import { BuyerSearchPage } from './pages/buyer/SearchPage';
 import { SharedPropertiesPage } from './pages/buyer/SharedPropertiesPage';
 import { SharedPropertyDetailPage } from './pages/buyer/SharedPropertyDetailPage';
-import { PrivacyPage, TermsPage } from './pages/legal/LegalPage';
+import {
+  AccessibilityPage,
+  CookiesPage,
+  ListingTermsPage,
+  PrivacyPage,
+  TermsPage,
+} from './pages/legal/LegalPage';
 import { AuctionsPublicPage } from './pages/market/AuctionsPublicPage';
 import { CalculatorPage } from './pages/market/CalculatorPage';
 import { ContactPage } from './pages/landing/ContactPage';
@@ -93,6 +99,9 @@ export function App() {
       <Route path="/prices" element={<PricesPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/cookies" element={<CookiesPage />} />
+      <Route path="/listing-terms" element={<ListingTermsPage />} />
+      <Route path="/accessibility" element={<AccessibilityPage />} />
       <Route path="/sign/:token" element={<SignPage />} />
 
       <Route element={<PublicOnlyRoute />}>

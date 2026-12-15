@@ -278,11 +278,17 @@
     inset-inline: 0;
     top: 0;
     z-index: 100;
+    overflow: visible;
     border-bottom: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
     background-color: color-mix(in oklab, var(--theme-shell) 90%, transparent);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     box-shadow: 0 8px 32px -12px rgb(0 0 0 / 0.45);
+  }
+
+  .landing-public-header nav,
+  .landing-public-header ul {
+    overflow: visible;
   }
 
   html:not(.dark) .landing-public-header {
@@ -292,6 +298,20 @@
 
   .landing-header-spacer {
     height: calc(var(--landing-header-h, 3.5rem) + env(safe-area-inset-top, 0px));
+    pointer-events: none;
+  }
+
+  /* Crawler shell from post-build HTML — no layout/pointer overlap once JS runs */
+  html.js #public-static-content {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
     pointer-events: none;
   }
 }
