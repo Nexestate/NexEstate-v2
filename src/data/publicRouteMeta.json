@@ -126,5 +126,55 @@
     "h1": "סרטוני נכסים",
     "lead": "סרטוני שיווק ממודעות שפורסמו.",
     "links": [{ "href": "/market", "label": "שוק נכסים" }]
+  },
+  {
+    "path": "/terms",
+    "title": "תנאי שימוש | NexEstate",
+    "description": "טיוטת תנאי שימוש לפלטפורמת NexEstate — לסקירת בעלים ויועץ משפטי.",
+    "h1": "תנאי שימוש",
+    "lead": "טיוטה לסקירה — אינה מדיניות סופית מאושרת.",
+    "links": [{ "href": "/privacy", "label": "מדיניות פרטיות" }, { "href": "/contact", "label": "צור קשר" }],
+    "robots": "noindex, follow",
+    "sitemap": false
+  },
+  {
+    "path": "/privacy",
+    "title": "מדיניות פרטיות | NexEstate",
+    "description": "טיוטת מדיניות פרטיות ל-NexEstate בהתאם לעקרונות חוק הגנת הפרטיות — לסקירה.",
+    "h1": "מדיניות פרטיות",
+    "lead": "טיוטה לסקירה — אינה מדיניות סופית מאושרת.",
+    "links": [{ "href": "/terms", "label": "תנאי שימוש" }, { "href": "/cookies", "label": "עוגיות" }],
+    "robots": "noindex, follow",
+    "sitemap": false
+  },
+  {
+    "path": "/cookies",
+    "title": "מדיניות עוגיות | NexEstate",
+    "description": "טיוטת הסבר על עוגיות וטכנולוגיות דומות ב-NexEstate.",
+    "h1": "מדיניות עוגיות",
+    "lead": "טיוטה לסקירה — אינה מדיניות סופית מאושרת.",
+    "links": [{ "href": "/privacy", "label": "מדיניות פרטיות" }],
+    "robots": "noindex, follow",
+    "sitemap": false
+  },
+  {
+    "path": "/listing-terms",
+    "title": "תנאי פרסום מודעות | NexEstate",
+    "description": "טיוטת תנאים לפרסום מודעות שיווק בשוק הציבורי של NexEstate.",
+    "h1": "תנאי פרסום מודעות",
+    "lead": "טיוטה לסקירה — אינה מדיניות סופית מאושרת.",
+    "links": [{ "href": "/terms", "label": "תנאי שימוש" }, { "href": "/contact", "label": "צור קשר" }],
+    "robots": "noindex, follow",
+    "sitemap": false
+  },
+  {
+    "path": "/accessibility",
+    "title": "הצהרת נגישות | NexEstate",
+    "description": "הצהרת נגישות מבוססת יישום נוכחי באתר NexEstate — טיוטה לסקירה.",
+    "h1": "הצהרת נגישות",
+    "lead": "טיוטה המבוססת על רכיבים קיימים באתר — אינה אישור עמידה מלאה בתקן.",
+    "links": [{ "href": "/contact", "label": "צור קשר" }, { "href": "/help", "label": "מרכז עזרה" }],
+    "robots": "noindex, follow",
+    "sitemap": false
   }
 ]

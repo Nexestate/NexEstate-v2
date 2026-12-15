@@ -69,8 +69,15 @@ function injectMeta(html, route) {
       `<meta property="og:description" content="${escapeAttr(description)}"`,
     );
   }
-  if (robots && out.includes('name="robots"')) {
-    out = out.replace(/<meta name="robots" content="[^"]*"/, `<meta name="robots" content="${robots}"`);
+  if (robots) {
+    if (out.includes('name="robots"')) {
+      out = out.replace(
+        /<meta name="robots" content="[^"]*"/,
+        `<meta name="robots" content="${escapeAttr(robots)}"`,
+      );
+    } else {
+      out = out.replace('</head>', `    <meta name="robots" content="${escapeAttr(robots)}" />\n  </head>`);
+    }
   }
   if (out.includes('rel="canonical"')) {
     out = out.replace(/<link rel="canonical" href="[^"]*"/, `<link rel="canonical" href="${canonical}"`);
