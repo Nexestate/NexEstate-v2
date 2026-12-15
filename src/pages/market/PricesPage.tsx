@@ -28,7 +28,7 @@ export function PricesPage() {
           <CardContent className="space-y-4 p-6 text-sm leading-relaxed text-muted-foreground">
             <p className="text-base font-semibold text-foreground">אין כרגע נתוני שוק חיים באתר</p>
             <p>
-              לצורך מסחרי איננו מציגים טבלאות מחירים מלאכותיות כאילו הן מידע שוק אמיתי. עד לאישור בעלים על מקור
+              לצורך מסחרי איננו מציגים טבלאות מחירים מלאכותיות כאילו הן מידע שוק אמיתי. עד לחיבור מקור
               נתונים חוקי ואמין, הדף משמש להסבר בלבד.
             </p>
             <ul className="list-inside list-disc space-y-2">

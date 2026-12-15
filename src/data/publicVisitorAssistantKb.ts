@@ -74,7 +74,7 @@ export const VISITOR_ASSISTANT_OPTIONS: VisitorAssistantOption[] = [
     id: 'pricing',
     label: 'מחירים ומסלולים',
     keywords: ['מחיר', 'מנוי', 'תשלום'],
-    answer: 'מודל מנוי מסחרי עדיין בבחינת בעלים — אין מחיר סופי באתר. לפנייה השאירו פרטים.',
+    answer: 'אין מחירון מנוי סופי באתר בשלב זה. לפנייה או בקשת הדגמה השאירו פרטים בטופס יצירת הקשר.',
     link: { to: '/contact', label: 'טופס צור קשר' },
   },
   {
@@ -83,7 +83,7 @@ export const VISITOR_ASSISTANT_OPTIONS: VisitorAssistantOption[] = [
     keywords: ['תמיכה', 'בעיה', 'טכני'],
     answer:
       'משתמשים מחוברים יכולים לפתוח פניית תמיכה בהגדרות. זו הודעה אסינכרונית — לא צ׳אט חי.',
-    link: { to: '/login', label: 'התחברות' },
+    link: { to: '/login?next=%2Fbroker%2Fsettings%3Ftab%3Dsupport', label: 'התחברות לתמיכה' },
   },
 ];
 

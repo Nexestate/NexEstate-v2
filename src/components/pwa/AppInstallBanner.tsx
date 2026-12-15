@@ -27,11 +27,15 @@ export function AppInstallBanner() {
 
   useEffect(() => {
     if (isStandalone() || localStorage.getItem(DISMISS_KEY) === '1') return;
-    setVisible(true);
-    setShowIosHelp(isIos());
+    // iOS has no beforeinstallprompt — show Share → Home Screen help only there.
+    if (isIos()) {
+      setShowIosHelp(true);
+      setVisible(true);
+    }
   }, []);
 
   useEffect(() => {
+    if (isStandalone() || localStorage.getItem(DISMISS_KEY) === '1') return;
     const onInstall = (event: Event) => {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);

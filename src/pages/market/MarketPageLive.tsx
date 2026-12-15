@@ -1,6 +1,7 @@
 import { Film, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { PageHero } from '../../components/market/PageHero';
 import { MarketingAdvancedFilters } from '../../components/market/MarketingAdvancedFilters';
@@ -14,9 +15,18 @@ import {
 import { formatListingPrice } from '../../lib/utils';
 
 export function MarketPageLive() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [nlQuery, setNlQuery] = useState('');
   const [parsedLabels, setParsedLabels] = useState<string[]>([]);
-  const [filters, setFilters] = useState<MarketingSearchFilters>({});
+  const [filters, setFilters] = useState<MarketingSearchFilters>(() => {
+    const listingType = searchParams.get('type');
+    const initial: MarketingSearchFilters = {};
+    if (listingType === 'rent' || listingType === 'sale') initial.listingType = listingType;
+    if (searchParams.get('category') === 'מסחרי') {
+      initial.storeDisplayWindow = true;
+    }
+    return initial;
+  });
   const [hits, setHits] = useState<MarketingSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -70,7 +80,7 @@ export function MarketPageLive() {
 
   return (
     <PublicLayout>
-      <PageHero title="שוק נכסים" subtitle="חיפוש מתקדם על בסיס מאפיינים מובנים — ללא המצאת נתונים">
+      <PageHero title="חיפוש נכסים" subtitle="חיפוש מתקדם על בסיס מאפיינים מובנים — ללא המצאת נתונים">
         <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-card/80 p-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -104,6 +114,10 @@ export function MarketPageLive() {
           filters={filters}
           onChange={(next) => {
             setFilters(next);
+            const sp = new URLSearchParams(searchParams);
+            if (next.listingType) sp.set('type', next.listingType);
+            else sp.delete('type');
+            setSearchParams(sp, { replace: true });
             void runSearch(next);
           }}
         />

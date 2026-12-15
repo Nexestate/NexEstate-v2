@@ -32,7 +32,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build:qa && npm run preview -- --host localhost --port 4173',
     url: 'http://localhost:4173',
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.CI !== 'true',
     timeout: 120_000,
     env: {
       ...process.env,

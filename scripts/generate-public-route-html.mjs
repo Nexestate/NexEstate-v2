@@ -36,15 +36,9 @@ function escapeAttr(value) {
 function bodyBlock(route) {
   const h1 = route.h1 ?? route.title.split('|')[0].trim();
   const lead = route.lead ?? route.description;
-  const links = (route.links ?? [])
-    .map((l) => `<li><a href="${escapeAttr(l.href)}">${escapeHtml(l.label)}</a></li>`)
-    .join('');
-  const nav = links ? `<nav aria-label="קישורים פנימיים"><ul>${links}</ul></nav>` : '';
   return `<main id="public-static-content" lang="he" dir="rtl">
   <h1>${escapeHtml(h1)}</h1>
   <p>${escapeHtml(lead)}</p>
-  ${nav}
-  <p><small>תוכן סטטי לזחלנים. לחוויה מלאה נדרש דפדפן מודרני.</small></p>
 </main>`;
 }
 

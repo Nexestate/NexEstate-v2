@@ -28,6 +28,7 @@ const TYPE_HE: Record<PublicInquiryType, string> = {
 export function ContactPage() {
   const [params, setParams] = useSearchParams();
   const typeParam = params.get('type');
+  const intent = params.get('intent');
   const inquiryType = (TYPES.includes(typeParam as PublicInquiryType) ? typeParam : 'general') as PublicInquiryType;
   const sourcePath = useMemo(() => {
     const from = params.get('from');
@@ -50,6 +51,16 @@ export function ContactPage() {
         title="צור קשר"
         subtitle="מידע, הדגמה או שאלה על המוצר — הפנייה מגיעה לצוות NexEstate בלבד"
       />
+      {intent === 'visitor-help' ? (
+        <div className="mx-auto max-w-3xl px-4 pb-4 text-sm text-muted-foreground">
+          למבקרים: השתמשו בעוזר הצף בתחתית המסך לשאלות כלליות על האתר. לפנייה אנושית מלאו את הטופס למטה.
+        </div>
+      ) : null}
+      {intent === 'support' ? (
+        <div className="mx-auto max-w-3xl px-4 pb-4 text-sm text-muted-foreground">
+          תמיכה טכנית ללקוחות מחוברים מתבצעת בהגדרות החשבון (פרטיות ותמיכה) לאחר התחברות — לא בטופס ציבורי זה.
+        </div>
+      ) : null}
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 lg:grid-cols-[240px_1fr]">
         <Card className="h-fit">
           <CardHeader>

@@ -5,8 +5,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const STATIC_PATHS = [
   '/',
   '/market',
+  '/reels',
   '/auctions',
   '/deals',
+  '/opportunities',
   '/calculator',
   '/prices',
   '/solutions',
@@ -15,9 +17,9 @@ const STATIC_PATHS = [
   '/solutions/owners',
   '/solutions/managers',
   '/solutions/buyers',
+  '/contact',
   '/terms',
   '/privacy',
-  '/contact',
 ];
 const MAX_ROWS = 5000;
 

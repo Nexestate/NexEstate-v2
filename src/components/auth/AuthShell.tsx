@@ -29,7 +29,7 @@ export function AuthShell({
       <div className="mb-6 w-full max-w-lg text-center sm:mb-8">
         <Logo size="lg" className="justify-center" />
         <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-          שוק נכסים, פרויקטים ומכירות. מצא. פרסם. סגור עסקה.
+          פלטפורמת הנדל״ן שלך — לחיפוש, פרסום וניהול נכסים במקום אחד.
         </p>
         {demoHint && (
           <p className="mx-auto mt-3 max-w-md rounded-xl bg-warning/10 px-4 py-2 text-xs text-warning">
