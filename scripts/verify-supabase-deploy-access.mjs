@@ -51,7 +51,9 @@ for (const args of checks) {
 }
 
 if (failed) {
-  console.error(`\n${failed} check(s) failed. Fix supabase/.env.deploy.local or PAT scopes (ynpdtbgmbunntckqmcaf).`);
+  console.error(
+    `\n${failed} check(s) failed. Fix %USERPROFILE%\\.nexestate\\deploy\\supabase.env (or SUPABASE_ACCESS_TOKEN) / PAT scopes (ynpdtbgmbunntckqmcaf).`,
+  );
   process.exit(1);
 }
 

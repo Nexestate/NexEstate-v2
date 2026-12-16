@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Run Supabase CLI against production using supabase/.env.deploy.local only.
- * Does not print or log token values.
+ * Run Supabase CLI against production using the owner credential loader
+ * (%USERPROFILE%\.nexestate\deploy\supabase.env or inherited SUPABASE_ACCESS_TOKEN).
+ * Does not print or log token values. Does not read supabase/.env.deploy.local.
  *
  * Usage: node scripts/invoke-supabase-deploy.mjs migration list --linked
  */

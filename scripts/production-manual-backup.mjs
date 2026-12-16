@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Manual production backup to a folder OUTSIDE git (user profile).
- * Requires supabase/.env.deploy.local. Never prints tokens.
+ * Requires owner credential file or SUPABASE_ACCESS_TOKEN in env. Never prints tokens.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
