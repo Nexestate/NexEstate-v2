@@ -4,6 +4,7 @@ import {
   appendSupportTicketMessage,
   fetchMySupportTickets,
   fetchSupportTicketMessages,
+  setMySupportTicketStatus,
   type SupportTicket,
   type SupportTicketMessage,
 } from '../../lib/services/supportTicketsService';
@@ -115,8 +116,44 @@ export function SupportTicketsPanel() {
                   onChange={(e) => setReply(e.target.value)}
                   placeholder="הודעת המשך..."
                 />
-                <Button size="sm" onClick={sendReply} disabled={!reply.trim()}>
-                  שלח המשך
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={sendReply} disabled={!reply.trim()}>
+                    שלח המשך
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      if (!activeId) return;
+                      try {
+                        await setMySupportTicketStatus(activeId, 'resolved');
+                        await loadTickets();
+                      } catch (err) {
+                        setError(err instanceof ServiceError ? err.message : 'שגיאה בסגירת הפנייה');
+                      }
+                    }}
+                  >
+                    סמן כנפתר
+                  </Button>
+                </div>
+              </div>
+            )}
+            {active.status === 'resolved' && (
+              <div className="mt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!activeId) return;
+                    try {
+                      await setMySupportTicketStatus(activeId, 'open');
+                      await loadTickets();
+                    } catch (err) {
+                      setError(err instanceof ServiceError ? err.message : 'שגיאה בפתיחה מחדש');
+                    }
+                  }}
+                >
+                  פתח מחדש
                 </Button>
               </div>
             )}

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Input } from '../../components/ui/Input';
 import { SignaturePad } from '../../components/ui/SignaturePad';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
-import { readSignedCopyDelivery } from '../../lib/signedCopyDelivery';
+import { labelDeliveryRecipient, readSignedCopyDelivery } from '../../lib/signedCopyDelivery';
 import { completeSigning, fetchSigningLink } from '../../lib/services';
 import type { SigningLink } from '../../types/domain';
 
@@ -97,11 +97,13 @@ export function SignPage() {
       const pdf = result.pdfUrl ?? refreshed?.pdf_url ?? null;
       if (pdf) setPdfUrl(pdf);
 
+      const clientDelivery = readSignedCopyDelivery(refreshed?.hidden_details)?.client;
       const clientState =
-        refreshed?.signer_copy_delivery_status ??
-        readSignedCopyDelivery(refreshed?.hidden_details)?.client?.status;
+        refreshed?.signer_copy_delivery_status ?? clientDelivery?.status;
       if (email && clientState === 'sent_to_provider' && pdf) {
-        setDeliveryNote('עותק ההסכם נשלח לעיבוד במערכת המייל (אם הוגדר ספק מייל בשרת).');
+        setDeliveryNote(
+          'עותק ההסכם נמסר לספק המייל לעיבוד. זה אינו אישור שהמייל הגיע לתיבת הדואר.',
+        );
       } else if (
         email &&
         (clientState === 'pending_send' || clientState === 'preparing' || !clientState)
@@ -115,10 +117,15 @@ export function SignPage() {
         setDeliveryNote('לא נמסרה כתובת מייל — ניתן להוריד את ההסכם החתום למטה.');
       } else if (clientState === 'no_email') {
         setDeliveryNote('לא נמצאה כתובת מייל תקינה למשלוח עותק חתום — השתמשו בהורדה.');
+      } else if (clientState === 'failed') {
+        setDeliveryNote(
+          'החתימה נשמרה, אך שליחת העותק במייל נכשלה. ניתן להוריד את המסמך למטה ולנסות שוב מאוחר יותר.',
+        );
       } else if (clientState === 'preparing' || !pdf) {
         setDeliveryNote('ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.');
       } else if (clientState) {
-        setDeliveryNote(`מצב משלוח עותק חתום: ${clientState}`);
+        const he = labelDeliveryRecipient(clientDelivery ?? { status: clientState as never });
+        setDeliveryNote(`מצב משלוח עותק חתום: ${he ?? 'בטיפול'}.`);
       }
 
       setSigned(true);

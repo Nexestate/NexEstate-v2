@@ -383,8 +383,8 @@ export function AgreementsPage() {
               } else {
                 toast({
                   variant: 'success',
-                  title: 'המייל נשלח',
-                  description: 'סטטוס ההסכם עודכן',
+                  title: 'המייל נמסר לספק',
+                  description: 'הספק קיבל את ההודעה. אין כאן אישור הגעה לתיבת הדואר.',
                 });
               }
             })()

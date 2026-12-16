@@ -44,6 +44,8 @@ export async function submitPublicSiteInquiry(input: {
   });
   if (error) {
     const code = error.message ?? '';
+    // Honeypot: pretend success so bots do not learn the trap field.
+    if (code.includes('spam_detected')) return 'blocked';
     if (code.includes('rate_limited')) throw new ServiceError('יותר מדי פניות בזמן קצר. נסו שוב מאוחר יותר.');
     if (code.includes('invalid_')) throw new ServiceError('נא לבדוק את השדות ולנסות שוב.');
     throwIfError(error);
@@ -56,4 +58,22 @@ export async function fetchAdminPublicSiteInquiries(): Promise<PublicSiteInquiry
   const { data, error } = await client.rpc('admin_list_public_site_inquiries', { p_limit: 200 });
   throwIfError(error);
   return (data ?? []) as PublicSiteInquiry[];
+}
+
+export async function updateAdminPublicSiteInquiryStatus(
+  id: string,
+  status: PublicSiteInquiry['status'],
+): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('admin_update_public_site_inquiry_status', {
+    p_id: id,
+    p_status: status,
+  });
+  if (error) {
+    const code = error.message ?? '';
+    if (code.includes('not_allowed')) throw new ServiceError('אין הרשאת אדמין לעדכון סטטוס.', 'FORBIDDEN');
+    if (code.includes('invalid_status')) throw new ServiceError('סטטוס לא תקין.', 'VALIDATION');
+    if (code.includes('not_found')) throw new ServiceError('הפנייה לא נמצאה.', 'NOT_FOUND');
+    throwIfError(error);
+  }
 }
