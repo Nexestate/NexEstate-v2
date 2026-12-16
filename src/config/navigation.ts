@@ -68,6 +68,7 @@ export const BROKER_NAV: NavSection[] = [
       { to: '/broker/settings', label: 'הגדרות', icon: Settings },
       { to: '/broker/settings?tab=support', label: 'תמיכה', icon: Headphones },
       { to: '/admin', label: 'לוח בקרה אדמין', icon: Shield, adminOnly: true },
+      { to: '/admin/support', label: 'פניות ותמיכה', icon: Headphones, adminOnly: true },
     ],
   },
 ];
@@ -127,7 +128,7 @@ export const ADMIN_NAV: NavSection[] = [
       { to: '/admin/properties', label: 'ניהול נכסים', icon: Building2 },
       { to: '/admin/users', label: 'ניהול משתמשים', icon: Users },
       { to: '/admin/shares', label: 'שיתופי נכסים', icon: Share2 },
-      { to: '/admin/support', label: 'פניות תמיכה', icon: Headphones },
+      { to: '/admin/support', label: 'פניות ותמיכה', icon: Headphones },
       { to: '/admin/import', label: 'ייבוא עסקאות', icon: Upload },
     ],
   },

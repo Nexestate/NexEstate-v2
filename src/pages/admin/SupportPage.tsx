@@ -11,6 +11,7 @@ import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import {
   fetchAdminPublicSiteInquiries,
+  retryPublicInquiryEmailNotify,
   updateAdminPublicSiteInquiryStatus,
   type PublicSiteInquiry,
 } from '../../lib/services/publicSiteInquiryService';
@@ -133,7 +134,10 @@ export function AdminSupportPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="פניות תמיכה" description={`${tickets.length} פניות`} />
+      <PageHeader
+        title="פניות ותמיכה"
+        description={`${tickets.length} כרטיסי תמיכה · ${publicInquiries.length} פניות מהאתר`}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
@@ -312,7 +316,10 @@ export function AdminSupportPage() {
       </Modal>
 
       <section className="space-y-4 border-t border-border pt-8">
-        <PageHeader title="פניות מהאתר הציבורי" description={`${publicInquiries.length} פניות (אדמין בלבד)`} />
+        <PageHeader
+          title="פניות מהאתר הציבורי"
+          description={`${publicInquiries.length} פניות · סטטוס מייל = קבלת ספק בלבד (לא אימות תיבה)`}
+        />
         {publicInquiries.length === 0 ? (
           <p className="text-sm text-muted-foreground">אין פניות ציבוריות או שמיגרציית public_site_inquiries טרם הופעלה.</p>
         ) : (
@@ -324,6 +331,7 @@ export function AdminSupportPage() {
                 <TableHead>דוא״ל</TableHead>
                 <TableHead>נושא</TableHead>
                 <TableHead>סטטוס</TableHead>
+                <TableHead>מייל (ספק)</TableHead>
                 <TableHead>מקור</TableHead>
                 <TableHead>תאריך</TableHead>
                 <TableHead />
@@ -340,6 +348,9 @@ export function AdminSupportPage() {
                     <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
                       {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="max-w-[7rem] truncate text-xs text-muted-foreground">
+                    {row.visitor_email_status ?? '—'} / {row.admin_email_status ?? '—'}
                   </TableCell>
                   <TableCell className="max-w-[8rem] truncate text-xs">{row.source_path}</TableCell>
                   <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('he-IL')}</TableCell>
@@ -366,6 +377,39 @@ export function AdminSupportPage() {
                           {st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
                         </Button>
                       ))}
+                      {((!row.visitor_email_status ||
+                        !row.admin_email_status ||
+                        ['failed', 'skipped_no_provider', 'skipped_no_recipient', 'pending', 'sending'].includes(
+                          row.visitor_email_status ?? '',
+                        ) ||
+                        ['failed', 'skipped_no_provider', 'skipped_no_recipient', 'pending', 'sending'].includes(
+                          row.admin_email_status ?? '',
+                        )) &&
+                        !(
+                          row.visitor_email_status === 'sent_to_provider' &&
+                          row.admin_email_status === 'sent_to_provider'
+                        )) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={saving}
+                          onClick={async () => {
+                            setSaving(true);
+                            try {
+                              await retryPublicInquiryEmailNotify(row.id);
+                              await load();
+                            } catch (err) {
+                              setError(
+                                err instanceof ServiceError ? err.message : 'שגיאה בניסיון שליחה מחדש',
+                              );
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                        >
+                          נסה מייל מחדש
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
