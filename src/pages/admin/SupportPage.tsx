@@ -11,6 +11,7 @@ import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import {
   fetchAdminPublicSiteInquiries,
+  updateAdminPublicSiteInquiryStatus,
   type PublicSiteInquiry,
 } from '../../lib/services/publicSiteInquiryService';
 import {
@@ -296,6 +297,11 @@ export function AdminSupportPage() {
               <Button size="sm" variant="outline" disabled={saving} onClick={() => saveTicket('resolved')}>
                 סמן נפתר
               </Button>
+              {selected.status === 'resolved' ? (
+                <Button size="sm" variant="outline" disabled={saving} onClick={() => saveTicket('open')}>
+                  פתח מחדש
+                </Button>
+              ) : null}
               <Button size="sm" variant="ghost" disabled={saving} onClick={() => saveTicket()}>
                 שמור הערות
               </Button>
@@ -317,8 +323,10 @@ export function AdminSupportPage() {
                 <TableHead>שם</TableHead>
                 <TableHead>דוא״ל</TableHead>
                 <TableHead>נושא</TableHead>
+                <TableHead>סטטוס</TableHead>
                 <TableHead>מקור</TableHead>
                 <TableHead>תאריך</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -328,8 +336,38 @@ export function AdminSupportPage() {
                   <TableCell>{row.full_name}</TableCell>
                   <TableCell>{row.email}</TableCell>
                   <TableCell>{row.subject}</TableCell>
+                  <TableCell>
+                    <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
+                      {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="max-w-[8rem] truncate text-xs">{row.source_path}</TableCell>
                   <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('he-IL')}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {(['reviewed', 'closed', 'new'] as const).map((st) => (
+                        <Button
+                          key={st}
+                          size="sm"
+                          variant="ghost"
+                          disabled={saving || row.status === st}
+                          onClick={async () => {
+                            setSaving(true);
+                            try {
+                              await updateAdminPublicSiteInquiryStatus(row.id, st);
+                              await load();
+                            } catch (err) {
+                              setError(err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס');
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                        >
+                          {st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
+                        </Button>
+                      ))}
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

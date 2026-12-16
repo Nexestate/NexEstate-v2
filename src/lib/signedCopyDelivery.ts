@@ -41,7 +41,7 @@ const STATUS_HE: Record<DeliveryRecipientStatus, string> = {
   preparing: 'בהכנת המסמך',
   pending_send: 'ממתין לשליחה',
   sent_to_provider: 'נמסר לספק המייל',
-  delivered: 'נמסר',
+  delivered: 'אומת מסירה מהספק (לא אימות תיבת דואר)',
   failed: 'השליחה נכשלה',
   no_email: 'כתובת מייל חסרה',
   not_applicable: 'לא רלוונטי',

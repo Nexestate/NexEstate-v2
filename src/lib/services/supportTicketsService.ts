@@ -168,7 +168,19 @@ export async function appendSupportTicketMessage(
     p_as_staff: asStaff,
   });
 
-  throwIfError(error);
+  if (error) {
+    const code = error.message ?? '';
+    if (code.includes('rate_limited')) {
+      throw new ServiceError('נשלחו יותר מדי הודעות. נסו שוב בעוד דקה.', 'RATE_LIMITED');
+    }
+    if (code.includes('message_too_long')) {
+      throw new ServiceError('ההודעה ארוכה מדי. קצרו ושלחו שוב.', 'VALIDATION');
+    }
+    if (code.includes('forbidden') || code.includes('not_authenticated') || code.includes('ticket_not_found')) {
+      throw new ServiceError('אין הרשאה לשלוח הודעה בפנייה זו.', 'FORBIDDEN');
+    }
+    throwIfError(error);
+  }
   return data as string;
 }
 
@@ -188,4 +200,28 @@ export async function updateSupportTicketStatus(
     .eq('id', ticketId);
 
   throwIfError(error);
+}
+
+/** Owner-authorized close (`resolved`) or reopen (`open`) via SECURITY DEFINER RPC. */
+export async function setMySupportTicketStatus(
+  ticketId: string,
+  status: 'open' | 'resolved',
+): Promise<void> {
+  if (isDemoMode()) return;
+
+  const client = requireSupabase();
+  const { error } = await client.rpc('set_my_support_ticket_status', {
+    p_ticket_id: ticketId,
+    p_status: status,
+  });
+  if (error) {
+    const code = error.message ?? '';
+    if (code.includes('forbidden') || code.includes('not_authenticated') || code.includes('ticket_not_found')) {
+      throw new ServiceError('אין הרשאה לעדכן את סטטוס הפנייה.', 'FORBIDDEN');
+    }
+    if (code.includes('invalid_status')) {
+      throw new ServiceError('סטטוס לא תקין.', 'VALIDATION');
+    }
+    throwIfError(error);
+  }
 }

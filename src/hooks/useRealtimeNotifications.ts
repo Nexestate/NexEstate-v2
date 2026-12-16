@@ -31,11 +31,17 @@ export function useRealtimeNotifications(userId?: string) {
           const type = row.type ?? 'system';
           if (!shouldPushForNotificationType(type, prefs)) return;
 
+          let url = row.link ?? '/broker/notifications';
+          // Support replies historically linked to /broker/settings without the support tab.
+          if (type === 'support' && (url === '/broker/settings' || url === '/broker/settings/')) {
+            url = '/broker/settings?tab=support';
+          }
+
           showBrowserNotification({
             title: row.title ?? 'התראה חדשה',
             body: row.message ?? '',
             tag: row.id,
-            url: row.link ?? '/broker/notifications',
+            url,
             type,
           });
         },

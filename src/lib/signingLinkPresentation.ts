@@ -63,7 +63,7 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   let inviteDeliveryLabel: string | null = null;
   if (signed) {
     if (emailedAt > 0) {
-      inviteDeliveryLabel = `הזמנה לחתימה נשלחה במייל · ${new Date(emailedAt).toLocaleString('he-IL')}`;
+      inviteDeliveryLabel = `הזמנה נמסרה לספק המייל · ${new Date(emailedAt).toLocaleString('he-IL')}`;
     } else if (link.status === 'sent') {
       inviteDeliveryLabel = 'קישור הועבר ידנית — לא אומת מייל מהמערכת';
     } else {
