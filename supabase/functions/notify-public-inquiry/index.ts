@@ -2,7 +2,8 @@
  * Notify visitor + configured admin after a public site inquiry is stored.
  * Recipients and templates are server-controlled — clients may only pass inquiryId (+ optional retry).
  * Anonymous callers never receive inquiry PII in the response.
- * Claims are atomic/idempotent per channel; inquiry rows are never deleted on email failure.
+ * Claims are atomic/idempotent per channel with claim_token ownership + Resend Idempotency-Key.
+ * Inquiry rows are never deleted on email failure.
  * Existing production rows (NULL status / older than max age) are not emailed on deploy.
  */
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
@@ -31,6 +32,8 @@ type ClaimRow = {
   admin_email_status: string | null;
   email_delivery: Record<string, unknown> | null;
   claimed: boolean;
+  claim_token: string | null;
+  idempotency_key: string | null;
 };
 
 const INITIAL_MAX_AGE_MINUTES = 15;
@@ -118,16 +121,32 @@ async function finalizeSlot(
   admin: ReturnType<typeof createAdminClient>,
   inquiryId: string,
   channel: 'visitor' | 'admin',
+  claimToken: string,
   status: DeliveryStatus,
   patch: Record<string, unknown>,
-) {
-  const { error } = await admin.rpc('finalize_public_inquiry_email_slot', {
+): Promise<boolean> {
+  const { data, error } = await admin.rpc('finalize_public_inquiry_email_slot', {
     p_inquiry_id: inquiryId,
     p_channel: channel,
+    p_claim_token: claimToken,
     p_status: status,
     p_delivery_patch: patch,
   });
-  if (error) console.error('finalize_public_inquiry_email_slot', channel, error.message);
+  if (error) {
+    console.error('finalize_public_inquiry_email_slot', channel, error.message);
+    return false;
+  }
+  return data === true;
+}
+
+function priorProviderId(
+  delivery: Record<string, unknown> | null | undefined,
+  channel: 'visitor' | 'admin',
+): string | null {
+  const block = delivery?.[channel];
+  if (!block || typeof block !== 'object') return null;
+  const id = (block as { provider_id?: unknown }).provider_id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
 }
 
 Deno.serve(async (req) => {
@@ -187,10 +206,17 @@ Deno.serve(async (req) => {
       ? null
       : await claimSlot(admin, inquiryId, 'visitor', retry, maxAge);
 
-    if (visitorClaim?.claimed) {
-      if (!visitorClaim.email?.trim()) {
+    if (visitorClaim?.claimed && visitorClaim.claim_token) {
+      const priorId = priorProviderId(visitorClaim.email_delivery, 'visitor');
+      if (priorId) {
+        // Interrupted finalize after provider accept — recover without a second send.
+        visitorStatus = 'sent_to_provider';
+        await finalizeSlot(admin, inquiryId, 'visitor', visitorClaim.claim_token, visitorStatus, {
+          visitor: { status: visitorStatus, provider_id: priorId, recovered: true },
+        });
+      } else if (!visitorClaim.email?.trim()) {
         visitorStatus = 'skipped_no_recipient';
-        await finalizeSlot(admin, inquiryId, 'visitor', visitorStatus, {
+        await finalizeSlot(admin, inquiryId, 'visitor', visitorClaim.claim_token, visitorStatus, {
           visitor: { status: visitorStatus },
         });
       } else {
@@ -200,6 +226,7 @@ Deno.serve(async (req) => {
         const visitorSend = await sendResendEmail({
           to: visitorClaim.email.trim().toLowerCase(),
           subject: 'קיבלנו את פנייתכם — NexEstate',
+          idempotencyKey: visitorClaim.idempotency_key || undefined,
           html: `
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6;color:#0f172a;">
               <p>שלום ${safeName},</p>
@@ -211,7 +238,9 @@ Deno.serve(async (req) => {
         });
         const mapped = mapSend(visitorSend);
         visitorStatus = mapped.status;
-        await finalizeSlot(admin, inquiryId, 'visitor', visitorStatus, { visitor: mapped });
+        await finalizeSlot(admin, inquiryId, 'visitor', visitorClaim.claim_token, visitorStatus, {
+          visitor: mapped,
+        });
       }
     } else if (visitorClaim && !visitorClaim.claimed) {
       visitorStatus =
@@ -227,10 +256,16 @@ Deno.serve(async (req) => {
       : await claimSlot(admin, inquiryId, 'admin', retry, maxAge);
 
     const adminTo = adminRecipient();
-    if (adminClaim?.claimed) {
-      if (!adminTo) {
+    if (adminClaim?.claimed && adminClaim.claim_token) {
+      const priorId = priorProviderId(adminClaim.email_delivery, 'admin');
+      if (priorId) {
+        adminStatus = 'sent_to_provider';
+        await finalizeSlot(admin, inquiryId, 'admin', adminClaim.claim_token, adminStatus, {
+          admin: { status: adminStatus, provider_id: priorId, recovered: true },
+        });
+      } else if (!adminTo) {
         adminStatus = 'skipped_no_recipient';
-        await finalizeSlot(admin, inquiryId, 'admin', adminStatus, {
+        await finalizeSlot(admin, inquiryId, 'admin', adminClaim.claim_token, adminStatus, {
           admin: { status: adminStatus },
         });
       } else {
@@ -239,6 +274,7 @@ Deno.serve(async (req) => {
         const adminSend = await sendResendEmail({
           to: adminTo,
           subject: `פנייה חדשה מהאתר — ${adminClaim.inquiry_type}`,
+          idempotencyKey: adminClaim.idempotency_key || undefined,
           html: `
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6;color:#0f172a;">
               <p>התקבלה פנייה חדשה באתר הציבורי.</p>
@@ -251,7 +287,9 @@ Deno.serve(async (req) => {
         });
         const mapped = mapSend(adminSend);
         adminStatus = mapped.status;
-        await finalizeSlot(admin, inquiryId, 'admin', adminStatus, { admin: mapped });
+        await finalizeSlot(admin, inquiryId, 'admin', adminClaim.claim_token, adminStatus, {
+          admin: mapped,
+        });
       }
     } else if (adminClaim && !adminClaim.claimed) {
       adminStatus =

@@ -3,6 +3,8 @@ export interface SendEmailParams {
   subject: string;
   html: string;
   from?: string;
+  /** Resend Idempotency-Key — same key retries return the original provider result. */
+  idempotencyKey?: string;
 }
 
 /** Send email via Resend API. Requires RESEND_API_KEY secret. */
@@ -20,12 +22,16 @@ export async function sendResendEmail(
     Deno.env.get('RESEND_FROM_EMAIL') ||
     'NexEstate <onboarding@resend.dev>';
 
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  };
+  const idem = params.idempotencyKey?.trim();
+  if (idem) headers['Idempotency-Key'] = idem.slice(0, 256);
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify({
       from,
       to: Array.isArray(params.to) ? params.to : [params.to],
