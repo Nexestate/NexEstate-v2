@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAdminPropertyDrilldown } from './adminPropertyDrilldownService';
-import { ServiceError } from './serviceHelpers';
 
 vi.mock('./serviceHelpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./serviceHelpers')>();
