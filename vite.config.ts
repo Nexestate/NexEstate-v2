@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
-    include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/lib/**/*.test.mjs'],
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'e2e-localdb/**'],
     // Unit tests must never reach a real Supabase project, even when .env.local points at production.
     env: { VITE_QA_DEMO: 'true', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },

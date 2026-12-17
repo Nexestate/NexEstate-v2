@@ -8,11 +8,15 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getAuthErrorDisplay } from '../../lib/authErrors';
 import {
-  DEFAULT_NOTIFICATION_PREFS,
   loadNotificationPrefs,
   saveNotificationPrefs,
   type NotificationPrefs,
 } from '../../lib/notificationPrefs';
+import {
+  loadExtendedNotificationPrefs,
+  saveExtendedNotificationPrefs,
+  type ExtendedNotificationPrefs,
+} from '../../lib/notifications/preferences';
 import {
   getPushPermission,
   isPushSupported,
@@ -69,7 +73,9 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
     license_number: '',
   });
   const [password, setPassword] = useState({ new: '', confirm: '' });
-  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
+  const [prefs, setPrefs] = useState<NotificationPrefs>(() =>
+    variant === 'admin' ? loadExtendedNotificationPrefs() : loadNotificationPrefs(),
+  );
   const [pushStatus, setPushStatus] = useState(getPushPermission());
   const [billingForm, setBillingForm] = useState({
     business_name: '',
@@ -81,9 +87,9 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   });
 
   useEffect(() => {
-    setPrefs(loadNotificationPrefs());
+    setPrefs(variant === 'admin' ? loadExtendedNotificationPrefs() : loadNotificationPrefs());
     setPushStatus(getPushPermission());
-  }, []);
+  }, [variant]);
 
   useEffect(() => {
     if (!user || variant === 'buyer' || active !== 'billing') return;
@@ -198,7 +204,11 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
 
   const handleSavePrefs = async () => {
     setError('');
-    saveNotificationPrefs(prefs);
+    if (variant === 'admin') {
+      saveExtendedNotificationPrefs(prefs as ExtendedNotificationPrefs);
+    } else {
+      saveNotificationPrefs(prefs);
+    }
     flashSaved();
   };
 
@@ -400,6 +410,38 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                     </div>
                   </label>
                 ))}
+                {variant === 'admin' && (
+                  <div className="space-y-3 rounded-xl border border-border p-4">
+                    <CardTitle className="text-base">אירועי פלטפורמה (באפליקציה)</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      נשמר במכשיר זה עד להפעלת טבלת העדפות בשרת.
+                    </p>
+                    {(
+                      [
+                        ['inquiryAlerts', 'פניות מהאתר', 'פנייה ציבורית חדשה'],
+                        ['supportAlerts', 'תמיכה', 'תשובות ושרשורי תמיכה'],
+                        ['platformAlerts', 'כשלי משלוח', 'מייל לפונה או למנהל'],
+                        ['systemAlerts', 'מערכת', 'תחזוקה מתוכננת או תקלה'],
+                      ] as const
+                    ).map(([key, label, desc]) => (
+                      <label key={key} className="flex cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={(prefs as ExtendedNotificationPrefs)[key]}
+                          onChange={(e) =>
+                            setPrefs({ ...prefs, [key]: e.target.checked } as NotificationPrefs)
+                          }
+                        />
+                        <div>
+                          <p className="font-medium">{label}</p>
+                          <p className="text-sm text-muted-foreground">{desc}</p>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
                 {variant !== 'buyer' && (
                   <div>
                     <p className="mb-2 text-sm font-medium">התראה לפני כמה ימים?</p>

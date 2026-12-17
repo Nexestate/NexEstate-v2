@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SupportDetailPanel } from '../../components/admin/SupportDetailPanel';
+import { useAuth } from '../../contexts/AuthContext';
+import { emitInquiryEmailDeliveryFailedInApp } from '../../lib/notifications/emitInApp';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -83,7 +85,12 @@ function SupportListSkeleton() {
   );
 }
 
+function emailChannelFailed(status: string | null | undefined): boolean {
+  return status === 'failed' || status === 'skipped_no_provider' || status === 'skipped_no_recipient';
+}
+
 export function AdminSupportPage() {
+  const { user } = useAuth();
   const isDesktop = useIsDesktopSplit();
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -335,6 +342,28 @@ export function AdminSupportPage() {
     }
   };
 
+  const maybeEmitInquiryDeliveryFailure = async (
+    row: PublicSiteInquiry,
+    visitorStatus?: string | null,
+    adminStatus?: string | null,
+  ) => {
+    const visitor = visitorStatus ?? row.visitor_email_status;
+    const admin = adminStatus ?? row.admin_email_status;
+    if (!user?.id || (!emailChannelFailed(visitor) && !emailChannelFailed(admin))) return;
+    try {
+      await emitInquiryEmailDeliveryFailedInApp({
+        recipientUserId: user.id,
+        viewerRole: user.role,
+        inquiryId: row.id,
+        subject: row.subject,
+        visitorStatus: visitor,
+        adminStatus: admin,
+      });
+    } catch {
+      /* in-app notify is best-effort */
+    }
+  };
+
   const retryInquiryEmail = async (row: PublicSiteInquiry) => {
     if (busyRef.current[row.id]) return;
     const confirmed = window.confirm(
@@ -348,17 +377,20 @@ export function AdminSupportPage() {
       const result = await retryPublicInquiryEmailNotify(row.id);
       const msg = retryOutcomeMessage(result.outcome, result.channels);
       setDetailFlash({ tone: msg.tone, text: msg.text });
+      const visitorStatus = result.visitorEmailStatus ?? row.visitor_email_status;
+      const adminStatus = result.adminEmailStatus ?? row.admin_email_status;
       setPublicInquiries((prev) =>
         prev.map((r) =>
           r.id === row.id
             ? {
                 ...r,
-                visitor_email_status: result.visitorEmailStatus ?? r.visitor_email_status,
-                admin_email_status: result.adminEmailStatus ?? r.admin_email_status,
+                visitor_email_status: visitorStatus,
+                admin_email_status: adminStatus,
               }
             : r,
         ),
       );
+      await maybeEmitInquiryDeliveryFailure(row, visitorStatus, adminStatus);
     } catch (err) {
       setDetailFlash({
         tone: 'error',
@@ -367,6 +399,7 @@ export function AdminSupportPage() {
             ? err.message
             : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
       });
+      await maybeEmitInquiryDeliveryFailure(row);
     } finally {
       unlockRow(row.id);
       restoreMainScrollTop(el, top);
