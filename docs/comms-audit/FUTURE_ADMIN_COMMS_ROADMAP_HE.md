@@ -7,7 +7,7 @@
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED** |
 | **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **COMPLETED / PRODUCTION UAT PASS / QA RETIRED** (17.12.2026) |
 | **B** | UX/UI מלא לפניות ותמיכה | **DEPLOYED / OWNER UAT PENDING** (17.12.2026) |
-| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 EDGE GATE PASS / AWAITING RELEASE APPROVAL** (PR #141 · אין Prod) |
+| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 DEPLOYED — EMAIL SENDING DISABLED — UAT PENDING** (17.12.2026) |
 | **D** | התראות פנימיות וטכניות | **PENDING** |
 
 ## סבב A — COMPLETED
@@ -99,15 +99,25 @@
 - Split View / SlidePanel · שרשור + Retry ללא שינוי claim/idempotency
 - בדיקת עיצוב בעלים — לא חוסמת Sprint C
 
-## סבב C — מענה לפונים (C1 EDGE GATE PASS / AWAITING RELEASE APPROVAL)
-**סטטוס:** PR #141 · Edge HTTP QA מקומי PASS · **אין Migration/Edge/Merge לפרודקשן ללא אישור**  
-מסמך אפיון: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`  
-תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`  
-ראיות Edge: `docs/comms-audit/release-artifacts/sprint-c1/EDGE_HTTP_QA_RESULTS.json`  
-ענף: `feature/sprint-c1-admin-reply` · מיגרציות `20261230170000` + `20261230171000` · Edge `admin-reply-inquiry` · Kill switch env+DB
+## סבב C — מענה לפונים (**C1 DEPLOYED — EMAIL SENDING DISABLED — UAT PENDING**)
 
-היקף C1:
-- מענה אישי לפניות ציבוריות במייל + היסטוריה
+### פרסום מבוקר (17.12.2026)
+| פריט | ערך |
+|------|------|
+| PR | #141 MERGED |
+| Approved HEAD | `94cc2ac23deeee6d8a44109c4153c206a0b01d39` |
+| Merge SHA | `e653d2585025a5770f0829d12857462224dada00` |
+| מיגרציות | `20261230170000` + `20261230171000` (הוחלו) |
+| Edge | `admin-reply-inquiry` v1 · `verify_jwt=true` |
+| Kill switch | `support_reply_send_disabled=true` (DB) · שליחה חסומה בפועל (503) |
+| שליחת מייל | **מושבתת** — ממתין לאישור UAT נפרד להפעלה מבוקרת |
+| C2 / D | **לא התחילו** |
+
+מסמך אפיון: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`  
+תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`
+
+היקף C1 שפורסם:
+- מענה אישי לפניות ציבוריות במייל + היסטוריה (שליחה כבויה)
 - משתמש רשום: שרשור ברירת מחדל · «שלח גם במייל» כבוי כברירת מחדל
 - תבניות he/en · claim/idempotency ייעודי · Audit · ללא שינוי סטטוס אוטומטי
 - Inbound / C2 / Sprint D — לא מתחילים כאן
@@ -124,7 +134,7 @@
 4. MFA לאדמיניסטרטורים.
 5. התראות אדמין על כשלי משלוח מייל / שגיאות טכניות — סבב D.
 6. הודעות שגיאה ידידותיות ומדויקות למשתמש — חלקי ב־A/E/B; השלמה ב־Admin Users UX Polish.
-7. שיפור ניהול פניות ושיחות תמיכה — **B DEPLOYED** · **C1 IN PROGRESS**.
+7. שיפור ניהול פניות ושיחות תמיכה — **B DEPLOYED** · **C1 DEPLOYED (email disabled / UAT pending)**.
 8. התראות פנימיות אופציונליות לפניות (מיגרציה `20261229162000` — לא הוחלה).
 9. UAT Auth מלא: הרשמה, אימות מייל, התחברות, שחזור סיסמה.
 10. תחזוקת credential-loader תפעולי + הקשחת DEP0190.
