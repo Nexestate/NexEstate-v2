@@ -18,8 +18,8 @@ function isoDaysFromNow(days: number): string {
 describe('financeAutomationScanners', () => {
   it('detects overdue payments', () => {
     const payments: Payment[] = [
-      { id: '1', amount: 1, due_date: '2020-01-01', status: 'overdue' },
-      { id: '2', amount: 1, due_date: '2020-01-01', status: 'paid' },
+      { id: '1', tenant_name: 'א', property_title: 'נכס', unit_number: '1', amount: 1, due_date: '2020-01-01', status: 'overdue' },
+      { id: '2', tenant_name: 'ב', property_title: 'נכס', unit_number: '2', amount: 1, due_date: '2020-01-01', status: 'paid' },
     ];
     expect(scanOverduePayments(payments)).toHaveLength(1);
   });
@@ -28,8 +28,8 @@ describe('financeAutomationScanners', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-01T12:00:00Z'));
     const payments: Payment[] = [
-      { id: 'old', amount: 100, due_date: '2026-05-01', status: 'overdue' },
-      { id: 'new', amount: 100, due_date: '2026-05-28', status: 'overdue' },
+      { id: 'old', tenant_name: 'א', property_title: 'נכס', unit_number: '1', amount: 100, due_date: '2026-05-01', status: 'overdue' },
+      { id: 'new', tenant_name: 'ב', property_title: 'נכס', unit_number: '2', amount: 100, due_date: '2026-05-28', status: 'overdue' },
     ];
     expect(paymentsPastDueDays(payments[0])).toBeGreaterThanOrEqual(14);
     expect(paymentsPastDueDays(payments[1])).toBeLessThan(14);

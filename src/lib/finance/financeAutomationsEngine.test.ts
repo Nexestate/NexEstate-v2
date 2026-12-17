@@ -2,25 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FINANCE_AUTOMATION_PREFS } from './financeAutomationPrefs';
 import type { Lease, Payment } from '../../types/domain';
 
-const loadPrefs = vi.fn(async () => ({ ...DEFAULT_FINANCE_AUTOMATION_PREFS }));
+const loadPrefs = vi.fn(async (_userId: string) => ({ ...DEFAULT_FINANCE_AUTOMATION_PREFS }));
 const fetchLeases = vi.fn(async (): Promise<Lease[]> => []);
 const fetchPayments = vi.fn(async (): Promise<Payment[]> => []);
-const createNotification = vi.fn(async () => null);
+const createNotification = vi.fn(async (_input: unknown) => null);
 
 vi.mock('../services/financeAutomationPrefsService', () => ({
-  loadFinanceAutomationPrefs: (...args: unknown[]) => loadPrefs(...args),
+  loadFinanceAutomationPrefs: (userId: string) => loadPrefs(userId),
 }));
 
 vi.mock('../services/leasesService', () => ({
-  fetchLeases: (...args: unknown[]) => fetchLeases(...args),
+  fetchLeases: () => fetchLeases(),
 }));
 
 vi.mock('../services/paymentsService', () => ({
-  fetchPayments: (...args: unknown[]) => fetchPayments(...args),
+  fetchPayments: () => fetchPayments(),
 }));
 
 vi.mock('../services/notificationsService', () => ({
-  createNotification: (...args: unknown[]) => createNotification(...args),
+  createNotification: (input: unknown) => createNotification(input),
 }));
 
 function isoDaysFromNow(days: number): string {
@@ -72,6 +72,7 @@ describe('financeAutomationsEngine', () => {
         id: 'pay-1',
         tenant_name: 'ישראל ישראלי',
         property_title: 'דירה בתל אביב',
+        unit_number: '1',
         amount: 5000,
         due_date: '2025-11-01',
         status: 'overdue',
@@ -115,6 +116,8 @@ describe('financeAutomationsEngine', () => {
       {
         id: 'pay-1',
         tenant_name: 'א',
+        property_title: 'נכס',
+        unit_number: '1',
         amount: 1,
         due_date: '2025-01-01',
         status: 'overdue',
@@ -150,7 +153,8 @@ describe('financeAutomationsEngine', () => {
     });
 
     expect(createNotification).toHaveBeenCalledTimes(1);
-    expect(createNotification.mock.calls[0][0]).toMatchObject({
+    const firstCall = createNotification.mock.calls[0] as unknown as [{ userId: string; type: string }];
+    expect(firstCall[0]).toMatchObject({
       userId: 'user-1',
       type: 'lease',
     });

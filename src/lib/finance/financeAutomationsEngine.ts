@@ -86,6 +86,8 @@ function buildDedupeKey(
     eventType,
     entityType,
     entityId,
+    title: 'finance-scan',
+    message: 'finance-scan',
   }).dedupeKey;
 }
 
