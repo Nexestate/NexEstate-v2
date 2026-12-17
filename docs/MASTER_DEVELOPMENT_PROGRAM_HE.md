@@ -133,8 +133,8 @@
 2. ~~#148 Backup synthetic~~ MERGED  
 3. ~~#150 AI Lease Stage 1 FE~~ MERGED  
 4. ~~#147 Notifications FE (+ held SQL)~~ MERGED  
-5. #151 Admin Property FE  
-6. **#149 C2** — רק אחרי אישור רגיש (Edge)  
+5. ~~#151 Admin Property FE~~ MERGED (`7374054`)  
+6. **#149 C2** — רק אחרי אישור רגיש (Edge) — Release Hold pack  
 7. #144 C1 allowlist — רק אחרי כתובת UAT  
 
 ## קריטריוני קבלה
