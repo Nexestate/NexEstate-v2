@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { resolveAdminPropertyAccess } from './adminPropertyAccess';
+
+const property = { id: 'p1', broker_id: 'broker-1', owner_id: 'owner-1' };
+
+describe('resolveAdminPropertyAccess', () => {
+  it('platform admin gets inspect without business workspace', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'admin-1',
+      actorRole: 'admin',
+      property,
+      sharedPermission: null,
+    });
+    expect(access.canPlatformInspect).toBe(true);
+    expect(access.canOpenBusinessWorkspace).toBe(false);
+    expect(access.viewMode).toBe('platform_inspect');
+  });
+
+  it('broker owner of property may open business workspace', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'broker-1',
+      actorRole: 'broker',
+      property,
+      sharedPermission: null,
+    });
+    expect(access.canOpenBusinessWorkspace).toBe(true);
+    expect(access.businessPermission).toBe('admin');
+  });
+
+  it('admin with edit share may open business workspace', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'admin-2',
+      actorRole: 'admin',
+      property,
+      sharedPermission: 'edit',
+    });
+    expect(access.canOpenBusinessWorkspace).toBe(true);
+    expect(access.viewMode).toBe('business_delegate');
+  });
+
+  it('view-only share does not grant business workspace', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'partner-1',
+      actorRole: 'partner',
+      property,
+      sharedPermission: 'view',
+    });
+    expect(access.canOpenBusinessWorkspace).toBe(false);
+  });
+});
