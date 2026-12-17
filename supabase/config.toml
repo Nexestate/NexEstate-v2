@@ -75,3 +75,9 @@ verify_jwt = true
 # Sprint C1 staff replies — admin JWT required; dedicated claim namespace (not inquiry notify).
 [functions.admin-reply-inquiry]
 verify_jwt = true
+
+# Sprint C2 inbound email (DEV stub) — gateway JWT off so Resend/Svix can POST raw body.
+# **Mandatory:** RESEND_WEBHOOK_SIGNING_SECRET + verifySvixWebhookSignature (fail-closed).
+# Do not register production webhook or deploy without DNS/MX + owner approval.
+[functions.support-inbound-email]
+verify_jwt = false

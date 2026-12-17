@@ -1,0 +1,20 @@
+-- BRANCH-ONLY — DO NOT APPLY to Supabase ynpdtbgmbunntckqmcaf without C2 production gate.
+-- Proposed idempotency: idempotency_key = provider event id (Svix svix-id / Resend event id).
+
+-- CREATE TABLE IF NOT EXISTS public.support_inbound_messages (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+--   idempotency_key text NOT NULL UNIQUE,
+--   provider text NOT NULL DEFAULT 'resend',
+--   provider_email_id text,
+--   provider_event_id text,
+--   reply_id uuid REFERENCES public.support_outbound_replies(id) ON DELETE SET NULL,
+--   inquiry_id uuid,
+--   ticket_id uuid,
+--   from_email text,
+--   subject text,
+--   body_text text,
+--   thread_match_via text,
+--   dropped_reason text,
+--   raw_headers jsonb,
+--   created_at timestamptz NOT NULL DEFAULT now()
+-- );
