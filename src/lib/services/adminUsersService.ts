@@ -222,7 +222,10 @@ export function computeBanUntilResult(
   return { ok: true, iso };
 }
 
-/** True when proposed expiry is strictly earlier than the current active ban end. */
+/** Ignore sub-second clock/rounding noise when comparing ban end times. */
+const BAN_SHORTEN_TOLERANCE_MS = 2000;
+
+/** True when proposed expiry is meaningfully earlier than the current active ban end. */
 export function isBanShortening(
   currentBannedUntil?: string | null,
   proposedBannedUntil?: string | null,
@@ -235,7 +238,8 @@ export function isBanShortening(
   const currentMs = Date.parse(currentBannedUntil);
   const proposedMs = Date.parse(proposedBannedUntil);
   if (!Number.isFinite(currentMs) || !Number.isFinite(proposedMs)) return false;
-  return proposedMs < currentMs;
+  // Require a clear gap so same-duration re-locks / second-level drift do not warn.
+  return proposedMs < currentMs - BAN_SHORTEN_TOLERANCE_MS;
 }
 
 export function adminActionFlashMessage(
