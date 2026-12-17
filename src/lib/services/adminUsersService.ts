@@ -1,4 +1,5 @@
 import type { UserRole } from '../../types';
+import { invokeEdgeFunction } from './edgeFunctions';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 export interface AdminProfileRow {
@@ -66,62 +67,114 @@ export const REGULAR_ASSIGNABLE_ROLES: UserRole[] = [
 
 export const OWNER_ASSIGNABLE_ROLES: UserRole[] = [...REGULAR_ASSIGNABLE_ROLES, 'admin'];
 
+/** Indefinite ban sentinel accepted by Postgres timestamptz. */
+export const INDEFINITE_BAN_UNTIL = '9999-12-31T23:59:59.999Z';
+
+export type BanDurationPreset = '1' | '7' | '30' | '90' | '365' | 'custom' | 'indefinite';
+
+export const BAN_DURATION_OPTIONS: { value: BanDurationPreset; label: string }[] = [
+  { value: '1', label: 'יום אחד' },
+  { value: '7', label: '7 ימים' },
+  { value: '30', label: '30 ימים' },
+  { value: '90', label: '90 ימים' },
+  { value: '365', label: 'שנה' },
+  { value: 'custom', label: 'תקופה מותאמת אישית' },
+  { value: 'indefinite', label: 'ללא הגבלת זמן' },
+];
+
+/** True when banned_until uses the indefinite sentinel (year 9999). */
+export function isIndefiniteBanUntil(value?: string | null): boolean {
+  if (!value) return false;
+  const year = new Date(value).getUTCFullYear();
+  return Number.isFinite(year) && year >= 9999;
+}
+
+export function formatBanUntilLabel(value?: string | null): string {
+  if (!value) return '—';
+  if (isIndefiniteBanUntil(value)) return 'ללא הגבלת זמן';
+  try {
+    return new Date(value).toLocaleString('he-IL');
+  } catch {
+    return '—';
+  }
+}
+
+/** Compute ban expiry from preset. Duration always starts from now (no unban required). */
+export function computeBanUntilIso(
+  preset: BanDurationPreset,
+  customDays?: number,
+  nowMs: number = Date.now(),
+): string {
+  if (preset === 'indefinite') return INDEFINITE_BAN_UNTIL;
+  const days =
+    preset === 'custom'
+      ? Math.max(1, Math.floor(Number(customDays) || 1))
+      : Math.max(1, Number(preset) || 1);
+  return new Date(nowMs + days * 86_400_000).toISOString();
+}
+
 export function adminActionFlashMessage(
   result: AdminUserActionResult,
-  kind: 'role' | 'ban' | 'unban',
+  kind: 'role' | 'ban' | 'unban' | 'revoke',
 ): { tone: 'success' | 'warning'; text: string } {
   if (result.sessions_revoke_failed || result.partial) {
     const base =
       kind === 'role'
-        ? 'התפקיד עודכן, אך ניתוק הסשנים נכשל. / Role updated, but session revoke failed.'
+        ? 'התפקיד עודכן, אך ניתוק הסשנים נכשל.'
         : kind === 'ban'
-          ? 'המשתמש נחסם, אך ניתוק הסשנים נכשל. / User banned, but session revoke failed.'
-          : 'החסימה הוסרה, אך פעולת הסשנים לא הושלמה במלואה. / Unban done, but session handling was incomplete.';
+          ? 'החסימה עודכנה, אך ניתוק הסשנים נכשל.'
+          : kind === 'unban'
+            ? 'החסימה הוסרה, אך פעולת הסשנים לא הושלמה במלואה.'
+            : 'ניתוק הסשנים נכשל חלקית.';
     return {
       tone: 'warning',
       text: `${base} הגישה לנתונים מוגנים נחסמת בשרת; מומלץ לנסות ניתוק סשנים שוב.`,
     };
   }
   if (kind === 'role') {
-    return { tone: 'success', text: 'הרשאות המשתמש עודכנו בהצלחה. / Role updated successfully.' };
+    return { tone: 'success', text: 'הרשאות המשתמש עודכנו בהצלחה.' };
   }
   if (kind === 'ban') {
-    return { tone: 'success', text: 'המשתמש נחסם בהצלחה. / User banned successfully.' };
+    return { tone: 'success', text: 'החסימה עודכנה בהצלחה.' };
   }
-  return { tone: 'success', text: 'חסימת המשתמש הוסרה. / User unbanned successfully.' };
+  if (kind === 'revoke') {
+    const n = result.sessions_revoked ?? 0;
+    return {
+      tone: 'success',
+      text: n > 0 ? `נותקו ${n} סשנים בהצלחה.` : 'אין סשנים פעילים לניתוק (או שנותקו בהצלחה).',
+    };
+  }
+  return { tone: 'success', text: 'חסימת המשתמש הוסרה.' };
 }
 
 const HEBREW_ERROR: Record<string, string> = {
-  forbidden: 'אין הרשאה לבצע פעולה זו. / You are not allowed to perform this action.',
-  self_change_forbidden: 'לא ניתן לבצע פעולה זו בחשבון שלך. / You cannot perform this action on your own account.',
-  self_ban_forbidden: 'לא ניתן לבצע פעולה זו בחשבון שלך. / You cannot perform this action on your own account.',
-  last_admin_protected:
-    'לא ניתן לשנות את הרשאות המנהל האחרון במערכת. / The last active admin cannot be modified.',
-  superadmin_protected: 'פעולה זו שמורה לבעלים הראשי בלבד. / This action is reserved for the primary owner.',
-  owner_principal_only:
-    'פעולה זו זמינה לבעלים הראשי בלבד. / This action is available to the primary owner only.',
-  owner_principal_required:
-    'טרם הוגדר בעלים ראשי — פעולות ניהול מנהלים חסומות. / Primary owner is not configured yet; admin-management actions are blocked.',
-  owner_principal_protected:
-    'לא ניתן לשנות את חשבון הבעלים הראשי ממסך זה. / The primary owner account cannot be changed from this screen.',
-  owner_principal_already_set: 'הבעלים הראשי כבר הוגדר. / Primary owner is already set.',
-  bootstrap_service_role_only:
-    'אתחול בעלים ראשי מותר רק בפעולה תפעולית מורשית. / Owner bootstrap requires an authorized ops path.',
-  owner_candidate_not_admin:
-    'המועמד לבעלות חייב להיות מנהל פעיל. / Owner candidate must be an active admin.',
-  owner_candidate_banned: 'המועמד לבעלות חסום. / Owner candidate is banned.',
+  forbidden: 'אין הרשאה לבצע פעולה זו.',
+  self_change_forbidden: 'לא ניתן לבצע פעולה זו בחשבון שלך.',
+  self_ban_forbidden: 'לא ניתן לבצע פעולה זו בחשבון שלך.',
+  last_admin_protected: 'לא ניתן לשנות את הרשאות המנהל האחרון במערכת.',
+  superadmin_protected: 'פעולה זו שמורה לבעלים הראשי בלבד.',
+  owner_principal_only: 'פעולה זו זמינה לבעלים הראשי בלבד.',
+  owner_principal_required: 'טרם הוגדר בעלים ראשי — פעולות ניהול מנהלים חסומות.',
+  owner_principal_protected: 'לא ניתן לשנות את חשבון הבעלים הראשי ממסך זה.',
+  owner_principal_already_set: 'הבעלים הראשי כבר הוגדר.',
+  bootstrap_service_role_only: 'אתחול בעלים ראשי מותר רק בפעולה תפעולית מורשית.',
+  owner_candidate_not_admin: 'המועמד לבעלות חייב להיות מנהל פעיל.',
+  owner_candidate_banned: 'המועמד לבעלות חסום.',
   impact_ack_required:
-    'שינוי התפקיד עלול לגרום לאובדן גישה עסקית. יש לאשר את האזהרה לפני המשך. / Role change may remove business access; acknowledge before continuing.',
-  profile_not_found: 'המשתמש לא נמצא. / User not found.',
-  auth_user_not_found: 'חשבון האימות של המשתמש לא נמצא. / Auth account not found.',
-  reason_required: 'נדרשת סיבה לפעולה. / A reason is required.',
+    'שינוי התפקיד עלול לגרום לאובדן גישה עסקית. יש לאשר את האזהרה לפני המשך.',
+  profile_not_found: 'המשתמש לא נמצא.',
+  auth_user_not_found: 'חשבון האימות של המשתמש לא נמצא.',
+  reason_required: 'נדרשת סיבה לפעולה.',
+  sessions_revoke_failed: 'ניתוק הסשנים נכשל. ניתן לנסות שוב.',
+  revoke_failed: 'לא הצלחנו לנתק את הסשנים. ניתן לנסות שוב.',
+  admin_check_failed: 'בדיקת הרשאות מנהל נכשלה. אין לבצע פעולה.',
 };
 
 function mapRpcError(err: { message?: string; code?: string } | null): never {
   const raw = err?.message ?? '';
   const key = Object.keys(HEBREW_ERROR).find((k) => raw.includes(k));
   throw new ServiceError(
-    key ? HEBREW_ERROR[key] : 'לא הצלחנו להשלים את הפעולה. ניתן לנסות שוב. / We could not complete the action. Please try again.',
+    key ? HEBREW_ERROR[key] : 'לא הצלחנו להשלים את הפעולה. ניתן לנסות שוב.',
     key ?? err?.code ?? 'ADMIN_USER_ACTION_FAILED',
   );
 }
@@ -232,6 +285,56 @@ export async function setAdminUserBan(input: {
   return (data ?? { ok: true }) as AdminUserActionResult;
 }
 
+export async function revokeAdminUserSessions(input: {
+  targetId: string;
+  reason?: string;
+  actionId?: string;
+}): Promise<AdminUserActionResult> {
+  if (isDemoMode()) throw new ServiceError('מצב הדגמה — אין ניתוק סשנים', 'DEMO');
+  try {
+    const data = await invokeEdgeFunction<{
+      ok?: boolean;
+      partial?: boolean;
+      error?: string;
+      message?: string;
+      sessions_revoked?: number;
+      sessions_revoke_status?: string;
+      sessions_revoke_failed?: boolean;
+      action_id?: string;
+    }>('admin-manage-user', {
+      action: 'revoke_sessions',
+      targetId: input.targetId,
+      reason: input.reason ?? null,
+      actionId: input.actionId ?? null,
+    });
+
+    if (data.ok === false || data.sessions_revoke_failed) {
+      return {
+        ok: false,
+        partial: true,
+        sessions_revoked: data.sessions_revoked ?? 0,
+        sessions_revoke_status: data.sessions_revoke_status ?? 'failed',
+        sessions_revoke_failed: true,
+        action_id: data.action_id,
+        action: 'revoke_sessions',
+      };
+    }
+
+    return {
+      ok: true,
+      sessions_revoked: data.sessions_revoked ?? 0,
+      sessions_revoke_status: data.sessions_revoke_status ?? 'ok',
+      action_id: data.action_id,
+      action: 'revoke_sessions',
+    };
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      mapRpcError({ message: err.message, code: err.code });
+    }
+    mapRpcError({ message: err instanceof Error ? err.message : 'revoke_failed' });
+  }
+}
+
 export async function fetchAdminActionAudit(limit = 50): Promise<AdminActionAuditRow[]> {
   if (isDemoMode()) return [];
   const client = requireSupabase();
@@ -246,9 +349,6 @@ export async function fetchAdminActionAudit(limit = 50): Promise<AdminActionAudi
   }
   return (data ?? []) as AdminActionAuditRow[];
 }
-
-/** Indefinite ban sentinel accepted by Postgres timestamptz. */
-export const INDEFINITE_BAN_UNTIL = '9999-12-31T23:59:59.999Z';
 
 export function isPrivilegedAdminRole(role: UserRole | string | null | undefined): boolean {
   return role === 'admin' || role === 'superadmin';

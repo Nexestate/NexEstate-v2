@@ -5,17 +5,44 @@
 | סבב | תוכן | סטטוס |
 |-----|------|--------|
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED — Production UAT PASS** (17.12.2026) |
-| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **READY FOR CONTROLLED RELEASE** (Draft PR #136 @ `231e119`) — ממתין לאישור ביצוע פרוד |
-| **B** | UX/UI מלא לפניות ותמיכה | Checkpoint **D** — ממתין |
-| **C** | מענה אישי לפונים (מייל + שרשור) | Checkpoint **D** — ממתין |
-| **D** | התראות פנימיות וטכניות | Roadmap אדמין — ממתין |
+| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **NOT COMPLETED** — Production UAT **9/9 PASS** · QA Retirement **PENDING** · Admin User Management UX Completion **IN PROGRESS** |
+| **B** | UX/UI מלא לפניות ותמיכה | **NEXT / PENDING** |
+| **C** | מענה אישי לפונים (מייל + שרשור) | **PENDING** |
+| **D** | התראות פנימיות וטכניות | **PENDING** |
 
 ## סבב A — נסגר
 - Merge: `170717c` · Edge `notify-public-inquiry` v3 · מיגרציה `61100`
 - UAT בעלים על `7f398aa2-…`: שני ערוצים `sent_to_provider`, provider IDs נפרדים, מייל ב־Gmail ~11:40 IST
 - אין שליחה כפולה; `b0b36f9c-…` ללא שינוי
 
-**חסימת QA זמנית:** `phase1.qa.admin@nexestate.co` — Ban עד **2026-12-24 08:38:47 UTC**. להשלים סבב E או להאריך Ban לפני מועד זה. אין מחיקת חשבון.
+**חסימת QA זמנית:** `phase1.qa.admin@nexestate.co` — Ban עד **2026-12-24 08:38:47 UTC**. להשלים הארכת Ban / פרישה דרך `/admin/users` לפני מועד זה. אין מחיקת חשבון. אין Unban זמני.
+
+## סבב E — סטטוס נוכחי (17.12.2026)
+- Production Merge: `1ddf979` · מיגרציה `63000` · Owner Bootstrap · Edge `admin-manage-user` v1
+- Production UAT בעלים: **9/9 PASS**
+- פרישת QA: **PENDING** (ממתינה להשלמת UX חסימות בממשק)
+- Admin User Management UX Completion: **IN PROGRESS** (PR ממוקד — הארכת Ban ללא Unban, ניתוק סשנים, תרגומים)
+- אין סימון COMPLETED לפני פרישת QA מאומתת
+- **אין להתחיל סבב B** עד סגירת E
+
+## משימה עתידית נפרדת — Admin Property Management & Business Access
+**סטטוס:** Roadmap only · **לא לממש כעת** · לא חלק מסגירת Sprint E
+
+היקף מתוכנן:
+- כניסה לפרטי נכס מתוך `/admin/properties`
+- צפייה בנכס לצורך תמיכה ובקרה
+- תכנון הרשאות עריכה מפורשות
+- שיתוף נכסים עם משתמשים מורשים
+- אפשרות שיוך עסקי לבעלים הראשי לפי אישור מפורש (לא אוטומטי)
+- הפרדה ברורה בין דשבורד מערכת לדשבורד עסקי אישי
+- Audit לפעולות מנהלים על נתונים עסקיים
+- שמירה על בידוד נתוני לקוחות
+
+ממצאי חקירה (Production, RO):
+- הנכס **בניין שקטל** (כרמיאל) משויך לחשבון `nexuservice@gmail.com` (`owner_id`=`broker_id`=`created_by`)
+- 30 יחידות · 29 חוזים (כל חוזי הפרודקשן על נכס זה)
+- חשבון הבעלים הראשי (`viner.michael@gmail.com`) **אינו משויך עסקית** לנכס; Owner Principal = סמכויות מערכת בלבד
+- `/admin/properties` מציג סיכום ללא ניווט לפרטים — התנהגות קיימת / פער UI, לא רגרסיית #136
 
 ## סבב B — ממשק פניות ותמיכה (דרישות)
 - עיצוב מקצועי ונקי יותר; אחידות עם ממשקי ניהול
@@ -32,20 +59,19 @@
 - הבחנה בין מייל אוטומטי לתשובת צוות; חתימת צוות ופרטי קשר
 - מעקב סטטוסי שליחה
 
-## סבב E — Draft (מקומי בלבד)
+## סבב E — פירוט טכני
 פירוט: `docs/comms-audit/SPRINT_E_SECURE_USER_ROLE_HE.md` · Runbook: `SPRINT_E_OWNER_PRINCIPAL_RUNBOOK_HE.md` · Release: `SPRINT_E_RELEASE_PLAN_HE.md`
 
-מומש בענף (לא בפרוד):
+מומש בפרוד (`1ddf979`):
 - RPC מוקשח + last-admin + ban-aware `is_admin()` + `admin_action_audit`
 - שערי חסימה מרכזיים (RESTRICTIVE + `require_active_user`)
 - `platform_owner_principal` + מדיניות Owner-only לניהול מנהלים
-- `/admin/users` מלא (תפקיד/חסימה/סינון/היסטוריה/סימון בעלים)
-- Edge `admin-manage-user` fail-closed
-- תכנון פרישת QA — **לא בוצע** על משתמש אמיתי
+- `/admin/users` בסיסי + Edge `admin-manage-user` fail-closed
 
-Preflight 17.12.2026: HEAD מקומי=GitHub=`231e119`; Vercel PASS; Owner מועמד RO מזוהה; 29 חוזים שלמים; `63000`/`62000` לא בפרוד.
-
-נותר לאישור ביצוע מפורש: מיגרציה `63000` → Bootstrap Owner → Edge → Merge/FE → פרישת QA (לפני פקיעת Ban ב־24.12.2026 08:38 UTC).
+נותר לסגירה:
+1. השלמת UX חסימות (הארכה ללא Unban, משכי זמן, ניתוק סשנים בממשק)
+2. פרישת QA דרך הממשק בלבד
+3. סימון COMPLETED רק אחרי אימות
 
 פריטים שנשמרו (לא להסיר):
 
@@ -60,4 +86,4 @@ Preflight 17.12.2026: HEAD מקומי=GitHub=`231e119`; Vercel PASS; Owner מו�
 9. UAT Auth מלא: הרשמה, אימות מייל, התחברות, שחזור סיסמה.
 10. תחזוקת credential-loader תפעולי + הקשחת DEP0190.
 
-מגבלות קבועות: לא להחליש RLS / טריגר מניעת הסלמת תפקיד; לא לערבב עם PR #118; Video Studio OFF.
+מגבלות קבועות: לא להחליש RLS / טריגר מניעת הסלמת תפקיד; לא לערבב עם PR #118; Video Studio OFF; לא להחיל `62000`.
