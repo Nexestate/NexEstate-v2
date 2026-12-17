@@ -1,5 +1,8 @@
 # מפת דרכים עתידית — אדמין / תקשורת / Auth (תיעוד בלבד)
 
+**תוכנית־על מרכזית (עדיפויות / חבילות / Inventory):** [`docs/MASTER_DEVELOPMENT_PROGRAM_HE.md`](../MASTER_DEVELOPMENT_PROGRAM_HE.md)  
+מסמך זה נשמר כמקור לפרטי A/E/B/C/D ומשימות עתידיות — **אין למחוק פריטים קיימים**.
+
 סדר סבבים מאושר:
 
 | סבב | תוכן | סטטוס |
@@ -7,8 +10,10 @@
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED** |
 | **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **COMPLETED / PRODUCTION UAT PASS / QA RETIRED** (17.12.2026) |
 | **B** | UX/UI מלא לפניות ותמיכה | **DEPLOYED / OWNER UAT PENDING** (17.12.2026) |
-| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 DEPLOYED — EMAIL SENDING DISABLED — UAT PENDING** (17.12.2026) |
-| **D** | התראות פנימיות וטכניות | **PENDING** |
+| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 DEPLOYED — EMAIL SENDING DISABLED — UAT PENDING** · Allowlist PR #144 (לא פרוס) |
+| **C2** | קליטת תשובות מייל | **DISCOVERY** — `SPRINT_C2_INBOUND_DISCOVERY_HE.md` |
+| **D** | התראות פנימיות וטכניות | **DISCOVERY** — `SPRINT_D_NOTIFICATIONS_DISCOVERY_HE.md` |
+| **Backup/DR** | גיבוי ושחזור עצמאי | **P1 DISCOVERY** — `BACKUP_DR_DISCOVERY_HE.md` |
 
 ## סבב A — COMPLETED
 - Merge: `170717c` · Edge `notify-public-inquiry` v3 · מיגרציה `61100`
@@ -160,9 +165,15 @@
 
 **חסם UAT נוכחי:** אין כתובת בדיקה ייעודית מאושרת בתיעוד, ואין Allowlist נמען ב־Edge — פתיחת Kill Switch תאפשר שליחה כללית. נדרש אישור בעלים לכתובת + מנגנון בידוד לפני שליחת מייל בדיקה.
 
-## סבב D — התראות (PENDING)
-- התראות אדמין על כשלי משלוח מייל / שגיאות טכניות
-- ייבנה על אירועי משלוח/כישלון שיוגדרו ב־C
+## סבב C2 — קליטת תשובות (DISCOVERY)
+מסמך: `docs/comms-audit/SPRINT_C2_INBOUND_DISCOVERY_HE.md`  
+אין Webhook/DNS בפרודקשן ללא אישור.
+
+## סבב D — התראות (DISCOVERY)
+מסמך: `docs/comms-audit/SPRINT_D_NOTIFICATIONS_DISCOVERY_HE.md`  
+- התראות אדמין על כשלי משלוח מייל / שגיאות טכניות / פניות חדשות  
+- ייבנה על אירועי משלוח/כישלון שיוגדרו ב־C + reuse של `notifications`  
+- תשתית שתשרת גם חוזים/כספים/תחזוקה בהמשך
 
 פריטים שנשמרו (לא להסיר):
 
