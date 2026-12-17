@@ -5,7 +5,7 @@
 | סבב | תוכן | סטטוס |
 |-----|------|--------|
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED — Production UAT PASS** (17.12.2026) |
-| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **Draft PR #136** — מימוש מקומי + QA; לא בפרודקשן; Bootstrap/פרישת QA ממתינים לאישור |
+| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **READY FOR CONTROLLED RELEASE** (Draft PR #136 @ `231e119`) — ממתין לאישור ביצוע פרוד |
 | **B** | UX/UI מלא לפניות ותמיכה | Checkpoint **D** — ממתין |
 | **C** | מענה אישי לפונים (מייל + שרשור) | Checkpoint **D** — ממתין |
 | **D** | התראות פנימיות וטכניות | Roadmap אדמין — ממתין |
@@ -43,7 +43,9 @@
 - Edge `admin-manage-user` fail-closed
 - תכנון פרישת QA — **לא בוצע** על משתמש אמיתי
 
-נותר לאישור בעלים לפני פרוד: מיגרציה `63000`, Bootstrap Owner, Edge deploy, UAT, פרישת QA (לפני פקיעת Ban ב־24.12.2026 08:38 UTC).
+Preflight 17.12.2026: HEAD מקומי=GitHub=`231e119`; Vercel PASS; Owner מועמד RO מזוהה; 29 חוזים שלמים; `63000`/`62000` לא בפרוד.
+
+נותר לאישור ביצוע מפורש: מיגרציה `63000` → Bootstrap Owner → Edge → Merge/FE → פרישת QA (לפני פקיעת Ban ב־24.12.2026 08:38 UTC).
 
 פריטים שנשמרו (לא להסיר):
 
