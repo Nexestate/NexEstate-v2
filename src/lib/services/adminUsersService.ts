@@ -118,6 +118,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   transfer_owner: 'העברת בעלים ראשי',
   support_reply_send: 'שליחת מענה לתמיכה',
   support_reply_retry: 'ניסיון חוזר למענה',
+  admin_property_inspect: 'צפיית נכס (פלטפורמה)',
+  admin_property_view: 'צפיית נכס (פלטפורמה)',
 };
 
 const AUDIT_RESULT_LABELS: Record<string, string> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAdminPropertyAccess } from './adminPropertyAccess';
+import { canViewAdminPropertyDrilldown, resolveAdminPropertyAccess } from './adminPropertyAccess';
 
 const property = { id: 'p1', broker_id: 'broker-1', owner_id: 'owner-1' };
 
@@ -57,5 +57,16 @@ describe('resolveAdminPropertyAccess', () => {
       sharedPermission: 'view',
     });
     expect(access.canOpenBusinessWorkspace).toBe(false);
+    expect(canViewAdminPropertyDrilldown(access)).toBe(true);
+  });
+
+  it('unrelated buyer cannot open admin drill-down', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'buyer-9',
+      actorRole: 'buyer',
+      property,
+      sharedPermission: null,
+    });
+    expect(canViewAdminPropertyDrilldown(access)).toBe(false);
   });
 });

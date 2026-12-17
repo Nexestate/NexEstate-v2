@@ -1,4 +1,4 @@
-import { Building2 } from 'lucide-react';
+import { AlertCircle, Building2, RefreshCw } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -21,7 +21,7 @@ function hebrewPropertyCount(n: number): string {
 
 export function AdminPropertiesPage() {
   const [search, setSearch] = useState('');
-  const { data: properties, loading } = useAsyncData(() => fetchProperties(), []);
+  const { data: properties, loading, error, reload } = useAsyncData(() => fetchProperties(), []);
 
   const filtered = useMemo(
     () => properties?.filter((p) => p.title.includes(search) || p.city.includes(search)) ?? [],
@@ -31,8 +31,22 @@ export function AdminPropertiesPage() {
   if (loading) return <PageLoader />;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="ניהול נכסים" description={hebrewPropertyCount(filtered.length)} />
+    <div className="space-y-6" dir="rtl">
+      <PageHeader
+        title="ניהול נכסים"
+        description={hebrewPropertyCount(filtered.length)}
+        action={
+          <Button variant="outline" size="sm" onClick={() => void reload()}>
+            <RefreshCw className="h-4 w-4" />
+            רענון
+          </Button>
+        }
+      />
+      {error && (
+        <EmptyState icon={AlertCircle} title="שגיאה בטעינת נכסים" description={error} actionLabel="נסה שוב" onAction={reload} />
+      )}
+      {!error && (
+      <>
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש נכס..." />
       {filtered.length === 0 ? (
         <EmptyState
@@ -90,5 +104,7 @@ export function AdminPropertiesPage() {
         <Link to="/admin/shares"><Button variant="outline">שיתופי נכסים</Button></Link>
         <Link to="/admin/import"><Button variant="outline">ייבוא עסקאות</Button></Link>
       </div>
+      </>
+      )}
     </div>  );
 }

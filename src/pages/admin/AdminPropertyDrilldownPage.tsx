@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   ExternalLink,
@@ -7,12 +8,14 @@ import {
   Grid3X3,
   Lock,
   MapPin,
+  RefreshCw,
   Share2,
   Shield,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AdminPropertyInspectAuditTrail } from '../../components/admin/AdminPropertyInspectAuditTrail';
 import { ManagedUnitsTable } from '../../components/broker/ManagedUnitsTable';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
@@ -25,6 +28,7 @@ import { PageLoader } from '../../components/ui/PageLoader';
 import { Tabs } from '../../components/ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useAuth } from '../../contexts/AuthContext';
+import { recordAdminPropertyInspectSession } from '../../lib/adminPropertyInspectAudit';
 import { summarizePropertyOccupancy } from '../../lib/adminPropertyOccupancy';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
 import { loadAdminPropertyDrilldown, type AdminPropertyDrilldown } from '../../lib/services/adminPropertyDrilldownService';
@@ -56,27 +60,48 @@ export function AdminPropertyDrilldownPage() {
 
   const [payload, setPayload] = useState<AdminPropertyDrilldown | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    if (!id || !user?.id) return;
-    setLoading(true);
+  const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    if (!id) {
+      setLoading(false);
+      setError('מזהה נכס חסר.');
+      return;
+    }
+    if (!user?.id) {
+      setLoading(false);
+      setError('יש להתחבר כדי לצפות בנכס.');
+      return;
+    }
+    if (mode === 'initial') setLoading(true);
+    else setRefreshing(true);
     setError('');
     try {
       const data = await loadAdminPropertyDrilldown(id, { id: user.id, role: user.role });
       if (!data) {
         setPayload(null);
-        setError('הנכס לא נמצא או שאין הרשאת צפייה.');
+        setError('הנכס לא נמצא.');
         return;
       }
       setPayload(data);
+      if (data.access.viewMode === 'platform_inspect' && data.access.canPlatformInspect) {
+        recordAdminPropertyInspectSession({
+          propertyId: data.property.id,
+          propertyTitle: data.property.title,
+          viewMode: data.access.viewMode,
+          actorId: user.id,
+          tab: searchParams.get('tab') ?? 'overview',
+        });
+      }
     } catch (err) {
       setPayload(null);
       setError(err instanceof ServiceError ? err.message : 'לא הצלחנו לטעון את פרטי הנכס.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [id, user?.id, user?.role]);
+  }, [id, user?.id, user?.role, searchParams]);
 
   useEffect(() => {
     void load();
@@ -107,14 +132,14 @@ export function AdminPropertyDrilldownPage() {
   if (loading) return <PageLoader />;
   if (!payload) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" dir="rtl">
         <PageHeader title="נכס" description="צפייה ניהולית" />
         <EmptyState
-          icon={Building2}
+          icon={error ? AlertCircle : Building2}
           title="לא ניתן להציג נכס"
           description={error || 'בדקו הרשאות או מזהה נכס.'}
-          actionLabel="חזרה לרשימת נכסים"
-          onAction={() => navigate('/admin/properties')}
+          actionLabel={error ? 'נסה שוב' : 'חזרה לרשימת נכסים'}
+          onAction={() => (error ? void load('refresh') : navigate('/admin/properties'))}
         />
       </div>
     );
@@ -128,7 +153,7 @@ export function AdminPropertyDrilldownPage() {
   const effectiveTab = tabIds.has(tab) ? tab : 'overview';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir="rtl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
           <Link
@@ -148,6 +173,10 @@ export function AdminPropertyDrilldownPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={refreshing} onClick={() => void load('refresh')}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            רענון
+          </Button>
           <Badge variant="outline" className="gap-1">
             <Shield className="h-3.5 w-3.5" />
             {access.viewMode === 'platform_inspect' ? 'צפיית פלטפורמה' : 'נציג עסקי'}
@@ -181,6 +210,18 @@ export function AdminPropertyDrilldownPage() {
           </div>
         </CardContent>
       </Card>
+
+      {payload.loadWarnings.length > 0 && (
+        <Card className="border-warning/40 bg-warning/5">
+          <CardContent className="py-3 text-sm">
+            {payload.loadWarnings.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <AdminPropertyInspectAuditTrail propertyId={property.id} viewMode={access.viewMode} />
 
       <Tabs tabs={tabs} active={effectiveTab} onChange={setTab} sticky variant="embedded" />
       <p className="text-sm text-muted-foreground">{TAB_HINTS[effectiveTab]}</p>
@@ -254,8 +295,16 @@ export function AdminPropertyDrilldownPage() {
 
       {effectiveTab === 'units' && (
         <Card>
-          <CardHeader>
-            <CardTitle>יחידות ותפוסה</CardTitle>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle>יחידות ותפוסה (קריאה בלבד)</CardTitle>
+            {access.canOpenBusinessWorkspace ? (
+              <Link to={`/broker/properties/${property.id}`}>
+                <Button variant="outline" size="sm">
+                  <ExternalLink className="h-4 w-4" />
+                  עריכה במרחב עסקי
+                </Button>
+              </Link>
+            ) : null}
           </CardHeader>
           <CardContent>
             {property.units.length === 0 ? (

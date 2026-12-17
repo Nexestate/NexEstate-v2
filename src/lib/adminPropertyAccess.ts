@@ -21,6 +21,10 @@ export type AdminPropertyAccess = {
   auditHint: string;
 };
 
+export function canViewAdminPropertyDrilldown(access: AdminPropertyAccess): boolean {
+  return access.canPlatformInspect || access.canViewOccupancySummary;
+}
+
 export type ResolveAdminPropertyAccessInput = {
   actorId: string;
   actorRole: UserRole | undefined;

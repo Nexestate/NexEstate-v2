@@ -1,12 +1,13 @@
 import type { PermissionLevel, UserRole } from '../../types';
 import type { Lease, PropertyWithUnits, Tenant } from '../../types/domain';
 import {
+  canViewAdminPropertyDrilldown,
   resolveAdminPropertyAccess,
   type AdminPropertyAccess,
 } from '../adminPropertyAccess';
 import { fetchLeasesForProperties, fetchTenantsForProperties } from './leasesService';
 import { fetchProperty } from './propertiesService';
-import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
+import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 export type AdminPropertyShareSnippet = {
   id: string;
@@ -23,7 +24,22 @@ export type AdminPropertyDrilldown = {
   shares: AdminPropertyShareSnippet[];
   access: AdminPropertyAccess;
   brokerLabel: string | null;
+  loadWarnings: string[];
 };
+
+async function loadSection<T>(
+  label: string,
+  fn: () => Promise<T>,
+  fallback: T,
+): Promise<{ value: T; warning?: string }> {
+  try {
+    return { value: await fn() };
+  } catch (err) {
+    const message =
+      err instanceof ServiceError ? err.message : err instanceof Error ? err.message : 'שגיאה';
+    return { value: fallback, warning: `${label}: ${message}` };
+  }
+}
 
 async function fetchActorSharePermission(
   propertyId: string,
@@ -110,16 +126,14 @@ export async function loadAdminPropertyDrilldown(
   propertyId: string,
   actor: { id: string; role: UserRole | undefined },
 ): Promise<AdminPropertyDrilldown | null> {
+  if (!propertyId?.trim()) {
+    throw new ServiceError('מזהה נכס חסר.', 'INVALID_ID');
+  }
+
   const property = await fetchProperty(propertyId);
   if (!property) return null;
 
-  const [leases, tenants, shares, sharedPermission, brokerLabel] = await Promise.all([
-    fetchLeasesForProperties([propertyId]),
-    fetchTenantsForProperties([propertyId]),
-    fetchPropertyShareSnippets(propertyId),
-    fetchActorSharePermission(propertyId, actor.id),
-    fetchBrokerLabel(property.broker_id),
-  ]);
+  const sharedPermission = await fetchActorSharePermission(propertyId, actor.id);
 
   const access = resolveAdminPropertyAccess({
     actorId: actor.id,
@@ -128,5 +142,28 @@ export async function loadAdminPropertyDrilldown(
     sharedPermission,
   });
 
-  return { property, leases, tenants, shares, access, brokerLabel };
+  if (!canViewAdminPropertyDrilldown(access)) {
+    throw new ServiceError('אין הרשאת צפייה לנכס זה ממרחב האדמין.', 'FORBIDDEN');
+  }
+
+  const [leasesPart, tenantsPart, sharesPart, brokerPart] = await Promise.all([
+    loadSection('חוזים', () => fetchLeasesForProperties([propertyId]), [] as Lease[]),
+    loadSection('שוכרים', () => fetchTenantsForProperties([propertyId]), [] as Tenant[]),
+    loadSection('שיתופים', () => fetchPropertyShareSnippets(propertyId), [] as AdminPropertyShareSnippet[]),
+    loadSection('מתווך', () => fetchBrokerLabel(property.broker_id), null as string | null),
+  ]);
+
+  const loadWarnings = [leasesPart, tenantsPart, sharesPart, brokerPart]
+    .map((p) => p.warning)
+    .filter((w): w is string => Boolean(w));
+
+  return {
+    property,
+    leases: leasesPart.value,
+    tenants: tenantsPart.value,
+    shares: sharesPart.value,
+    access,
+    brokerLabel: brokerPart.value,
+    loadWarnings,
+  };
 }
