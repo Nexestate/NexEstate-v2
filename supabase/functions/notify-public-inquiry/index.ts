@@ -5,6 +5,10 @@
  * Claims are atomic/idempotent per channel with claim_token ownership + Resend Idempotency-Key.
  * Inquiry rows are never deleted on email failure.
  * Existing production rows (NULL status / older than max age) are not emailed on deploy.
+ *
+ * ACL: public_site_inquiries is RPC-only (table REVOKE + RLS). Never use PostgREST .from() on it —
+ * service_role API keys still get permission denied, which previously false-404'd before claim/send.
+ * This hotfix is Edge-only against the already-applied 20261229160000/61000 schema.
  */
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
@@ -74,26 +78,39 @@ function configFlags() {
   };
 }
 
+function looksLikeJwt(token: string): boolean {
+  return token.split('.').length === 3;
+}
+
+/** Admin retry gate — profile role via caller JWT + RLS (not service_role table ACL). */
 async function requireAdminActor(req: Request, admin: ReturnType<typeof createAdminClient>): Promise<boolean> {
   const authHeader = req.headers.get('Authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!token || token === Deno.env.get('SUPABASE_ANON_KEY')) return false;
+  if (!token || !looksLikeJwt(token)) return false;
 
+  let userId: string | null = null;
   const { data: userData, error } = await admin.auth.getUser(token);
-  if (error || !userData.user) {
+  if (!error && userData.user) {
+    userId = userData.user.id;
+  } else {
     try {
       const userClient = createUserClient(authHeader);
       const { data, error: uErr } = await userClient.auth.getUser();
       if (uErr || !data.user) return false;
-      const { data: profile } = await admin.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
-      return profile?.role === 'admin' || profile?.role === 'superadmin';
+      userId = data.user.id;
     } catch {
       return false;
     }
   }
+  if (!userId) return false;
 
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
-  return profile?.role === 'admin' || profile?.role === 'superadmin';
+  try {
+    const userClient = createUserClient(authHeader);
+    const { data: profile } = await userClient.from('profiles').select('role').eq('id', userId).maybeSingle();
+    return profile?.role === 'admin' || profile?.role === 'superadmin';
+  } catch {
+    return false;
+  }
 }
 
 async function claimSlot(
@@ -173,20 +190,29 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Existence check without leaking row details to callers.
-    const { data: existsRow, error: existsErr } = await admin
-      .from('public_site_inquiries')
-      .select('id, visitor_email_status, admin_email_status')
-      .eq('id', inquiryId)
-      .maybeSingle();
+    // Existence + claim via SECURITY DEFINER RPCs only (existing production schema).
+    // Missing inquiry → empty claim rows → 404 without PII. Valid claim does not expose
+    // visitor email/name/message to the HTTP caller.
+    const maxAge = retry ? null : INITIAL_MAX_AGE_MINUTES;
+    const visitorClaim = await claimSlot(admin, inquiryId, 'visitor', retry, maxAge);
+    const adminClaim = await claimSlot(admin, inquiryId, 'admin', retry, maxAge);
 
-    if (existsErr || !existsRow) {
+    if (!visitorClaim && !adminClaim) {
       return jsonResponse({ success: false, error: 'not_found', code: 'NOT_FOUND' }, 404);
     }
 
-    const alreadyVisitor = existsRow.visitor_email_status === 'sent_to_provider';
-    const alreadyAdmin = existsRow.admin_email_status === 'sent_to_provider';
-    if (alreadyVisitor && alreadyAdmin && !retry) {
+    let visitorStatus: DeliveryStatus =
+      (visitorClaim?.visitor_email_status as DeliveryStatus) || 'pending';
+    let adminStatus: DeliveryStatus =
+      (adminClaim?.admin_email_status as DeliveryStatus) || 'pending';
+
+    if (
+      !retry &&
+      visitorStatus === 'sent_to_provider' &&
+      adminStatus === 'sent_to_provider' &&
+      !visitorClaim?.claimed &&
+      !adminClaim?.claimed
+    ) {
       return jsonResponse({
         success: true,
         duplicate: true,
@@ -196,20 +222,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const maxAge = retry ? null : INITIAL_MAX_AGE_MINUTES;
-    let visitorStatus: DeliveryStatus =
-      (existsRow.visitor_email_status as DeliveryStatus) || 'pending';
-    let adminStatus: DeliveryStatus =
-      (existsRow.admin_email_status as DeliveryStatus) || 'pending';
-
-    const visitorClaim = alreadyVisitor && !retry
-      ? null
-      : await claimSlot(admin, inquiryId, 'visitor', retry, maxAge);
-
     if (visitorClaim?.claimed && visitorClaim.claim_token) {
       const priorId = priorProviderId(visitorClaim.email_delivery, 'visitor');
       if (priorId) {
-        // Interrupted finalize after provider accept — recover without a second send.
         visitorStatus = 'sent_to_provider';
         await finalizeSlot(admin, inquiryId, 'visitor', visitorClaim.claim_token, visitorStatus, {
           visitor: { status: visitorStatus, provider_id: priorId, recovered: true },
@@ -243,17 +258,9 @@ Deno.serve(async (req) => {
         });
       }
     } else if (visitorClaim && !visitorClaim.claimed) {
-      visitorStatus =
-        (visitorClaim.visitor_email_status as DeliveryStatus) ||
-        (alreadyVisitor ? 'duplicate_suppressed' : visitorStatus);
+      visitorStatus = (visitorClaim.visitor_email_status as DeliveryStatus) || visitorStatus;
       if (visitorStatus === 'sent_to_provider') visitorStatus = 'duplicate_suppressed';
-    } else if (alreadyVisitor) {
-      visitorStatus = 'duplicate_suppressed';
     }
-
-    const adminClaim = alreadyAdmin && !retry
-      ? null
-      : await claimSlot(admin, inquiryId, 'admin', retry, maxAge);
 
     const adminTo = adminRecipient();
     if (adminClaim?.claimed && adminClaim.claim_token) {
@@ -292,38 +299,13 @@ Deno.serve(async (req) => {
         });
       }
     } else if (adminClaim && !adminClaim.claimed) {
-      adminStatus =
-        (adminClaim.admin_email_status as DeliveryStatus) ||
-        (alreadyAdmin ? 'duplicate_suppressed' : adminStatus);
+      adminStatus = (adminClaim.admin_email_status as DeliveryStatus) || adminStatus;
       if (adminStatus === 'sent_to_provider') adminStatus = 'duplicate_suppressed';
-    } else if (alreadyAdmin) {
-      adminStatus = 'duplicate_suppressed';
     }
 
-    // In-app notify once (does not depend on email provider success).
-    const { data: inappClaimed } = await admin.rpc('claim_public_inquiry_inapp_notify', {
-      p_inquiry_id: inquiryId,
-    });
-    if (inappClaimed === true) {
-      const subjectHint =
-        visitorClaim?.subject || adminClaim?.subject || 'פנייה מהאתר';
-      const typeHint = visitorClaim?.inquiry_type || adminClaim?.inquiry_type || 'general';
-      const { data: admins } = await admin
-        .from('profiles')
-        .select('id')
-        .in('role', ['admin', 'superadmin']);
-      for (const a of admins ?? []) {
-        await admin.from('notifications').insert({
-          user_id: a.id,
-          type: 'support',
-          title: 'פנייה חדשה מהאתר הציבורי',
-          message: `${typeHint}: ${subjectHint}`.slice(0, 200),
-          severity: 'info',
-          link: '/admin/support',
-          is_read: false,
-        });
-      }
-    }
+    // Existing production RPC only (Edge-only hotfix — no new migration required for email).
+    // In-app rows still need a later SECURITY DEFINER notify RPC; claim flag alone is safe/no-op spam.
+    await admin.rpc('claim_public_inquiry_inapp_notify', { p_inquiry_id: inquiryId });
 
     return jsonResponse({
       success: true,
