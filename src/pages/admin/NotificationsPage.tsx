@@ -2,6 +2,8 @@ import {
   AlertCircle,
   Bell,
   Check,
+  ChevronDown,
+  ChevronUp,
   Inbox,
   LifeBuoy,
   Shield,
@@ -11,13 +13,29 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Card, CardContent } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { FilterBar } from '../../components/ui/FilterBar';
 import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Tabs } from '../../components/ui/Tabs';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatNotificationForViewer, resolveSafeNotificationLink } from '../../lib/notifications';
+import {
+  formatNotificationForViewer,
+  NOTIFICATION_SEVERITY_KIND,
+  resolveSafeNotificationLink,
+} from '../../lib/notifications';
+import {
+  NOTIFICATION_EVENT_FAMILY_LABELS,
+  notificationEventFamily,
+  type NotificationEventFamily,
+} from '../../lib/notifications/eventFamilies';
+import {
+  loadExtendedNotificationPrefs,
+  saveExtendedNotificationPrefs,
+  type ExtendedNotificationPrefs,
+} from '../../lib/notifications/preferences';
 import { useNotificationsListRefresh } from '../../hooks/useRealtimeNotifications';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
@@ -53,6 +71,27 @@ const SEVERITY_BADGE: Record<
   info: { label: 'מידע', variant: 'primary' },
 };
 
+const SEVERITY_KIND_BADGE: Record<
+  string,
+  { label: string; variant: 'primary' | 'destructive' | 'warning' }
+> = {
+  [NOTIFICATION_SEVERITY_KIND.PLANNED_MAINTENANCE]: {
+    label: 'תחזוקה מתוכננת',
+    variant: 'primary',
+  },
+  [NOTIFICATION_SEVERITY_KIND.UNEXPECTED_OUTAGE]: {
+    label: 'תקלה בלתי צפויה',
+    variant: 'destructive',
+  },
+};
+
+const FAMILY_OPTIONS: Array<{ id: 'all' | NotificationEventFamily; label: string }> = [
+  { id: 'all', label: 'כל המשפחות' },
+  ...(
+    Object.entries(NOTIFICATION_EVENT_FAMILY_LABELS) as Array<[NotificationEventFamily, string]>
+  ).map(([id, label]) => ({ id, label })),
+];
+
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const hours = Math.floor(diff / 3_600_000);
@@ -85,10 +124,38 @@ function NotificationLink({ href }: { href: string }) {
   );
 }
 
+const EXTENDED_PREF_TOGGLES: Array<{
+  key: keyof Pick<
+    ExtendedNotificationPrefs,
+    | 'platformAlerts'
+    | 'inquiryAlerts'
+    | 'supportAlerts'
+    | 'paymentAlerts'
+    | 'maintenanceAlerts'
+    | 'systemAlerts'
+  >;
+  label: string;
+  desc: string;
+}> = [
+  { key: 'inquiryAlerts', label: 'פניות חדשות מהאתר', desc: 'התראות על פניות ציבוריות' },
+  { key: 'supportAlerts', label: 'תמיכה ותשובות נכנסות', desc: 'עדכוני שרשור תמיכה' },
+  { key: 'platformAlerts', label: 'כשלי משלוח ומערכת', desc: 'כשל מייל, אירועי פלטפורמה' },
+  { key: 'paymentAlerts', label: 'גבייה וחובות', desc: 'תשלומים באיחור והסלמות' },
+  { key: 'maintenanceAlerts', label: 'תחזוקה נכסים', desc: 'בקשות תחזוקה בשטח' },
+  { key: 'systemAlerts', label: 'תחזוקת מערכת', desc: 'חלונות תחזוקה ותקלות שירות' },
+];
+
 export function AdminNotificationsPage() {
   const { user } = useAuth();
   const viewerRole = user?.role;
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [severityFilter, setSeverityFilter] = useState<'all' | NotificationSeverity>('all');
+  const [familyFilter, setFamilyFilter] = useState<'all' | NotificationEventFamily>('all');
+  const [search, setSearch] = useState('');
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefs, setPrefs] = useState<ExtendedNotificationPrefs>(() => loadExtendedNotificationPrefs());
+  const [prefsSaved, setPrefsSaved] = useState(false);
+
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
     [user?.id],
@@ -103,9 +170,20 @@ export function AdminNotificationsPage() {
   const unread = getUnreadCount(list);
 
   const filtered = useMemo(() => {
-    if (filter === 'unread') return list.filter((n) => !n.is_read);
-    return list;
-  }, [filter, list]);
+    const q = search.trim().toLowerCase();
+    return list.filter((n) => {
+      if (filter === 'unread' && n.is_read) return false;
+      const severity = n.severity ?? 'info';
+      if (severityFilter !== 'all' && severity !== severityFilter) return false;
+      if (familyFilter !== 'all' && notificationEventFamily(n) !== familyFilter) return false;
+      if (!q) return true;
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.message.toLowerCase().includes(q) ||
+        (n.event_type?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [filter, severityFilter, familyFilter, search, list]);
 
   const handleRead = async (n: AppNotification) => {
     await markNotificationRead(n.id);
@@ -115,6 +193,12 @@ export function AdminNotificationsPage() {
   const handleMarkAll = async () => {
     if (user?.id) await markAllNotificationsRead(user.id);
     setData((notifications ?? []).map((x) => ({ ...x, is_read: true })));
+  };
+
+  const handleSavePrefs = () => {
+    saveExtendedNotificationPrefs(prefs);
+    setPrefsSaved(true);
+    window.setTimeout(() => setPrefsSaved(false), 2000);
   };
 
   if (loading) return <PageLoader />;
@@ -149,6 +233,48 @@ export function AdminNotificationsPage() {
 
       {!error && (
         <>
+          <Card>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-start"
+              onClick={() => setPrefsOpen((o) => !o)}
+            >
+              <span className="font-medium">העדפות התראות (מכשיר זה)</span>
+              {prefsOpen ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+              )}
+            </button>
+            {prefsOpen && (
+              <CardContent className="space-y-3 border-t border-border pt-4">
+                <p className="text-sm text-muted-foreground">
+                  נשמר בדפדפן עד להפעלת העדפות שרת (Wave 2). משפיע על התראות Push ובחירת אירועים לתצוגה.
+                </p>
+                {EXTENDED_PREF_TOGGLES.map(({ key, label, desc }) => (
+                  <label
+                    key={key}
+                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={prefs[key]}
+                      onChange={(e) => setPrefs({ ...prefs, [key]: e.target.checked })}
+                    />
+                    <div>
+                      <p className="font-medium">{label}</p>
+                      <p className="text-sm text-muted-foreground">{desc}</p>
+                    </div>
+                  </label>
+                ))}
+                <Button size="sm" onClick={handleSavePrefs}>
+                  {prefsSaved ? 'נשמר!' : 'שמור העדפות'}
+                </Button>
+              </CardContent>
+            )}
+          </Card>
+
           <Tabs
             tabs={[
               { id: 'all', label: 'הכל', count: list.length },
@@ -157,6 +283,32 @@ export function AdminNotificationsPage() {
             active={filter}
             onChange={(id) => setFilter(id as 'all' | 'unread')}
           />
+
+          <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש בכותרת או בתוכן…">
+            <select
+              className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm touch-manipulation"
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value as typeof severityFilter)}
+              aria-label="סינון לפי חומרה"
+            >
+              <option value="all">כל החומרות</option>
+              <option value="critical">קריטי</option>
+              <option value="warning">אזהרה</option>
+              <option value="info">מידע</option>
+            </select>
+            <select
+              className="min-h-11 max-w-[12rem] rounded-lg border border-border bg-background px-3 text-sm touch-manipulation"
+              value={familyFilter}
+              onChange={(e) => setFamilyFilter(e.target.value as typeof familyFilter)}
+              aria-label="סינון לפי משפחת אירוע"
+            >
+              {FAMILY_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </FilterBar>
 
           {filtered.length === 0 ? (
             <EmptyState
@@ -174,6 +326,9 @@ export function AdminNotificationsPage() {
                 const Icon = TYPE_ICONS[n.type] ?? Bell;
                 const severity = n.severity ?? 'info';
                 const severityMeta = SEVERITY_BADGE[severity];
+                const severityKindMeta = n.severity_kind
+                  ? SEVERITY_KIND_BADGE[n.severity_kind]
+                  : undefined;
                 const display = formatNotificationForViewer(
                   {
                     title: n.title,
@@ -209,6 +364,19 @@ export function AdminNotificationsPage() {
                             <Badge variant={severityMeta.variant} className="text-[10px]">
                               {severityMeta.label}
                             </Badge>
+                            {severityKindMeta ? (
+                              <Badge variant={severityKindMeta.variant} className="text-[10px]">
+                                {severityKindMeta.label}
+                              </Badge>
+                            ) : null}
+                            {display.severityKind &&
+                            !severityKindMeta &&
+                            display.severityKind !== NOTIFICATION_SEVERITY_KIND.OPERATIONAL ? (
+                              <Badge variant="warning" className="text-[10px]">
+                                {SEVERITY_KIND_BADGE[display.severityKind]?.label ??
+                                  display.severityKind}
+                              </Badge>
+                            ) : null}
                           </div>
                           <p className="font-medium">{display.title}</p>
                           <p className="text-sm text-muted-foreground">{display.message}</p>
