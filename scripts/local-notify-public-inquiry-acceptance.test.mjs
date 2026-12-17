@@ -103,8 +103,17 @@ const results = [];
   assert(src.includes('idempotencyKey'), 'Resend idempotency preserved');
   assert(src.includes('p_claim_token'), 'finalize claim_token enforced');
   assert(!src.includes('notify_public_inquiry_inapp_admins'), 'no new migration dependency');
+  assert(src.includes('classifyRetryOutcome'), 'retry outcomes explicit');
+  assert(src.includes('no_eligible_channels'), 'no-op outcome named');
+  assert(src.includes('ALREADY_COMPLETE') || src.includes('already_complete'), 'already-complete outcome');
   // Enumeration: missing id → same 404 code as before; body has no existence details beyond code.
   assert(src.includes("error: 'not_found'") && src.includes("code: 'NOT_FOUND'"), 'missing id → not_found');
+  const mig611 = readFileSync(
+    join(ROOT, 'supabase/migrations/20261229161100_public_inquiry_email_retry_allow_null.sql'),
+    'utf8',
+  );
+  assert(mig611.includes('v_status IS NULL'), '61100 retry allows NULL');
+  assert(mig611.includes("sent_to_provider is intentionally excluded") || mig611.includes('never reclaims sent_to_provider'), '61100 never reclaims success');
   results.push('source_security_invariants');
 }
 
@@ -244,7 +253,67 @@ SELECT count(*)::text FROM public.claim_public_inquiry_email_slot('${randomUUID(
   assert(missing === '0', 'missing inquiry yields empty claim set (Edge → 404)');
 
   psql(`DELETE FROM public.public_site_inquiries WHERE id = '${id}'::uuid;`);
+
+  // Sprint A: retry must claim NULL statuses (apply 61100 if present in repo onto local DB).
+  const nullId = randomUUID();
+  const mig611Path = join(ROOT, 'supabase/migrations/20261229161100_public_inquiry_email_retry_allow_null.sql');
+  if (existsSync(mig611Path)) {
+    psql(readFileSync(mig611Path, 'utf8'));
+  }
+  psql(`
+INSERT INTO public.public_site_inquiries (id, inquiry_type, full_name, email, subject, message, source_path)
+VALUES ('${nullId}', 'general', 'Null Retry', 'null-retry@example.com', 'Null', 'hi', '/contact');
+`);
+  const nullRetry = psql(`
+SELECT claimed::text || '|' || coalesce(claim_token::text,'')
+FROM public.claim_public_inquiry_email_slot('${nullId}'::uuid, 'visitor', true, NULL);
+`);
+  const [nullClaimed, nullToken] = nullRetry.split('|');
+  assert(nullClaimed === 't' || nullClaimed === 'true', 'retry claims NULL visitor channel');
+  assert(nullToken && nullToken.length > 10, 'NULL retry issued claim_token');
+
+  const nullFinalize = psql(`
+SELECT public.finalize_public_inquiry_email_slot(
+  '${nullId}'::uuid, 'visitor', '${nullToken}'::uuid, 'sent_to_provider',
+  '{"visitor":{"status":"sent_to_provider","provider_id":"re_prior"}}'::jsonb
+)::text;
+`);
+  assert(nullFinalize === 't' || nullFinalize === 'true', 'NULL retry finalize to sent_to_provider');
+
+  const sentBlock = psql(`
+SELECT claimed::text || '|' || coalesce(visitor_email_status,'')
+FROM public.claim_public_inquiry_email_slot('${nullId}'::uuid, 'visitor', true, NULL);
+`);
+  const [sentClaimed, sentStatus] = sentBlock.split('|');
+  assert(sentClaimed === 'f' || sentClaimed === 'false', 'retry does not reclaim sent_to_provider');
+  assert(sentStatus === 'sent_to_provider', 'prior success status preserved');
+
+  // Stale sending keeps prior idempotency key (provider accepted / finalize missed).
+  const staleId = randomUUID();
+  const priorIdem = `nexestate-inq-${staleId}-visitor-PRIOR`;
+  psql(`
+INSERT INTO public.public_site_inquiries (id, inquiry_type, full_name, email, subject, message, source_path, visitor_email_status, email_delivery)
+VALUES (
+  '${staleId}'::uuid, 'general', 'Stale', 'stale@example.com', 'Stale', 'hi', '/contact',
+  'sending',
+  jsonb_build_object(
+    'visitor_claimed_at', (now() - interval '10 minutes'),
+    'visitor_claim_token', gen_random_uuid()::text,
+    'visitor_idempotency_key', '${priorIdem}'::text
+  )
+);
+`);
+  const staleClaim = psql(`
+SELECT claimed::text || '|' || coalesce(idempotency_key,'')
+FROM public.claim_public_inquiry_email_slot('${staleId}'::uuid, 'visitor', true, NULL);
+`);
+  const [staleOk, staleIdem] = staleClaim.split('|');
+  assert(staleOk === 't' || staleOk === 'true', 'stale sending reclaimed');
+  assert(staleIdem === priorIdem, 'stale reclaim keeps idempotency key');
+
+  psql(`DELETE FROM public.public_site_inquiries WHERE id IN ('${nullId}'::uuid, '${staleId}'::uuid);`);
   results.push('docker_claim_finalize_retry_duplicate');
+  results.push('docker_retry_null_and_stale_idempotency');
 } else {
   results.push('docker_skipped');
 }

@@ -10,6 +10,12 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import {
+  emailStatusLabel,
+  inquiryTypeLabel,
+  retryOutcomeMessage,
+  shouldShowEmailRetry,
+} from '../../lib/publicInquiryLabels';
+import {
   fetchAdminPublicSiteInquiries,
   retryPublicInquiryEmailNotify,
   updateAdminPublicSiteInquiryStatus,
@@ -40,6 +46,8 @@ const STATUS_VARIANTS: Record<SupportTicketStatus, 'destructive' | 'warning' | '
 
 const PRIORITY_LABELS = { low: 'נמוכה', medium: 'בינונית', high: 'גבוהה' };
 
+type RowAction = 'status' | 'retry';
+
 export function AdminSupportPage() {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -50,18 +58,24 @@ export function AdminSupportPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<SupportTicket | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [ticketSaving, setTicketSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [thread, setThread] = useState<SupportTicketMessage[]>([]);
   const [staffReply, setStaffReply] = useState('');
+  const [rowBusy, setRowBusy] = useState<{ id: string; action: RowAction } | null>(null);
+  const [inquiryFlash, setInquiryFlash] = useState<{
+    id: string;
+    tone: 'success' | 'warning' | 'error' | 'info';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setLoading(true);
     setError('');
     try {
       const [t, pub] = await Promise.all([
@@ -76,9 +90,9 @@ export function AdminSupportPage() {
           ? err.message
           : 'לא הצלחנו לטעון פניות. ודאו שמיגרציית support_tickets הופעלה.',
       );
-      setTickets([]);
+      if (!opts?.quiet) setTickets([]);
     } finally {
-      setLoading(false);
+      if (!opts?.quiet) setLoading(false);
     }
   }, [debounced]);
 
@@ -115,7 +129,7 @@ export function AdminSupportPage() {
 
   const saveTicket = async (status?: SupportTicketStatus) => {
     if (!selected) return;
-    setSaving(true);
+    setTicketSaving(true);
     setSaveMsg('');
     try {
       await updateSupportTicketStatus(selected.id, {
@@ -123,13 +137,79 @@ export function AdminSupportPage() {
         admin_notes: adminNotes.trim() || null,
       });
       setSaveMsg('נשמר');
-      await load();
+      await load({ quiet: true });
       setSelected(null);
     } catch (err) {
       setSaveMsg(err instanceof ServiceError ? err.message : 'שגיאה בשמירה');
     } finally {
-      setSaving(false);
+      setTicketSaving(false);
     }
+  };
+
+  const updateInquiryStatus = async (row: PublicSiteInquiry, st: PublicSiteInquiry['status']) => {
+    if (rowBusy) return;
+    const scrollY = window.scrollY;
+    setRowBusy({ id: row.id, action: 'status' });
+    setInquiryFlash(null);
+    try {
+      await updateAdminPublicSiteInquiryStatus(row.id, st);
+      setPublicInquiries((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: st } : r)));
+      setInquiryFlash({ id: row.id, tone: 'success', text: 'סטטוס הפנייה עודכן.' });
+    } catch (err) {
+      setInquiryFlash({
+        id: row.id,
+        tone: 'error',
+        text: err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס',
+      });
+    } finally {
+      setRowBusy(null);
+      requestAnimationFrame(() => window.scrollTo({ top: scrollY }));
+    }
+  };
+
+  const retryInquiryEmail = async (row: PublicSiteInquiry) => {
+    if (rowBusy) return;
+    const confirmed = window.confirm(
+      'לבצע שליחה חוזרת של מיילי הפנייה?\nיישלח מחדש רק לערוץ שטרם הועבר לשליחה בהצלחה.',
+    );
+    if (!confirmed) return;
+
+    const scrollY = window.scrollY;
+    setRowBusy({ id: row.id, action: 'retry' });
+    setInquiryFlash(null);
+    try {
+      const result = await retryPublicInquiryEmailNotify(row.id);
+      const msg = retryOutcomeMessage(result.outcome, result.channels);
+      setInquiryFlash({ id: row.id, tone: msg.tone, text: msg.text });
+      setPublicInquiries((prev) =>
+        prev.map((r) =>
+          r.id === row.id
+            ? {
+                ...r,
+                visitor_email_status: result.visitorEmailStatus ?? r.visitor_email_status,
+                admin_email_status: result.adminEmailStatus ?? r.admin_email_status,
+              }
+            : r,
+        ),
+      );
+      await load({ quiet: true });
+    } catch (err) {
+      setInquiryFlash({
+        id: row.id,
+        tone: 'error',
+        text: err instanceof ServiceError ? err.message : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
+      });
+    } finally {
+      setRowBusy(null);
+      requestAnimationFrame(() => window.scrollTo({ top: scrollY }));
+    }
+  };
+
+  const flashToneClass = (tone: 'success' | 'warning' | 'error' | 'info') => {
+    if (tone === 'success') return 'text-success';
+    if (tone === 'warning') return 'text-warning';
+    if (tone === 'error') return 'text-destructive';
+    return 'text-muted-foreground';
   };
 
   return (
@@ -180,7 +260,7 @@ export function AdminSupportPage() {
           title="שגיאה בטעינה"
           description={error}
           actionLabel="נסה שוב"
-          onAction={load}
+          onAction={() => load()}
         />
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -219,7 +299,7 @@ export function AdminSupportPage() {
                 <TableCell>
                   <Badge variant={STATUS_VARIANTS[ticket.status]}>{STATUS_LABELS[ticket.status]}</Badge>
                 </TableCell>
-                <TableCell>{new Date(ticket.created_at).toLocaleDateString('he-IL')}</TableCell>
+                <TableCell>{new Date(ticket.created_at).toLocaleString('he-IL')}</TableCell>
                 <TableCell>
                   <Button size="sm" variant="outline" onClick={() => openTicket(ticket)}>
                     פתח
@@ -230,10 +310,6 @@ export function AdminSupportPage() {
           </TableBody>
         </Table>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        תמיכה אסינכרונית: תשובה בשרשור נשמרת להיסטוריית הפנייה. אין שליחת מייל אמיתית בשלב זה.
-      </p>
 
       <Link to="/admin/users">
         <Button variant="outline">ניהול משתמשים</Button>
@@ -264,10 +340,10 @@ export function AdminSupportPage() {
             <Button
               size="sm"
               variant="outline"
-              disabled={saving || !staffReply.trim()}
+              disabled={ticketSaving || !staffReply.trim()}
               onClick={async () => {
                 if (!selected) return;
-                setSaving(true);
+                setTicketSaving(true);
                 try {
                   await appendSupportTicketMessage(selected.id, staffReply, true);
                   setStaffReply('');
@@ -276,7 +352,7 @@ export function AdminSupportPage() {
                 } catch (err) {
                   setSaveMsg(err instanceof ServiceError ? err.message : 'שגיאה');
                 } finally {
-                  setSaving(false);
+                  setTicketSaving(false);
                 }
               }}
             >
@@ -295,18 +371,18 @@ export function AdminSupportPage() {
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={saving} onClick={() => saveTicket('in_progress')}>
+              <Button size="sm" disabled={ticketSaving} onClick={() => saveTicket('in_progress')}>
                 סמן בטיפול
               </Button>
-              <Button size="sm" variant="outline" disabled={saving} onClick={() => saveTicket('resolved')}>
+              <Button size="sm" variant="outline" disabled={ticketSaving} onClick={() => saveTicket('resolved')}>
                 סמן נפתר
               </Button>
               {selected.status === 'resolved' ? (
-                <Button size="sm" variant="outline" disabled={saving} onClick={() => saveTicket('open')}>
+                <Button size="sm" variant="outline" disabled={ticketSaving} onClick={() => saveTicket('open')}>
                   פתח מחדש
                 </Button>
               ) : null}
-              <Button size="sm" variant="ghost" disabled={saving} onClick={() => saveTicket()}>
+              <Button size="sm" variant="ghost" disabled={ticketSaving} onClick={() => saveTicket()}>
                 שמור הערות
               </Button>
             </div>
@@ -318,10 +394,16 @@ export function AdminSupportPage() {
       <section className="space-y-4 border-t border-border pt-8">
         <PageHeader
           title="פניות מהאתר הציבורי"
-          description={`${publicInquiries.length} פניות · סטטוס מייל = קבלת ספק בלבד (לא אימות תיבה)`}
+          description={`${publicInquiries.length} פניות מהטופס הציבורי`}
         />
+        <p
+          className="text-xs text-muted-foreground"
+          title="סטטוס המייל מציג האם ההודעה הועברה לשירות השליחה. הוא אינו מאשר שההודעה הופיעה בתיבת הדואר של הנמען."
+        >
+          סטטוס המייל מציג האם ההודעה הועברה לשליחה. מעבר עם העכבר להסבר נוסף.
+        </p>
         {publicInquiries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">אין פניות ציבוריות או שמיגרציית public_site_inquiries טרם הופעלה.</p>
+          <p className="text-sm text-muted-foreground">אין פניות ציבוריות כרגע.</p>
         ) : (
           <Table>
             <TableHeader>
@@ -331,89 +413,72 @@ export function AdminSupportPage() {
                 <TableHead>דוא״ל</TableHead>
                 <TableHead>נושא</TableHead>
                 <TableHead>סטטוס</TableHead>
-                <TableHead>מייל (ספק)</TableHead>
+                <TableHead>סטטוס מייל</TableHead>
                 <TableHead>מקור</TableHead>
                 <TableHead>תאריך</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {publicInquiries.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.inquiry_type}</TableCell>
-                  <TableCell>{row.full_name}</TableCell>
-                  <TableCell>{row.email}</TableCell>
-                  <TableCell>{row.subject}</TableCell>
-                  <TableCell>
-                    <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
-                      {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-[7rem] truncate text-xs text-muted-foreground">
-                    {row.visitor_email_status ?? '—'} / {row.admin_email_status ?? '—'}
-                  </TableCell>
-                  <TableCell className="max-w-[8rem] truncate text-xs">{row.source_path}</TableCell>
-                  <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('he-IL')}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {(['reviewed', 'closed', 'new'] as const).map((st) => (
-                        <Button
-                          key={st}
-                          size="sm"
-                          variant="ghost"
-                          disabled={saving || row.status === st}
-                          onClick={async () => {
-                            setSaving(true);
-                            try {
-                              await updateAdminPublicSiteInquiryStatus(row.id, st);
-                              await load();
-                            } catch (err) {
-                              setError(err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס');
-                            } finally {
-                              setSaving(false);
-                            }
-                          }}
-                        >
-                          {st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
-                        </Button>
-                      ))}
-                      {((!row.visitor_email_status ||
-                        !row.admin_email_status ||
-                        ['failed', 'skipped_no_provider', 'skipped_no_recipient', 'pending', 'sending'].includes(
-                          row.visitor_email_status ?? '',
-                        ) ||
-                        ['failed', 'skipped_no_provider', 'skipped_no_recipient', 'pending', 'sending'].includes(
-                          row.admin_email_status ?? '',
-                        )) &&
-                        !(
-                          row.visitor_email_status === 'sent_to_provider' &&
-                          row.admin_email_status === 'sent_to_provider'
-                        )) && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={saving}
-                          onClick={async () => {
-                            setSaving(true);
-                            try {
-                              await retryPublicInquiryEmailNotify(row.id);
-                              await load();
-                            } catch (err) {
-                              setError(
-                                err instanceof ServiceError ? err.message : 'שגיאה בניסיון שליחה מחדש',
-                              );
-                            } finally {
-                              setSaving(false);
-                            }
-                          }}
-                        >
-                          נסה מייל מחדש
-                        </Button>
+              {publicInquiries.map((row) => {
+                const busy = rowBusy?.id === row.id;
+                const retryBusy = busy && rowBusy?.action === 'retry';
+                const statusBusy = busy && rowBusy?.action === 'status';
+                const flash = inquiryFlash?.id === row.id ? inquiryFlash : null;
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell>{inquiryTypeLabel(row.inquiry_type)}</TableCell>
+                    <TableCell>{row.full_name}</TableCell>
+                    <TableCell>{row.email}</TableCell>
+                    <TableCell>{row.subject}</TableCell>
+                    <TableCell>
+                      <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
+                        {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="min-w-[10rem] text-xs text-muted-foreground">
+                      <div>פונה: {emailStatusLabel(row.visitor_email_status)}</div>
+                      <div>מנהל: {emailStatusLabel(row.admin_email_status)}</div>
+                      {flash && (
+                        <p className={`mt-1 whitespace-normal text-[11px] font-medium ${flashToneClass(flash.tone)}`}>
+                          {flash.text}
+                        </p>
                       )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell className="max-w-[8rem] truncate text-xs" title={row.source_path}>
+                      {row.source_path}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {new Date(row.created_at).toLocaleString('he-IL')}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {(['reviewed', 'closed', 'new'] as const).map((st) => (
+                          <Button
+                            key={st}
+                            size="sm"
+                            variant="ghost"
+                            disabled={Boolean(rowBusy) || row.status === st}
+                            onClick={() => updateInquiryStatus(row, st)}
+                          >
+                            {statusBusy && row.status !== st ? '...' : st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
+                          </Button>
+                        ))}
+                        {shouldShowEmailRetry(row.visitor_email_status, row.admin_email_status) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={Boolean(rowBusy)}
+                            onClick={() => retryInquiryEmail(row)}
+                          >
+                            {retryBusy ? 'שולח...' : 'שליחה חוזרת'}
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
