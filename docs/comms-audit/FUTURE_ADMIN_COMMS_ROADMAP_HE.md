@@ -5,7 +5,7 @@
 | סבב | תוכן | סטטוס |
 |-----|------|--------|
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED — Production UAT PASS** (17.12.2026) |
-| **E** | ניהול תפקידים מאובטח + השלמת פרישת QA | הבא בתור (אפיון מוכן; אין מימוש עדיין) |
+| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **READY FOR CONTROLLED RELEASE** (Draft PR #136 @ `231e119`) — ממתין לאישור ביצוע פרוד |
 | **B** | UX/UI מלא לפניות ותמיכה | Checkpoint **D** — ממתין |
 | **C** | מענה אישי לפונים (מייל + שרשור) | Checkpoint **D** — ממתין |
 | **D** | התראות פנימיות וטכניות | Roadmap אדמין — ממתין |
@@ -32,20 +32,20 @@
 - הבחנה בין מייל אוטומטי לתשובת צוות; חתימת צוות ופרטי קשר
 - מעקב סטטוסי שליחה
 
-## סבב E — אפיון (ללא מימוש כעת)
-יכולות קיימות לשימוש חוזר (לא לפתח מחדש):
-- `admin_assign_user_role` + `is_admin()` (SECURITY DEFINER)
-- טריגר `profiles_prevent_role_self_escalation`
-- מסך `/admin/users` לקריאה בלבד כיום (`fetchAdminProfiles`)
-- Ban ב־`auth.users.banned_until` (כבר בשימוש ל־QA)
+## סבב E — Draft (מקומי בלבד)
+פירוט: `docs/comms-audit/SPRINT_E_SECURE_USER_ROLE_HE.md` · Runbook: `SPRINT_E_OWNER_PRINCIPAL_RUNBOOK_HE.md` · Release: `SPRINT_E_RELEASE_PLAN_HE.md`
 
-פערים למימוש בסבב E:
-- UI לשינוי תפקיד דרך RPC בלבד
-- הגנה על המנהל האחרון
-- audit לשינויי תפקיד
-- חסימה/ביטול חסימה מממשק האדמין
-- פרישת QA ללא מחיקה (הורדת תפקיד / ביטול גישה / שמירת היסטוריה)
-- אימות שרת לכל פעולת הרשאות (לא UI בלבד)
+מומש בענף (לא בפרוד):
+- RPC מוקשח + last-admin + ban-aware `is_admin()` + `admin_action_audit`
+- שערי חסימה מרכזיים (RESTRICTIVE + `require_active_user`)
+- `platform_owner_principal` + מדיניות Owner-only לניהול מנהלים
+- `/admin/users` מלא (תפקיד/חסימה/סינון/היסטוריה/סימון בעלים)
+- Edge `admin-manage-user` fail-closed
+- תכנון פרישת QA — **לא בוצע** על משתמש אמיתי
+
+Preflight 17.12.2026: HEAD מקומי=GitHub=`231e119`; Vercel PASS; Owner מועמד RO מזוהה; 29 חוזים שלמים; `63000`/`62000` לא בפרוד.
+
+נותר לאישור ביצוע מפורש: מיגרציה `63000` → Bootstrap Owner → Edge → Merge/FE → פרישת QA (לפני פקיעת Ban ב־24.12.2026 08:38 UTC).
 
 פריטים שנשמרו (לא להסיר):
 

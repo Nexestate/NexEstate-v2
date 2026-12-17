@@ -1,57 +1,248 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShieldAlert, Users } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { FilterBar } from '../../components/ui/FilterBar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageLoader } from '../../components/ui/PageLoader';
+import { Modal } from '../../components/ui/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
-import { fetchAdminProfiles } from '../../lib/services/adminUsersService';
-import { ServiceError } from '../../lib/services/serviceHelpers';
+import { useAuth } from '../../contexts/AuthContext';
 import { ROLE_LABELS } from '../../lib/roles';
+import { ServiceError } from '../../lib/services/serviceHelpers';
+import {
+  adminActionFlashMessage,
+  assignAdminUserRole,
+  fetchAdminActionAudit,
+  fetchAdminManagedUsers,
+  fetchAdminRoleChangeImpact,
+  fetchIsOwnerPrincipal,
+  INDEFINITE_BAN_UNTIL,
+  isPrivilegedAdminRole,
+  OWNER_ASSIGNABLE_ROLES,
+  REGULAR_ASSIGNABLE_ROLES,
+  setAdminUserBan,
+  type AdminActionAuditRow,
+  type AdminProfileRow,
+  type AdminRoleChangeImpact,
+} from '../../lib/services/adminUsersService';
 import type { UserRole } from '../../types';
-import { Users } from 'lucide-react';
+
+type AccountFilter = 'all' | 'active' | 'banned';
+type Flash = { tone: 'success' | 'error' | 'warning'; text: string };
+
+function formatDate(value?: string | null): string {
+  if (!value) return '—';
+  try {
+    return new Date(value).toLocaleString('he-IL');
+  } catch {
+    return '—';
+  }
+}
+
+function accountStatus(u: AdminProfileRow): { label: string; variant: 'success' | 'destructive' | 'warning' } {
+  if (u.is_banned) return { label: 'חסום', variant: 'destructive' };
+  if (!u.email_confirmed_at && u.email_confirmed_at !== undefined) {
+    return { label: 'ממתין לאימות', variant: 'warning' };
+  }
+  return { label: 'פעיל', variant: 'success' };
+}
 
 export function AdminUsersPage() {
+  const { user, refreshProfile } = useAuth();
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof fetchAdminProfiles>>>([]);
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [accountFilter, setAccountFilter] = useState<AccountFilter>('all');
+  const [rows, setRows] = useState<AdminProfileRow[]>([]);
+  const [audit, setAudit] = useState<AdminActionAuditRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState<AdminProfileRow | null>(null);
+  const [nextRole, setNextRole] = useState<UserRole>('buyer');
+  const [reason, setReason] = useState('');
+  const [banMode, setBanMode] = useState<'temp' | 'indefinite'>('temp');
+  const [banDays, setBanDays] = useState('7');
+  const [impact, setImpact] = useState<AdminRoleChangeImpact | null>(null);
+  const [ackImpact, setAckImpact] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const [confirmRole, setConfirmRole] = useState(false);
+  const [actorIsOwner, setActorIsOwner] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setLoading(true);
     setError('');
     try {
-      const data = await fetchAdminProfiles(debounced);
-      setRows(data);
+      const [users, actions, owner] = await Promise.all([
+        fetchAdminManagedUsers(),
+        fetchAdminActionAudit(30).catch(() => [] as AdminActionAuditRow[]),
+        fetchIsOwnerPrincipal().catch(() => false),
+      ]);
+      setRows(users);
+      setAudit(actions);
+      setActorIsOwner(owner);
     } catch (err) {
-      setError(
-        err instanceof ServiceError ? err.message : 'לא הצלחנו לטעון משתמשים',
-      );
-      setRows([]);
+      setError(err instanceof ServiceError ? err.message : 'לא הצלחנו לטעון משתמשים');
+      if (!opts?.quiet) setRows([]);
     } finally {
-      setLoading(false);
+      if (!opts?.quiet) setLoading(false);
     }
-  }, [debounced]);
+  }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!selected) {
+      setImpact(null);
+      setAckImpact(false);
+      setConfirmRole(false);
+      setReason('');
+      return;
+    }
+    const assignable = actorIsOwner ? OWNER_ASSIGNABLE_ROLES : REGULAR_ASSIGNABLE_ROLES;
+    const fallback = assignable.includes(selected.role) ? selected.role : 'buyer';
+    setNextRole(selected.role === 'superadmin' ? 'admin' : fallback);
+    setFlash(null);
+    fetchAdminRoleChangeImpact(selected.id)
+      .then(setImpact)
+      .catch(() => setImpact(null));
+  }, [selected, actorIsOwner]);
+
+  const filtered = useMemo(() => {
+    const q = debounced.trim().toLowerCase();
+    return rows.filter((u) => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (accountFilter === 'banned' && !u.is_banned) return false;
+      if (accountFilter === 'active' && u.is_banned) return false;
+      if (!q) return true;
+      return (
+        (u.full_name || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q)
+      );
+    });
+  }, [rows, debounced, roleFilter, accountFilter]);
+
+  const isSelf = selected?.id === user?.id;
+  const selectedIsOwner = Boolean(selected?.is_owner_principal);
+  const selectedIsPrivileged = isPrivilegedAdminRole(selected?.role);
+  const assignableRoles = actorIsOwner ? OWNER_ASSIGNABLE_ROLES : REGULAR_ASSIGNABLE_ROLES;
+  const canManageSelected =
+    !isSelf && !selectedIsOwner && (actorIsOwner || !selectedIsPrivileged);
+  const roleNeedsOwner = isPrivilegedAdminRole(nextRole) || selectedIsPrivileged;
+  const roleActionBlocked =
+    !canManageSelected || (roleNeedsOwner && !actorIsOwner);
+  const banActionBlocked = !canManageSelected || (selectedIsPrivileged && !actorIsOwner);
+
+  async function runAction(key: string, fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(key);
+    setFlash(null);
+    try {
+      await fn();
+      await load({ quiet: true });
+      await refreshProfile();
+      if (selected) {
+        const refreshed = (await fetchAdminManagedUsers()).find((r) => r.id === selected.id);
+        setSelected(refreshed ?? null);
+      }
+    } catch (err) {
+      setFlash({
+        tone: 'error',
+        text: err instanceof ServiceError ? err.message : 'לא הצלחנו להשלים את הפעולה. ניתן לנסות שוב.',
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onAssignRole() {
+    if (!selected || roleActionBlocked) return;
+    if (!confirmRole) {
+      setConfirmRole(true);
+      return;
+    }
+    await runAction('role', async () => {
+      const result = await assignAdminUserRole({
+        targetId: selected.id,
+        role: nextRole,
+        reason,
+        acknowledgeImpact: ackImpact || !(impact?.significant),
+      });
+      setFlash(adminActionFlashMessage(result, 'role'));
+      setConfirmRole(false);
+    });
+  }
+
+  async function onBan() {
+    if (!selected || banActionBlocked) return;
+    const until =
+      banMode === 'indefinite'
+        ? INDEFINITE_BAN_UNTIL
+        : new Date(Date.now() + Math.max(1, Number(banDays) || 7) * 86400000).toISOString();
+    await runAction('ban', async () => {
+      const result = await setAdminUserBan({
+        targetId: selected.id,
+        bannedUntil: until,
+        reason,
+      });
+      setFlash(adminActionFlashMessage(result, 'ban'));
+    });
+  }
+
+  async function onUnban() {
+    if (!selected || banActionBlocked) return;
+    await runAction('unban', async () => {
+      const result = await setAdminUserBan({
+        targetId: selected.id,
+        bannedUntil: null,
+        reason,
+      });
+      setFlash(adminActionFlashMessage(result, 'unban'));
+    });
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="ניהול משתמשים"
-        description={loading ? 'טוען...' : `${rows.length} משתמשים במערכת`}
+        description={loading ? 'טוען...' : `${filtered.length} מתוך ${rows.length} משתמשים`}
       />
-      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש משתמש..." />
+
+      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש לפי שם או מייל...">
+        <select
+          className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          aria-label="סינון לפי תפקיד"
+        >
+          <option value="all">כל התפקידים</option>
+          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value as AccountFilter)}
+          aria-label="סינון לפי מצב חשבון"
+        >
+          <option value="all">כל המצבים</option>
+          <option value="active">פעילים</option>
+          <option value="banned">חסומים</option>
+        </select>
+      </FilterBar>
 
       {loading ? (
         <PageLoader />
@@ -61,49 +252,285 @@ export function AdminUsersPage() {
           title="שגיאה בטעינה"
           description={error}
           actionLabel="נסה שוב"
-          onAction={load}
+          onAction={() => load()}
         />
-      ) : rows.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={Users}
           title="לא נמצאו משתמשים"
-          description={search ? 'נסו חיפוש אחר' : 'אין רשומות profiles במערכת'}
+          description={search || roleFilter !== 'all' ? 'נסו לשנות את הסינון' : 'אין רשומות profiles במערכת'}
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>שם</TableHead>
-              <TableHead>אימייל</TableHead>
-              <TableHead>תפקיד</TableHead>
-              <TableHead>תאריך הצטרפות</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((u) => (
-              <TableRow key={u.id}>
-                <TableCell className="font-medium">{u.full_name || '—'}</TableCell>
-                <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                <TableCell>
-                  <Badge variant="primary">
-                    {ROLE_LABELS[u.role as UserRole] ?? u.role}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {u.created_at
-                    ? new Date(u.created_at).toLocaleDateString('he-IL')
-                    : '—'}
-                </TableCell>
+        <div className="overflow-x-auto rounded-2xl border border-border">
+          <Table className="min-w-[720px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>שם</TableHead>
+                <TableHead>אימייל</TableHead>
+                <TableHead>תפקיד</TableHead>
+                <TableHead>מצב חשבון</TableHead>
+                <TableHead>הצטרפות</TableHead>
+                <TableHead>כניסה אחרונה</TableHead>
+                <TableHead>פעולות</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((u) => {
+                const status = accountStatus(u);
+                return (
+                  <TableRow key={u.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{u.full_name || '—'}</span>
+                        {u.is_owner_principal ? (
+                          <Badge variant="warning">בעלים ראשי</Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-[220px] break-all text-muted-foreground">
+                      {u.email}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="primary">{ROLE_LABELS[u.role] ?? u.role}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                      {u.is_banned && u.banned_until ? (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          עד {formatDate(u.banned_until)}
+                        </div>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>{formatDate(u.created_at)}</TableCell>
+                    <TableCell>{formatDate(u.last_sign_in_at)}</TableCell>
+                    <TableCell>
+                      <Button size="sm" variant="outline" onClick={() => setSelected(u)}>
+                        פרטים
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
+      {audit.length > 0 ? (
+        <section className="space-y-3 rounded-2xl border border-border p-4">
+          <h2 className="text-sm font-semibold">היסטוריית פעולות אחרונות</h2>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {audit.slice(0, 8).map((a) => (
+              <li key={a.id} className="flex flex-wrap gap-x-2 gap-y-1 border-b border-border/60 pb-2 last:border-0">
+                <span>{formatDate(a.created_at)}</span>
+                <Badge variant={a.result === 'success' ? 'success' : 'warning'}>{a.action_type}</Badge>
+                <span>{a.result}</span>
+                {a.reason ? <span>· {a.reason}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <div className="flex flex-wrap gap-3">
-        <Link to="/admin/shares"><Button variant="outline">שיתופי נכסים</Button></Link>
-        <Link to="/admin/support"><Button variant="outline">פניות תמיכה</Button></Link>
+        <Link to="/admin/shares">
+          <Button variant="outline">שיתופי נכסים</Button>
+        </Link>
+        <Link to="/admin/support">
+          <Button variant="outline">פניות תמיכה</Button>
+        </Link>
       </div>
+
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected ? selected.full_name || selected.email : 'פרטי משתמש'}
+        size="lg"
+      >
+        {selected ? (
+          <div className="space-y-5">
+            <div className="grid gap-2 text-sm sm:grid-cols-2">
+              <div>
+                <div className="text-muted-foreground">אימייל</div>
+                <div className="break-all font-medium">{selected.email}</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">תפקיד נוכחי</div>
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <span>{ROLE_LABELS[selected.role] ?? selected.role}</span>
+                  {selectedIsOwner ? <Badge variant="warning">בעלים ראשי</Badge> : null}
+                  {!selectedIsOwner && selectedIsPrivileged ? (
+                    <Badge variant="outline">מנהל מערכת</Badge>
+                  ) : null}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">מצב</div>
+                <div className="font-medium">{accountStatus(selected).label}</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">חסימה עד</div>
+                <div className="font-medium">
+                  {selected.is_banned ? formatDate(selected.banned_until) : '—'}
+                </div>
+              </div>
+            </div>
+
+            {flash ? (
+              <div
+                className={
+                  flash.tone === 'success'
+                    ? 'rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm text-success'
+                    : flash.tone === 'warning'
+                      ? 'rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning'
+                      : 'rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive'
+                }
+                role="status"
+              >
+                {flash.text}
+              </div>
+            ) : null}
+
+            {isSelf ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  לא ניתן לבצע פעולות ניהול על החשבון שלכם ממסך זה. / You cannot manage your own
+                  account from this screen.
+                </span>
+              </div>
+            ) : selectedIsOwner ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  חשבון הבעלים הראשי מוגן. שינוי בעלות מתבצע רק במסלול תפעולי מאושר. / The primary
+                  owner account is protected and cannot be changed here.
+                </span>
+              </div>
+            ) : !canManageSelected ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  ניהול מנהלים שמור לבעלים הראשי בלבד. / Managing administrators is reserved for the
+                  primary owner.
+                </span>
+              </div>
+            ) : (
+              <>
+                <label className="block space-y-1 text-sm">
+                  <span className="text-muted-foreground">סיבה (מומלץ)</span>
+                  <textarea
+                    className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="סיבת השינוי / החסימה"
+                  />
+                </label>
+
+                <section className="space-y-3 rounded-xl border border-border p-3">
+                  <h3 className="text-sm font-semibold">שינוי תפקיד</h3>
+                  {!actorIsOwner ? (
+                    <p className="text-xs text-muted-foreground">
+                      הענקת או הסרת תפקיד מנהל זמינה לבעלים הראשי בלבד. / Granting or removing admin
+                      is available to the primary owner only.
+                    </p>
+                  ) : null}
+                  {impact?.significant ? (
+                    <div className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
+                      למשתמש יש נתונים עסקיים קשורים (נכסים {impact.properties}, חוזים{' '}
+                      {impact.leases}, לקוחות {impact.clients}). שינוי לתפקיד עם גישה מוגבלת עלול
+                      לחסום גישה — הנתונים עצמם לא יימחקו ולא יועברו.
+                      <label className="mt-2 flex items-center gap-2 text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={ackImpact}
+                          onChange={(e) => setAckImpact(e.target.checked)}
+                        />
+                        אני מבין/ה ומאשר/ת את ההשפעה
+                      </label>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <select
+                      className="min-h-11 flex-1 rounded-xl border border-border bg-background px-3 text-sm"
+                      value={nextRole}
+                      onChange={(e) => {
+                        setNextRole(e.target.value as UserRole);
+                        setConfirmRole(false);
+                      }}
+                      disabled={roleActionBlocked}
+                    >
+                      {assignableRoles.map((r) => (
+                        <option key={r} value={r}>
+                          {ROLE_LABELS[r]}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      disabled={Boolean(busy) || roleActionBlocked || nextRole === selected.role}
+                      onClick={onAssignRole}
+                    >
+                      {busy === 'role'
+                        ? 'מעדכן...'
+                        : confirmRole
+                          ? `אשר: ${ROLE_LABELS[selected.role]} → ${ROLE_LABELS[nextRole]}`
+                          : 'עדכן תפקיד'}
+                    </Button>
+                  </div>
+                  {confirmRole ? (
+                    <p className="text-xs text-muted-foreground">
+                      לחצו שוב לאישור השינוי מ־{ROLE_LABELS[selected.role]} ל־{ROLE_LABELS[nextRole]}.
+                    </p>
+                  ) : null}
+                </section>
+
+                <section className="space-y-3 rounded-xl border border-border p-3">
+                  <h3 className="text-sm font-semibold">חסימה</h3>
+                  {banActionBlocked ? (
+                    <p className="text-xs text-muted-foreground">
+                      חסימת מנהלים שמורה לבעלים הראשי. / Banning administrators requires the primary
+                      owner.
+                    </p>
+                  ) : selected.is_banned ? (
+                    <Button variant="outline" disabled={Boolean(busy)} onClick={onUnban}>
+                      {busy === 'unban' ? 'מסיר חסימה...' : 'הסר חסימה'}
+                    </Button>
+                  ) : (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <label className="text-sm">
+                        <span className="text-muted-foreground">סוג</span>
+                        <select
+                          className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                          value={banMode}
+                          onChange={(e) => setBanMode(e.target.value as 'temp' | 'indefinite')}
+                        >
+                          <option value="temp">זמנית</option>
+                          <option value="indefinite">ללא מועד סיום</option>
+                        </select>
+                      </label>
+                      {banMode === 'temp' ? (
+                        <label className="text-sm">
+                          <span className="text-muted-foreground">ימים</span>
+                          <input
+                            type="number"
+                            min={1}
+                            className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                            value={banDays}
+                            onChange={(e) => setBanDays(e.target.value)}
+                          />
+                        </label>
+                      ) : null}
+                      <Button variant="destructive" disabled={Boolean(busy)} onClick={onBan}>
+                        {busy === 'ban' ? 'חוסם...' : 'חסום משתמש'}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
