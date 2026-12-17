@@ -1,0 +1,133 @@
+{
+  "at": "2026-12-17T14:16:41.039Z",
+  "target": {
+    "api": "http://127.0.0.1:54421",
+    "container": "supabase_db_nexestate-v2",
+    "production": false
+  },
+  "mockSendCountTotal": 0,
+  "results": [
+    {
+      "id": "docker_nexestate",
+      "status": "PASS",
+      "detail": "supabase_db_nexestate-v2"
+    },
+    {
+      "id": "mig_c1_local_apply",
+      "status": "PASS",
+      "detail": "20261230170000 on local docker only"
+    },
+    {
+      "id": "rpc_execute_service_role_only",
+      "status": "PASS",
+      "detail": "claim/finalize revoked from authenticated"
+    },
+    {
+      "id": "owner_bootstrap",
+      "status": "WARN",
+      "detail": "bootstrap helper unavailable — owner tested as admin role"
+    },
+    {
+      "id": "acl_matrix_rpc",
+      "status": "PASS",
+      "detail": "[{\"label\":\"admin_active\",\"ok\":true,\"err\":\"\"},{\"label\":\"owner_principal\",\"ok\":true,\"err\":\"\"},{\"label\":\"broker\",\"ok\":false,\"err\":\"not_allowed\"},{\"label\":\"buyer\",\"ok\":false,\"err\":\"not_allowed\"},{\"label\":\"anon\",\"ok\":false,\"err\":\"permission denied for function admin_create_support_outbound_reply\"},{\"label\":\"invalid_jwt\",\"ok\":false,\"err\":\"Expected 3 parts in JWT; got 1\"},{\"label\":\"banned_admin\",\"ok\":fal"
+    },
+    {
+      "id": "claim_blocked_from_client",
+      "status": "PASS",
+      "detail": "permission denied for function claim_support_outbound_reply"
+    },
+    {
+      "id": "parallel_claim_idempotency",
+      "status": "PASS",
+      "detail": "mock_sends=1 key=nexestate-reply-d1221e3d-0678-4731-b5f7-0312a6cca4b9-c7ac3dc8-4d76-485c-895a-dd1f2fcc32e9"
+    },
+    {
+      "id": "retry_new_key_after_failed",
+      "status": "PASS",
+      "detail": "old=nexestate-reply-eba6cdd3-3794-4174-90be-eccf69cf26fc-f66956c4-44ad-4f64-a806-42c13993c345 new=nexestate-reply-eba6cdd3-3794-4174-90be-eccf69cf26fc-23da6c0d-51dc-4876-93ac-7b22542da5e0 mock_sends=2"
+    },
+    {
+      "id": "stale_sending_keeps_idem_key",
+      "status": "PASS",
+      "detail": "key=nexestate-reply-4a223d6a-0627-4d8f-9b7d-aae3243e8634-ea824593-3ee5-4443-9a9a-34fc48d837b0 mock_sends=1"
+    },
+    {
+      "id": "idempotency_expired_uncertain",
+      "status": "PASS",
+      "detail": "mock_sends=0"
+    },
+    {
+      "id": "crash_after_provider_accept",
+      "status": "PASS",
+      "detail": "status=delivery_uncertain old_fin_blocked_or_noop=true"
+    },
+    {
+      "id": "old_finalize_cannot_overwrite",
+      "status": "PASS",
+      "detail": "final=sent_to_provider"
+    },
+    {
+      "id": "recipient_from_inquiry_server",
+      "status": "PASS",
+      "detail": "c1.visitor@example.com"
+    },
+    {
+      "id": "injection_guards",
+      "status": "PASS",
+      "detail": "html+subject rejected"
+    },
+    {
+      "id": "rate_limit",
+      "status": "PASS",
+      "detail": ">=10/min blocked"
+    },
+    {
+      "id": "inquiry_status_unchanged",
+      "status": "PASS",
+      "detail": "new"
+    },
+    {
+      "id": "rls_broker_no_replies",
+      "status": "PASS",
+      "detail": "rows=0 err="
+    }
+  ],
+  "aclMatrix": [
+    {
+      "label": "admin_active",
+      "ok": true,
+      "err": ""
+    },
+    {
+      "label": "owner_principal",
+      "ok": true,
+      "err": ""
+    },
+    {
+      "label": "broker",
+      "ok": false,
+      "err": "not_allowed"
+    },
+    {
+      "label": "buyer",
+      "ok": false,
+      "err": "not_allowed"
+    },
+    {
+      "label": "anon",
+      "ok": false,
+      "err": "permission denied for function admin_create_support_outbound_reply"
+    },
+    {
+      "label": "invalid_jwt",
+      "ok": false,
+      "err": "Expected 3 parts in JWT; got 1"
+    },
+    {
+      "label": "banned_admin",
+      "ok": false,
+      "err": "sign_in_blocked"
+    }
+  ]
+}

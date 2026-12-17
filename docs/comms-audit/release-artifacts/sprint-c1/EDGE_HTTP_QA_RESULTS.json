@@ -1,0 +1,113 @@
+{
+  "at": "2026-12-17T14:29:41.243Z",
+  "target": {
+    "api": "http://127.0.0.1:54421",
+    "edge": "http://127.0.0.1:54421/functions/v1/admin-reply-inquiry",
+    "production": false
+  },
+  "note_mockSendCountTotal_previous_file": "LOCAL_HARDENING_QA_RESULTS.json mockSendCountTotal was 0 because the DB-level script reset mockSendCount=0 in each block and wrote the final variable after blocks that ended at 0. Per-scenario mock_sends in that file remain valid. This Edge HTTP report uses cumulative DB measurements in support_reply_provider_attempts.",
+  "mockAttemptsSinceRunStart": 8,
+  "aclMatrix": [
+    {
+      "actor": "admin",
+      "status": 200,
+      "outcome": "sent_to_provider"
+    },
+    {
+      "actor": "owner_principal",
+      "status": 200,
+      "outcome": "sent_to_provider"
+    },
+    {
+      "actor": "broker",
+      "status": 403,
+      "error": "forbidden"
+    },
+    {
+      "actor": "buyer",
+      "status": 403,
+      "error": "forbidden"
+    },
+    {
+      "actor": "anon",
+      "status": 401,
+      "error": "Missing authorization header"
+    },
+    {
+      "actor": "invalid_jwt",
+      "status": 401
+    },
+    {
+      "actor": "banned_admin_stale_jwt",
+      "status": 401,
+      "error": "invalid_session"
+    }
+  ],
+  "results": [
+    {
+      "id": "kill_switch_seed_default_true",
+      "status": "PASS",
+      "detail": "true"
+    },
+    {
+      "id": "local_migrations",
+      "status": "PASS",
+      "detail": "170000+171000 applied locally"
+    },
+    {
+      "id": "owner_principal_precise",
+      "status": "PASS",
+      "detail": "user=039dfe59-dd7b-406a-9348-6130f75c467f prior=d7f7d30a-cf29-4f5c-8d62-f3e02671597f"
+    },
+    {
+      "id": "edge_acl_matrix",
+      "status": "PASS",
+      "detail": "[{\"actor\":\"admin\",\"status\":200,\"outcome\":\"sent_to_provider\"},{\"actor\":\"owner_principal\",\"status\":200,\"outcome\":\"sent_to_provider\"},{\"actor\":\"broker\",\"status\":403,\"error\":\"forbidden\"},{\"actor\":\"buyer\",\"status\":403,\"error\":\"forbidden\"},{\"actor\":\"anon\",\"status\":401,\"error\":\"Missing authorization header\"},{\"actor\":\"invalid_jwt\",\"status\":401},{\"actor\":\"banned_admin_stale_jwt\",\"status\":401,\"error\":\"invalid_session\"}]"
+    },
+    {
+      "id": "edge_send_ok_measured",
+      "status": "PASS",
+      "detail": "mock_attempts 2->3"
+    },
+    {
+      "id": "edge_double_click_parallel",
+      "status": "PASS",
+      "detail": "attemptedSend=1 mock_delta=1"
+    },
+    {
+      "id": "edge_fail_before_send",
+      "status": "PASS",
+      "detail": "status=failed mock_delta=1"
+    },
+    {
+      "id": "edge_timeout_uncertain_blocks_retry",
+      "status": "PASS",
+      "detail": "mock 5->6->6"
+    },
+    {
+      "id": "edge_crash_after_accept",
+      "status": "PASS",
+      "detail": "final=delivery_uncertain mock_delta=1"
+    },
+    {
+      "id": "edge_retry_allowed_after_failed",
+      "status": "PASS",
+      "detail": "mock_delta=1"
+    },
+    {
+      "id": "edge_kill_switch",
+      "status": "PASS",
+      "detail": "status=503 mock_unchanged=true"
+    },
+    {
+      "id": "edge_kill_switch_missing_flag_fail_closed",
+      "status": "PASS",
+      "detail": "status=503"
+    },
+    {
+      "id": "mock_blocked_on_production_hosts",
+      "status": "PASS",
+      "detail": "source invariant"
+    }
+  ]
+}

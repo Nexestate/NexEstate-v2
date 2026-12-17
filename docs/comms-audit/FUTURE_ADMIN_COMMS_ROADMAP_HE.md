@@ -7,7 +7,7 @@
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED** |
 | **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **COMPLETED / PRODUCTION UAT PASS / QA RETIRED** (17.12.2026) |
 | **B** | UX/UI מלא לפניות ותמיכה | **DEPLOYED / OWNER UAT PENDING** (17.12.2026) |
-| **C** | מענה אישי לפונים (מייל + שרשור) | **NEXT** (אפיון מוכן — ממתין לאישור מימוש) |
+| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 EDGE GATE PASS / AWAITING RELEASE APPROVAL** (PR #141 · אין Prod) |
 | **D** | התראות פנימיות וטכניות | **PENDING** |
 
 ## סבב A — COMPLETED
@@ -99,16 +99,18 @@
 - Split View / SlidePanel · שרשור + Retry ללא שינוי claim/idempotency
 - בדיקת עיצוב בעלים — לא חוסמת Sprint C
 
-## סבב C — מענה לפונים (NEXT)
-**סטטוס:** אפיון מוכן · **אין מימוש ללא אישור**  
-מסמך: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`
+## סבב C — מענה לפונים (C1 EDGE GATE PASS / AWAITING RELEASE APPROVAL)
+**סטטוס:** PR #141 · Edge HTTP QA מקומי PASS · **אין Migration/Edge/Merge לפרודקשן ללא אישור**  
+מסמך אפיון: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`  
+תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`  
+ראיות Edge: `docs/comms-audit/release-artifacts/sprint-c1/EDGE_HTTP_QA_RESULTS.json`  
+ענף: `feature/sprint-c1-admin-reply` · מיגרציות `20261230170000` + `20261230171000` · Edge `admin-reply-inquiry` · Kill switch env+DB
 
-תמצית היקף מאושר לתכנון:
-- מענה אישי לפניות ציבוריות במייל
-- מענה למשתמשים רשומים (שרשור פנימי + אופציית מייל)
-- היסטוריית התכתבות מלאה · תבניות · מיתוג he/en
-- סטטוסי משלוח אמיתיים · מניעת כפילות · Retry בטוח · Audit
-- הכנה ל־D · ללא פגיעה ב־`notify-public-inquiry` / Resend הקיים
+היקף C1:
+- מענה אישי לפניות ציבוריות במייל + היסטוריה
+- משתמש רשום: שרשור ברירת מחדל · «שלח גם במייל» כבוי כברירת מחדל
+- תבניות he/en · claim/idempotency ייעודי · Audit · ללא שינוי סטטוס אוטומטי
+- Inbound / C2 / Sprint D — לא מתחילים כאן
 
 ## סבב D — התראות (PENDING)
 - התראות אדמין על כשלי משלוח מייל / שגיאות טכניות
@@ -122,9 +124,64 @@
 4. MFA לאדמיניסטרטורים.
 5. התראות אדמין על כשלי משלוח מייל / שגיאות טכניות — סבב D.
 6. הודעות שגיאה ידידותיות ומדויקות למשתמש — חלקי ב־A/E/B; השלמה ב־Admin Users UX Polish.
-7. שיפור ניהול פניות ושיחות תמיכה — **B DEPLOYED** · המשך ב־C.
+7. שיפור ניהול פניות ושיחות תמיכה — **B DEPLOYED** · **C1 IN PROGRESS**.
 8. התראות פנימיות אופציונליות לפניות (מיגרציה `20261229162000` — לא הוחלה).
 9. UAT Auth מלא: הרשמה, אימות מייל, התחברות, שחזור סיסמה.
 10. תחזוקת credential-loader תפעולי + הקשחת DEP0190.
+
+## Future Product Expansion — Property Management & Automation
+**סטטוס:** Roadmap + Inventory בלבד · **אין קוד במסגרת C1** · השראה מ־Bspace לתיעוד עדיפויות
+
+| # | תחום | מטרה עסקית | עדיפות | קיים בקוד (Inventory) | פערים | תלויות | שלב עתידי מוצע |
+|---|------|------------|--------|------------------------|--------|--------|----------------|
+| 1 | תחזוקה וקריאות שירות | ניהול תקלות ותיאום ספקים | P1 | `MaintenancePanel` ב־PropertyDetail · `unit_status=maintenance` · סינון workspace | אין מודל קריאות/SLA/סטטוסי עבודה מלא | יחידות+ספקים | Wave PM-1 |
+| 2 | פורטל שוכרים | שקיפות לשוכרים ומסרים | P1 | Tenant messaging (flag) · מסמכי שוכר · כרטיס שיתוף | פורטל עצמאי לשוכר, תשלומים עצמיים | Auth+Finance flags | Wave PM-2 |
+| 3 | ספקים ואנשי מקצוע | מאגר קבלנים והקצאות | P2 | אין ישות vendors ייעודית; ספקי תשלום שונים | CRM ספקים, שיוך לקריאות | תחזוקה (#1) | Wave PM-1b |
+| 4 | אוטומציות חוזים/חובות/תשלומים | הפחתת עבודה ידנית | P1 | Finance ledger (flag) · חיוב שכ״ד · renew lease RPC · תשלומי ספקים | תזמון אוטומטי, תזכורות, כללי חוב | Finance ON + אישור | Wave FIN-2 |
+| 5 | דוחות רווחיות ובקרה | החלטות תפוסה/תשואה | P2 | דוחות ברוקר · KPI · rent VAT/aggregates | P&L נכס, השוואות תקופתיות | Finance+Leases | Wave FIN-3 |
+| 6 | קליטת חוזים ב־AI (כללי) | האצת הקמת חוזה | P2 | ראו משימה מפורטת למטה | OCR/LLM + התאמה | אבטחת מסמכים+אישור | Wave AI-1 |
+| 7 | קליטת חשבוניות ב־AI | התאמת חיובים | P3 | שדות invoice ב־payments · ספקי חשבונית | חילוץ אוטומטי והתאמה לחוזה | Finance+Storage | Wave AI-2 |
+| 8 | עוזר AI למנהל נכסים | סיכום משימות ותובנות | P3 | המלצות שיווק מבוססות כללים (ללא AI) | צ׳אט/סיכום מונחה הקשר | מדיניות פרטיות | Wave AI-3 |
+| 9 | הרשאות ושיתוף נכסים | בידוד לקוחות + שיתוף מדויק | P1 | `property_shares` · invites · Admin Properties בסיסי | Admin drill-down · שיוך עסקי לבעלים | משימת Admin Property Mgmt קיימת | לאחר UAT B/C |
+| 10 | שדרוג אתר שיווק | לידים איכותיים | P2 | Landing · contact · marketing listings · reels (flags) | SEO/תוכן/ניסויים | PR #118 נפרד · Video Studio OFF | Marketing waves |
+
+### AI Lease Contract Import, Reconciliation & Versioning — **P1 (עדיפות גבוהה)**
+**סטטוס:** Roadmap + Inventory בלבד · **אין מימוש כעת** · **אין העלאת חוזים אמיתיים ל־GitHub**  
+**קהל יעד:** כל לקוח במערכת (לא רק חוזי Production קיימים)
+
+**מטרה עסקית:** לאפשר ללקוחות להעלות חוזי שכירות קיימים, נספחים וקבצים סרוקים, לחלץ נתונים ולהתאים אותם למערכת ללא הזנה ידנית.
+
+**היקף עתידי מתועד:**
+- העלאה מרוכזת של PDF / Word / תמונות
+- OCR וחילוץ נתונים באמצעות AI
+- זיהוי שוכרים, נכסים, יחידות וחוזים קיימים
+- חילוץ מועדי התחלה/סיום, מחירים, מע״מ, דמי ניהול, הצמדות, אופציות, ערבויות ותנאים מיוחדים
+- השוואה לנתונים קיימים והצגת הבדלים
+- ציון מקור נתונים, עמוד במסמך ורמת ביטחון
+- אישור אנושי לפני שינוי (פרטני או מרוכז)
+- ניהול גרסאות חוזים ונספחים
+- שמירה על נתוני כספים ומע״מ היסטוריים
+- אחסון פרטי ומאובטח · Audit · שחזור
+- חיבור עתידי לאוטומציות ולהתראות
+
+**Inventory (קיים בקוד — ללא מימוש AI):**
+| שכבה | קיים |
+|------|------|
+| חוזים | `leases` · `LeasesPage` · `leasesService` · חידוש (`leaseRenewal*`, RPC renew/atomic finance) · מע״מ (`LeaseVatFields`, `rentVat`) |
+| מסמכים/PDF | טיוטות הסכם · `generate-agreement-pdf` · `signing_links` · `SignPage` · `AgreementsPage` |
+| Storage | דגל `tenant-documents` / document vault ב־`productCapabilities` · העלאות מדיה לנכסים |
+| Finance | Ledger (flag) · חיוב שכ״ד · שדות invoice · ספקי תשלום |
+| AI | **אין** OCR/LLM פעיל; Video Studio OFF וללא שירותי AI בתשלום |
+
+**פערים עיקריים:** אין מודל import-job, אין OCR, אין reconciliation UI, אין versioning נספחים מול `leases`, אין ציון ביטחון/מקור עמוד.
+
+**תלויות:** Storage מאובטח · RLS לפי בעלות נכס · מדיניות פרטיות AI · Finance flags לשימור היסטוריית מע״מ · אישור אנושי חובה.
+
+**שלב ראשון מוצע (פיילוט):** קליטה והתאמה של **שלושה חוזים סינתטיים** בסביבה מבודדת בלבד — ללא מסמכי לקוח אמיתיים.
+
+**נשמר במפורש (לא לבלוע בפרק זה):**
+- משימה עתידית — Admin Property Management & Business Access (לעיל)
+- משימה עתידית — Admin Users UX Polish (לעיל)
+- MFA לאדמינים · Finance · Auth UAT · שאר פריטי הרשימה לעיל
 
 מגבלות קבועות: לא להחליש RLS / טריגר מניעת הסלמת תפקיד; לא לערבב עם PR #118; Video Studio OFF; לא להחיל `62000` ללא אישור.
