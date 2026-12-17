@@ -1,7 +1,9 @@
 /**
  * WP-BACKUP Wave 2 — backup failure → notifications platform (design hook only).
- * Integrates with WP-D `notification_events` / `notifications` — no DB writes, no email.
+ * Integrates with WP-D held `emit_platform_notification` via shared script helper — no DB writes, no email.
  */
+
+import { emitPlatformNotificationHeld } from '../../lib/platform-notification-emit.mjs';
 
 /**
  * @param {{
@@ -12,21 +14,33 @@
  *   ownerPrincipalUserId?: string;
  * }} input
  */
+const SYNTHETIC_ADMIN_RECIPIENT = '00000000-0000-4000-8000-000000000099';
+
 export function buildBackupFailureNotification(input) {
-  const dedupe_key = `backup_job_failed:${input.jobId}:${input.step}`;
+  const dedupe_key = `backup:backup.failed:backup_job:${input.jobId}:${input.step}`;
+  const technicalDetail = [
+    `step=${input.step}`,
+    `error_code=${input.errorCode}`,
+    `error_message=${input.errorMessage.slice(0, 200)}`,
+  ].join('; ');
+
   return {
-    source: 'backup_runner',
-    type: 'backup_job_failed',
+    recipientUserId: input.ownerPrincipalUserId ?? SYNTHETIC_ADMIN_RECIPIENT,
+    source: 'backup',
+    eventType: 'backup.failed',
+    dedupeKey: dedupe_key,
     dedupe_key,
     severity: 'critical',
-    severity_kind: 'incident',
-    entity_type: 'backup_job',
-    entity_id: input.jobId,
+    severityKind: 'operational',
+    entityType: 'backup_job',
+    entityId: input.jobId,
     title: 'כשל בגיבוי NexEstate (תשתית)',
     message:
       `שלב הגיבוי "${input.step}" נכשל (${input.errorCode}). ` +
       'אין שליחת מייל בשלב זה — יש לבדוק לוגים ולאמת שאין מחיקת עותקים.',
     link: '/admin/notifications',
+    technicalDetail,
+    legacyType: 'system',
     metadata: {
       step: input.step,
       error_code: input.errorCode,
@@ -43,14 +57,9 @@ export function buildBackupFailureNotification(input) {
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function emitBackupFailureAlert(payload, env = process.env) {
-  const dryRun = env.BACKUP_ALERT_DRY_RUN !== 'false';
-  const line = JSON.stringify({ event: 'backup_failure_alert', dry_run: dryRun, payload });
-  if (dryRun) {
-    console.log(`[BACKUP_ALERT_DRY_RUN] ${line}`);
-    return { sent: false, dry_run: true, payload };
-  }
-  console.warn(
-    'BACKUP_ALERT_DRY_RUN=false but Wave 2 has no producer wired — still not sending. Wire WP-D emit_notification in a future PR.',
-  );
-  return { sent: false, dry_run: false, payload, reason: 'producer_not_wired' };
+  return emitPlatformNotificationHeld(payload, {
+    env,
+    logTag: 'backup_failure_alert',
+    extraDryRunEnvKeys: ['BACKUP_ALERT_DRY_RUN'],
+  });
 }
