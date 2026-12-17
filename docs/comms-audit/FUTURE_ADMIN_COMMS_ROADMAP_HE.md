@@ -4,29 +4,51 @@
 
 | סבב | תוכן | סטטוס |
 |-----|------|--------|
-| **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED — Production UAT PASS** (17.12.2026) |
-| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **NOT COMPLETED** — Production UAT **9/9 PASS** · QA Retirement **PENDING** · Admin User Management UX Completion **IN PROGRESS** |
-| **B** | UX/UI מלא לפניות ותמיכה | **NEXT / PENDING** |
+| **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED** |
+| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **COMPLETED / PRODUCTION UAT PASS / QA RETIRED** (17.12.2026) |
+| **B** | UX/UI מלא לפניות ותמיכה | **NEXT** |
 | **C** | מענה אישי לפונים (מייל + שרשור) | **PENDING** |
 | **D** | התראות פנימיות וטכניות | **PENDING** |
 
-## סבב A — נסגר
+## סבב A — COMPLETED
 - Merge: `170717c` · Edge `notify-public-inquiry` v3 · מיגרציה `61100`
-- UAT בעלים על `7f398aa2-…`: שני ערוצים `sent_to_provider`, provider IDs נפרדים, מייל ב־Gmail ~11:40 IST
-- אין שליחה כפולה; `b0b36f9c-…` ללא שינוי
+- Production UAT PASS (17.12.2026)
 
-**חסימת QA זמנית:** `phase1.qa.admin@nexestate.co` — Ban עד **2026-12-24 08:38:47 UTC**. להשלים הארכת Ban / פרישה דרך `/admin/users` לפני מועד זה. אין מחיקת חשבון. אין Unban זמני.
+## סבב E — COMPLETED (17.12.2026)
 
-## סבב E — סטטוס נוכחי (17.12.2026)
-- Production Merge: `1ddf979` · מיגרציה `63000` · Owner Bootstrap · Edge `admin-manage-user` v1
-- Production UAT בעלים: **9/9 PASS**
-- פרישת QA: **PENDING** (ממתינה להשלמת UX חסימות בממשק)
-- Admin User Management UX Completion: **IN PROGRESS** (PR ממוקד — הארכת Ban ללא Unban, ניתוק סשנים, תרגומים)
-- אין סימון COMPLETED לפני פרישת QA מאומתת
-- **אין להתחיל סבב B** עד סגירת E
+### פרסום
+| פריט | ערך |
+|------|------|
+| Merge #136 (core) | `1ddf979` — מיגרציה `63000` · Owner Bootstrap · Edge `admin-manage-user` v1 |
+| Merge #137 (UX) | `d02fbf5` — הארכת Ban ללא Unban · ניתוק סשנים · נעילת תאריך · אזהרת קיצור |
+| Production UAT | **9/9 PASS** |
+| QA Retirement | **COMPLETED** — בוצע ידנית ע״י הבעלים דרך `/admin/users` |
 
-## משימה עתידית נפרדת — Admin Property Management & Business Access
-**סטטוס:** Roadmap only · **לא לממש כעת** · לא חלק מסגירת Sprint E
+### פרישת QA — אימות Production (RO)
+חשבון: `phase1.qa.admin@nexestate.co` · UUID `bf54e99b-e84f-403a-90c2-d0ab4f4126cb`
+
+| לפני | אחרי (מאומת) |
+|------|----------------|
+| role `admin` · ban עד 2026-12-24 08:38:47 UTC | role **`buyer`** · ban עד **2027-12-17 11:43:52.456 UTC** (17.12.2027 13:43:52 שעון ישראל) |
+| | sessions **0** · refresh tokens פעילים **0** |
+| | אין הרשאות Admin · זהות המשתמש ללא שינוי · אין מחיקה |
+
+רצף Audit (כולן `success`, שחקן Owner `e5b63eaa-…`, ללא `unban_user`):
+1. `assign_role` admin → buyer · `sessions_revoke_status=ok` (0)
+2. `ban_user` → indefinite (`9999-12-31`)
+3. `ban_user` → ~שנה (`2027-12-17T11:43:16Z`) — קיצור מ־indefinite באישור מפורש
+4. `revoke_sessions` · `sessions_revoked=0` · `status=ok` (אין סשנים פעילים)
+5. `ban_user` → `2027-12-17T11:43:52.456Z` (מצב סופי)
+
+### אימות פלטפורמה לאחר סגירה
+- Owner Principal יחיד: `e5b63eaa-…` (`viner.michael@gmail.com`) · admin · פעיל
+- Broker `nexuservice@gmail.com` · broker · לא חסום
+- **29 חוזים** · `63000` כן · `62000` לא
+- Edge: `admin-manage-user` v1 · `notify-public-inquiry` v3
+- PR #118 OPEN · Video Studio OFF
+
+## משימה עתידית — Admin Property Management & Business Access
+**סטטוס:** Roadmap only · **לא לממש כעת** · לא חוסמת סגירת E
 
 היקף מתוכנן:
 - כניסה לפרטי נכס מתוך `/admin/properties`
@@ -39,19 +61,34 @@
 - שמירה על בידוד נתוני לקוחות
 
 ממצאי חקירה (Production, RO):
-- הנכס **בניין שקטל** (כרמיאל) משויך לחשבון `nexuservice@gmail.com` (`owner_id`=`broker_id`=`created_by`)
-- 30 יחידות · 29 חוזים (כל חוזי הפרודקשן על נכס זה)
-- חשבון הבעלים הראשי (`viner.michael@gmail.com`) **אינו משויך עסקית** לנכס; Owner Principal = סמכויות מערכת בלבד
-- `/admin/properties` מציג סיכום ללא ניווט לפרטים — התנהגות קיימת / פער UI, לא רגרסיית #136
+- הנכס **בניין שקטל** (כרמיאל) משויך ל־`nexuservice@gmail.com`
+- 30 יחידות · 29 חוזים
+- הבעלים הראשי אינו משויך עסקית לנכס; Owner Principal = סמכויות מערכת בלבד
 
-## סבב B — ממשק פניות ותמיכה (דרישות)
+## משימה עתידית — Admin Users UX Polish (ממצאי UAT פרישת QA)
+**סטטוס:** Roadmap only · **לא לממש בסגירת E** · שמור מידע טכני מלא ב־Audit
+
+שיפורים מתועדים:
+- חיווי הצלחה ברור לאחר פעולות ניהול
+- איפוס ורענון טופס החסימה לאחר פעולה מוצלחת
+- מניעת אזהרות קיצור מיותרות מתאריך מוצע מיושן
+- שמירה על הגנת קיצור חסימה אמיתית
+- הסרת מונחים טכניים מהממשק (למשל `banned_until`)
+- תרגום פעולות Audit לשפת הממשק
+- הצגת המשתמש המבצע והמשתמש שעליו בוצעה הפעולה
+- שיפור ניגודיות במצב כהה
+- שיפור גלילה ומבנה חלון פרטי המשתמש
+- הצגת תאריכים ושעות בצורה אחידה וברורה
+- מניעת פעולות חוזרות הנובעות מחוסר ודאות לגבי הצלחה
+
+## סבב B — ממשק פניות ותמיכה (NEXT)
 - עיצוב מקצועי ונקי יותר; אחידות עם ממשקי ניהול
 - שיפור קריאות הטבלה; מניעת שבירת כתובות מייל
 - הודעות הצלחה/כישלון ברורות; הסרת מידע טכני מיותר מהתצוגה הראשית
 - פתיחת פנייה ציבורית וצפייה בפרטים המלאים
 - תצוגה מותאמת למובייל; חיפוש וסינון
 
-## סבב C — מענה לפונים (דרישות)
+## סבב C — מענה לפונים (PENDING)
 - מענה אישי מתוך המערכת + שליחת תשובות במייל
 - היסטוריית התכתבות מלאה
 - תבניות מייל מקצועיות/ממותגות (לוגו, טיפוגרפיה, RTL, מובייל)
@@ -59,31 +96,20 @@
 - הבחנה בין מייל אוטומטי לתשובת צוות; חתימת צוות ופרטי קשר
 - מעקב סטטוסי שליחה
 
-## סבב E — פירוט טכני
-פירוט: `docs/comms-audit/SPRINT_E_SECURE_USER_ROLE_HE.md` · Runbook: `SPRINT_E_OWNER_PRINCIPAL_RUNBOOK_HE.md` · Release: `SPRINT_E_RELEASE_PLAN_HE.md`
-
-מומש בפרוד (`1ddf979`):
-- RPC מוקשח + last-admin + ban-aware `is_admin()` + `admin_action_audit`
-- שערי חסימה מרכזיים (RESTRICTIVE + `require_active_user`)
-- `platform_owner_principal` + מדיניות Owner-only לניהול מנהלים
-- `/admin/users` בסיסי + Edge `admin-manage-user` fail-closed
-
-נותר לסגירה:
-1. השלמת UX חסימות (הארכה ללא Unban, משכי זמן, ניתוק סשנים בממשק)
-2. פרישת QA דרך הממשק בלבד
-3. סימון COMPLETED רק אחרי אימות
+## סבב D — התראות (PENDING)
+- התראות אדמין על כשלי משלוח מייל / שגיאות טכניות
 
 פריטים שנשמרו (לא להסיר):
 
-1. ניהול תפקידים מאובטח ממסך האדמין (קריאה ל־`admin_assign_user_role` בלבד) — סבב E.
-2. מניעת הסרה/השבתה של האדמין הפעיל האחרון — סבב E.
-3. היסטוריית audit לשינויי תפקיד אדמין.
+1. ניהול תפקידים מאובטח ממסך האדמין — **סבב E · DONE**.
+2. מניעת הסרה/השבתה של האדמין הפעיל האחרון — **סבב E · DONE**.
+3. היסטוריית audit לשינויי תפקיד אדמין — **סבב E · DONE**.
 4. MFA לאדמיניסטרטורים.
 5. התראות אדמין על כשלי משלוח מייל / שגיאות טכניות — סבב D.
-6. הודעות שגיאה ידידותיות ומדויקות למשתמש — חלקי בסבב A; השלמה ב־B.
-7. שיפור ניהול פניות ושיחות תמיכה — סבבים B/C (Checkpoint D).
-8. התראות פנימיות אופציונליות לפניות (מיגרציה `20261229162000` — לא בסבב A).
+6. הודעות שגיאה ידידותיות ומדויקות למשתמש — חלקי ב־A/E; השלמה ב־B + Admin Users UX Polish.
+7. שיפור ניהול פניות ושיחות תמיכה — סבבים B/C.
+8. התראות פנימיות אופציונליות לפניות (מיגרציה `20261229162000` — לא הוחלה).
 9. UAT Auth מלא: הרשמה, אימות מייל, התחברות, שחזור סיסמה.
 10. תחזוקת credential-loader תפעולי + הקשחת DEP0190.
 
-מגבלות קבועות: לא להחליש RLS / טריגר מניעת הסלמת תפקיד; לא לערבב עם PR #118; Video Studio OFF; לא להחיל `62000`.
+מגבלות קבועות: לא להחליש RLS / טריגר מניעת הסלמת תפקיד; לא לערבב עם PR #118; Video Studio OFF; לא להחיל `62000` ללא אישור.
