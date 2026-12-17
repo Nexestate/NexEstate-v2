@@ -70,7 +70,19 @@ if (!existsSync(reportPath)) fail('DRILL_REPORT.json missing');
 else {
   const report = JSON.parse(readFileSync(reportPath, 'utf8'));
   if (report.synthetic !== true) fail('DRILL_REPORT synthetic flag');
+  else if (report.report_schema_version !== 2) fail('DRILL_REPORT schema v2');
+  else if (report.rpo?.within_production_draft_target === undefined) fail('DRILL_REPORT rpo section');
+  else if (!report.rto || report.rto.scope !== 'isolated_db_synthetic') fail('DRILL_REPORT rto section');
   else pass('DRILL_REPORT.json');
+}
+
+const storageReportPath = join(repoRoot, 'fixtures/backup/synthetic/drill-out/STORAGE_DRILL_REPORT.json');
+if (!existsSync(storageReportPath)) fail('STORAGE_DRILL_REPORT.json missing');
+else {
+  const sReport = JSON.parse(readFileSync(storageReportPath, 'utf8'));
+  if (sReport.kind !== 'storage_bundle_restore') fail('STORAGE_DRILL_REPORT kind');
+  else if (sReport.rto?.scope !== 'storage_bundle_synthetic') fail('STORAGE_DRILL_REPORT rto');
+  else pass('STORAGE_DRILL_REPORT.json');
 }
 
 console.log(failed === 0 ? '\nALL PASS (backup Wave 2 dev)' : `\n${failed} FAIL`);

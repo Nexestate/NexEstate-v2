@@ -87,6 +87,7 @@ writeFileSync(
 run('scripts/backup/verify-backup-artifact.mjs', [fixtureEnc, manifestPath]);
 run('scripts/backup/restore-synthetic-drill.mjs');
 run('scripts/backup/storage-synthetic-backup.mjs');
+run('scripts/backup/storage-synthetic-restore-verify.mjs');
 run('scripts/backup/restore-isolated-postgres-drill.mjs');
 
 const retentionDemo = planRetentionPrune(
