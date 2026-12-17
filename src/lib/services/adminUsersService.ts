@@ -100,10 +100,45 @@ export function formatBanUntilLabel(value?: string | null): string {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return '—';
   try {
-    return new Date(ms).toLocaleString('he-IL');
+    return new Date(ms).toLocaleString('he-IL', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
   } catch {
     return '—';
   }
+}
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  assign_role: 'שינוי תפקיד',
+  ban_user: 'חסימת משתמש',
+  unban_user: 'הסרת חסימה',
+  revoke_sessions: 'ניתוק סשנים',
+  bootstrap_owner: 'הגדרת בעלים ראשי',
+  transfer_owner: 'העברת בעלים ראשי',
+  support_reply_send: 'שליחת מענה לתמיכה',
+  support_reply_retry: 'ניסיון חוזר למענה',
+};
+
+const AUDIT_RESULT_LABELS: Record<string, string> = {
+  success: 'הצלחה',
+  failed: 'נכשל',
+  partial: 'חלקי',
+  denied: 'נדחה',
+  error: 'שגיאה',
+};
+
+/** Human-readable audit action for admin UI (never expose raw enum to operators). */
+export function adminAuditActionLabel(actionType: string | null | undefined): string {
+  const key = String(actionType ?? '').trim();
+  if (!key) return 'פעולה';
+  return AUDIT_ACTION_LABELS[key] ?? 'פעולת מערכת';
+}
+
+export function adminAuditResultLabel(result: string | null | undefined): string {
+  const key = String(result ?? '').trim().toLowerCase();
+  if (!key) return '—';
+  return AUDIT_RESULT_LABELS[key] ?? 'לא ידוע';
 }
 
 export type ParseCustomBanDaysResult =

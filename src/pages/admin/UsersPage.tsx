@@ -14,6 +14,8 @@ import { ROLE_LABELS } from '../../lib/roles';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import {
   adminActionFlashMessage,
+  adminAuditActionLabel,
+  adminAuditResultLabel,
   assignAdminUserRole,
   BAN_DURATION_OPTIONS,
   computeBanUntilResult,
@@ -45,7 +47,10 @@ const WARNING_BANNER =
 function formatDate(value?: string | null): string {
   if (!value) return '—';
   try {
-    return new Date(value).toLocaleString('he-IL');
+    return new Date(value).toLocaleString('he-IL', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
   } catch {
     return '—';
   }
@@ -98,6 +103,25 @@ export function AdminUsersPage() {
     setLockedBanUntil(null);
     setAckShorten(false);
   }, []);
+
+  const resetBanForm = useCallback(() => {
+    setBanPreset('7');
+    setCustomBanDays('7');
+    setAckShorten(false);
+    setLockedBanUntil(null);
+    setPendingConfirm((prev) => (prev === 'ban' || prev === 'unban' ? null : prev));
+  }, []);
+
+  const resolveUserLabel = useCallback(
+    (id: string | null | undefined) => {
+      if (!id) return 'מערכת';
+      if (user?.id === id) return 'את/ה';
+      const match = rows.find((r) => r.id === id);
+      if (match) return match.full_name || match.email;
+      return 'משתמש במערכת';
+    },
+    [rows, user?.id],
+  );
 
   const load = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!opts?.quiet) setLoading(true);
@@ -243,6 +267,9 @@ export function AdminUsersPage() {
       });
       setFlash(adminActionFlashMessage(result, 'role'));
       clearPendingApprovals();
+      setReason('');
+      setAckImpact(false);
+      setConfirmRole(false);
     });
   }
 
@@ -286,6 +313,8 @@ export function AdminUsersPage() {
       });
       setFlash(adminActionFlashMessage(result, 'ban'));
       clearPendingApprovals();
+      resetBanForm();
+      setReason('');
     });
   }
 
@@ -305,6 +334,8 @@ export function AdminUsersPage() {
       });
       setFlash(adminActionFlashMessage(result, 'unban'));
       clearPendingApprovals();
+      resetBanForm();
+      setReason('');
     });
   }
 
@@ -323,6 +354,7 @@ export function AdminUsersPage() {
       });
       setFlash(adminActionFlashMessage(result, 'revoke'));
       clearPendingApprovals();
+      setReason('');
     });
   }
 
@@ -449,13 +481,18 @@ export function AdminUsersPage() {
       {audit.length > 0 ? (
         <section className="space-y-3 rounded-2xl border border-border p-4">
           <h2 className="text-sm font-semibold">היסטוריית פעולות אחרונות</h2>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            {audit.slice(0, 8).map((a) => (
+          <ul className="max-h-72 space-y-2 overflow-y-auto text-sm text-muted-foreground">
+            {audit.slice(0, 12).map((a) => (
               <li key={a.id} className="flex flex-wrap gap-x-2 gap-y-1 border-b border-border/60 pb-2 last:border-0">
                 <span>{formatDate(a.created_at)}</span>
-                <Badge variant={a.result === 'success' ? 'success' : 'warning'}>{a.action_type}</Badge>
-                <span>{a.result}</span>
-                {a.reason ? <span>· {a.reason}</span> : null}
+                <Badge variant={a.result === 'success' ? 'success' : 'warning'}>
+                  {adminAuditActionLabel(a.action_type)}
+                </Badge>
+                <span>{adminAuditResultLabel(a.result)}</span>
+                <span>
+                  · ביצוע: {resolveUserLabel(a.actor_id)} → יעד: {resolveUserLabel(a.target_id)}
+                </span>
+                {a.reason ? <span>· סיבה: {a.reason}</span> : null}
               </li>
             ))}
           </ul>
@@ -693,7 +730,7 @@ export function AdminUsersPage() {
                         </span>
                         {selected.is_banned ? (
                           <span className="mt-1 block text-muted-foreground dark:text-amber-100/80">
-                            העדכון נכתב ישירות ל־banned_until ללא Unban ביניים — אין חלון גישה.
+                            העדכון נכתב ישירות למועד סיום החסימה, ללא הסרת חסימה ביניים — אין חלון גישה.
                           </span>
                         ) : null}
                       </div>
