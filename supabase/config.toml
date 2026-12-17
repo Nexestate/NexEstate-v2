@@ -37,7 +37,9 @@ verify_jwt = true
 [functions.notify-share]
 verify_jwt = true
 
-# Public form may call with anon JWT after RPC insert; retry path enforces admin inside the function.
+# Public inquiry notify: keep verify_jwt=true. Anonymous callers send the publishable
+# key (apikey and/or Bearer); signed-in visitors send a user JWT. Retry requires admin
+# inside the function. Do not disable JWT — the UAT false-404 was table ACL, not gateway.
 [functions.notify-public-inquiry]
 verify_jwt = true
 
