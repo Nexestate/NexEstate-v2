@@ -25,19 +25,40 @@ Get-FileHash -Algorithm SHA256 .\supabase\functions\notify-public-inquiry\index.
 # expected: ca4c0c370b3e1cb3c01dda3333345b425e81b5d145733768a11b1356be9c39a8
 ```
 
-טעינת PAT (קובץ בעלים בלבד — לא `.env.deploy.local` בריפו):
+## טעינת PAT — חשוב (loader ישן ב־worktree)
+
+ענף ה־hotfix מבוסס על `305a0e3` ולכן `scripts/lib/load-supabase-deploy-env.mjs`
+עדיין מצביע על `supabase/.env.deploy.local` (לא על קובץ הבעלים). **אל תשתמשו ב־loader הזה.**
+
+טעינה ידנית מקובץ הבעלים בלבד (תומך בשורת `sbp_…` גולמית או `SUPABASE_ACCESS_TOKEN=…`):
 
 ```powershell
-$env:SUPABASE_ACCESS_TOKEN = (
-  Get-Content "$env:USERPROFILE\.nexestate\deploy\supabase.env" -Raw
-).Trim()
-# או KEY=value — השתמשו בסקריפט הטעינה המאושר אם קיים
+$ownerEnv = "$env:USERPROFILE\.nexestate\deploy\supabase.env"
+if (-not (Test-Path $ownerEnv)) { throw "Missing owner credential file: $ownerEnv" }
+$token = $null
+Get-Content $ownerEnv | ForEach-Object {
+  $line = $_.Trim()
+  if (-not $line -or $line.StartsWith('#')) { return }
+  if ($line -match '^SUPABASE_ACCESS_TOKEN\s*=\s*(.+)$') {
+    $token = $Matches[1].Trim().Trim('"').Trim("'")
+  } elseif ($line -match '^(sbp_|eyJ)') {
+    if (-not $token) { $token = $line }
+  }
+}
+if (-not $token) { throw 'SUPABASE_ACCESS_TOKEN missing in owner file' }
+$env:SUPABASE_ACCESS_TOKEN = $token
+Remove-Item Env:NEXESTATE_SUPABASE_MCP_TOKEN -ErrorAction SilentlyContinue
+# אל תדפיסו את הטוקן. רק אימות סוג:
+if ($env:SUPABASE_ACCESS_TOKEN.StartsWith('sbp_')) { 'token_kind=sbp' } else { 'token_kind=other' }
+# ודאו שאין קובץ legacy ב־worktree הזה:
+Test-Path .\supabase\.env.deploy.local   # expected: False
 ```
 
 ## Deploy Edge בלבד (אחרי אישור)
 
 ```powershell
 cd C:\Users\User\NexEstate-v2-hotfix-inquiry-email
+# אחרי טעינת הטוקן למעלה — באותה סשן PowerShell:
 npx supabase functions deploy notify-public-inquiry --project-ref ynpdtbgmbunntckqmcaf
 npx supabase functions list --project-ref ynpdtbgmbunntckqmcaf
 ```
