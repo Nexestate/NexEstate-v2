@@ -1,4 +1,5 @@
 import { DEMO_NOTIFICATIONS } from '../../data/demoData';
+import { buildNotificationDedupeKey } from '../notifications/dedupe';
 import type { AppNotification, NotificationSeverity } from '../../types/domain';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
 
@@ -28,8 +29,33 @@ export async function fetchNotifications(userId?: string): Promise<AppNotificati
     message: row.message ?? '',
     severity: row.severity,
     is_read: row.is_read,
+    link: row.link ?? undefined,
     created_at: row.created_at,
+    event_type: row.event_type ?? undefined,
+    severity_kind: row.severity_kind ?? undefined,
+    technical_detail: row.technical_detail ?? undefined,
   }));
+}
+
+/** Stable idempotency key for server-side notification emitters (e.g. inquiry, delivery_failed). */
+export function emitNotificationDedupeKey(parts: {
+  source: string;
+  eventType: string;
+  entityType?: string;
+  entityId?: string;
+  scopeId?: string;
+}): string {
+  return buildNotificationDedupeKey(parts);
+}
+
+/** First occurrence wins; list is assumed newest-first from fetch. */
+export function uniqueNotificationsById(notifications: AppNotification[]): AppNotification[] {
+  const seen = new Set<string>();
+  return notifications.filter((n) => {
+    if (seen.has(n.id)) return false;
+    seen.add(n.id);
+    return true;
+  });
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -103,6 +129,7 @@ export async function createNotification(payload: CreateNotificationPayload): Pr
     message: data.message ?? '',
     severity: data.severity,
     is_read: data.is_read,
+    link: data.link ?? undefined,
     created_at: data.created_at,
   };
 }

@@ -10,6 +10,7 @@
 - אין לפתח מחדש יכולת קיימת לפני Inventory.
 - Kill Switch שליחת מענה C1 נשאר **כבוי** עד UAT מאושר + Allowlist.
 - PR #118 ללא שינוי · Migration 62000 לא · Video Studio OFF.
+- FE/docs בסיכון נמוך ניתנים למיזוג עצמאי; Backend/Edge/RLS/migrations — רק באישור מרוכז.
 
 ---
 
@@ -20,37 +21,38 @@
 | Comms A | COMPLETED | `notify-public-inquiry` v3 · claim/idempotency · Retry FE | — |
 | Comms B | DEPLOYED / UAT UI | `/admin/support` Professional Center | Owner visual UAT |
 | Comms C1 | DEPLOYED · email disabled | Edge `admin-reply-inquiry` v1 · tables/RPC · Kill switch | UAT send + Allowlist PR #144 (לא פרוס) |
-| Comms C2 | PENDING | אין inbound webhook | Resend Inbound / חתימות / spam |
-| Notifications D | PARTIAL | `notifications` table · broker/buyer pages · realtime hook · admin placeholder | מרכז אדמין · העדפות · כשלי מייל |
-| Sprint E Users | COMPLETED | `admin-manage-user` · Owner Principal · ban gates | UX Polish roadmap |
-| Admin Properties | PARTIAL | `PropertiesPage` · Shares · אין drill-down מלא | Property Mgmt package |
-| Leases | STRONG | 29 leases prod · renew · VAT fields · agreements/signing | AI import · versioning |
-| Finance | FLAGGED | ledger behind `VITE_ENABLE_FINANCE_LEDGER` · payment edges | דוחות · חובות · AI invoices |
-| Tenants | PARTIAL | messaging/docs/share flags · send-tenant-messages | פורטל שוכרים מלא |
-| Maintenance | THIN | `MaintenancePanel` · unit_status | קריאות SLA · ספקים |
-| MFA | PENDING | roadmap item | לא ממומש מקצה לקצה |
+| Comms C2 | DEVELOPMENT | PR #149 scaffold · Svix · held SQL · kill-switch | **Hold** — אין מיזוג Edge ללא אישור · אין DNS/webhook |
+| Notifications D | DEVELOPMENT | PR #147 · מרכז אדמין · `src/lib/notifications` · SQL **held** | חיווט מפיקים · העדפות DB · RLS tests |
+| Sprint E Users | COMPLETED | `admin-manage-user` · Owner Principal · ban gates | — |
+| Admin Users UX | DEPLOYED | PR #146 MERGED | — |
+| Admin Properties | DEVELOPMENT | PR #151 drill-down (FE) | RLS grants + Audit server |
+| Leases | STRONG | 29 leases prod · renew · VAT · agreements/signing | AI import Stage 1.5+ |
+| Finance | DISCOVERY→DEVELOPMENT | ledger flag · payment edges | דוחות · חובות · automations |
+| Tenants | DISCOVERY→DEVELOPMENT | messaging/docs flags | פורטל שוכרים MVP |
+| Maintenance | DISCOVERY→DEVELOPMENT | `MaintenancePanel` | work orders · vendors |
+| MFA | DISCOVERY | roadmap | TOTP/MFA |
+| AI Assistant | DISCOVERY | — | מדיניות פרטיות |
+| Reports/Forecast | DISCOVERY | ReportsPage | forecasting |
+| AI Invoice Import | DISCOVERY | — | אחרי Finance + AI Lease |
 | Video Studio | OFF | flag gated | נשאר OFF |
-| Backup/DR | DEVELOPMENT (Wave 2) | S4 dev toolkit · synthetic drill · תכנית Storage נפרד | חיבור off-site / dump אמיתי — אישור בעלים |
-| Auth MFA | PENDING | Email/Google/password מלאים | אין TOTP/MFA בקוד |
-| Signing/PDF | STRONG | `generate-agreement-pdf` · signing links · `signed-contracts` | — |
-| Storage | STRONG | property media · tenant-docs · payment-proofs (signed URLs) | sync off-site ב־Backup WP |
+| Backup/DR | DEVELOPMENT | PR #148 MERGED · S4/Wave2 synthetic | אין ייצוא prod · אין off-site ללא אישור |
+| Auth MFA | DISCOVERY | Email/Google/password | אין TOTP |
+| Signing/PDF | STRONG | PDF + signing links | — |
+| Storage | STRONG | media · tenant-docs · proofs | sync off-site ב־Backup WP |
+| AI Lease Import | DEVELOPMENT | PR #150 MERGED · `/broker/lease-import` synthetic | OCR/AI adapter · Storage · no real contracts |
 
 ### Edge Functions (רשימה)
 `admin-reply-inquiry` · `admin-manage-user` · `notify-public-inquiry` · `notify-share` · `send-email` · `send-signing-link` · `send-signed-copy` · `get-signing-link` · `complete-signing` · `generate-agreement-pdf` · `send-tenant-messages` · `public-sitemap` · `payment-webhook` · `init-payment-session` · `complete-payment-checkout` · `issue-invoice` · `save-integration-connection` · `admin-import-deals`
 
-**חסרים שתועדו בעבר אך אינם ב־`supabase/functions/`:** `check-alerts` · inbound-email handler (C2).
+**חסרים / לא פרוסים:** `check-alerts` · `support-inbound-email` (קוד ב־PR #149 בלבד — **Hold**).
 
 ### ממצאי Inventory מורחבים (17.12.2026)
-- **Admin ACL:** `/admin/*` ל־`admin`/`superadmin` בלבד; Owner Principal הוא דגל חשבון (בדרך כלל role=`admin`) — לא לפתוח `/admin` ל־broker/owner בטעות.
-- **Finance:** DB+FE עמוקים; בפרוד ledger כבוי אלא אם `VITE_ENABLE_FINANCE_LEDGER=true`.
-- **Tenant portal:** אין מסלול `/tenant`; messaging/docs/share מאחורי flags; מייל יוצא לשוכרים כבוי ב־UI.
-- **Maintenance:** סינון `unit_status` בלבד — אין work orders/SLA.
-- **Leases:** `activate_due_scheduled_leases` עדיין placeholder ב־draft/SQL ישן.
-- **Adapters:** `sumit-adapter` placeholder; iCount קיים בקוד Edge אך **אסור ב־NexEstate** ללא אישור נפרד.
-- **Migration `20261229162000` (התראות פניות אופציונליות):** roadmap בלבד — **לא ב־repo / לא להחיל** (שונה מ־62000 VAT).
-- **Infra לשימוש חוזר:** `invokeEdgeFunction` · `productCapabilities` · `_shared/resend.ts` · scripts QA ל־A/C1/E.
-
-מקור Inventory מפורט: סשן Inventory אוטונומי על העץ המקומי (לשימור תכנון — לא מחליף בדיקות Production).
+- **Admin ACL:** `/admin/*` ל־`admin`/`superadmin` בלבד; Owner Principal הוא דגל חשבון.
+- **Finance:** ledger כבוי בפרוד אלא אם `VITE_ENABLE_FINANCE_LEDGER=true`.
+- **Tenant portal:** אין מסלול `/tenant` בפרוד; flags.
+- **Adapters:** iCount **אסור** ב־NexEstate ללא אישור.
+- **Migration 62000 / 162000:** לא להחיל.
+- **Infra לשימוש חוזר:** `invokeEdgeFunction` · `productCapabilities` · `_shared/resend.ts`.
 
 ---
 
@@ -59,94 +61,86 @@
 ### WP-C1-UAT — Allowlist + Controlled Send
 | | |
 |--|--|
-| סטטוס | PR #144 מוכן · **אין Deploy** |
+| סטטוס | PR #144 OPEN · **אין Deploy** |
 | תלויות | כתובת בדיקה מאושרת בעלים |
 | קבלה | Allowlist fail-closed · שליחה אחת · Audit · Kill switch חזרה ל־true |
-| חוסם Production | כן (Secrets/Edge/Kill switch) |
+| חוסם Production | כן |
 
 ### WP-C2 — Inbound Email Threading
 | | |
 |--|--|
-| סטטוס | Discovery |
-| תלויות | C1 יציב · אין חובה ל־UAT send לסיום האפיון |
-| קבלה | Spec + local mock webhook · אין DNS/prod webhook ללא אישור |
-| ענף מוצע | `feature/c2-inbound-email-discovery` |
+| סטטוס | **DEVELOPMENT · HOLD למיזוג** · PR #149 (Edge `verify_jwt=false` + signature) |
+| תלויות | C1 יציב · אישור deploy מרוכז |
+| קבלה | Signature+Replay · idempotency · thread match · local Edge HTTP |
+| חוסם | DNS / Webhook / Secrets / Edge deploy |
 
 ### WP-D — Notifications Platform
 | | |
 |--|--|
-| סטטוס | Discovery + reuse `notifications` + realtime hooks |
-| תלויות | אירועי C1/C2 כמקור; תשתית כללית לחוזים/כספים |
-| קבלה | מודל אירועים · מרכז אדמין (לא Placeholder) · read/unread · ללא כפילויות |
-| הערה | לא לבנות מחדש את `notificationsService` / broker-buyer pages — להרחיב |
-| ענף מוצע | `feature/d-notifications-platform` |
-| פער מתועד | `check-alerts` Edge חסר למרות אזכורים בתיעוד ישן |
+| סטטוס | **DEVELOPMENT** · FE מרכז אדמין + Wave 2 libs (מיזוג FE מותר; SQL held) |
+| תלויות | מפיקי C1/C2/Backup |
+| קבלה | אירועים · read/unread · dedupe · prefs · deep links בטוחים |
+| ענף | `feature/d-admin-notifications-center` |
 
 ### WP-BACKUP — Database Backup & DR (P1)
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT** — Wave 2 תכנון מלא + כלי סינתטי (PR #148 `feature/backup-s4-dev-toolkit`, לא ממוזג) · **לא** COMPLETED |
-| תלויות | אישור לפני שירות בתשלום / ייצוא חיצוני / upload off-site / dump אמיתי |
-| קבלה | PostgreSQL+Storage מתוכננים · retention · checksum · drill מבודד · התראות כשל (dry-run) · RPO/RTO סינתטי |
-| מסמך | `docs/comms-audit/BACKUP_DR_DISCOVERY_HE.md` · `docs/comms-audit/BACKUP_WAVE2_PLAN_HE.md` · `scripts/backup/README_S4_HE.md` · `scripts/backup/README_WAVE2_HE.md` |
-| ענף מוצע | `feature/backup-s4-dev-toolkit` |
+| סטטוס | **DEVELOPMENT** · PR #148 **MERGED** (כלי סינתטי בלבד) — **לא** COMPLETED |
+| תלויות | אישור לפני תשלום / ייצוא / off-site |
+| מסמכים | `BACKUP_DR_DISCOVERY_HE.md` · `BACKUP_WAVE2_PLAN_HE.md` · `scripts/backup/*` |
 
 ### WP-ADMIN-PROP — Admin Property Management
 | | |
 |--|--|
-| סטטוס | Inventory + אפיון |
+| סטטוס | **DEVELOPMENT** · PR #151 FE drill-down |
 | תלויות | הפרדת Platform Admin vs Business Owner |
-| קבלה | צפייה ניהולית · הרשאות מפורשות · Audit · אין grant גורף |
+| קבלה | צפייה ניהולית · אין grant גורף · Audit שרת |
 
 ### WP-ADMIN-UX — Admin Users UX Polish
 | | |
 |--|--|
-| סטטוס | Roadmap (ממצאי UAT E) |
-| תלויות | אין תלות ב־C1 send |
-| קבלה | הודעות הצלחה · תרגום Audit · נגישות/גלילה · ללא מונחים טכניים |
+| סטטוס | **DEPLOYED** · PR #146 MERGED (`fc8392a`) |
 
-### WP-AI-LEASE — AI Lease Import / Reconciliation / Versioning (P1)
+### WP-AI-LEASE — AI Lease Import
 | | |
 |--|--|
-| סטטוס | **שלב 1 בפיתוח** — UI ייבוא/תור/השוואה סינתטי (`/broker/lease-import`) + ספריית reconcile; שלב 0 (fixtures+סכמה) הושלם |
-| תלויות | Storage פרטי · אישור ספק AI · אין חוזים אמיתיים ל־GitHub |
-| קבלה | 3 חוזים סינתטיים · human approve · אין overwrite אוטומטי · confidence/source page · תור מרובה מסמכים (mock) |
+| סטטוס | **DEVELOPMENT** Stage 1 · PR #150 **MERGED** · `/broker/lease-import` |
+| תלויות | אישור ספק AI · אין חוזים אמיתיים |
+| קבלה | human approve · אין overwrite · mock queue |
 
 ### WP-FIN — Finance & Automations
 | | |
 |--|--|
-| סטטוס | Inventory ראשון |
-| תלויות | Finance flag · human approval לפעולות רגישות |
-| קבלה | מפת יכולות קיימות מול פערים · ללא שינוי נתוני prod |
+| סטטוס | **DISCOVERY / DEVELOPMENT** (ענפים חדשים) |
+| תלויות | Finance flag · human approval |
 
-### WP-OPS — Maintenance + Tenant Portal
+### WP-OPS — Maintenance + Tenant Portal + Vendors
 | | |
 |--|--|
-| סטטוס | מאוחר יותר (שלב 5) |
-| תלויות | Tenant isolation · notifications D |
+| סטטוס | **DISCOVERY / DEVELOPMENT** (ענפים חדשים) |
 
-### WP-GROWTH — AI Assistant / Marketing / Packaging
+### WP-GROWTH — AI Assistant / Reports / MFA / AI Invoice
 | | |
 |--|--|
-| סטטוס | שלב 6 |
-| תלויות | מדיניות פרטיות AI · Video Studio נשאר OFF |
+| סטטוס | **DISCOVERY** |
+| תלויות | מדיניות פרטיות · Video Studio OFF |
 
 ---
 
-## סדר עדיפויות מומלץ (פיתוח מקבילי מותר)
-1. WP-C1-UAT (ממתין לכתובת) במקביל ל־WP-BACKUP Wave 2 (DEVELOPMENT)  
-2. WP-C2 + WP-D discovery/specs  
-3. WP-ADMIN-UX (FE בלבד, סיכון נמוך)  
-4. WP-ADMIN-PROP אפיון  
-5. WP-AI-LEASE תכנון + synthetic fixtures  
-6. WP-FIN inventory  
-7. WP-OPS / WP-GROWTH לאחר תשתיות
+## סדר שחרור / מיזוג
+1. ~~#146 Admin UX~~ MERGED  
+2. ~~#148 Backup synthetic~~ MERGED  
+3. ~~#150 AI Lease Stage 1 FE~~ MERGED  
+4. #147 Notifications FE (+ held SQL)  
+5. #151 Admin Property FE  
+6. **#149 C2** — רק אחרי אישור רגיש (Edge)  
+7. #144 C1 allowlist — רק אחרי כתובת UAT  
 
-## קריטריוני קבלה כלליים לכל חבילה
+## קריטריוני קבלה
 Inventory → Spec → Branch → Tests → Preview → Docs → PR.  
-עצירה לאישור רק ל־Production / Secrets / תשלום / נתונים אמיתיים / שינוי בלתי הפיך.
+עצירה לאישור: Production / Secrets / תשלום / נתונים אמיתיים / Edge / RLS apply.
 
 ## מצביע לדוחות
 - Comms roadmap: `docs/comms-audit/FUTURE_ADMIN_COMMS_ROADMAP_HE.md`
-- C1 UAT allowlist: PR #144 · `docs/comms-audit/release-artifacts/sprint-c1/UAT_ALLOWLIST_RUNBOOK_HE.md`
-- rls_auto_enable sync: PR #143 MERGED · `…/RLS_AUTO_ENABLE_SYNC_HE.md`
+- C1 UAT: PR #144 · `…/sprint-c1/UAT_ALLOWLIST_RUNBOOK_HE.md`
+- rls_auto_enable: PR #143 MERGED

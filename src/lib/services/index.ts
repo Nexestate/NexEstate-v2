@@ -110,6 +110,8 @@ export {
   markAllNotificationsRead,
   getUnreadCount,
   createNotification,
+  emitNotificationDedupeKey,
+  uniqueNotificationsById,
 } from './notificationsService';
 export type { CreateNotificationPayload } from './notificationsService';
 export {
