@@ -39,14 +39,43 @@ export interface AdminActionAuditRow {
 
 export type AdminUserActionResult = {
   ok: boolean;
+  partial?: boolean;
   action_id?: string;
   previous_role?: UserRole;
   new_role?: UserRole;
   banned_until?: string | null;
   sessions_revoked?: number;
+  sessions_revoke_status?: 'ok' | 'not_needed' | 'failed' | string;
+  sessions_revoke_failed?: boolean;
   impact?: AdminRoleChangeImpact;
   unchanged?: boolean;
+  action?: string;
 };
+
+export function adminActionFlashMessage(
+  result: AdminUserActionResult,
+  kind: 'role' | 'ban' | 'unban',
+): { tone: 'success' | 'warning'; text: string } {
+  if (result.sessions_revoke_failed || result.partial) {
+    const base =
+      kind === 'role'
+        ? 'התפקיד עודכן, אך ניתוק הסשנים נכשל.'
+        : kind === 'ban'
+          ? 'המשתמש נחסם, אך ניתוק הסשנים נכשל.'
+          : 'החסימה הוסרה, אך פעולת הסשנים לא הושלמה במלואה.';
+    return {
+      tone: 'warning',
+      text: `${base} הגישה לנתונים מוגנים נחסמת בשרת; מומלץ לנסות ניתוק סשנים שוב.`,
+    };
+  }
+  if (kind === 'role') {
+    return { tone: 'success', text: 'הרשאות המשתמש עודכנו בהצלחה.' };
+  }
+  if (kind === 'ban') {
+    return { tone: 'success', text: 'המשתמש נחסם בהצלחה.' };
+  }
+  return { tone: 'success', text: 'חסימת המשתמש הוסרה.' };
+}
 
 const HEBREW_ERROR: Record<string, string> = {
   forbidden: 'אין הרשאה לבצע פעולה זו.',

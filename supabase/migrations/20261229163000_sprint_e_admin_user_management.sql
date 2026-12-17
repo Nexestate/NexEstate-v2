@@ -102,6 +102,47 @@ AS $$
   );
 $$;
 
+-- Central JWT ban gate for RLS (RESTRICTIVE policies) and SECURITY DEFINER entry points.
+-- Does NOT rely on Auth Hook / JWT TTL; evaluates auth.users.banned_until on every request.
+CREATE OR REPLACE FUNCTION public.auth_uid_not_banned()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN false
+    ELSE NOT public.admin_is_user_banned(auth.uid())
+  END;
+$$;
+
+REVOKE ALL ON FUNCTION public.auth_uid_not_banned() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.auth_uid_not_banned() TO authenticated, anon, service_role;
+
+CREATE OR REPLACE FUNCTION public.require_active_user()
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
+  END IF;
+  IF public.admin_is_user_banned(v_uid) THEN
+    RAISE EXCEPTION 'user_banned' USING ERRCODE = '42501';
+  END IF;
+  RETURN v_uid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.require_active_user() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.require_active_user() TO authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- 3) Audit writer + session revoke
 -- ---------------------------------------------------------------------------
@@ -143,6 +184,9 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_log_action(text, uuid, uuid, text, jsonb, jsonb, text, text) FROM PUBLIC;
 
+-- UUID-based session/refresh revoke (official admin.signOut requires target JWT — unavailable).
+-- Deletes auth.sessions + auth.refresh_tokens. Does NOT invalidate already-issued access JWTs;
+-- ban gate (RESTRICTIVE RLS + require_active_user) enforces denial until JWT expiry.
 CREATE OR REPLACE FUNCTION public.admin_revoke_user_sessions(p_user_id uuid)
 RETURNS integer
 LANGUAGE plpgsql
@@ -153,22 +197,29 @@ DECLARE
   v_deleted integer := 0;
   v_n integer;
 BEGIN
-  -- Best-effort: schema differs slightly across GoTrue versions.
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'missing_target' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- GoTrue: refresh_tokens.user_id is varchar in current schema.
   BEGIN
-    -- GoTrue stores refresh_tokens.user_id as varchar, not uuid.
     DELETE FROM auth.refresh_tokens WHERE user_id = p_user_id::text;
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_deleted := v_deleted + coalesce(v_n, 0);
-  EXCEPTION WHEN undefined_table OR undefined_column OR invalid_text_representation THEN
-    NULL;
+  EXCEPTION
+    WHEN undefined_table OR undefined_column THEN
+      NULL; -- schema variant; continue to sessions
+    WHEN invalid_text_representation THEN
+      RAISE;
   END;
 
   BEGIN
     DELETE FROM auth.sessions WHERE user_id = p_user_id;
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_deleted := v_deleted + coalesce(v_n, 0);
-  EXCEPTION WHEN undefined_table OR undefined_column THEN
-    NULL;
+  EXCEPTION
+    WHEN undefined_table OR undefined_column THEN
+      RAISE EXCEPTION 'session_revoke_schema_unsupported' USING ERRCODE = 'P0001';
   END;
 
   RETURN v_deleted;
@@ -277,6 +328,9 @@ DECLARE
   v_impact jsonb;
   v_action_id text := coalesce(nullif(trim(p_action_id), ''), gen_random_uuid()::text);
   v_sessions integer := 0;
+  v_sessions_status text := 'not_needed';
+  v_result text := 'success';
+  v_partial boolean := false;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
@@ -361,21 +415,37 @@ BEGIN
 
   -- Demotion away from admin: revoke refresh/sessions so old elevated UX cannot linger.
   IF v_prev IN ('admin', 'superadmin') AND p_role NOT IN ('admin', 'superadmin') THEN
-    v_sessions := public.admin_revoke_user_sessions(p_target);
+    BEGIN
+      v_sessions := public.admin_revoke_user_sessions(p_target);
+      v_sessions_status := 'ok';
+    EXCEPTION WHEN OTHERS THEN
+      v_sessions := 0;
+      v_sessions_status := 'failed';
+      v_partial := true;
+      v_result := 'partial';
+    END;
   END IF;
 
   PERFORM public.admin_log_action(
     v_action_id, v_actor, p_target, 'assign_role',
     jsonb_build_object('previous_role', v_prev),
-    jsonb_build_object('new_role', p_role, 'sessions_revoked', v_sessions, 'impact', v_impact),
-    p_reason, 'success'
+    jsonb_build_object(
+      'new_role', p_role,
+      'sessions_revoked', v_sessions,
+      'sessions_revoke_status', v_sessions_status,
+      'impact', v_impact
+    ),
+    p_reason, v_result
   );
 
   RETURN jsonb_build_object(
     'ok', true,
+    'partial', v_partial,
     'previous_role', v_prev,
     'new_role', p_role,
     'sessions_revoked', v_sessions,
+    'sessions_revoke_status', v_sessions_status,
+    'sessions_revoke_failed', (v_sessions_status = 'failed'),
     'impact', v_impact,
     'action_id', v_action_id
   );
@@ -385,20 +455,9 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_assign_user_role(uuid, public.user_role, text, boolean, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_assign_user_role(uuid, public.user_role, text, boolean, text) TO authenticated;
 
--- Backward-compatible 2-arg wrapper used by older callers.
-CREATE OR REPLACE FUNCTION public.admin_assign_user_role(p_target uuid, p_role public.user_role)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  PERFORM public.admin_assign_user_role(p_target, p_role, NULL, false, NULL);
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.admin_assign_user_role(uuid, public.user_role) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_assign_user_role(uuid, public.user_role) TO authenticated;
+-- Remove 2-arg overload to eliminate PostgREST ambiguity (PGRST203).
+-- Callers that pass only p_target + p_role still resolve to the 5-arg signature via defaults.
+DROP FUNCTION IF EXISTS public.admin_assign_user_role(uuid, public.user_role);
 
 -- ---------------------------------------------------------------------------
 -- 6) Ban / unban (auth.users.banned_until) with last-admin + session revoke
@@ -421,7 +480,10 @@ DECLARE
   v_available integer;
   v_action_id text := coalesce(nullif(trim(p_action_id), ''), gen_random_uuid()::text);
   v_sessions integer := 0;
+  v_sessions_status text := 'not_needed';
   v_action_type text;
+  v_result text := 'success';
+  v_partial boolean := false;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
@@ -476,21 +538,38 @@ BEGIN
   WHERE id = p_target;
 
   IF p_banned_until IS NOT NULL AND p_banned_until > now() THEN
-    v_sessions := public.admin_revoke_user_sessions(p_target);
+    BEGIN
+      v_sessions := public.admin_revoke_user_sessions(p_target);
+      v_sessions_status := 'ok';
+    EXCEPTION WHEN OTHERS THEN
+      v_sessions := 0;
+      v_sessions_status := 'failed';
+      v_partial := true;
+      v_result := 'partial';
+    END;
   END IF;
 
   PERFORM public.admin_log_action(
     v_action_id, v_actor, p_target, v_action_type,
     jsonb_build_object('previous_banned_until', v_prev_ban, 'role', v_target_role),
-    jsonb_build_object('banned_until', p_banned_until, 'sessions_revoked', v_sessions),
-    p_reason, 'success'
+    jsonb_build_object(
+      'banned_until', p_banned_until,
+      'sessions_revoked', v_sessions,
+      'sessions_revoke_status', v_sessions_status
+    ),
+    p_reason, v_result
   );
 
+  -- Ban SOT is written even if session revoke fails; RESTRICTIVE RLS + require_active_user
+  -- still deny protected data for residual access JWTs.
   RETURN jsonb_build_object(
     'ok', true,
+    'partial', v_partial,
     'action', v_action_type,
     'banned_until', p_banned_until,
     'sessions_revoked', v_sessions,
+    'sessions_revoke_status', v_sessions_status,
+    'sessions_revoke_failed', (v_sessions_status = 'failed'),
     'action_id', v_action_id
   );
 END;
@@ -639,3 +718,218 @@ COMMENT ON FUNCTION public.admin_assign_user_role(uuid, public.user_role, text, 
   'Secure role assignment with last-admin, self-change, superadmin, and impact guards.';
 COMMENT ON FUNCTION public.admin_set_user_ban(uuid, timestamptz, text, text) IS
   'Ban/unban via auth.users.banned_until; revokes sessions; last-admin safe.';
+
+-- ---------------------------------------------------------------------------
+-- 9) Admin-callable session revoke (UUID-based; no target JWT required)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_force_revoke_sessions(
+  p_target uuid,
+  p_reason text DEFAULT NULL,
+  p_action_id text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_actor uuid := auth.uid();
+  v_action_id text := coalesce(nullif(trim(p_action_id), ''), gen_random_uuid()::text);
+  v_sessions integer := 0;
+  v_sessions_status text := 'ok';
+  v_result text := 'success';
+  v_partial boolean := false;
+BEGIN
+  IF v_actor IS NULL OR NOT public.is_admin() THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_target IS NULL THEN
+    RAISE EXCEPTION 'missing_target' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF p_target = v_actor THEN
+    PERFORM public.admin_log_action(
+      v_action_id, v_actor, p_target, 'revoke_sessions',
+      jsonb_build_object('error', 'self_change_forbidden'),
+      '{}'::jsonb, p_reason, 'rejected'
+    );
+    RAISE EXCEPTION 'self_change_forbidden' USING ERRCODE = 'P0001';
+  END IF;
+
+  BEGIN
+    v_sessions := public.admin_revoke_user_sessions(p_target);
+  EXCEPTION WHEN OTHERS THEN
+    v_sessions := 0;
+    v_sessions_status := 'failed';
+    v_partial := true;
+    v_result := 'partial';
+  END;
+
+  PERFORM public.admin_log_action(
+    v_action_id, v_actor, p_target, 'revoke_sessions',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'sessions_revoked', v_sessions,
+      'sessions_revoke_status', v_sessions_status
+    ),
+    p_reason, v_result
+  );
+
+  IF v_sessions_status = 'failed' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'partial', true,
+      'sessions_revoked', v_sessions,
+      'sessions_revoke_status', v_sessions_status,
+      'sessions_revoke_failed', true,
+      'action_id', v_action_id
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'partial', false,
+    'sessions_revoked', v_sessions,
+    'sessions_revoke_status', v_sessions_status,
+    'sessions_revoke_failed', false,
+    'action_id', v_action_id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_force_revoke_sessions(uuid, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_force_revoke_sessions(uuid, text, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 10) Central ban gate — RESTRICTIVE RLS on all public RLS tables
+-- Additive; does not broaden existing permissive policies. TO authenticated only
+-- so anon public paths and service_role (RLS bypass) remain intact.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  r record;
+  pol text;
+BEGIN
+  FOR r IN
+    SELECT c.relname AS tbl
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind = 'r'
+      AND c.relrowsecurity
+  LOOP
+    pol := format('ban_gate_authenticated_%s', r.tbl);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', pol, r.tbl);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING (public.auth_uid_not_banned()) WITH CHECK (public.auth_uid_not_banned())',
+      pol, r.tbl
+    );
+  END LOOP;
+END $$;
+
+-- Storage: deny authenticated banned users on object DML/SELECT.
+-- Anon/public read policies for published media stay unaffected.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'storage' AND c.relname = 'objects' AND c.relrowsecurity
+  ) THEN
+    EXECUTE 'DROP POLICY IF EXISTS ban_gate_authenticated_storage_objects ON storage.objects';
+    EXECUTE $p$
+      CREATE POLICY ban_gate_authenticated_storage_objects
+      ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated
+      USING (public.auth_uid_not_banned())
+      WITH CHECK (public.auth_uid_not_banned())
+    $p$;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 11) Inject require_active_user() into client-callable SECURITY DEFINER plpgsql RPCs
+-- Skips RLS helpers, triggers, and intentional public/token entry points.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  fn record;
+  def text;
+  skip text[] := ARRAY[
+    'auth_uid_not_banned',
+    'require_active_user',
+    'admin_is_user_banned',
+    'admin_count_available_admins',
+    'admin_log_action',
+    'admin_revoke_user_sessions',
+    'is_admin',
+    'is_broker_staff',
+    'owns_property',
+    'has_property_share',
+    'current_user_role',
+    'my_agency_colleague_ids',
+    'agency_can_manage',
+    'marketing_listing_is_published',
+    'submit_public_site_inquiry',
+    'submit_marketing_listing_lead',
+    'submit_broker_profile_lead',
+    'submit_agency_profile_lead',
+    'get_signing_link_by_token',
+    'get_signing_link_public',
+    'complete_signing_by_token',
+    'get_shared_tenant_card',
+    'record_marketing_listing_event',
+    'create_public_lead',
+    'get_landing_page_by_slug',
+    'handle_new_user',
+    'claim_pending_invites',
+    'profiles_prevent_role_self_escalation'
+  ];
+BEGIN
+  FOR fn IN
+    SELECT p.oid, p.proname
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prosecdef
+      AND p.prokind = 'f'
+      AND p.prorettype <> 'trigger'::regtype
+      AND p.proname <> ALL (skip)
+      AND NOT (p.proname LIKE 'can\_%' ESCAPE '\')
+      AND (
+        has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        OR has_function_privilege('anon', p.oid, 'EXECUTE')
+      )
+  LOOP
+    def := pg_get_functiondef(fn.oid);
+    IF def IS NULL THEN
+      CONTINUE;
+    END IF;
+    IF def !~* 'LANGUAGE plpgsql' THEN
+      CONTINUE;
+    END IF;
+    IF def ~* 'require_active_user\s*\(' THEN
+      CONTINUE;
+    END IF;
+    -- Public/token flows: skip functions that intentionally allow auth.uid() IS NULL.
+    IF def ~* 'auth\.uid\(\)\s+IS\s+NULL' AND fn.proname ~* '(public|token|signing|landing|lead|inquiry)' THEN
+      CONTINUE;
+    END IF;
+
+    -- Inject after the first BEGIN (covers DECLARE ... BEGIN and bare BEGIN bodies).
+    def := regexp_replace(
+      def,
+      '\mBEGIN\M',
+      'BEGIN PERFORM public.require_active_user();',
+      'i'
+    );
+    -- Only execute when injection actually changed the body.
+    IF def ~* 'PERFORM public\.require_active_user\(\);' THEN
+      BEGIN
+        EXECUTE def;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE 'require_active_user inject skipped for %: %', fn.proname, SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END $$;

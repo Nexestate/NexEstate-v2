@@ -32,8 +32,23 @@ Ban נוכחי עד `2026-12-24T08:38:47Z`.
 3. אימות `is_admin()=false` וחסימת `/admin`  
 4. שמירת היסטוריה — **ללא מחיקה**
 
+## הקשחה (PR #136 — לפני שחרור)
+
+- שערי חסימה מרכזיים: `auth_uid_not_banned()` + מדיניות **RESTRICTIVE** על כל טבלאות public עם RLS ועל `storage.objects` (ל־`authenticated` בלבד).
+- `require_active_user()` בכניסות SECURITY DEFINER plpgsql שניתנות ל־authenticated (עם רשימת דילוג לציבורי/helpers).
+- Edge `assertAdmin` — fail-closed על `is_admin()` בלבד (אין fallback ל־`profiles.role`).
+- הסרת overload דו־ארגומנטלי של `admin_assign_user_role` (מניעת PGRST203); חתימה אחת עם defaults.
+- ניתוק סשנים: מחיקת `auth.sessions` / `auth.refresh_tokens` לפי UUID (`admin_force_revoke_sessions`). `auth.admin.signOut` הרשמי דורש JWT של היעד — לא בשימוש.
+- כשל חלקי: ban/role מצליחים גם אם revoke נכשל; תוצאה `partial` + Audit + הודעת מנהל. שערי החסימה עדיין חוסמים JWT ישן.
+
+## הצעת בעלים ראשי
+
+ראו `SPRINT_E_OWNER_PRINCIPAL_PROPOSAL_HE.md` — **לאישור בלבד, ללא מימוש**.
+
 ## מגבלות ידועות
 
-- Access token קיים עלול להישאר חתום עד פקיעה; אכיפה מיידית דרך `is_admin()` / RLS / ביטול refresh.
+- Access JWT נשאר חתום עד פקיעה; אכיפה מיידית לנתונים מוגנים דרך RESTRICTIVE RLS + `require_active_user` (לא דרך ביטול קריפטוגרפי של ה־JWT).
+- קישורי Storage חתומים שכבר הונפקו עלולים להישאר תקפים עד תום ה־TTL שלהם (Residual מתועד בדוח QA).
 - שינוי תפקיד **אינו** מעביר בעלות על נכסים/חוזים.
 - אין MFA בסבב זה.
+- מדיניות «מנהל רגיל לא מעניק admin» — ממתינה לאישור מנגנון הבעלים.

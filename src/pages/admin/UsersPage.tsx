@@ -13,6 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ROLE_LABELS } from '../../lib/roles';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import {
+  adminActionFlashMessage,
   assignAdminUserRole,
   fetchAdminActionAudit,
   fetchAdminManagedUsers,
@@ -165,13 +166,13 @@ export function AdminUsersPage() {
       return;
     }
     await runAction('role', async () => {
-      await assignAdminUserRole({
+      const result = await assignAdminUserRole({
         targetId: selected.id,
         role: nextRole,
         reason,
         acknowledgeImpact: ackImpact || !(impact?.significant),
       });
-      setFlash({ tone: 'success', text: 'הרשאות המשתמש עודכנו בהצלחה.' });
+      setFlash(adminActionFlashMessage(result, 'role'));
       setConfirmRole(false);
     });
   }
@@ -183,24 +184,24 @@ export function AdminUsersPage() {
         ? INDEFINITE_BAN_UNTIL
         : new Date(Date.now() + Math.max(1, Number(banDays) || 7) * 86400000).toISOString();
     await runAction('ban', async () => {
-      await setAdminUserBan({
+      const result = await setAdminUserBan({
         targetId: selected.id,
         bannedUntil: until,
         reason,
       });
-      setFlash({ tone: 'success', text: 'המשתמש נחסם בהצלחה.' });
+      setFlash(adminActionFlashMessage(result, 'ban'));
     });
   }
 
   async function onUnban() {
     if (!selected || isSelf) return;
     await runAction('unban', async () => {
-      await setAdminUserBan({
+      const result = await setAdminUserBan({
         targetId: selected.id,
         bannedUntil: null,
         reason,
       });
-      setFlash({ tone: 'success', text: 'חסימת המשתמש הוסרה.' });
+      setFlash(adminActionFlashMessage(result, 'unban'));
     });
   }
 
