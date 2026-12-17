@@ -23,11 +23,8 @@ import {
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
 import { sumDisplayRent } from '../../lib/rentVat';
-import {
-  WORK_ORDER_PRIORITY_LABELS,
-  WORK_ORDER_STATUS_LABELS,
-  workOrdersForProperty,
-} from '../../lib/maintenance/workOrdersDemo';
+import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '../../lib/maintenance/workOrdersDemo';
+import { usePropertyServiceRequests } from '../../hooks/usePropertyServiceRequests';
 import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
@@ -395,8 +392,9 @@ export function ActivityPanel({ items }: { items: ActivityItem[] }) {
 }
 
 export function MaintenancePanel({ count, propertyId }: { count: number; propertyId: string }) {
-  const workOrders = workOrdersForProperty(propertyId);
+  const { orders: workOrders, source, loading } = usePropertyServiceRequests(propertyId);
   const openOrders = workOrders.filter((o) => o.status !== 'done').length;
+  const isDemoSource = source === 'demo';
 
   return (
     <div className="space-y-4" data-testid="maintenance-panel">
@@ -409,9 +407,9 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
           to={maintenanceUnitsHref(propertyId)}
         />
         <StatCard
-          label="קריאות פתוחות (דמו)"
+          label={isDemoSource ? 'קריאות פתוחות (דמו)' : 'קריאות פתוחות'}
           value={openOrders}
-          subtitle="נתוני תרגול מקומיים"
+          subtitle={isDemoSource ? 'נתוני תרגול מקומיים' : loading ? 'טוען…' : 'ממסד נתונים'}
           icon={Wrench}
           color="#64748b"
           to="/broker/vendors"
@@ -419,7 +417,11 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
       </StatCardGrid>
       <SectionHeading
         title="תחזוקה"
-        description="יחידות במצב תחזוקה וקריאות שירות (MVP דמו)."
+        description={
+          isDemoSource
+            ? 'יחידות במצב תחזוקה וקריאות שירות (MVP דמו).'
+            : 'יחידות במצב תחזוקה וקריאות שירות מהמערכת.'
+        }
         action={
           <div className="flex flex-wrap gap-2">
             <Link to={maintenanceUnitsHref(propertyId)}>
