@@ -2,11 +2,13 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   countEnabledFinanceAutomations,
   DEFAULT_FINANCE_AUTOMATION_PREFS,
+  FINANCE_AUTOMATION_PREFS_STORAGE_KEY,
   loadFinanceAutomationPrefs,
+  mergeFinanceAutomationPrefs,
   saveFinanceAutomationPrefs,
 } from './financeAutomationPrefs';
 
-const KEY = 'nexestate-finance-automation-prefs';
+const KEY = FINANCE_AUTOMATION_PREFS_STORAGE_KEY;
 
 describe('financeAutomationPrefs', () => {
   beforeEach(() => {
@@ -32,6 +34,19 @@ describe('financeAutomationPrefs', () => {
     const next = { ...DEFAULT_FINANCE_AUTOMATION_PREFS, weekly_finance_digest: true };
     saveFinanceAutomationPrefs(next);
     expect(loadFinanceAutomationPrefs()).toEqual(next);
+  });
+
+  it('mergeFinanceAutomationPrefs ignores unknown keys and keeps defaults', () => {
+    expect(
+      mergeFinanceAutomationPrefs({
+        overdue_payment_alerts: false,
+        unknown_flag: true,
+        weekly_finance_digest: 'yes',
+      }),
+    ).toEqual({
+      ...DEFAULT_FINANCE_AUTOMATION_PREFS,
+      overdue_payment_alerts: false,
+    });
   });
 
   it('counts enabled toggles', () => {

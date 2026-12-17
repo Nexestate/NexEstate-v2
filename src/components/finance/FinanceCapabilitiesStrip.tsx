@@ -1,17 +1,31 @@
 import { Link } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '../ui/Badge';
+import { useAuth } from '../../contexts/AuthContext';
 import { buildFinanceCapabilityRows, financeCapabilitiesHeadline } from '../../lib/finance/financeProductSummary';
-import { countEnabledFinanceAutomations, loadFinanceAutomationPrefs } from '../../lib/finance/financeAutomationPrefs';
+import {
+  countEnabledFinanceAutomations,
+  loadFinanceAutomationPrefs as loadFinanceAutomationPrefsLocal,
+} from '../../lib/finance/financeAutomationPrefs';
+import { loadFinanceAutomationPrefs } from '../../lib/services/financeAutomationPrefsService';
 
 type Props = {
   settingsPath: string;
 };
 
 export function FinanceCapabilitiesStrip({ settingsPath }: Props) {
+  const { user } = useAuth();
   const rows = useMemo(() => buildFinanceCapabilityRows(), []);
-  const automationCount = useMemo(() => countEnabledFinanceAutomations(loadFinanceAutomationPrefs()), []);
+  const [automationCount, setAutomationCount] = useState(() =>
+    countEnabledFinanceAutomations(loadFinanceAutomationPrefsLocal(user?.id)),
+  );
+
+  useEffect(() => {
+    void loadFinanceAutomationPrefs(user?.id).then((prefs) => {
+      setAutomationCount(countEnabledFinanceAutomations(prefs));
+    });
+  }, [user?.id]);
 
   return (
     <div
@@ -20,10 +34,10 @@ export function FinanceCapabilitiesStrip({ settingsPath }: Props) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">כספים ואוטומציות (תצוגה מקומית)</p>
+          <p className="font-semibold">כספים ואוטומציות</p>
           <p className="text-meta text-sm">{financeCapabilitiesHeadline(rows)}</p>
           <p className="text-meta text-xs mt-1">
-            {automationCount} אוטומציות מתוכננות מסומנות כפעילות בהעדפות מקומיות — ללא הרצה בשרת.
+            {automationCount} אוטומציות מסומנות כפעילות — מנוע סריקה מקומי (dry-run), ללא חיובים בשרת.
           </p>
         </div>
         <Link

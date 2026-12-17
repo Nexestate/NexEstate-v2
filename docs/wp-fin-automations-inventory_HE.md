@@ -17,11 +17,11 @@
 
 - התראות סיום חוזה / חוב — אין Cron/Edge `check-alerts` ב-repo.
 - חשבוניות AI / iCount — **אסור** ב-NexEstate ללא אישור נפרד.
-- העדפות אוטומציה פר-משתמש ב-DB — לא בשלב זה.
+- העדפות אוטומציה פר-משתמש ב-DB — SQL held `20261217200000_finance_automation_prefs_held.sql` (**לא להחיל בפרוד**).
 
 ## מה נוסף בענף זה
 
-- `/broker/settings/finance-automations` (וגם `/admin/settings/finance-automations`) — טוגלים ב-`localStorage` בלבד.
+- `/broker/settings/finance-automations` — `financeAutomationPrefsService` + `financeAutomationsEngine` (dry-run, התראות פנימיות בלבד).
 - רצועת יכולות בדף דוחות + קישור מהגדרות גבייה.
 - בדיקות יחידה לעזרי העדפות ולסיכום דגלים.
 

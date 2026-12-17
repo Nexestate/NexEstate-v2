@@ -8,7 +8,7 @@
 - **Production:** GitHub Deployments **success** `2026-12-09T08:50:45Z` · SHA **`1371a2a`** (`docs/PRODUCTION_VERIFY_DEC2026.md`)
 - **#49:** `security/public-marketing-featured-rls` — מיגרציה Draft + **LOCAL TESTED** (`scripts/local-public-marketing-rls.mjs`) · **לא בפרוד**
 - **#28:** `prep/marketing-local-integration` — **rebase על main** · integration מקומי PASS
-- **Finance:** Phase A mapping done · Phase B draft SQL + Mock providers על `prep/finance-phase-b-core`
+- **Finance:** Phase A mapping done · Phase B draft SQL + Mock providers על `prep/finance-phase-b-core` · אוטומציות כספים — שירות העדפות + מנוע dry-run (held `finance_automation_prefs`, לא בפרוד)
 - **#21 UI:** `prep/lease-renewal-ui-rpc` @ `13c85d2` · **#37** E2E 5/5 (לא נפתח מחדש)
 
 ## Waves — סטטוס
@@ -29,6 +29,7 @@
 | #49 | `security/public-marketing-featured-rls` | (ahead of origin) | local RLS 8/8 PASS | לא | לא |
 | #28 | `prep/marketing-local-integration` | rebase local | vitest service 4/4, `local-marketing-*` PASS | Draft | לא |
 | Finance B | `prep/finance-phase-b-core` | pending push | vitest mock 1/1; SQL apply local | Draft | לא |
+| Finance automations | `feature/finance-automations-server-ready` | branch | vitest engine+prefs 8/8; held SQL **לא בפרוד** | Draft PR | לא |
 
 ## שמונה הערות בעל המערכת
 
