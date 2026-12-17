@@ -100,10 +100,45 @@ export function formatBanUntilLabel(value?: string | null): string {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return '—';
   try {
-    return new Date(ms).toLocaleString('he-IL');
+    return new Date(ms).toLocaleString('he-IL', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
   } catch {
     return '—';
   }
+}
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  assign_role: 'שינוי תפקיד',
+  ban_user: 'חסימת משתמש',
+  unban_user: 'הסרת חסימה',
+  revoke_sessions: 'ניתוק סשנים',
+  bootstrap_owner: 'הגדרת בעלים ראשי',
+  transfer_owner: 'העברת בעלים ראשי',
+  support_reply_send: 'שליחת מענה לתמיכה',
+  support_reply_retry: 'ניסיון חוזר למענה',
+};
+
+const AUDIT_RESULT_LABELS: Record<string, string> = {
+  success: 'הצלחה',
+  failed: 'נכשל',
+  partial: 'חלקי',
+  denied: 'נדחה',
+  error: 'שגיאה',
+};
+
+/** Human-readable audit action for admin UI (never expose raw enum to operators). */
+export function adminAuditActionLabel(actionType: string | null | undefined): string {
+  const key = String(actionType ?? '').trim();
+  if (!key) return 'פעולה';
+  return AUDIT_ACTION_LABELS[key] ?? 'פעולת מערכת';
+}
+
+export function adminAuditResultLabel(result: string | null | undefined): string {
+  const key = String(result ?? '').trim().toLowerCase();
+  if (!key) return '—';
+  return AUDIT_RESULT_LABELS[key] ?? 'לא ידוע';
 }
 
 export type ParseCustomBanDaysResult =
@@ -187,7 +222,10 @@ export function computeBanUntilResult(
   return { ok: true, iso };
 }
 
-/** True when proposed expiry is strictly earlier than the current active ban end. */
+/** Ignore sub-second clock/rounding noise when comparing ban end times. */
+const BAN_SHORTEN_TOLERANCE_MS = 2000;
+
+/** True when proposed expiry is meaningfully earlier than the current active ban end. */
 export function isBanShortening(
   currentBannedUntil?: string | null,
   proposedBannedUntil?: string | null,
@@ -200,7 +238,8 @@ export function isBanShortening(
   const currentMs = Date.parse(currentBannedUntil);
   const proposedMs = Date.parse(proposedBannedUntil);
   if (!Number.isFinite(currentMs) || !Number.isFinite(proposedMs)) return false;
-  return proposedMs < currentMs;
+  // Require a clear gap so same-duration re-locks / second-level drift do not warn.
+  return proposedMs < currentMs - BAN_SHORTEN_TOLERANCE_MS;
 }
 
 export function adminActionFlashMessage(

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   adminActionFlashMessage,
+  adminAuditActionLabel,
+  adminAuditResultLabel,
   BAN_DURATION_OPTIONS,
   computeBanUntilIso,
   computeBanUntilResult,
@@ -89,6 +91,16 @@ describe('sprint E admin ban helpers', () => {
     expect(isBanShortening(null, shorter)).toBe(false);
   });
 
+  it('ignores sub-2s ban expiry drift (no false shorten warning)', () => {
+    const current = '2026-12-24T08:38:47.800Z';
+    const sameSecondRounded = '2026-12-24T08:38:47.000Z';
+    const oneSecondEarlier = '2026-12-24T08:38:46.800Z';
+    const clearShorten = '2026-12-24T08:38:44.000Z';
+    expect(isBanShortening(current, sameSecondRounded)).toBe(false);
+    expect(isBanShortening(current, oneSecondEarlier)).toBe(false);
+    expect(isBanShortening(current, clearShorten)).toBe(true);
+  });
+
   it('distinguishes revoke zero-sessions success from failure / unverified', () => {
     const zeroOk: AdminUserActionResult = {
       ok: true,
@@ -139,5 +151,14 @@ describe('sprint E admin ban helpers', () => {
     expect(isPrivilegedAdminRole('superadmin')).toBe(true);
     expect(isPrivilegedAdminRole('broker')).toBe(false);
     expect(isPrivilegedAdminRole('buyer')).toBe(false);
+  });
+
+  it('translates audit action and result labels for operators', () => {
+    expect(adminAuditActionLabel('ban_user')).toBe('חסימת משתמש');
+    expect(adminAuditActionLabel('assign_role')).toBe('שינוי תפקיד');
+    expect(adminAuditActionLabel('revoke_sessions')).toBe('ניתוק סשנים');
+    expect(adminAuditActionLabel('unknown_xyz')).toBe('פעולת מערכת');
+    expect(adminAuditResultLabel('success')).toBe('הצלחה');
+    expect(adminAuditResultLabel('FAILED')).toBe('נכשל');
   });
 });
