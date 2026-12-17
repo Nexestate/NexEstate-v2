@@ -3,8 +3,11 @@ import {
   Building2,
   ExternalLink,
   Eye,
+  FileText,
+  Grid3X3,
   Lock,
   MapPin,
+  Share2,
   Shield,
   Users,
 } from 'lucide-react';
@@ -100,11 +103,8 @@ export function AdminPropertyDrilldownPage() {
           icon={Building2}
           title="לא ניתן להציג נכס"
           description={error || 'בדקו הרשאות או מזהה נכס.'}
-          action={
-            <Button variant="outline" onClick={() => navigate('/admin/properties')}>
-              חזרה לרשימת נכסים
-            </Button>
-          }
+          actionLabel="חזרה לרשימת נכסים"
+          onAction={() => navigate('/admin/properties')}
         />
       </div>
     );
@@ -215,7 +215,7 @@ export function AdminPropertyDrilldownPage() {
           </CardHeader>
           <CardContent>
             {property.units.length === 0 ? (
-              <EmptyState title="אין יחידות" description="לא הוגדרו יחידות לנכס זה." />
+              <EmptyState icon={Grid3X3} title="אין יחידות" description="לא הוגדרו יחידות לנכס זה." />
             ) : (
               <ManagedUnitsTable propertyId={property.id} property={property} units={property.units} />
             )}
@@ -230,7 +230,7 @@ export function AdminPropertyDrilldownPage() {
           </CardHeader>
           <CardContent>
             {leases.length === 0 ? (
-              <EmptyState title="אין חוזים" description="לא נמצאו חוזים פעילים לנכס." />
+              <EmptyState icon={FileText} title="אין חוזים" description="לא נמצאו חוזים פעילים לנכס." />
             ) : (
               <Table>
                 <TableHeader>
@@ -272,7 +272,7 @@ export function AdminPropertyDrilldownPage() {
           </CardHeader>
           <CardContent>
             {tenants.length === 0 ? (
-              <EmptyState title="אין שוכרים" description="לא נמצאו שוכרים משויכים לנכס." />
+              <EmptyState icon={Users} title="אין שוכרים" description="לא נמצאו שוכרים משויכים לנכס." />
             ) : (
               <Table>
                 <TableHeader>
@@ -311,7 +311,7 @@ export function AdminPropertyDrilldownPage() {
           </CardHeader>
           <CardContent>
             {shares.length === 0 ? (
-              <EmptyState title="אין שיתופים" description="לא הוגדרו שיתופים לנכס זה." />
+              <EmptyState icon={Share2} title="אין שיתופים" description="לא הוגדרו שיתופים לנכס זה." />
             ) : (
               <Table>
                 <TableHeader>
