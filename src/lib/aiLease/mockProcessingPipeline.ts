@@ -6,6 +6,7 @@ import {
 import { maybeUploadAiLeaseImportFile } from './aiLeaseStorageUpload';
 import { resolveSyntheticFixtureId } from './fixtureId';
 import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
+import { createAttachmentStub } from './attachments';
 import { reconcileDiff } from './reconcileDiff';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { loadStandInText } from './standInContent';
@@ -38,6 +39,7 @@ export type AiLeaseQueueItem = {
   processingProviderId: string;
   providerTrace?: string[];
   storagePath?: string;
+  attachmentStub?: import('./types').AiLeaseAttachmentStub;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';
@@ -213,6 +215,12 @@ export async function processQueueItem(
     const match = suggestMatchForExtraction(extraction);
     const reconcile =
       match.existingLease != null ? reconcileDiff(match.existingLease, extraction) : undefined;
+    const attachmentStub = createAttachmentStub({
+      queueItemId: item.id,
+      fileName: file.name,
+      versionMeta: item.versionMeta,
+      leaseId: match.refs.lease_id,
+    });
     return {
       ...stripInternal(working),
       status: 'ready',
@@ -221,6 +229,7 @@ export async function processQueueItem(
       reconcile,
       providerTrace: [...providerTrace],
       storagePath: working.storagePath,
+      attachmentStub,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';

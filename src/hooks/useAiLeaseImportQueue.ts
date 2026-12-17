@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   clearAllAiLeaseQueueFiles,
   deleteAiLeaseQueueFile,
@@ -20,6 +20,11 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [items, setItems] = useState<InternalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const processingRef = useRef(false);
+  const itemsRef = useRef<InternalItem[]>([]);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
     memoryFiles.set(queueId, file);
@@ -67,11 +72,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     if (processingRef.current) return;
     processingRef.current = true;
     try {
-      let snapshot: InternalItem[] = [];
-      setItems((prev) => {
-        snapshot = prev;
-        return prev;
-      });
+      const snapshot = itemsRef.current.filter((row) => row.status === 'queued');
       for (const item of snapshot) {
         if (item.status !== 'queued') continue;
         const file = await resolveFile(item);

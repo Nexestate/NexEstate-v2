@@ -59,4 +59,9 @@ export function isAiLeaseImportPilotEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_AI_LEASE_IMPORT') || import.meta.env.DEV;
 }
 
+/** Persist approved lease diffs to Supabase — disabled until Production wave #149. */
+export function isAiLeasePersistToDatabaseEnabled(): boolean {
+  return envTrue('VITE_ENABLE_AI_LEASE_PERSIST');
+}
+
 export { isAiLeaseStorageUploadEnabled, shouldUploadAiLeaseImportToStorage } from './aiLease/storageGate';

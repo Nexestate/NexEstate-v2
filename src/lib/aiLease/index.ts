@@ -8,7 +8,15 @@ export type {
   AiLeaseMatchRefs,
   AiLeaseFieldDecisionState,
   AiLeaseExtendedFieldKey,
+  AiLeaseAttachmentStub,
 } from './types';
+export {
+  canPreviewApplyToLease,
+  canPersistAiLeaseApply,
+  applyBlockedReasonHe,
+  isDemoCatalogLeaseId,
+} from './applySafety';
+export { createAttachmentStub } from './attachments';
 export {
   loadSyntheticFixture,
   listSyntheticFixtureIds,
