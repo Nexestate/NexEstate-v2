@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { enqueueUploads, processQueueItem, resolveSyntheticFixtureId } from './mockProcessingPipeline';
+import {
+  enqueueSyntheticFixturesByName,
+  enqueueUploads,
+  processQueueItem,
+  resolveSyntheticFixtureId,
+} from './mockProcessingPipeline';
 
 describe('mockProcessingPipeline', () => {
   it('resolves fixture id from upload file name', () => {
@@ -19,6 +24,16 @@ describe('mockProcessingPipeline', () => {
     expect(dup?.duplicateOfQueueId).toBe(first.newIds[0]);
   });
 
+  it('enqueues named fixtures with document kinds', () => {
+    const enq = enqueueSyntheticFixturesByName([], [
+      { fixtureId: 'synthetic-lease-office-tlv-001', documentKind: 'pdf' },
+      { fixtureId: 'synthetic-lease-retail-002', documentKind: 'scan' },
+    ]);
+    expect(enq.items).toHaveLength(2);
+    expect(enq.items[0].documentKind).toBe('pdf');
+    expect(enq.items[1].documentKind).toBe('scan');
+  });
+
   it('processes synthetic fixture to ready without external calls', async () => {
     const file = new File(['{}'], 'synthetic-lease-retail-002.pdf');
     const enq = enqueueUploads([], [file]);
@@ -28,5 +43,6 @@ describe('mockProcessingPipeline', () => {
     expect(processed.extraction?.fixture_id).toBe('synthetic-lease-retail-002');
     expect(processed.reconcile?.hasProposedChanges).toBe(true);
     expect(processed.documentText).toContain('SYNTHETIC');
+    expect(processed.providerTrace?.length).toBeGreaterThanOrEqual(2);
   });
 });

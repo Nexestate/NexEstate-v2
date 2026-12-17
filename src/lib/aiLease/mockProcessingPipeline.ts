@@ -1,8 +1,17 @@
+import {
+  inferUploadDocumentKind,
+  syntheticFixtureUploadFileName,
+  type AiLeaseUploadDocumentKind,
+} from './documentKind';
 import { loadSyntheticFixture, listSyntheticFixtureIds, parseAiLeaseExtractionJson } from './loadFixture';
 import { reconcileDiff } from './reconcileDiff';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { loadStandInText } from './standInContent';
-import { createPrimaryVersionMeta } from './versioning';
+import {
+  AI_LEASE_STUB_PROCESSING_PROVIDER,
+  getAiLeaseProcessingProvider,
+} from './processingProvider';
+import { createAddendumVersionMeta, createPrimaryVersionMeta } from './versioning';
 import type {
   AiLeaseDocumentVersionMeta,
   AiLeaseExtraction,
@@ -26,6 +35,9 @@ export type AiLeaseQueueItem = {
   matchOverrides?: Partial<AiLeaseMatchRefs>;
   reconcile?: AiLeaseReconcileResult;
   versionMeta: AiLeaseDocumentVersionMeta;
+  documentKind: AiLeaseUploadDocumentKind;
+  processingProviderId: string;
+  providerTrace?: string[];
 };
 
 const FIXTURE_ID_FROM_NAME = /(synthetic-lease-[a-z0-9-]+)/i;
@@ -40,6 +52,52 @@ export function resolveSyntheticFixtureId(fileName: string): string | null {
 function newQueueId(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return `q-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function isAddendumFileName(fileName: string): boolean {
+  return /-addendum/i.test(fileName);
+}
+
+function versionMetaForUpload(fileName: string, existing: AiLeaseQueueItem[]): AiLeaseDocumentVersionMeta {
+  if (!isAddendumFileName(fileName)) {
+    return createPrimaryVersionMeta(fileName);
+  }
+  const fixtureId = resolveSyntheticFixtureId(fileName);
+  const parent = existing.find((row) => {
+    if (row.status === 'error' || row.status === 'duplicate_blocked') return false;
+    if (row.versionMeta.document_role !== 'primary') return false;
+    const parentFixture = row.extraction?.fixture_id ?? resolveSyntheticFixtureId(row.uploadFileName);
+    return fixtureId != null && parentFixture === fixtureId;
+  });
+  if (parent) {
+    return createAddendumVersionMeta(parent.id, 2, fileName);
+  }
+  return {
+    document_role: 'addendum',
+    revision: 2,
+    parent_queue_item_id: null,
+    label: fileName,
+  };
+}
+
+export type SyntheticFixtureEnqueueSpec = {
+  fixtureId: string;
+  documentKind?: AiLeaseUploadDocumentKind;
+  asAddendum?: boolean;
+};
+
+export function enqueueSyntheticFixturesByName(
+  existing: AiLeaseQueueItem[],
+  specs: SyntheticFixtureEnqueueSpec[],
+): { items: AiLeaseQueueItem[]; newIds: string[] } {
+  const files = specs.map((spec) => {
+    const kind = spec.documentKind ?? 'pdf';
+    const base = spec.asAddendum
+      ? `${spec.fixtureId}-addendum.pdf`
+      : syntheticFixtureUploadFileName(spec.fixtureId, kind);
+    return new File([''], base, { type: 'application/octet-stream' });
+  });
+  return enqueueUploads(existing, files);
 }
 
 export function enqueueUploads(
@@ -76,7 +134,9 @@ export function enqueueUploads(
       status: duplicateOfQueueId ? 'duplicate_blocked' : 'queued',
       progress: duplicateOfQueueId ? 100 : 0,
       duplicateOfQueueId,
-      versionMeta: createPrimaryVersionMeta(file.name),
+      versionMeta: versionMetaForUpload(file.name, [...existing, ...newItems]),
+      documentKind: inferUploadDocumentKind(file.name),
+      processingProviderId: AI_LEASE_STUB_PROCESSING_PROVIDER.id,
       _file: file,
     } as AiLeaseQueueItem & { _file: File };
 
@@ -123,10 +183,26 @@ export async function processQueueItem(
     };
   }
 
+  const provider = getAiLeaseProcessingProvider(item.processingProviderId);
+  const fixtureHint = resolveSyntheticFixtureId(file.name);
   let working: InternalQueueItem = { ...item, status: 'processing', progress: 15 };
+  const providerTrace: string[] = [];
   await delay(400);
 
   try {
+    const ingest = await provider.runIngestStub({
+      fileName: file.name,
+      documentKind: item.documentKind,
+    });
+    providerTrace.push(ingest.messageHe);
+    working = { ...working, progress: 35, providerTrace: [...providerTrace] };
+    const extractTrace = await provider.runExtractStub({
+      fileName: file.name,
+      documentKind: item.documentKind,
+      fixtureId: fixtureHint,
+    });
+    providerTrace.push(extractTrace.messageHe);
+
     const extraction = await parseUploadedFile(file);
     working = { ...working, progress: 55, extraction };
     const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
@@ -140,6 +216,7 @@ export async function processQueueItem(
       progress: 100,
       match,
       reconcile,
+      providerTrace: [...providerTrace],
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';
