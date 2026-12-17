@@ -44,5 +44,7 @@ describe('mockProcessingPipeline', () => {
     expect(processed.reconcile?.hasProposedChanges).toBe(true);
     expect(processed.documentText).toContain('SYNTHETIC');
     expect(processed.providerTrace?.length).toBeGreaterThanOrEqual(2);
+    expect(processed.processingProviderId).toBe('nexestate-synthetic-stub');
+    expect(processed.attachmentStub?.persist_enabled).toBe(false);
   });
 });

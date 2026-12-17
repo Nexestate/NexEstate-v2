@@ -20,6 +20,8 @@ import {
   AI_LEASE_EXTENDED_FIELD_LABELS,
   AI_LEASE_RECONCILE_FIELD_LABELS,
   applyApprovedDiffs,
+  applyBlockedReasonHe,
+  canPreviewApplyToLease,
   getAiLeaseProcessingProvider,
   confidencePercent,
   countPendingDecisions,
@@ -159,14 +161,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
     updateItem(selected.id, { matchOverrides: matchDraft });
   }, [matchDraft, selected, updateItem]);
 
+  const applyGateMessage = useMemo(
+    () => applyBlockedReasonHe(selected?.match?.refs.lease_id ?? null),
+    [selected?.match?.refs.lease_id],
+  );
+
   const previewApply = useCallback(() => {
     if (!selected?.match?.existingLease || !selected.reconcile) return;
+    if (!canPreviewApplyToLease(selected.match.refs.lease_id)) {
+      onApplyPreview?.(applyGateMessage ?? 'יישום חסום');
+      return;
+    }
     const merged = mergeReconcileDecisions(selected.reconcile.items, decisions);
     const preview = applyApprovedDiffs(selected.match.existingLease, merged);
     onApplyPreview?.(
       `תצוגה מקדימה בלבד — לא נשמר ל-DB.\nחוזה ${preview.id}: התחלה ${preview.start_date ?? '—'}, סוף ${preview.end_date ?? '—'}, שכ״ד ${preview.monthly_rent ?? '—'}`,
     );
-  }, [decisions, onApplyPreview, selected]);
+  }, [applyGateMessage, decisions, onApplyPreview, selected]);
 
   const extendedRows = useMemo(() => {
     const fields = selected?.extraction?.fields;
@@ -347,7 +358,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                       <Badge variant="outline">גרסה {selected.versionMeta.revision}</Badge>
                     </div>
                   </div>
-                  <Button type="button" size="sm" variant="outline" onClick={previewApply}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={previewApply}
+                    disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}
+                    title={applyGateMessage ?? undefined}
+                  >
                     תצוגת יישום (מקומית)
                   </Button>
                 </CardHeader>

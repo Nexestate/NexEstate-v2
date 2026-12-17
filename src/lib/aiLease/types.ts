@@ -54,6 +54,16 @@ export type AiLeaseQueueStatus =
   | 'error'
   | 'duplicate_blocked';
 
+export type AiLeaseAttachmentStub = {
+  id: string;
+  file_name: string;
+  document_role: AiLeaseDocumentVersionMeta['document_role'];
+  revision: number;
+  linked_lease_id: string | null;
+  /** DB insert disabled until Production wave #149 */
+  persist_enabled: false;
+};
+
 export type AiLeaseMatchRefs = {
   property_id: string | null;
   property_label: string | null;

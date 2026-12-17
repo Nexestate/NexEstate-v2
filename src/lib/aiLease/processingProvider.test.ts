@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AI_LEASE_STUB_PROCESSING_PROVIDER, getAiLeaseProcessingProvider } from './processingProvider';
+import {
+  AI_LEASE_MOCK_OCR_PROVIDER,
+  AI_LEASE_STUB_PROCESSING_PROVIDER,
+  getAiLeaseProcessingProvider,
+  resolveProcessingProviderIdForFileName,
+} from './processingProvider';
 
 describe('processingProvider stub', () => {
   it('returns local stub without network', async () => {
@@ -15,5 +20,22 @@ describe('processingProvider stub', () => {
     });
     expect(extract.fixtureId).toBe('synthetic-lease-office-tlv-001');
     expect(getAiLeaseProcessingProvider('unknown')).toBe(AI_LEASE_STUB_PROCESSING_PROVIDER);
+  });
+
+  it('routes synthetic fixture file names to stub provider id', () => {
+    expect(resolveProcessingProviderIdForFileName('synthetic-lease-office-tlv-001.pdf')).toBe(
+      AI_LEASE_STUB_PROCESSING_PROVIDER.id,
+    );
+    expect(resolveProcessingProviderIdForFileName('unknown-contract.pdf')).toBe(
+      AI_LEASE_MOCK_OCR_PROVIDER.id,
+    );
+  });
+
+  it('mock OCR ingest uses Hebrew trace without external API', async () => {
+    const scan = await AI_LEASE_MOCK_OCR_PROVIDER.runIngestStub({
+      fileName: 'scan-only.pdf',
+      documentKind: 'scan',
+    });
+    expect(scan.messageHe).toContain('mock OCR');
   });
 });
