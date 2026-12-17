@@ -3,7 +3,7 @@
  * Demo data is returned ONLY when Supabase is not configured.
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../supabase';
 
 export class ServiceError extends Error {
@@ -32,6 +32,19 @@ export function requireSupabase(): SupabaseClient {
     throw new ServiceError('Supabase is not configured', 'SUPABASE_NOT_CONFIGURED');
   }
   return supabase;
+}
+
+/** Relation or column missing in API schema (migration not applied yet). */
+export function isMissingRelation(error: Pick<PostgrestError, 'code' | 'message'> | null): boolean {
+  if (!error) return false;
+  const msg = error.message ?? '';
+  return (
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    error.code === 'PGRST204' ||
+    /could not find the table/i.test(msg) ||
+    /schema cache/i.test(msg)
+  );
 }
 
 /** Normalize Supabase errors into ServiceError. */
