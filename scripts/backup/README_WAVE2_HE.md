@@ -8,6 +8,8 @@
 | `run-wave2-drill.mjs` | תזמור: אימות artifact · שחזור קובץ · גיבוי storage סינתטי · drill Postgres |
 | `restore-isolated-postgres-drill.mjs` | שחזור ל־DB מקומי + בדיקות נתונים/RLS + `DRILL_REPORT.json` |
 | `storage-synthetic-backup.mjs` | bundle מוצפן ל־`fixtures/backup/synthetic/storage/` |
+| `storage-synthetic-restore-verify.mjs` | פענוח bundle + `STORAGE_DRILL_REPORT.json` (RPO/RTO) |
+| `lib/drill-rpo-rto.mjs` | מבנה דוח RPO/RTO + יעדי טיוטה לייצור |
 | `backup-wave2.test.mjs` | בדיקות Wave 2 + S4 |
 
 ## ספריות

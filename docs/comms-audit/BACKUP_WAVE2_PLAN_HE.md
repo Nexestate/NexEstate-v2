@@ -35,7 +35,8 @@
 | `signed-contracts` | PDF חתומים | sync יומי + שמירה ארוכה |
 
 **Wave 2 (dev):** `fixtures/backup/synthetic/storage/objects.json` מדמה רשימת אובייקטים ·  
-`storage-synthetic-backup.mjs` יוצר `objects.json.enc` + `STORAGE_MANIFEST.json` — **ללא** קריאות API.
+`storage-synthetic-backup.mjs` יוצר `objects.json.enc` + `STORAGE_MANIFEST.json` ·  
+`storage-synthetic-restore-verify.mjs` → `drill-out/STORAGE_DRILL_REPORT.json` — **ללא** קריאות API.
 
 ייצור (עתידי, אחרי אישור): `rclone` / SDK עם מפתח read-only · כל אובייקט מוצפן לפני העלאה או SSE-KMS בדלי נפרד.
 
