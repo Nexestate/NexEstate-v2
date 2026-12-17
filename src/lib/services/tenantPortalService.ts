@@ -76,7 +76,7 @@ async function fetchLivePortalMessages(tenantIds: string[]): Promise<TenantPorta
 
   const messages: TenantPortalDemoMessage[] = [];
   for (const row of data ?? []) {
-    const r = row as {
+    const r = row as unknown as {
       id: string;
       sent_at: string | null;
       tenant_message_batches?: { subject: string; body: string; created_at: string } | null;

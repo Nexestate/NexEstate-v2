@@ -105,7 +105,7 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
   throwIfError(error);
 
   const orders = (data ?? []).map((raw) => {
-    const row = raw as ServiceRequestRow & {
+    const row = raw as unknown as ServiceRequestRow & {
       vendors?: { name: string } | null;
       property_units?: { unit_number?: string; unit_name?: string } | null;
     };
