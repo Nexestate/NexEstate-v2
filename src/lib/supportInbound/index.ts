@@ -26,6 +26,7 @@ export {
   type LoopCheckResult,
 } from './loopPrevention';
 export { interpretSupportInboundIngestDisabled } from './inboundKillSwitch';
+export { runSupportInboundIngress, SUPPORT_INBOUND_EDGE_STAGE_ORDER } from './ingressPipeline';
 export { checkProviderEventReplay, createBoundedReplayStore, type ReplayCheckResult, type ReplayStore } from './replayProtection';
 export { normalizeEmailAddress, validateInboundSender, type SenderValidationResult } from './senderMatch';
 export { resolveInboundRouting, type InboundRoutingOutcome } from './unmatchedHandling';

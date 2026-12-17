@@ -43,7 +43,7 @@ async function signSvixPayload(
 const TEST_SECRET = randomTestSecret();
 
 describe('verifySvixWebhookSignature', () => {
-  it('accepts a valid signature (fail-open only after verify)', async () => {
+  it('accepts a valid signature', async () => {
     const body = JSON.stringify({ type: 'email.received', data: { email_id: 'em_1' } });
     const now = 1_700_000_000;
     const headers = await signSvixPayload(TEST_SECRET, 'evt_valid', now, body);
@@ -79,6 +79,44 @@ describe('verifySvixWebhookSignature', () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('invalid_signature');
+  });
+
+  it('rejects missing signing secret (fail-closed)', async () => {
+    const result = await verifySvixWebhookSignature({
+      rawBody: '{}',
+      headers: { [SVIX_HEADER_ID]: 'x', [SVIX_HEADER_TIMESTAMP]: '1', [SVIX_HEADER_SIGNATURE]: 'v1,abc' },
+      signingSecret: null,
+      nowSec: 1_700_000_000,
+    });
+    expect(result).toEqual({ ok: false, reason: 'missing_secret' });
+  });
+
+  it('rejects wrong signing secret', async () => {
+    const body = '{}';
+    const now = 1_700_000_000;
+    const headers = await signSvixPayload(TEST_SECRET, 'evt_wrong_sec', now, body);
+    const other = randomTestSecret();
+    const result = await verifySvixWebhookSignature({
+      rawBody: body,
+      headers,
+      signingSecret: other,
+      nowSec: now,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('invalid_signature');
+  });
+
+  it('rejects invalid timestamp header', async () => {
+    const body = '{}';
+    const headers = await signSvixPayload(TEST_SECRET, 'evt_bad_ts', 1_700_000_000, body);
+    headers[SVIX_HEADER_TIMESTAMP] = 'not-a-number';
+    const result = await verifySvixWebhookSignature({
+      rawBody: body,
+      headers,
+      signingSecret: TEST_SECRET,
+      nowSec: 1_700_000_000,
+    });
+    expect(result).toEqual({ ok: false, reason: 'invalid_timestamp' });
   });
 
   it('rejects timestamp skew', async () => {

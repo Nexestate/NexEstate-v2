@@ -1,14 +1,28 @@
 #!/usr/bin/env node
 /**
- * C2 inbound — optional HTTP smoke against local Edge (supabase functions serve).
- * Never hits production ynpdtbgmbunntckqmcaf.
+ * C2 inbound — optional HTTP smoke against **local** Edge only.
+ * Never hits production (`ynpdtbgmbunntckqmcaf`) and never deploys functions.
  *
- * Prereqs:
- *   - npx supabase functions serve support-inbound-email --env-file .env.local
- *   - RESEND_WEBHOOK_SIGNING_SECRET in env (whsec_*)
- *   - C2_INBOUND_INGEST_TEST=1 to set SUPPORT_INBOUND_INGEST_DISABLED=false for pipeline path
+ * Prerequisites:
+ *   1. Local Supabase stack + functions serve, e.g.:
+ *        npx supabase functions serve support-inbound-email --env-file .env.local
+ *   2. In `.env.local` (local only, not prod):
+ *        RESEND_WEBHOOK_SIGNING_SECRET=whsec_...
+ *        # Default: ingest blocked (kill-switch). For full pipeline path add:
+ *        SUPPORT_INBOUND_INGEST_DISABLED=false
  *
- * Usage: node scripts/local-c2-inbound-edge-http.mjs
+ * Environment (this script):
+ *   C2_INBOUND_EDGE_URL — default http://127.0.0.1:54321/functions/v1/support-inbound-email
+ *   RESEND_WEBHOOK_SIGNING_SECRET / RESEND_INBOUND_WEBHOOK_SECRET — same whsec_* as serve
+ *   C2_INBOUND_INGEST_TEST=1 — expect quarantine/accept paths after kill-switch is off in serve env
+ *
+ * Behavior:
+ *   - OPTIONS/POST only; unsigned POST → 401
+ *   - Valid signature + default kill-switch → 200 `ingest_disabled_kill_switch` (expected)
+ *   - With C2_INBOUND_INGEST_TEST=1 and SUPPORT_INBOUND_INGEST_DISABLED=false in serve → pipeline case
+ *
+ * Usage:
+ *   node scripts/local-c2-inbound-edge-http.mjs
  */
 import { createHmac, randomBytes } from 'node:crypto';
 
@@ -47,14 +61,14 @@ async function main() {
     await fetch(EDGE, { method: 'OPTIONS' });
   } catch {
     console.log('SKIP: local Edge not reachable at', EDGE);
-    console.log('Start: npx supabase functions serve support-inbound-email');
+    console.log('Start: npx supabase functions serve support-inbound-email --env-file .env.local');
     process.exit(0);
   }
 
-  await postCase('unsigned rejected', '{}', {}, 401);
+  await postCase('unsigned rejected (signature before body processing)', '{}', {}, 401);
 
   if (!SECRET) {
-    console.log('SKIP: signed cases — set RESEND_WEBHOOK_SIGNING_SECRET');
+    console.log('SKIP: signed cases — set RESEND_WEBHOOK_SIGNING_SECRET in env');
     process.exit(0);
   }
 
@@ -70,16 +84,18 @@ async function main() {
   const headers = signBody(SECRET, `evt_http_${randomBytes(4).toString('hex')}`, now, payload);
   const ingestEnabled = process.env.C2_INBOUND_INGEST_TEST === '1';
   if (!ingestEnabled) {
-    const { json } = await postCase('signed + kill-switch', payload, headers, 200);
+    const { json } = await postCase('signed + default kill-switch blocked', payload, headers, 200);
     if (json.outcome !== 'ingest_disabled_kill_switch') {
-      console.log('FAIL expected ingest_disabled_kill_switch when C2_INBOUND_INGEST_TEST unset');
+      console.log('FAIL expected ingest_disabled_kill_switch when ingest not explicitly enabled in serve');
       process.exitCode = 1;
     }
-    console.log('Set C2_INBOUND_INGEST_TEST=1 (and restart serve with SUPPORT_INBOUND_INGEST_DISABLED=false) for full pipeline HTTP.');
+    console.log(
+      'To exercise full pipeline: set SUPPORT_INBOUND_INGEST_DISABLED=false in functions serve env, then C2_INBOUND_INGEST_TEST=1',
+    );
     return;
   }
 
-  await postCase('signed ingest path', payload, headers, 200);
+  await postCase('signed ingest path (kill-switch off in serve)', payload, headers, 200);
   console.log('C2 inbound edge HTTP smoke complete');
 }
 

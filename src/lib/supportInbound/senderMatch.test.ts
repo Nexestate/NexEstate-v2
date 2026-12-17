@@ -18,6 +18,25 @@ describe('senderMatch', () => {
     expect(result).toEqual({ ok: false, reason: 'sender_mismatch' });
   });
 
+  it('flags missing from address', () => {
+    expect(
+      validateInboundSender({
+        from: '',
+        thread: { kind: 'outbound_reply', replyId: REPLY_ID, via: 'plus_tag' },
+        outboundRecipientEmail: 'visitor@example.com',
+      }),
+    ).toEqual({ ok: false, reason: 'missing_from' });
+  });
+
+  it('skips sender check when outbound context missing', () => {
+    expect(
+      validateInboundSender({
+        from: 'visitor@example.com',
+        thread: { kind: 'outbound_reply', replyId: REPLY_ID, via: 'plus_tag' },
+      }),
+    ).toEqual({ ok: 'skipped', reason: 'no_context' });
+  });
+
   it('accepts inquiry sender when email matches', () => {
     const result = validateInboundSender({
       from: 'visitor@example.com',

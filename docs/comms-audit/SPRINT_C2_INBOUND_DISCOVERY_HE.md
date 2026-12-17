@@ -1,6 +1,12 @@
 # Sprint C2 — קליטת תשובות מייל (Discovery)
 
-**סטטוס:** Dev scaffold (`feature/c2-inbound-email-scaffold`) · **אין Webhook בפרודקשן · אין שינוי DNS ללא אישור**  
+**סטטוס:** Dev scaffold (`feature/c2-inbound-email-scaffold` · PR **#149**) · **אין Webhook בפרודקשן · אין שינוי DNS ללא אישור**  
+
+### RELEASE_HOLD (חבילת אישור בעלים)
+- **Edge `support-inbound-email` נשאר מחוץ לפרודקשן** עד אישור מרוכז (DNS/MX · `RESEND_*` signing secret · deploy ל־`ynpdtbgmbunntckqmcaf` בלבד).
+- מיזוג PR #149 ל־`main` מותר לקוד/בדיקות מקומיות; **אין** `supabase functions deploy` · אין Secrets · אין הרמת webhook ב־Resend.
+- SQL ב־`migrations-held/` ו־`support_inbound_ingest_disabled=true` ב־held SQL — לא להעביר ל־`migrations/` ללא gate.
+- QA מקומי: `node scripts/local-c2-inbound-mock-qa.mjs` (+ אופציונלי HTTP: `local-c2-inbound-edge-http.mjs`).
 **תלויות:** C1 Edge+טבלאות יציבים · UAT send אינו חוסם אפיון  
 **יעד:** שיוך תשובות נכנסות לפנייה/שרשור עם אבטחה מלאה
 
@@ -44,6 +50,7 @@
 | Audit hooks (לוג JSON) | `src/lib/supportInbound/auditHooks.ts` |
 | Hook עתידי למרכז התראות | `src/lib/supportInbound/notificationHook.ts` |
 | Pipeline scaffold | `src/lib/supportInbound/processInboundEmail.ts` |
+| סדר Edge (חתימה לפני JSON) | `src/lib/supportInbound/ingressPipeline.ts` |
 | Kill-switch ingest (ברירת מחדל חסום) | `src/lib/supportInbound/inboundKillSwitch.ts` |
 | Edge stub (ללא שליחה, ללא DB) | `supabase/functions/support-inbound-email/index.ts` |
 | `verify_jwt=false` + חתימה חובה | `supabase/config.toml` → `[functions.support-inbound-email]` |
