@@ -8,12 +8,12 @@ function unit(status: PropertyUnit['unit_status'], n: string): PropertyUnit {
     property_id: 'p1',
     unit_number: n,
     unit_status: status,
-    monthly_rent: null,
-    area_sqm: null,
-    tenant_id: null,
-    tenant_name: null,
-    lease_id: null,
-    unit_name: null,
+    monthly_rent: undefined,
+    area_sqm: undefined,
+    tenant_id: undefined,
+    tenant_name: undefined,
+    lease_id: undefined,
+    unit_name: undefined,
   };
 }
 
