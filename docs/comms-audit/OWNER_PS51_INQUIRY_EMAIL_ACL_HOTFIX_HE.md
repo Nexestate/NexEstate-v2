@@ -1,40 +1,32 @@
-# הוראות בעלים (PowerShell 5.1) — Hotfix מייל פנייה ציבורית (Edge-only)
+# הוראות בעלים (PowerShell 5.1) — Deploy Edge-only: notify-public-inquiry
 
-**שער אישור:** אין push / merge / deploy עד אישור מפורש.
+**יעד:** `ynpdtbgmbunntckqmcaf` · ללא SQL · ללא Frontend · ללא `20261229162000`
 
-**יעד:** Supabase `ynpdtbgmbunntckqmcaf` · פרויקט NexEstate · ללא שינוי DB · ללא Frontend.
+**Worktree:** `C:\Users\User\NexEstate-v2-hotfix-inquiry-email`  
+**בסיס:** `305a0e3` · **תיקון קוד:** `0791779` · **HEAD מקומי (כולל docs):** `87cca4b`  
+**SHA-256 מאושר ל־index.ts:** `ca4c0c370b3e1cb3c01dda3333345b425e81b5d145733768a11b1356be9c39a8`
 
-**ענף מקומי:** `fix/public-inquiry-email-acl-hotfix`  
-**Commit:** `07917797145f81368398692ff14cca0632b8becb`  
-**בסיס:** `305a0e3b108ef481dfc0d9e0fd7d3b3df1435c1c` (main ייצור)
-
-## מה נפרס
-
-רק Edge Function: `notify-public-inquiry`  
-אין מיגרציית SQL לתיקון המיילים.
-
-## לפני Deploy
+הדביקו **את כל הבלוק** בסשן PowerShell 5.1 אחת (הבעלים מריץ מחוץ ל־Cursor):
 
 ```powershell
+# === NexEstate Edge hotfix deploy (owner-run) ===
+$ErrorActionPreference = 'Stop'
 cd C:\Users\User\NexEstate-v2-hotfix-inquiry-email
-git rev-parse HEAD
-# expected: 07917797145f81368398692ff14cca0632b8becb
 
-Get-FileHash -Algorithm SHA256 .\supabase\functions\notify-public-inquiry\index.ts |
-  ForEach-Object { $_.Hash.ToLower() }
-# expected: ca4c0c370b3e1cb3c01dda3333345b425e81b5d145733768a11b1356be9c39a8
-```
+# 1) Gates
+$fixCommit = (git rev-parse 0791779).Trim()
+if ($fixCommit -ne '07917797145f81368398692ff14cca0632b8becb') { throw "unexpected fix commit: $fixCommit" }
 
-## טעינת PAT — חשוב (loader ישן ב־worktree)
+$hash = (Get-FileHash -Algorithm SHA256 .\supabase\functions\notify-public-inquiry\index.ts).Hash.ToLower()
+if ($hash -ne 'ca4c0c370b3e1cb3c01dda3333345b425e81b5d145733768a11b1356be9c39a8') {
+  throw "index.ts checksum mismatch: $hash"
+}
+'checksum_ok'
 
-ענף ה־hotfix מבוסס על `305a0e3` ולכן `scripts/lib/load-supabase-deploy-env.mjs`
-עדיין מצביע על `supabase/.env.deploy.local` (לא על קובץ הבעלים). **אל תשתמשו ב־loader הזה.**
-
-טעינה ידנית מקובץ הבעלים בלבד (תומך בשורת `sbp_…` גולמית או `SUPABASE_ACCESS_TOKEN=…`):
-
-```powershell
+# 2) Owner PAT only — NEVER use scripts/lib/load-supabase-deploy-env.mjs in this worktree
+if (Test-Path .\supabase\.env.deploy.local) { throw 'Refuse: legacy supabase/.env.deploy.local present' }
 $ownerEnv = "$env:USERPROFILE\.nexestate\deploy\supabase.env"
-if (-not (Test-Path $ownerEnv)) { throw "Missing owner credential file: $ownerEnv" }
+if (-not (Test-Path $ownerEnv)) { throw "Missing $ownerEnv" }
 $token = $null
 Get-Content $ownerEnv | ForEach-Object {
   $line = $_.Trim()
@@ -48,32 +40,34 @@ Get-Content $ownerEnv | ForEach-Object {
 if (-not $token) { throw 'SUPABASE_ACCESS_TOKEN missing in owner file' }
 $env:SUPABASE_ACCESS_TOKEN = $token
 Remove-Item Env:NEXESTATE_SUPABASE_MCP_TOKEN -ErrorAction SilentlyContinue
-# אל תדפיסו את הטוקן. רק אימות סוג:
-if ($env:SUPABASE_ACCESS_TOKEN.StartsWith('sbp_')) { 'token_kind=sbp' } else { 'token_kind=other' }
-# ודאו שאין קובץ legacy ב־worktree הזה:
-Test-Path .\supabase\.env.deploy.local   # expected: False
-```
+if (-not $env:SUPABASE_ACCESS_TOKEN.StartsWith('sbp_')) { throw 'token_kind unexpected (expected sbp_)' }
+'token_kind=sbp_ok'
 
-## Deploy Edge בלבד (אחרי אישור)
+# 3) Backup policy: Edge-only — no DB dump required for this change.
+#    Optional: record timestamp for ops log.
+"deploy_start=$(Get-Date -Format o)"
 
-```powershell
-cd C:\Users\User\NexEstate-v2-hotfix-inquiry-email
-# אחרי טעינת הטוקן למעלה — באותה סשן PowerShell:
+# 4) Deploy ONLY notify-public-inquiry
 npx supabase functions deploy notify-public-inquiry --project-ref ynpdtbgmbunntckqmcaf
+
+# 5) Verify
 npx supabase functions list --project-ref ynpdtbgmbunntckqmcaf
+# Expect: notify-public-inquiry ACTIVE, verify_jwt=true, version bumped
+
+"deploy_done=$(Get-Date -Format o)"
 ```
 
-ודאו: `notify-public-inquiry` ACTIVE, `verify_jwt=true`.
+לאחר הצלחה: להדביק בצ׳אט את פלט `functions list` (בלי טוקנים).
 
-## אחרי Deploy — UAT (בלי retry לפניית הבעלים הקיימת בלי אישור נפרד)
+## UAT אחרי Deploy (בעלים)
 
-1. גלישה בסשן אנונימי (חלון פרטי) → טופס יצירת קשר → שליחה.
-2. בדיקת Resend: אישור מבקר + התראת admin ל־`info@nexestate.co`.
-3. התחברות בחשבון **admin** (לא broker) → `/admin/support`.
+1. חלון פרטי אנונימי → טופס יצירת קשר → שליחה חדשה.
+2. `/admin/support` עם `viner.michael@gmail.com` — הפנייה מופיעה.
+3. Resend: קבלת visitor + admin (`info@nexestate.co`) — `sent_to_provider` ≠ מסירה לתיבה.
+4. אין כפילויות בלחיצה כפולה.
+5. Retry לפנייה ישנה — **רק אחרי אישור נפרד**.
 
 ## אסור
 
-- `db push` / SQL ייצור / מיגרציה במסגרת ה-hotfix הזה
-- שינוי secrets / Resend domain
-- כיבוי `verify_jwt`
-- Push ל־main בלי אישור
+- מיגרציות / `db push` / FE deploy / כיבוי `verify_jwt` / שינוי Resend domain  
+- Push/merge בלי אישור נפרד לסנכרון GitHub
