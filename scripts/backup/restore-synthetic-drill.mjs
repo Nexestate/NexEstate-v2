@@ -61,13 +61,12 @@ if (!existsSync(sampleEnc)) {
 assertUnderSynthetic(sampleEnc);
 const encBlob = readFileSync(sampleEnc);
 
-if (existsSync(DRILL_OUT)) {
-  for (const name of readdirSync(DRILL_OUT)) {
-    assertUnderSynthetic(join(DRILL_OUT, name));
-  }
-  rmSync(DRILL_OUT, { recursive: true, force: true });
-}
 mkdirSync(DRILL_OUT, { recursive: true });
+const priorRestored = join(DRILL_OUT, 'restored-sample.sql');
+if (existsSync(priorRestored)) {
+  assertUnderSynthetic(priorRestored);
+  rmSync(priorRestored, { force: true });
+}
 
 const restored = join(DRILL_OUT, 'restored-sample.sql');
 assertUnderSynthetic(restored);
@@ -84,6 +83,10 @@ if (restoredHash !== plainHash) {
 const text = decrypted.toString('utf8');
 if (!/NEXESTATE_S4_SYNTHETIC/.test(text)) {
   console.error('FAIL missing NEXESTATE_S4_SYNTHETIC marker');
+  process.exit(1);
+}
+if (!/synthetic_wave2_fixture/.test(text)) {
+  console.error('FAIL missing synthetic_wave2_fixture marker');
   process.exit(1);
 }
 

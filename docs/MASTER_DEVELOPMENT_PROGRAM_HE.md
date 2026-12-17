@@ -30,7 +30,7 @@
 | Maintenance | THIN | `MaintenancePanel` · unit_status | קריאות SLA · ספקים |
 | MFA | PENDING | roadmap item | לא ממומש מקצה לקצה |
 | Video Studio | OFF | flag gated | נשאר OFF |
-| Backup/DR | GAP P1 | WAL-G flag · PITR off · backups list empty | פתרון עצמאי / Pro daily / PITR |
+| Backup/DR | DEVELOPMENT (Wave 2) | S4 dev toolkit · synthetic drill · תכנית Storage נפרד | חיבור off-site / dump אמיתי — אישור בעלים |
 | Auth MFA | PENDING | Email/Google/password מלאים | אין TOTP/MFA בקוד |
 | Signing/PDF | STRONG | `generate-agreement-pdf` · signing links · `signed-contracts` | — |
 | Storage | STRONG | property media · tenant-docs · payment-proofs (signed URLs) | sync off-site ב־Backup WP |
@@ -85,10 +85,10 @@
 ### WP-BACKUP — Database Backup & DR (P1)
 | | |
 |--|--|
-| סטטוס | Discovery + **S4 dev toolkit** (PR `feature/backup-s4-dev-toolkit`, לא ממוזג) |
-| תלויות | אישור לפני שירות בתשלום / ייצוא חיצוני / CI מתוזמן |
-| קבלה | תוכנית עלויות · מדיניות שמירה · תרגיל שחזור מבודד מתועד |
-| מסמך | `docs/comms-audit/BACKUP_DR_DISCOVERY_HE.md` · `scripts/backup/README_S4_HE.md` |
+| סטטוס | **DEVELOPMENT** — Wave 2 תכנון מלא + כלי סינתטי (PR #148 `feature/backup-s4-dev-toolkit`, לא ממוזג) · **לא** COMPLETED |
+| תלויות | אישור לפני שירות בתשלום / ייצוא חיצוני / upload off-site / dump אמיתי |
+| קבלה | PostgreSQL+Storage מתוכננים · retention · checksum · drill מבודד · התראות כשל (dry-run) · RPO/RTO סינתטי |
+| מסמך | `docs/comms-audit/BACKUP_DR_DISCOVERY_HE.md` · `docs/comms-audit/BACKUP_WAVE2_PLAN_HE.md` · `scripts/backup/README_S4_HE.md` · `scripts/backup/README_WAVE2_HE.md` |
 | ענף מוצע | `feature/backup-s4-dev-toolkit` |
 
 ### WP-ADMIN-PROP — Admin Property Management
@@ -134,7 +134,7 @@
 ---
 
 ## סדר עדיפויות מומלץ (פיתוח מקבילי מותר)
-1. WP-C1-UAT (ממתין לכתובת) במקביל ל־WP-BACKUP discovery  
+1. WP-C1-UAT (ממתין לכתובת) במקביל ל־WP-BACKUP Wave 2 (DEVELOPMENT)  
 2. WP-C2 + WP-D discovery/specs  
 3. WP-ADMIN-UX (FE בלבד, סיכון נמוך)  
 4. WP-ADMIN-PROP אפיון  

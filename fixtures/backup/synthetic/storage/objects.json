@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "project_ref": "ynpdtbgmbunntckqmcaf",
+  "buckets": [
+    {
+      "name": "property-media",
+      "objects": [
+        { "path": "synthetic/demo-property/cover.webp", "bytes": 1024, "content_type": "image/webp" },
+        { "path": "synthetic/demo-property/gallery/01.webp", "bytes": 2048, "content_type": "image/webp" }
+      ]
+    },
+    {
+      "name": "tenant-docs",
+      "objects": [
+        { "path": "synthetic/tenant-a/lease-summary.pdf", "bytes": 4096, "content_type": "application/pdf" }
+      ]
+    },
+    {
+      "name": "signed-contracts",
+      "objects": [
+        { "path": "synthetic/signing/token-abc/signed.pdf", "bytes": 8192, "content_type": "application/pdf" }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Database Backup, Disaster Recovery & Restore Verification — Discovery (P1)
 
-**סטטוס:** Discovery בלבד · **אין רכישה / אין ייצוא נתונים אמיתיים / אין שינוי Production**  
+**סטטוס:** Discovery + **Wave 2 DEVELOPMENT** (סינתטי) · **לא** COMPLETED · **אין רכישה / אין ייצוא נתונים אמיתיים / אין שינוי Production**  
 **פרויקט:** `ynpdtbgmbunntckqmcaf` · אזור `eu-central-1` · Postgres 17.6  
 **ממצא API (17.12.2026):** `walg_enabled=true` · `pitr_enabled=false` · `backups=[]` · `physical_backup_data={}` · PITR add-on לא נבחר
 
@@ -61,15 +61,19 @@
 - לא לשנות PITR/compute/custom domain.
 - לא למחוק נתונים כחלק מ־Rollback.
 
-## S4 toolkit PR (dev-only, ללא מיזוג אוטומטי)
-- ענף: `feature/backup-s4-dev-toolkit` — סקריפטים תחת `scripts/backup/` + fixtures סינתטיים ב־`fixtures/backup/synthetic/`.
-- תיעוד הפעלה: `scripts/backup/README_S4_HE.md`.
-- בדיקות: `BACKUP_PASSPHRASE='nexestate-s4-synthetic-fixture-dev-only' node scripts/backup/backup-s4.test.mjs`.
+## S4 + Wave 2 toolkit (dev-only, PR #148)
+- ענף: `feature/backup-s4-dev-toolkit` — `scripts/backup/` + `fixtures/backup/synthetic/`.
+- תיעוד: `scripts/backup/README_S4_HE.md` · `scripts/backup/README_WAVE2_HE.md` · `docs/comms-audit/BACKUP_WAVE2_PLAN_HE.md`.
+- בדיקות: `BACKUP_PASSPHRASE='nexestate-s4-synthetic-fixture-dev-only' node scripts/backup/backup-wave2.test.mjs`.
+- תזמון סינתטי: `.github/workflows/backup-wave2-synthetic.yml` (ללא Secrets).
 - **אין** ייצוא DB מרחוק, אין אחסון בתשלום, אין PITR — המשך דורש אישור בעלים.
 
-## קריטריוני קבלה לחבילת המימוש (עתידי)
-- [x] סקריפט גיבוי מוצפן מתועד (dev) — `scripts/backup/` (S4 first cut)  
-- [x] מדיניות שמירה בקוד/docs — טיוטה ב־`README_S4_HE.md`  
-- [x] בדיקת restore מבודדת אחת מתועדת — `restore-synthetic-drill.mjs` על fixtures  
+## קריטריוני קבלה לחבילת המימוש
+- [x] סקריפט גיבוי מוצפן מתועד (dev) — `scripts/backup/`  
+- [x] מדיניות שמירה — `lib/retention-policy.mjs` + docs  
+- [x] restore מבודד + post-restore + RPO/RTO סינתטי — `run-wave2-drill.mjs`  
+- [x] Storage גיבוי נפרד (סינתטי) — `storage-synthetic-backup.mjs`  
+- [x] התראת כשל (dry-run, WP-D hook) — `lib/backup-failure-alert.mjs`  
 - [ ] Runbook Rollback משולב ל־release  
-- [ ] אישור בעלים לפני חיבור אחסון חיצוני / PITR  
+- [ ] אישור בעלים לפני חיבור אחסון חיצוני / PITR / dump אמיתי  
+- [ ] **COMPLETED** — נשאר **DEVELOPMENT** עד אישור בעלים וייצור  

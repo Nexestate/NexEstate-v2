@@ -36,7 +36,8 @@ BACKUP_PASSPHRASE='nexestate-s4-synthetic-fixture-dev-only' node scripts/backup/
 | שבועי | 4 עותקים | snap אחד לשבוע |
 | חודשי | 6 עותקים | compliance / audit |
 
-ניקוי אוטומטי, bucket off-site, ו־CI מתוזמן **לא** מופעלים בחתיכה זו.
+ניקוי אוטומטי ובucket off-site לייצור **לא** מחוברים — Wave 2 מוסיף תזמון **סינתטי** בלבד (`.github/workflows/backup-wave2-synthetic.yml`).  
+פרטים: `README_WAVE2_HE.md` · `docs/comms-audit/BACKUP_WAVE2_PLAN_HE.md`.
 
 ## גבולות
 - אין `supabase db dump` מרחוק, אין חיבור S3/GCS/B2, אין שינוי Secrets בפרויקט.
