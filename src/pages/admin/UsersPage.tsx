@@ -16,12 +16,13 @@ import {
   adminActionFlashMessage,
   assignAdminUserRole,
   BAN_DURATION_OPTIONS,
-  computeBanUntilIso,
+  computeBanUntilResult,
   fetchAdminActionAudit,
   fetchAdminManagedUsers,
   fetchAdminRoleChangeImpact,
   fetchIsOwnerPrincipal,
   formatBanUntilLabel,
+  isBanShortening,
   isPrivilegedAdminRole,
   OWNER_ASSIGNABLE_ROLES,
   REGULAR_ASSIGNABLE_ROLES,
@@ -75,29 +76,57 @@ export function AdminUsersPage() {
   const [customBanDays, setCustomBanDays] = useState('7');
   const [impact, setImpact] = useState<AdminRoleChangeImpact | null>(null);
   const [ackImpact, setAckImpact] = useState(false);
+  const [ackShorten, setAckShorten] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
   const [confirmRole, setConfirmRole] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
+  /** Locked ISO shown + applied on ban confirm (prevents drift between preview and submit). */
+  const [lockedBanUntil, setLockedBanUntil] = useState<string | null>(null);
   const [actorIsOwner, setActorIsOwner] = useState(false);
+  /** Fail-closed: when owner gate cannot be verified, block sensitive actions. */
+  const [ownerGateFailed, setOwnerGateFailed] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
 
+  const clearPendingApprovals = useCallback(() => {
+    setConfirmRole(false);
+    setPendingConfirm(null);
+    setLockedBanUntil(null);
+    setAckShorten(false);
+  }, []);
+
   const load = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!opts?.quiet) setLoading(true);
     setError('');
     try {
-      const [users, actions, owner] = await Promise.all([
+      const [users, actions] = await Promise.all([
         fetchAdminManagedUsers(),
         fetchAdminActionAudit(30).catch(() => [] as AdminActionAuditRow[]),
-        fetchIsOwnerPrincipal().catch(() => false),
       ]);
       setRows(users);
       setAudit(actions);
-      setActorIsOwner(owner);
+
+      try {
+        const owner = await fetchIsOwnerPrincipal();
+        setActorIsOwner(owner);
+        setOwnerGateFailed(false);
+      } catch (ownerErr) {
+        setActorIsOwner(false);
+        setOwnerGateFailed(true);
+        if (!opts?.quiet) {
+          setFlash({
+            tone: 'error',
+            text:
+              ownerErr instanceof ServiceError
+                ? ownerErr.message
+                : 'בדיקת בעלים ראשי נכשלה. פעולות רגישות חסומות.',
+          });
+        }
+      }
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'לא הצלחנו לטעון משתמשים');
       if (!opts?.quiet) setRows([]);
@@ -114,8 +143,7 @@ export function AdminUsersPage() {
     if (!selected) {
       setImpact(null);
       setAckImpact(false);
-      setConfirmRole(false);
-      setPendingConfirm(null);
+      clearPendingApprovals();
       setReason('');
       setBanPreset('7');
       setCustomBanDays('7');
@@ -125,13 +153,12 @@ export function AdminUsersPage() {
     const fallback = assignable.includes(selected.role) ? selected.role : 'buyer';
     setNextRole(selected.role === 'superadmin' ? 'admin' : fallback);
     setFlash(null);
-    setPendingConfirm(null);
-    setConfirmRole(false);
+    clearPendingApprovals();
     setBanPreset(selected.is_banned ? '365' : '7');
     fetchAdminRoleChangeImpact(selected.id)
       .then(setImpact)
       .catch(() => setImpact(null));
-  }, [selected, actorIsOwner]);
+  }, [selected, actorIsOwner, clearPendingApprovals]);
 
   const filtered = useMemo(() => {
     const q = debounced.trim().toLowerCase();
@@ -147,25 +174,38 @@ export function AdminUsersPage() {
     });
   }, [rows, debounced, roleFilter, accountFilter]);
 
-  const proposedBanUntil = useMemo(
-    () => computeBanUntilIso(banPreset, Number(customBanDays)),
+  const liveBanProposal = useMemo(
+    () => computeBanUntilResult(banPreset, customBanDays),
     [banPreset, customBanDays],
   );
+
+  const displayedBanUntil =
+    pendingConfirm === 'ban' && lockedBanUntil ? lockedBanUntil : liveBanProposal.ok ? liveBanProposal.iso : null;
+
+  const shortening =
+    Boolean(selected?.is_banned) &&
+    Boolean(displayedBanUntil) &&
+    isBanShortening(selected?.banned_until, displayedBanUntil);
 
   const isSelf = selected?.id === user?.id;
   const selectedIsOwner = Boolean(selected?.is_owner_principal);
   const selectedIsPrivileged = isPrivilegedAdminRole(selected?.role);
   const assignableRoles = actorIsOwner ? OWNER_ASSIGNABLE_ROLES : REGULAR_ASSIGNABLE_ROLES;
+  const sensitiveBlocked = ownerGateFailed;
   const canManageSelected =
-    !isSelf && !selectedIsOwner && (actorIsOwner || !selectedIsPrivileged);
+    !sensitiveBlocked &&
+    !isSelf &&
+    !selectedIsOwner &&
+    (actorIsOwner || !selectedIsPrivileged);
   const roleNeedsOwner = isPrivilegedAdminRole(nextRole) || selectedIsPrivileged;
   const roleActionBlocked =
-    !canManageSelected || (roleNeedsOwner && !actorIsOwner);
-  const banActionBlocked = !canManageSelected || (selectedIsPrivileged && !actorIsOwner);
+    sensitiveBlocked || !canManageSelected || (roleNeedsOwner && !actorIsOwner);
+  const banActionBlocked =
+    sensitiveBlocked || !canManageSelected || (selectedIsPrivileged && !actorIsOwner);
   const revokeActionBlocked = banActionBlocked;
 
   async function runAction(key: string, fn: () => Promise<void>) {
-    if (busy) return;
+    if (busy || ownerGateFailed) return;
     setBusy(key);
     setFlash(null);
     try {
@@ -191,6 +231,7 @@ export function AdminUsersPage() {
     if (!confirmRole) {
       setConfirmRole(true);
       setPendingConfirm(null);
+      setLockedBanUntil(null);
       return;
     }
     await runAction('role', async () => {
@@ -201,25 +242,50 @@ export function AdminUsersPage() {
         acknowledgeImpact: ackImpact || !(impact?.significant),
       });
       setFlash(adminActionFlashMessage(result, 'role'));
-      setConfirmRole(false);
+      clearPendingApprovals();
     });
   }
 
   async function onApplyBan() {
     if (!selected || banActionBlocked) return;
+
     if (pendingConfirm !== 'ban') {
+      const computed = computeBanUntilResult(banPreset, customBanDays);
+      if (!computed.ok) {
+        setFlash({ tone: 'error', text: computed.error });
+        return;
+      }
+      setLockedBanUntil(computed.iso);
       setPendingConfirm('ban');
       setConfirmRole(false);
+      setAckShorten(false);
       return;
     }
+
+    if (!lockedBanUntil) {
+      setFlash({ tone: 'error', text: 'תאריך החסימה לא ננעל. בחרו מחדש את משך החסימה.' });
+      clearPendingApprovals();
+      return;
+    }
+
+    if (selected.is_banned && isBanShortening(selected.banned_until, lockedBanUntil) && !ackShorten) {
+      setFlash({
+        tone: 'warning',
+        text: 'פעולה זו תקצר את החסימה הקיימת. יש לאשר במפורש את קיצור החסימה לפני המשך.',
+      });
+      return;
+    }
+
+    const until = lockedBanUntil;
     await runAction('ban', async () => {
+      // Direct banned_until write — never Unban first (no access window).
       const result = await setAdminUserBan({
         targetId: selected.id,
-        bannedUntil: proposedBanUntil,
+        bannedUntil: until,
         reason,
       });
       setFlash(adminActionFlashMessage(result, 'ban'));
-      setPendingConfirm(null);
+      clearPendingApprovals();
     });
   }
 
@@ -228,6 +294,7 @@ export function AdminUsersPage() {
     if (pendingConfirm !== 'unban') {
       setPendingConfirm('unban');
       setConfirmRole(false);
+      setLockedBanUntil(null);
       return;
     }
     await runAction('unban', async () => {
@@ -237,7 +304,7 @@ export function AdminUsersPage() {
         reason,
       });
       setFlash(adminActionFlashMessage(result, 'unban'));
-      setPendingConfirm(null);
+      clearPendingApprovals();
     });
   }
 
@@ -246,6 +313,7 @@ export function AdminUsersPage() {
     if (pendingConfirm !== 'revoke') {
       setPendingConfirm('revoke');
       setConfirmRole(false);
+      setLockedBanUntil(null);
       return;
     }
     await runAction('revoke', async () => {
@@ -254,7 +322,7 @@ export function AdminUsersPage() {
         reason,
       });
       setFlash(adminActionFlashMessage(result, 'revoke'));
-      setPendingConfirm(null);
+      clearPendingApprovals();
     });
   }
 
@@ -290,6 +358,21 @@ export function AdminUsersPage() {
           <option value="banned">חסומים</option>
         </select>
       </FilterBar>
+
+      {ownerGateFailed ? (
+        <div className={WARNING_BANNER} role="alert">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-300" />
+          <div>
+            <div className="font-medium">בדיקת בעלים ראשי נכשלה</div>
+            <p className="mt-1 text-sm opacity-90">
+              פעולות רגישות חסומות עד לרענון מוצלח. ניתן לנסות שוב.
+            </p>
+            <Button className="mt-2" size="sm" variant="outline" onClick={() => load()}>
+              נסה שוב
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {loading ? (
         <PageLoader />
@@ -438,7 +521,12 @@ export function AdminUsersPage() {
               </div>
             ) : null}
 
-            {isSelf ? (
+            {ownerGateFailed ? (
+              <div className={WARNING_BANNER}>
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-300" />
+                <span>פעולות רגישות חסומות — בדיקת בעלים ראשי נכשלה.</span>
+              </div>
+            ) : isSelf ? (
               <div className={WARNING_BANNER}>
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-300" />
                 <span>לא ניתן לבצע פעולות ניהול על החשבון שלכם ממסך זה.</span>
@@ -462,7 +550,10 @@ export function AdminUsersPage() {
                   <textarea
                     className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2"
                     value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      clearPendingApprovals();
+                    }}
                     placeholder="סיבת השינוי / החסימה / ניתוק הסשנים"
                   />
                 </label>
@@ -483,7 +574,10 @@ export function AdminUsersPage() {
                         <input
                           type="checkbox"
                           checked={ackImpact}
-                          onChange={(e) => setAckImpact(e.target.checked)}
+                          onChange={(e) => {
+                            setAckImpact(e.target.checked);
+                            clearPendingApprovals();
+                          }}
                         />
                         אני מבין/ה ומאשר/ת את ההשפעה
                       </label>
@@ -495,7 +589,7 @@ export function AdminUsersPage() {
                       value={nextRole}
                       onChange={(e) => {
                         setNextRole(e.target.value as UserRole);
-                        setConfirmRole(false);
+                        clearPendingApprovals();
                       }}
                       disabled={roleActionBlocked}
                     >
@@ -560,7 +654,7 @@ export function AdminUsersPage() {
                             value={banPreset}
                             onChange={(e) => {
                               setBanPreset(e.target.value as BanDurationPreset);
-                              setPendingConfirm(null);
+                              clearPendingApprovals();
                             }}
                           >
                             {BAN_DURATION_OPTIONS.map((opt) => (
@@ -571,44 +665,76 @@ export function AdminUsersPage() {
                           </select>
                         </label>
                         {banPreset === 'custom' ? (
-                          <label className="text-sm sm:w-32">
+                          <label className="text-sm sm:w-36">
                             <span className="text-muted-foreground">ימים</span>
                             <input
-                              type="number"
-                              min={1}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
                               className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
                               value={customBanDays}
                               onChange={(e) => {
                                 setCustomBanDays(e.target.value);
-                                setPendingConfirm(null);
+                                clearPendingApprovals();
                               }}
                             />
                           </label>
                         ) : null}
                       </div>
 
+                      {!liveBanProposal.ok && pendingConfirm !== 'ban' ? (
+                        <p className="text-xs text-destructive">{liveBanProposal.error}</p>
+                      ) : null}
+
                       <div className="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-foreground dark:border-amber-400/70 dark:bg-amber-950/40 dark:text-amber-50">
-                        תאריך סיום חדש לאחר אישור:{' '}
-                        <span className="font-semibold">{formatBanUntilLabel(proposedBanUntil)}</span>
+                        תאריך סיום {pendingConfirm === 'ban' ? 'שננעל לאישור' : 'מוצע'}:{' '}
+                        <span className="font-semibold">
+                          {displayedBanUntil ? formatBanUntilLabel(displayedBanUntil) : '—'}
+                        </span>
                         {selected.is_banned ? (
                           <span className="mt-1 block text-muted-foreground dark:text-amber-100/80">
-                            ההארכה מתבצעת ישירות ללא הסרת חסימה ביניים.
+                            העדכון נכתב ישירות ל־banned_until ללא Unban ביניים — אין חלון גישה.
                           </span>
                         ) : null}
                       </div>
 
+                      {shortening ? (
+                        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+                          <p className="font-semibold">אזהרה: קיצור חסימה קיימת</p>
+                          <p className="mt-1">
+                            התאריך החדש מוקדם יותר מסיום החסימה הנוכחית (
+                            {formatBanUntilLabel(selected.banned_until)} →{' '}
+                            {formatBanUntilLabel(displayedBanUntil)}).
+                          </p>
+                          <label className="mt-2 flex items-center gap-2 text-foreground">
+                            <input
+                              type="checkbox"
+                              checked={ackShorten}
+                              onChange={(e) => setAckShorten(e.target.checked)}
+                            />
+                            אני מאשר/ת במפורש לקצר את החסימה הקיימת
+                          </label>
+                        </div>
+                      ) : null}
+
                       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                         <Button
                           variant="destructive"
-                          disabled={Boolean(busy)}
+                          disabled={
+                            Boolean(busy) ||
+                            (pendingConfirm !== 'ban' && !liveBanProposal.ok) ||
+                            (pendingConfirm === 'ban' && shortening && !ackShorten)
+                          }
                           onClick={onApplyBan}
                         >
                           {busy === 'ban'
                             ? 'מעדכן חסימה...'
                             : pendingConfirm === 'ban'
-                              ? selected.is_banned
-                                ? 'אשר הארכת / עדכון חסימה'
-                                : 'אשר חסימה'
+                              ? shortening
+                                ? 'אשר קיצור חסימה'
+                                : selected.is_banned
+                                  ? 'אשר הארכת / עדכון חסימה'
+                                  : 'אשר חסימה'
                               : selected.is_banned
                                 ? 'הארך / עדכן חסימה'
                                 : 'חסום משתמש'}
@@ -639,10 +765,10 @@ export function AdminUsersPage() {
                         </Button>
                       </div>
 
-                      {pendingConfirm === 'ban' ? (
+                      {pendingConfirm === 'ban' && lockedBanUntil ? (
                         <p className="text-xs text-muted-foreground">
                           לחצו שוב לאישור. החסימה תעודכן עד{' '}
-                          {formatBanUntilLabel(proposedBanUntil)}
+                          <strong>{formatBanUntilLabel(lockedBanUntil)}</strong>
                           {selected.is_banned ? ' ללא Unban ביניים' : ''}.
                         </p>
                       ) : null}

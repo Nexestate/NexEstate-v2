@@ -70,6 +70,9 @@ export const OWNER_ASSIGNABLE_ROLES: UserRole[] = [...REGULAR_ASSIGNABLE_ROLES, 
 /** Indefinite ban sentinel accepted by Postgres timestamptz. */
 export const INDEFINITE_BAN_UNTIL = '9999-12-31T23:59:59.999Z';
 
+/** Max custom ban length (10 years). Prevents overflow / absurd dates. */
+export const MAX_CUSTOM_BAN_DAYS = 3650;
+
 export type BanDurationPreset = '1' | '7' | '30' | '90' | '365' | 'custom' | 'indefinite';
 
 export const BAN_DURATION_OPTIONS: { value: BanDurationPreset; label: string }[] = [
@@ -85,39 +88,126 @@ export const BAN_DURATION_OPTIONS: { value: BanDurationPreset; label: string }[]
 /** True when banned_until uses the indefinite sentinel (year 9999). */
 export function isIndefiniteBanUntil(value?: string | null): boolean {
   if (!value) return false;
-  const year = new Date(value).getUTCFullYear();
-  return Number.isFinite(year) && year >= 9999;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return false;
+  const year = new Date(ms).getUTCFullYear();
+  return year >= 9999;
 }
 
 export function formatBanUntilLabel(value?: string | null): string {
   if (!value) return '—';
   if (isIndefiniteBanUntil(value)) return 'ללא הגבלת זמן';
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return '—';
   try {
-    return new Date(value).toLocaleString('he-IL');
+    return new Date(ms).toLocaleString('he-IL');
   } catch {
     return '—';
   }
 }
 
-/** Compute ban expiry from preset. Duration always starts from now (no unban required). */
+export type ParseCustomBanDaysResult =
+  | { ok: true; days: number }
+  | { ok: false; error: string };
+
+/** Strict positive integer days; rejects NaN, floats, zero, negatives, and oversize. */
+export function parseCustomBanDays(raw: string | number | null | undefined): ParseCustomBanDaysResult {
+  const text = String(raw ?? '').trim();
+  if (!text) {
+    return { ok: false, error: 'יש להזין מספר ימים חיובי שלם.' };
+  }
+  if (!/^\d+$/.test(text)) {
+    return { ok: false, error: 'מספר הימים חייב להיות מספר שלם חיובי בלבד.' };
+  }
+  const days = Number(text);
+  if (!Number.isSafeInteger(days) || days < 1) {
+    return { ok: false, error: 'מספר הימים חייב להיות מספר שלם חיובי.' };
+  }
+  if (days > MAX_CUSTOM_BAN_DAYS) {
+    return {
+      ok: false,
+      error: `מספר הימים המרבי הוא ${MAX_CUSTOM_BAN_DAYS} (כ־10 שנים). לטווח ארוך יותר בחרו ״ללא הגבלת זמן״.`,
+    };
+  }
+  return { ok: true, days };
+}
+
+export type ComputeBanUntilResult =
+  | { ok: true; iso: string }
+  | { ok: false; error: string };
+
+/**
+ * Compute ban expiry from preset.
+ * Duration always starts from `nowMs` and writes a new banned_until directly (no Unban).
+ */
 export function computeBanUntilIso(
   preset: BanDurationPreset,
-  customDays?: number,
+  customDays?: number | string,
   nowMs: number = Date.now(),
 ): string {
-  if (preset === 'indefinite') return INDEFINITE_BAN_UNTIL;
-  const days =
-    preset === 'custom'
-      ? Math.max(1, Math.floor(Number(customDays) || 1))
-      : Math.max(1, Number(preset) || 1);
-  return new Date(nowMs + days * 86_400_000).toISOString();
+  const result = computeBanUntilResult(preset, customDays, nowMs);
+  if (!result.ok) {
+    throw new ServiceError(result.error, 'invalid_ban_duration');
+  }
+  return result.iso;
+}
+
+export function computeBanUntilResult(
+  preset: BanDurationPreset,
+  customDays?: number | string,
+  nowMs: number = Date.now(),
+): ComputeBanUntilResult {
+  if (!Number.isFinite(nowMs)) {
+    return { ok: false, error: 'זמן הבסיס לחישוב החסימה אינו תקין.' };
+  }
+  if (preset === 'indefinite') {
+    return { ok: true, iso: INDEFINITE_BAN_UNTIL };
+  }
+
+  let days: number;
+  if (preset === 'custom') {
+    const parsed = parseCustomBanDays(customDays);
+    if (!parsed.ok) return parsed;
+    days = parsed.days;
+  } else {
+    days = Number(preset);
+    if (!Number.isSafeInteger(days) || days < 1) {
+      return { ok: false, error: 'משך החסימה שנבחר אינו תקין.' };
+    }
+  }
+
+  const untilMs = nowMs + days * 86_400_000;
+  if (!Number.isFinite(untilMs)) {
+    return { ok: false, error: 'תאריך סיום החסימה אינו תקין.' };
+  }
+  const iso = new Date(untilMs).toISOString();
+  if (!Number.isFinite(Date.parse(iso))) {
+    return { ok: false, error: 'תאריך סיום החסימה אינו תקין.' };
+  }
+  return { ok: true, iso };
+}
+
+/** True when proposed expiry is strictly earlier than the current active ban end. */
+export function isBanShortening(
+  currentBannedUntil?: string | null,
+  proposedBannedUntil?: string | null,
+): boolean {
+  if (!currentBannedUntil || !proposedBannedUntil) return false;
+  if (isIndefiniteBanUntil(currentBannedUntil)) {
+    return !isIndefiniteBanUntil(proposedBannedUntil);
+  }
+  if (isIndefiniteBanUntil(proposedBannedUntil)) return false;
+  const currentMs = Date.parse(currentBannedUntil);
+  const proposedMs = Date.parse(proposedBannedUntil);
+  if (!Number.isFinite(currentMs) || !Number.isFinite(proposedMs)) return false;
+  return proposedMs < currentMs;
 }
 
 export function adminActionFlashMessage(
   result: AdminUserActionResult,
   kind: 'role' | 'ban' | 'unban' | 'revoke',
 ): { tone: 'success' | 'warning'; text: string } {
-  if (result.sessions_revoke_failed || result.partial) {
+  if (result.sessions_revoke_failed || result.partial || result.ok === false) {
     const base =
       kind === 'role'
         ? 'התפקיד עודכן, אך ניתוק הסשנים נכשל.'
@@ -125,7 +215,7 @@ export function adminActionFlashMessage(
           ? 'החסימה עודכנה, אך ניתוק הסשנים נכשל.'
           : kind === 'unban'
             ? 'החסימה הוסרה, אך פעולת הסשנים לא הושלמה במלואה.'
-            : 'ניתוק הסשנים נכשל חלקית.';
+            : 'ניתוק הסשנים נכשל או לא אומת.';
     return {
       tone: 'warning',
       text: `${base} הגישה לנתונים מוגנים נחסמת בשרת; מומלץ לנסות ניתוק סשנים שוב.`,
@@ -138,11 +228,21 @@ export function adminActionFlashMessage(
     return { tone: 'success', text: 'החסימה עודכנה בהצלחה.' };
   }
   if (kind === 'revoke') {
-    const n = result.sessions_revoked ?? 0;
-    return {
-      tone: 'success',
-      text: n > 0 ? `נותקו ${n} סשנים בהצלחה.` : 'אין סשנים פעילים לניתוק (או שנותקו בהצלחה).',
-    };
+    const status = result.sessions_revoke_status;
+    const n = result.sessions_revoked;
+    if (status !== 'ok' || typeof n !== 'number' || !Number.isFinite(n) || n < 0) {
+      return {
+        tone: 'warning',
+        text: 'תוצאת ניתוק הסשנים לא אומתה במלואה. מומלץ לנסות שוב ולבדוק את ה־Audit.',
+      };
+    }
+    if (n === 0) {
+      return {
+        tone: 'success',
+        text: 'הפעולה הצליחה: לא נמצאו סשנים פעילים לניתוק.',
+      };
+    }
+    return { tone: 'success', text: `נותקו ${n} סשנים בהצלחה.` };
   }
   return { tone: 'success', text: 'חסימת המשתמש הוסרה.' };
 }
@@ -168,6 +268,8 @@ const HEBREW_ERROR: Record<string, string> = {
   sessions_revoke_failed: 'ניתוק הסשנים נכשל. ניתן לנסות שוב.',
   revoke_failed: 'לא הצלחנו לנתק את הסשנים. ניתן לנסות שוב.',
   admin_check_failed: 'בדיקת הרשאות מנהל נכשלה. אין לבצע פעולה.',
+  owner_check_failed: 'בדיקת בעלים ראשי נכשלה. אין לבצע פעולות רגישות.',
+  invalid_ban_duration: 'משך החסימה אינו תקין.',
 };
 
 function mapRpcError(err: { message?: string; code?: string } | null): never {
@@ -191,8 +293,48 @@ export async function fetchAdminProfiles(search?: string): Promise<AdminProfileR
   );
 }
 
+/** Isolated demo fixtures for local visual QA only — never written to production. */
+const DEMO_MANAGED_USERS: AdminProfileRow[] = [
+  {
+    id: 'demo-owner-1',
+    full_name: 'בעלים ראשי (דמו)',
+    email: 'owner.admin@demo.nexestate.local',
+    role: 'admin',
+    created_at: '2026-01-01T00:00:00.000Z',
+    last_sign_in_at: '2026-12-17T08:00:00.000Z',
+    banned_until: null,
+    is_banned: false,
+    email_confirmed_at: '2026-01-01T00:00:00.000Z',
+    is_owner_principal: true,
+  },
+  {
+    id: 'demo-qa-banned',
+    full_name: 'משתמש QA חסום (דמו)',
+    email: 'phase1.qa.admin@demo.nexestate.local',
+    role: 'admin',
+    created_at: '2026-06-01T00:00:00.000Z',
+    last_sign_in_at: '2026-12-10T08:00:00.000Z',
+    banned_until: '2026-12-24T08:38:47.000Z',
+    is_banned: true,
+    email_confirmed_at: '2026-06-01T00:00:00.000Z',
+    is_owner_principal: false,
+  },
+  {
+    id: 'demo-broker-1',
+    full_name: 'מתווך פעיל (דמו)',
+    email: 'broker@demo.nexestate.local',
+    role: 'broker',
+    created_at: '2026-03-01T00:00:00.000Z',
+    last_sign_in_at: '2026-12-16T12:00:00.000Z',
+    banned_until: null,
+    is_banned: false,
+    email_confirmed_at: '2026-03-01T00:00:00.000Z',
+    is_owner_principal: false,
+  },
+];
+
 export async function fetchAdminManagedUsers(): Promise<AdminProfileRow[]> {
-  if (isDemoMode()) return [];
+  if (isDemoMode()) return DEMO_MANAGED_USERS.map((u) => ({ ...u }));
 
   const client = requireSupabase();
   const { data, error } = await client.rpc('admin_list_managed_users');
@@ -212,15 +354,31 @@ export async function fetchAdminManagedUsers(): Promise<AdminProfileRow[]> {
   return (data ?? []) as AdminProfileRow[];
 }
 
+/**
+ * Owner Principal gate. Fail-closed: RPC errors throw so the UI can block sensitive actions.
+ * Missing-function (pre-migration) returns false without throwing.
+ */
 export async function fetchIsOwnerPrincipal(): Promise<boolean> {
-  if (isDemoMode()) return false;
+  if (isDemoMode()) {
+    try {
+      const raw = localStorage.getItem('nexestate-demo-user');
+      const demo = raw ? (JSON.parse(raw) as { email?: string; role?: string }) : null;
+      return Boolean(
+        demo?.role === 'admin' &&
+          typeof demo.email === 'string' &&
+          (demo.email.includes('owner') || demo.email.startsWith('admin@')),
+      );
+    } catch {
+      throw new ServiceError('בדיקת בעלים ראשי נכשלה.', 'owner_check_failed');
+    }
+  }
   const client = requireSupabase();
   const { data, error } = await client.rpc('is_owner_principal');
   if (error) {
     if (/function .* does not exist/i.test(error.message) || error.code === 'PGRST202') {
       return false;
     }
-    return false;
+    throw new ServiceError('בדיקת בעלים ראשי נכשלה. אין לבצע פעולות רגישות.', 'owner_check_failed');
   }
   return data === true;
 }
@@ -308,12 +466,23 @@ export async function revokeAdminUserSessions(input: {
       actionId: input.actionId ?? null,
     });
 
-    if (data.ok === false || data.sessions_revoke_failed) {
+    const revoked = data.sessions_revoked;
+    const status = data.sessions_revoke_status;
+    const verifiedOk =
+      data.ok === true &&
+      data.sessions_revoke_failed !== true &&
+      data.partial !== true &&
+      status === 'ok' &&
+      typeof revoked === 'number' &&
+      Number.isFinite(revoked) &&
+      revoked >= 0;
+
+    if (!verifiedOk) {
       return {
         ok: false,
         partial: true,
-        sessions_revoked: data.sessions_revoked ?? 0,
-        sessions_revoke_status: data.sessions_revoke_status ?? 'failed',
+        sessions_revoked: typeof revoked === 'number' ? revoked : undefined,
+        sessions_revoke_status: status ?? 'failed',
         sessions_revoke_failed: true,
         action_id: data.action_id,
         action: 'revoke_sessions',
@@ -322,8 +491,8 @@ export async function revokeAdminUserSessions(input: {
 
     return {
       ok: true,
-      sessions_revoked: data.sessions_revoked ?? 0,
-      sessions_revoke_status: data.sessions_revoke_status ?? 'ok',
+      sessions_revoked: revoked,
+      sessions_revoke_status: 'ok',
       action_id: data.action_id,
       action: 'revoke_sessions',
     };
@@ -336,7 +505,22 @@ export async function revokeAdminUserSessions(input: {
 }
 
 export async function fetchAdminActionAudit(limit = 50): Promise<AdminActionAuditRow[]> {
-  if (isDemoMode()) return [];
+  if (isDemoMode()) {
+    return [
+      {
+        id: 'demo-audit-1',
+        action_id: 'demo-action-1',
+        actor_id: 'demo-owner-1',
+        target_id: 'demo-qa-banned',
+        action_type: 'ban_user',
+        previous_value: {},
+        new_value: { banned_until: '2026-12-24T08:38:47.000Z' },
+        reason: 'דמו — חסימת QA',
+        result: 'success',
+        created_at: '2026-12-10T08:00:00.000Z',
+      },
+    ].slice(0, limit);
+  }
   const client = requireSupabase();
   const { data, error } = await client.rpc('admin_list_action_audit', {
     p_limit: limit,
