@@ -48,3 +48,8 @@ export function isPropertyReelsFeedEnabled(): boolean {
 export function isVideoStudioProductEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_VIDEO_STUDIO');
 }
+
+/** WP-AI-LEASE שלב 1 — ייבוא חוזים סינתטי, ללא ספק AI חיצוני וללא כתיבה ל-DB. */
+export function isAiLeaseImportPilotEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_AI_LEASE_IMPORT') || import.meta.env.DEV;
+}

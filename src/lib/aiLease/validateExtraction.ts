@@ -103,6 +103,8 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'renewal_options',
     'notice_period_days',
     'special_terms',
+    'management_fee',
+    'guarantee_amount',
   ]);
   for (const key of Object.keys(fields)) {
     if (!allowed.has(key)) {
@@ -113,6 +115,8 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('end_date' in fields) validateDateField(issues, 'end_date', fields.end_date);
   if ('monthly_rent' in fields) validateMoneyField(issues, 'monthly_rent', fields.monthly_rent);
   if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
+  if ('management_fee' in fields) validateMoneyField(issues, 'management_fee', fields.management_fee);
+  if ('guarantee_amount' in fields) validateMoneyField(issues, 'guarantee_amount', fields.guarantee_amount);
   if ('include_vat' in fields) {
     validateScalarField(issues, 'include_vat', fields.include_vat, (v) => v === null || typeof v === 'boolean');
   }

@@ -108,9 +108,9 @@
 ### WP-AI-LEASE — AI Lease Import / Reconciliation / Versioning (P1)
 | | |
 |--|--|
-| סטטוס | שלב 0 פיילוט סינתטי — fixtures + סכמה + reconcile TS (PR, ללא prod) |
+| סטטוס | **שלב 1 בפיתוח** — UI ייבוא/תור/השוואה סינתטי (`/broker/lease-import`) + ספריית reconcile; שלב 0 (fixtures+סכמה) הושלם |
 | תלויות | Storage פרטי · אישור ספק AI · אין חוזים אמיתיים ל־GitHub |
-| קבלה | 3 חוזים סינתטיים · human approve · אין overwrite אוטומטי · confidence/source page |
+| קבלה | 3 חוזים סינתטיים · human approve · אין overwrite אוטומטי · confidence/source page · תור מרובה מסמכים (mock) |
 
 ### WP-FIN — Finance & Automations
 | | |

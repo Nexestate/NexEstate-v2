@@ -3,6 +3,11 @@ export type {
   AiLeaseExistingLeaseSnapshot,
   AiLeaseFieldDiff,
   AiLeaseReconcileResult,
+  AiLeaseDocumentVersionMeta,
+  AiLeaseQueueStatus,
+  AiLeaseMatchRefs,
+  AiLeaseFieldDecisionState,
+  AiLeaseExtendedFieldKey,
 } from './types';
 export {
   loadSyntheticFixture,
@@ -19,3 +24,31 @@ export {
   type ExtractedTenantHintStub,
   type DuplicateTenantDetectionResult,
 } from './duplicateTenantDetection';
+export {
+  tierFromConfidence,
+  confidencePercent,
+  passesMinConfidence,
+  AI_LEASE_CONFIDENCE_THRESHOLDS,
+  AI_LEASE_DEFAULT_MIN_BULK_APPROVE,
+  type AiLeaseConfidenceTier,
+} from './confidence';
+export { AI_LEASE_RECONCILE_FIELD_LABELS, AI_LEASE_EXTENDED_FIELD_LABELS } from './fieldLabelsHe';
+export {
+  mergeReconcileDecisions,
+  countPendingDecisions,
+  type AiLeaseReconcileDecisions,
+} from './fieldDecisions';
+export { createPrimaryVersionMeta, createAddendumVersionMeta, versionRoleLabelHe } from './versioning';
+export { loadStandInText } from './standInContent';
+export {
+  AI_LEASE_DEMO_CATALOG,
+  suggestMatchForExtraction,
+  type AiLeaseMatchSuggestion,
+} from './mockMatchCatalog';
+export {
+  enqueueUploads,
+  processQueueItem,
+  resolveSyntheticFixtureId,
+  queueStatusLabelHe,
+  type AiLeaseQueueItem,
+} from './mockProcessingPipeline';

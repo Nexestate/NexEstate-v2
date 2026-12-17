@@ -12,6 +12,7 @@ import {
   LazyLandingPage,
   LazyLeadsPage,
   LazyLeasesPage,
+  LazyAiLeaseImportPage,
   LazyMarketingPerformancePage,
   LazyVideoStudioPage,
   LazyMyPropertiesPage,
@@ -268,6 +269,14 @@ export function App() {
             }
           />
           <Route path="tenants/:id" element={<OpenEntityRedirect listPath="/broker/tenants" />} />
+          <Route
+            path="lease-import"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyAiLeaseImportPage />
+              </Suspense>
+            }
+          />
           <Route
             path="leases"
             element={

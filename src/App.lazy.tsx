@@ -60,6 +60,9 @@ export const LazyReportsPage = lazy(() =>
 export const LazyLeasesPage = lazy(() =>
   import('./pages/broker/LeasesPage').then((m) => ({ default: m.LeasesPage })),
 );
+export const LazyAiLeaseImportPage = lazy(() =>
+  import('./pages/broker/AiLeaseImportPage').then((m) => ({ default: m.AiLeaseImportPage })),
+);
 export const LazyAdminHome = lazy(() =>
   import('./pages/admin/Home').then((m) => ({ default: m.AdminHome })),
 );

@@ -78,6 +78,20 @@
       "source_page": 4,
       "confidence": 0.99,
       "source_snippet": "נספח מיוחד (פיקטיבי)"
+    },
+    "management_fee": {
+      "value": 650,
+      "currency": "ILS",
+      "source_page": 2,
+      "confidence": 0.77,
+      "source_snippet": "דמי ניהול חודשיים: 650 ₪ (סינתטי)"
+    },
+    "guarantee_amount": {
+      "value": 120000,
+      "currency": "ILS",
+      "source_page": 4,
+      "confidence": 0.74,
+      "source_snippet": "ערבות בנקאית לטובת המשכיר: 120,000 ₪ (פיקטיבי)"
     }
   }
 }

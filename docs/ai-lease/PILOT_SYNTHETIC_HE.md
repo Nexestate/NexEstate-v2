@@ -26,11 +26,18 @@ const diff = reconcileDiff(
 );
 ```
 
-## מחוץ לטווח שלב 0
+## שלב 1 (בפיתוח)
+| נתיב | תיאור |
+|------|--------|
+| `/broker/lease-import` | מסך העלאה מרובה, תור עיבוד mock, השוואה מסמך↔שדות, התאמה לנכס/יחידה/שוכר/חוזה (קטלוג דמו) |
+| `src/components/aiLease/` | RTL כהה: אישור/דחייה לפי שדה, מקור עמוד, ביטחון, כפילויות, גרסאות/נספחים (מטא מקומי) |
+| `VITE_ENABLE_AI_LEASE_IMPORT` / `import.meta.env.DEV` | דגל גישה (פיילוט ללא prod writes) |
+
+## מחוץ לטווח שלב 0–1
 - העלאת PDF/DOCX אמיתיים ל־GitHub או Storage
 - אינטגרציית OCR/LLM
 - כתיבה ל־`leases` בפרודקשן
 - שינוי רשומות finance ledger היסטוריות
 
 ## בדיקות
-`npm test` — כולל `src/lib/aiLease/aiLease.test.ts`.
+`npm test` — `src/lib/aiLease/aiLease.test.ts` + `mockProcessingPipeline.test.ts`.

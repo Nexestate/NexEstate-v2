@@ -1,2 +1,4 @@
-SYNTHETIC STAND-IN — NOT A REAL LEASE
-Warehouse demo · fixture synthetic-lease-warehouse-003
+SYNTHETIC STAND-IN — warehouse fixture synthetic-lease-warehouse-003
+
+--- עמוד 1 ---
+מחסן לוגיסטי דמו — ללא נתונים אמיתיים

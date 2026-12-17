@@ -36,7 +36,44 @@ export type AiLeaseExtractionFields = {
   renewal_options?: AiLeaseScalarField<string | null>;
   notice_period_days?: AiLeaseScalarField<number | null>;
   special_terms?: AiLeaseScalarField<string | null>;
+  management_fee?: AiLeaseMoneyField;
+  guarantee_amount?: AiLeaseMoneyField;
 };
+
+export type AiLeaseDocumentVersionMeta = {
+  document_role: 'primary' | 'addendum' | 'amendment';
+  revision: number;
+  parent_queue_item_id?: string | null;
+  label: string;
+};
+
+export type AiLeaseQueueStatus =
+  | 'queued'
+  | 'processing'
+  | 'ready'
+  | 'error'
+  | 'duplicate_blocked';
+
+export type AiLeaseMatchRefs = {
+  property_id: string | null;
+  property_label: string | null;
+  unit_id: string | null;
+  unit_label: string | null;
+  tenant_id: string | null;
+  tenant_label: string | null;
+  lease_id: string | null;
+  lease_label: string | null;
+};
+
+export type AiLeaseFieldDecisionState = 'pending' | 'approved' | 'rejected';
+
+export type AiLeaseExtendedFieldKey =
+  | 'indexation'
+  | 'renewal_options'
+  | 'notice_period_days'
+  | 'special_terms'
+  | 'management_fee'
+  | 'guarantee_amount';
 
 export type AiLeaseExtraction = {
   fixture_id: string;

@@ -50,7 +50,9 @@
         "indexation": { "$ref": "#/$defs/indexationField" },
         "renewal_options": { "$ref": "#/$defs/textField" },
         "notice_period_days": { "$ref": "#/$defs/integerField" },
-        "special_terms": { "$ref": "#/$defs/textField" }
+        "special_terms": { "$ref": "#/$defs/textField" },
+        "management_fee": { "$ref": "#/$defs/moneyField" },
+        "guarantee_amount": { "$ref": "#/$defs/moneyField" }
       }
     }
   },
