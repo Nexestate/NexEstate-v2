@@ -38,7 +38,6 @@ import {
 } from '../../lib/aiLease';
 import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
-import { isAiLeaseStorageUploadEnabled } from '../../lib/productCapabilities';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
 

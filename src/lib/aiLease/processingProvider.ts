@@ -55,7 +55,7 @@ export const AI_LEASE_STUB_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
       messageHe: `קליטה מדומה לקובץ ${fileName} (${documentKind})${scanNote}`,
     };
   },
-  async runExtractStub({ fixtureId, documentKind }) {
+  async runExtractStub({ fixtureId }) {
     await microDelay();
     return {
       phase: 'extract',
