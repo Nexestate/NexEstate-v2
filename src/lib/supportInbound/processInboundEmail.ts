@@ -1,0 +1,123 @@
+import type { LoopCheckResult } from './loopPrevention';
+import { evaluateInboundLoopRisk } from './loopPrevention';
+import type { InboundThreadMatch } from './threadMatching';
+import { matchInboundThread } from './threadMatching';
+import type { SenderValidationResult } from './senderMatch';
+import { validateInboundSender } from './senderMatch';
+import { resolveInboundRouting, type InboundRoutingOutcome } from './unmatchedHandling';
+import { sanitizeInboundBody, type SanitizedInboundBody } from './htmlSanitize';
+import { parseInboundAttachments, type AttachmentParseResult, type RawInboundAttachment } from './attachments';
+import { buildSupportInboundAuditRecord, type SupportInboundAuditRecord } from './auditHooks';
+import { planInboundNotification, type PlannedInboundNotification } from './notificationHook';
+
+export type ResendInboundPayload = {
+  type?: string;
+  data?: {
+    email_id?: string;
+    from?: string;
+    to?: string[] | string;
+    subject?: string;
+    text?: string | null;
+    html?: string | null;
+    headers?: Record<string, string>;
+    in_reply_to?: string | null;
+    references?: string | null;
+    attachments?: RawInboundAttachment[];
+  };
+};
+
+export type InboundSenderContext = {
+  outboundRecipientEmail?: string | null;
+  inquiryContactEmail?: string | null;
+  providerMessageIdToReplyId?: Record<string, string>;
+};
+
+export type ProcessInboundEmailResult =
+  | { ok: false; stage: 'loop'; loop: LoopCheckResult & { allow: false } }
+  | {
+      ok: true;
+      eventId: string;
+      providerEmailId: string | null;
+      thread: InboundThreadMatch;
+      sender: SenderValidationResult;
+      routing: InboundRoutingOutcome;
+      body: SanitizedInboundBody;
+      attachments: AttachmentParseResult;
+      audit: SupportInboundAuditRecord;
+      notification: PlannedInboundNotification;
+      scaffold: true;
+    };
+
+function normalizeToList(value: string[] | string | undefined): string[] {
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+export function processInboundEmailScaffold(input: {
+  eventId: string;
+  payload: ResendInboundPayload;
+  senderContext?: InboundSenderContext;
+  ownedFromDomains?: string[];
+}): ProcessInboundEmailResult {
+  const data = input.payload.data ?? {};
+  const emailHeaders = data.headers ?? {};
+
+  const loop = evaluateInboundLoopRisk({
+    headers: emailHeaders,
+    from: data.from ?? null,
+    references: data.references ?? undefined,
+    ownedFromDomains: input.ownedFromDomains ?? ['nexestate.co', 'resend.dev'],
+  });
+
+  if (!loop.allow) {
+    return { ok: false, stage: 'loop', loop };
+  }
+
+  const thread = matchInboundThread({
+    toAddresses: normalizeToList(data.to),
+    inReplyTo: data.in_reply_to ?? emailHeaders['in-reply-to'] ?? null,
+    references: data.references ?? emailHeaders.references ?? null,
+    providerMessageIdToReplyId: input.senderContext?.providerMessageIdToReplyId,
+  });
+
+  const sender = validateInboundSender({
+    from: data.from,
+    thread,
+    outboundRecipientEmail: input.senderContext?.outboundRecipientEmail,
+    inquiryContactEmail: input.senderContext?.inquiryContactEmail,
+  });
+
+  const routing = resolveInboundRouting({ thread, sender });
+  const body = sanitizeInboundBody({ text: data.text, html: data.html });
+  const attachments = parseInboundAttachments(data.attachments);
+
+  const audit = buildSupportInboundAuditRecord({
+    event: routing.route === 'quarantine' ? 'inbound_quarantined' : 'inbound_accepted_stub',
+    eventId: input.eventId,
+    providerEmailId: data.email_id ?? null,
+    thread,
+    routing,
+    detail: {
+      type: input.payload.type ?? null,
+      subject: data.subject ?? null,
+      attachmentCount: attachments.attachments.length,
+      bodyStripped: body.stripped,
+    },
+  });
+
+  const notification = planInboundNotification({ routing, scaffoldMode: true });
+
+  return {
+    ok: true,
+    eventId: input.eventId,
+    providerEmailId: data.email_id ?? null,
+    thread,
+    sender,
+    routing,
+    body,
+    attachments,
+    audit,
+    notification,
+    scaffold: true,
+  };
+}
