@@ -31,9 +31,26 @@
 | MFA | PENDING | roadmap item | לא ממומש מקצה לקצה |
 | Video Studio | OFF | flag gated | נשאר OFF |
 | Backup/DR | GAP P1 | WAL-G flag · PITR off · backups list empty | פתרון עצמאי / Pro daily / PITR |
+| Auth MFA | PENDING | Email/Google/password מלאים | אין TOTP/MFA בקוד |
+| Signing/PDF | STRONG | `generate-agreement-pdf` · signing links · `signed-contracts` | — |
+| Storage | STRONG | property media · tenant-docs · payment-proofs (signed URLs) | sync off-site ב־Backup WP |
 
 ### Edge Functions (רשימה)
 `admin-reply-inquiry` · `admin-manage-user` · `notify-public-inquiry` · `notify-share` · `send-email` · `send-signing-link` · `send-signed-copy` · `get-signing-link` · `complete-signing` · `generate-agreement-pdf` · `send-tenant-messages` · `public-sitemap` · `payment-webhook` · `init-payment-session` · `complete-payment-checkout` · `issue-invoice` · `save-integration-connection` · `admin-import-deals`
+
+**חסרים שתועדו בעבר אך אינם ב־`supabase/functions/`:** `check-alerts` · inbound-email handler (C2).
+
+### ממצאי Inventory מורחבים (17.12.2026)
+- **Admin ACL:** `/admin/*` ל־`admin`/`superadmin` בלבד; Owner Principal הוא דגל חשבון (בדרך כלל role=`admin`) — לא לפתוח `/admin` ל־broker/owner בטעות.
+- **Finance:** DB+FE עמוקים; בפרוד ledger כבוי אלא אם `VITE_ENABLE_FINANCE_LEDGER=true`.
+- **Tenant portal:** אין מסלול `/tenant`; messaging/docs/share מאחורי flags; מייל יוצא לשוכרים כבוי ב־UI.
+- **Maintenance:** סינון `unit_status` בלבד — אין work orders/SLA.
+- **Leases:** `activate_due_scheduled_leases` עדיין placeholder ב־draft/SQL ישן.
+- **Adapters:** `sumit-adapter` placeholder; iCount קיים בקוד Edge אך **אסור ב־NexEstate** ללא אישור נפרד.
+- **Migration `20261229162000` (התראות פניות אופציונליות):** roadmap בלבד — **לא ב־repo / לא להחיל** (שונה מ־62000 VAT).
+- **Infra לשימוש חוזר:** `invokeEdgeFunction` · `productCapabilities` · `_shared/resend.ts` · scripts QA ל־A/C1/E.
+
+מקור Inventory מפורט: סשן Inventory אוטונומי על העץ המקומי (לשימור תכנון — לא מחליף בדיקות Production).
 
 ---
 
@@ -58,10 +75,12 @@
 ### WP-D — Notifications Platform
 | | |
 |--|--|
-| סטטוס | Discovery + reuse `notifications` |
+| סטטוס | Discovery + reuse `notifications` + realtime hooks |
 | תלויות | אירועי C1/C2 כמקור; תשתית כללית לחוזים/כספים |
-| קבלה | מודל אירועים · מרכז אדמין · read/unread · ללא כפילויות |
+| קבלה | מודל אירועים · מרכז אדמין (לא Placeholder) · read/unread · ללא כפילויות |
+| הערה | לא לבנות מחדש את `notificationsService` / broker-buyer pages — להרחיב |
 | ענף מוצע | `feature/d-notifications-platform` |
+| פער מתועד | `check-alerts` Edge חסר למרות אזכורים בתיעוד ישן |
 
 ### WP-BACKUP — Database Backup & DR (P1)
 | | |
