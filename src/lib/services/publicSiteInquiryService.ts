@@ -108,17 +108,33 @@ export async function updateAdminPublicSiteInquiryStatus(
   }
 }
 
-/** Admin-only secure retry of failed/skipped inquiry emails (server enforces role + atomic claim). */
-export async function retryPublicInquiryEmailNotify(inquiryId: string): Promise<{
+export type PublicInquiryRetryResult = {
   visitorEmailStatus?: string | null;
   adminEmailStatus?: string | null;
-}> {
+  outcome?: string | null;
+  code?: string | null;
+  channels?: {
+    visitor?: { status?: string | null; attemptedSend?: boolean; recovered?: boolean; claimed?: boolean };
+    admin?: { status?: string | null; attemptedSend?: boolean; recovered?: boolean; claimed?: boolean };
+  };
+};
+
+/** Admin-only secure retry of failed/skipped inquiry emails (server enforces role + atomic claim). */
+export async function retryPublicInquiryEmailNotify(inquiryId: string): Promise<PublicInquiryRetryResult> {
   const notify = await invokeEdgeFunction<{
     visitorEmailStatus?: string;
     adminEmailStatus?: string;
+    outcome?: string;
+    code?: string;
+    channels?: PublicInquiryRetryResult['channels'];
+    success?: boolean;
+    error?: string;
   }>('notify-public-inquiry', { inquiryId, retry: true });
   return {
     visitorEmailStatus: notify.visitorEmailStatus ?? null,
     adminEmailStatus: notify.adminEmailStatus ?? null,
+    outcome: notify.outcome ?? null,
+    code: notify.code ?? null,
+    channels: notify.channels,
   };
 }
