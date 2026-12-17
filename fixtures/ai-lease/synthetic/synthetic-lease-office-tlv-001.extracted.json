@@ -1,0 +1,97 @@
+{
+  "fixture_id": "synthetic-lease-office-tlv-001",
+  "synthetic": true,
+  "document_meta": {
+    "title": "[SYNTHETIC] חוזה שכירות משרדים — רחוב הפיקציה 42, תל אביב (דוגמה בלבד)",
+    "language": "he-en",
+    "page_count": 4,
+    "stand_in_file": "synthetic-lease-office-tlv-001.stand-in.txt"
+  },
+  "tenant_hint": {
+    "display_name": "חברת דוגמה בע\"מ (פיקטיבי)",
+    "fake_id_number": "999000111",
+    "fake_phone": "050-000-0000"
+  },
+  "fields": {
+    "start_date": {
+      "value": "2025-03-01",
+      "source_page": 1,
+      "confidence": 0.94,
+      "source_snippet": "תחילת השכירות: 01.03.2025"
+    },
+    "end_date": {
+      "value": "2028-02-29",
+      "source_page": 1,
+      "confidence": 0.91,
+      "source_snippet": "סיום השכירות: 29.02.2028"
+    },
+    "monthly_rent": {
+      "value": 18500,
+      "currency": "ILS",
+      "source_page": 2,
+      "confidence": 0.88,
+      "source_snippet": "דמי שכירות חודשיים: 18,500 ₪"
+    },
+    "deposit": {
+      "value": 55500,
+      "currency": "ILS",
+      "source_page": 2,
+      "confidence": 0.86,
+      "source_snippet": "פיקדון: שלושה חודשי שכירות"
+    },
+    "include_vat": {
+      "value": true,
+      "source_page": 2,
+      "confidence": 0.8,
+      "source_snippet": "כולל מע\"מ כחוק"
+    },
+    "vat_rate": {
+      "value": 0.17,
+      "source_page": 2,
+      "confidence": 0.75,
+      "source_snippet": "שיעור מע\"מ: 17%"
+    },
+    "indexation": {
+      "value": {
+        "type": "cpi",
+        "frequency_months": 12,
+        "notes": "הצמדה למדד לפי החוק — טקסט דוגמה"
+      },
+      "source_page": 3,
+      "confidence": 0.72,
+      "source_snippet": "הצמדה שנתית למדד המחירים לצרכן"
+    },
+    "renewal_options": {
+      "value": "אופציה להארכה לשנתיים נוספות בהודעה של 90 יום — סינתטי",
+      "source_page": 3,
+      "confidence": 0.68,
+      "source_snippet": "סעיף הארכה (דוגמה)"
+    },
+    "notice_period_days": {
+      "value": 90,
+      "source_page": 3,
+      "confidence": 0.7,
+      "source_snippet": "הודעה מוקדמת: 90 יום"
+    },
+    "special_terms": {
+      "value": "אין שימוש אמיתי — מסמך להדגמת חילוץ שדות בלבד.",
+      "source_page": 4,
+      "confidence": 0.99,
+      "source_snippet": "נספח מיוחד (פיקטיבי)"
+    },
+    "management_fee": {
+      "value": 650,
+      "currency": "ILS",
+      "source_page": 2,
+      "confidence": 0.77,
+      "source_snippet": "דמי ניהול חודשיים: 650 ₪ (סינתטי)"
+    },
+    "guarantee_amount": {
+      "value": 120000,
+      "currency": "ILS",
+      "source_page": 4,
+      "confidence": 0.74,
+      "source_snippet": "ערבות בנקאית לטובת המשכיר: 120,000 ₪ (פיקטיבי)"
+    }
+  }
+}

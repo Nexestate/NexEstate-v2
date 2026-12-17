@@ -1,0 +1,179 @@
+import { loadSyntheticFixture, listSyntheticFixtureIds, parseAiLeaseExtractionJson } from './loadFixture';
+import { reconcileDiff } from './reconcileDiff';
+import { suggestMatchForExtraction } from './mockMatchCatalog';
+import { loadStandInText } from './standInContent';
+import { createPrimaryVersionMeta } from './versioning';
+import type {
+  AiLeaseDocumentVersionMeta,
+  AiLeaseExtraction,
+  AiLeaseMatchRefs,
+  AiLeaseQueueStatus,
+  AiLeaseReconcileResult,
+} from './types';
+import type { AiLeaseMatchSuggestion } from './mockMatchCatalog';
+
+export type AiLeaseQueueItem = {
+  id: string;
+  uploadFileName: string;
+  uploadedAt: number;
+  status: AiLeaseQueueStatus;
+  progress: number;
+  errorMessage?: string;
+  duplicateOfQueueId?: string;
+  extraction?: AiLeaseExtraction;
+  documentText?: string;
+  match?: AiLeaseMatchSuggestion;
+  matchOverrides?: Partial<AiLeaseMatchRefs>;
+  reconcile?: AiLeaseReconcileResult;
+  versionMeta: AiLeaseDocumentVersionMeta;
+};
+
+const FIXTURE_ID_FROM_NAME = /(synthetic-lease-[a-z0-9-]+)/i;
+
+export function resolveSyntheticFixtureId(fileName: string): string | null {
+  const match = fileName.match(FIXTURE_ID_FROM_NAME);
+  if (!match) return null;
+  const id = match[1].toLowerCase();
+  return listSyntheticFixtureIds().includes(id) ? id : null;
+}
+
+function newQueueId(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return `q-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function enqueueUploads(
+  existing: AiLeaseQueueItem[],
+  files: File[],
+): { items: AiLeaseQueueItem[]; newIds: string[] } {
+  const seenFixtureInBatch = new Map<string, string>();
+  const seenFixtureInQueue = new Map<string, string>();
+  for (const item of existing) {
+    const fixtureFromName = resolveSyntheticFixtureId(item.uploadFileName);
+    if (fixtureFromName && item.status !== 'error' && item.status !== 'duplicate_blocked') {
+      seenFixtureInQueue.set(fixtureFromName, item.id);
+    }
+    if (item.extraction?.fixture_id && item.status !== 'error') {
+      seenFixtureInQueue.set(item.extraction.fixture_id, item.id);
+    }
+  }
+
+  const newItems: AiLeaseQueueItem[] = [];
+  const newIds: string[] = [];
+
+  for (const file of files) {
+    const id = newQueueId();
+    const fixtureHint = resolveSyntheticFixtureId(file.name);
+    let duplicateOfQueueId: string | undefined;
+    if (fixtureHint) {
+      duplicateOfQueueId = seenFixtureInBatch.get(fixtureHint) ?? seenFixtureInQueue.get(fixtureHint);
+    }
+
+    const item: AiLeaseQueueItem = {
+      id,
+      uploadFileName: file.name,
+      uploadedAt: Date.now(),
+      status: duplicateOfQueueId ? 'duplicate_blocked' : 'queued',
+      progress: duplicateOfQueueId ? 100 : 0,
+      duplicateOfQueueId,
+      versionMeta: createPrimaryVersionMeta(file.name),
+      _file: file,
+    } as AiLeaseQueueItem & { _file: File };
+
+    newItems.push(item);
+    newIds.push(id);
+    if (fixtureHint && !duplicateOfQueueId) seenFixtureInBatch.set(fixtureHint, id);
+  }
+
+  return { items: [...existing, ...newItems], newIds };
+}
+
+type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
+
+async function parseUploadedFile(file: File): Promise<AiLeaseExtraction> {
+  const fixtureId = resolveSyntheticFixtureId(file.name);
+  if (file.name.toLowerCase().endsWith('.json')) {
+    const text = await file.text();
+    const json: unknown = JSON.parse(text);
+    return parseAiLeaseExtractionJson(json);
+  }
+  if (fixtureId) {
+    return loadSyntheticFixture(fixtureId);
+  }
+  throw new Error('בפיילוט הסינתטי ניתן להעלות קבצי .json חילוץ או קבצים ששמם מכיל מזהה synthetic-lease-*');
+}
+
+/**
+ * מעבד פריטי תור — סימולציה מקומית בלבד, ללא ספק AI וללא כתיבה ל-Supabase.
+ */
+export async function processQueueItem(
+  item: AiLeaseQueueItem,
+): Promise<AiLeaseQueueItem> {
+  const internal = item as InternalQueueItem;
+  if (item.status === 'duplicate_blocked' || item.status === 'ready' || item.status === 'error') {
+    return item;
+  }
+  const file = internal._file;
+  if (!file) {
+    return {
+      ...item,
+      status: 'error',
+      errorMessage: 'קובץ מקורי לא נמצא בזיכרון — העלו מחדש',
+      progress: 100,
+    };
+  }
+
+  let working: InternalQueueItem = { ...item, status: 'processing', progress: 15 };
+  await delay(400);
+
+  try {
+    const extraction = await parseUploadedFile(file);
+    working = { ...working, progress: 55, extraction };
+    const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
+    working = { ...working, progress: 75, documentText };
+    const match = suggestMatchForExtraction(extraction);
+    const reconcile =
+      match.existingLease != null ? reconcileDiff(match.existingLease, extraction) : undefined;
+    return {
+      ...stripInternal(working),
+      status: 'ready',
+      progress: 100,
+      match,
+      reconcile,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';
+    return {
+      ...stripInternal(working),
+      status: 'error',
+      progress: 100,
+      errorMessage: message,
+    };
+  }
+}
+
+function stripInternal(item: InternalQueueItem): AiLeaseQueueItem {
+  const { _file: _ignored, ...rest } = item;
+  return rest;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function queueStatusLabelHe(status: AiLeaseQueueStatus): string {
+  switch (status) {
+    case 'queued':
+      return 'בתור';
+    case 'processing':
+      return 'מעבד';
+    case 'ready':
+      return 'מוכן לבדיקה';
+    case 'error':
+      return 'שגיאה';
+    case 'duplicate_blocked':
+      return 'כפילות — חסום';
+    default:
+      return status;
+  }
+}

@@ -27,10 +27,10 @@
 - Storage פרטי · Audit · שחזור מבוקר.
 
 ## קריטריוני קבלה לשלב תכנון
-- [ ] JSON schema לחילוץ  
-- [ ] דיאגרמת reconciliation  
+- [x] JSON schema לחילוץ (`docs/ai-lease/extraction-schema.json`)  
+- [x] reconciliation (לוגיקה TS — `reconcileDiff` בפיילוט)  
 - [ ] רשימת הרשאות RLS  
-- [ ] 3 fixtures סינתטיים  
+- [x] 3 fixtures סינתטיים (`fixtures/ai-lease/synthetic/`)  
 - [ ] החלטת ספק AI (ממתינה לאישור)  
 
 ## קשר ל־29 חוזים ב־Production

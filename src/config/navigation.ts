@@ -14,6 +14,7 @@ import {
   Settings,
   Share2,
   Shield,
+  Sparkles,
   Target,
   Upload,
   User,
@@ -34,6 +35,7 @@ export const BROKER_NAV: NavSection[] = [
     title: 'ניהול נדל"ן',
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
+      { to: '/broker/lease-import', label: 'ייבוא חוזים (סינתטי)', icon: Sparkles },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
     ],
   },
