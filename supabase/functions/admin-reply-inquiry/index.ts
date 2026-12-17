@@ -7,6 +7,11 @@
  *   SUPPORT_REPLY_SEND_DISABLED=true (env)
  *   support_runtime_flags.support_reply_send_disabled = 'true' (DB, service_role)
  *
+ * UAT recipient allowlist (server-only, fail-closed — cannot be set from the client):
+ *   SUPPORT_REPLY_UAT_ALLOWLIST (env) OR support_runtime_flags.support_reply_uat_recipient_allowlist
+ *   Optional budget: support_reply_uat_max_sends (default 1 successful provider accept)
+ *   When kill switch is open, sends still require a non-empty allowlist + exact recipient match.
+ *
  * Mock provider is LOCAL ONLY (kong/127.0.0.1/localhost). Never on production hosts.
  * Every provider attempt is recorded in support_reply_provider_attempts for measurement.
  */
@@ -14,6 +19,7 @@ import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
 import { interpretSupportReplySendDisabled } from '../_shared/supportReplyKillSwitch.ts';
+import { decideUatRecipientSend } from '../_shared/supportReplyUatAllowlist.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 type Body = {
@@ -139,6 +145,67 @@ async function isSendDisabled(admin: SupabaseClient): Promise<boolean> {
       dbError: true,
     });
   }
+}
+
+async function loadRuntimeFlag(
+  admin: SupabaseClient,
+  key: string,
+): Promise<{ value: string | null; missing: boolean; error: boolean }> {
+  try {
+    const { data, error } = await admin
+      .from('support_runtime_flags')
+      .select('value')
+      .eq('key', key)
+      .maybeSingle();
+    if (error) return { value: null, missing: false, error: true };
+    if (!data) return { value: null, missing: true, error: false };
+    return { value: data.value ?? null, missing: false, error: false };
+  } catch {
+    return { value: null, missing: false, error: true };
+  }
+}
+
+/** Server-only allowlist source: env wins when set; otherwise DB flag. Never accept client input. */
+async function resolveUatAllowlistConfig(admin: SupabaseClient): Promise<{
+  allowlistRaw: string | null;
+  allowlistMissing: boolean;
+  allowlistError: boolean;
+  maxSendsRaw: string | null;
+  successfulSendCount: number;
+}> {
+  const envAllow = (Deno.env.get('SUPPORT_REPLY_UAT_ALLOWLIST') || '').trim();
+  if (envAllow) {
+    const maxFlag = await loadRuntimeFlag(admin, 'support_reply_uat_max_sends');
+    const { count, error: countError } = await admin
+      .from('support_reply_provider_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('outcome', 'accepted')
+      .in('provider', ['resend', 'mock']);
+    return {
+      allowlistRaw: envAllow,
+      allowlistMissing: false,
+      allowlistError: Boolean(countError) || maxFlag.error,
+      maxSendsRaw: maxFlag.missing ? null : maxFlag.value,
+      successfulSendCount: countError ? Number.MAX_SAFE_INTEGER : count ?? 0,
+    };
+  }
+
+  const allowFlag = await loadRuntimeFlag(admin, 'support_reply_uat_recipient_allowlist');
+  const maxFlag = await loadRuntimeFlag(admin, 'support_reply_uat_max_sends');
+  const { count, error: countError } = await admin
+    .from('support_reply_provider_attempts')
+    .select('id', { count: 'exact', head: true })
+    .eq('outcome', 'accepted')
+    .in('provider', ['resend', 'mock']);
+
+  return {
+    allowlistRaw: allowFlag.value,
+    allowlistMissing: allowFlag.missing,
+    allowlistError: allowFlag.error || maxFlag.error || Boolean(countError),
+    maxSendsRaw: maxFlag.missing ? null : maxFlag.value,
+    // Fail-closed on count errors by exhausting budget.
+    successfulSendCount: countError ? Number.MAX_SAFE_INTEGER : count ?? 0,
+  };
 }
 
 function resolveProviderMode(url: string): 'resend' | 'mock' | 'disabled' {
@@ -342,6 +409,43 @@ Deno.serve(async (req: Request) => {
         p_error_code: 'invalid_stored_payload',
       });
       return jsonResponse({ error: 'invalid_stored_payload', outcome: 'failed' }, 400);
+    }
+
+    // UAT allowlist — server-only. Opening the kill switch without allowlist still blocks all sends.
+    const uatCfg = await resolveUatAllowlistConfig(admin);
+    const uatGate = decideUatRecipientSend({
+      recipientEmail: claim.recipient_email,
+      allowlistRaw: uatCfg.allowlistRaw,
+      allowlistMissing: uatCfg.allowlistMissing,
+      allowlistError: uatCfg.allowlistError,
+      maxSendsRaw: uatCfg.maxSendsRaw,
+      successfulSendCount: uatCfg.successfulSendCount,
+    });
+    if (!uatGate.allowed) {
+      await recordAttempt(admin, {
+        replyId,
+        idempotencyKey: claim.idempotency_key,
+        provider: 'uat_allowlist',
+        outcome: 'blocked',
+        errorCode: uatGate.reason,
+      });
+      await admin.rpc('finalize_support_outbound_reply', {
+        p_reply_id: replyId,
+        p_claim_token: claim.claim_token,
+        p_status: 'failed',
+        p_provider_message_id: null,
+        p_body_html: null,
+        p_error_code: `uat_${uatGate.reason}`,
+      });
+      return jsonResponse(
+        {
+          error: 'uat_recipient_not_allowed',
+          outcome: 'blocked',
+          reason: uatGate.reason,
+          attemptedSend: false,
+        },
+        403,
+      );
     }
 
     const html = renderBrandedHtml({
