@@ -38,6 +38,17 @@ describe('resolveAdminPropertyAccess', () => {
     expect(access.viewMode).toBe('business_delegate');
   });
 
+  it('platform admin cannot view finance ledger without business permission', () => {
+    const access = resolveAdminPropertyAccess({
+      actorId: 'admin-1',
+      actorRole: 'admin',
+      property,
+      sharedPermission: null,
+    });
+    expect(access.canViewFinanceLedger).toBe(false);
+    expect(access.canOpenBusinessWorkspace).toBe(false);
+  });
+
   it('view-only share does not grant business workspace', () => {
     const access = resolveAdminPropertyAccess({
       actorId: 'partner-1',

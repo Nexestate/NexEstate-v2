@@ -1,4 +1,5 @@
 import { Building2 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
@@ -33,6 +34,15 @@ export function AdminPropertiesPage() {
     <div className="space-y-6">
       <PageHeader title="ניהול נכסים" description={hebrewPropertyCount(filtered.length)} />
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש נכס..." />
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title="לא נמצאו נכסים"
+          description={search ? 'נסו מילות חיפוש אחרות או נקו את הסינון.' : 'אין נכסים במערכת להצגה.'}
+          actionLabel={search ? 'ניקוי חיפוש' : undefined}
+          onAction={search ? () => setSearch('') : undefined}
+        />
+      ) : (
       <Table>
         <TableHeader>
           <TableRow>
@@ -73,6 +83,7 @@ export function AdminPropertiesPage() {
           ))}
         </TableBody>
       </Table>
+      )}
 
       <div className="flex flex-wrap gap-3">
         <Link to="/admin/pending"><Button variant="outline">ממתינים לאישור</Button></Link>
