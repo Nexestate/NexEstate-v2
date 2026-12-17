@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageLoader } from './components/ui/PageLoader';
 import {
   LazyAdminHome,
+  LazyAdminNotificationsPage,
   LazyAgreementsPage,
   LazyAuctionsPage,
   LazyBrokerHome,
@@ -362,7 +363,7 @@ export function App() {
             path="notifications"
             element={
               <Suspense fallback={<PageLoader />}>
-                <LazyBrokerNotificationsPage />
+                <LazyAdminNotificationsPage />
               </Suspense>
             }
           />

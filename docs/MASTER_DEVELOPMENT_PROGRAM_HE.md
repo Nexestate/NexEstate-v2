@@ -75,11 +75,11 @@
 ### WP-D — Notifications Platform
 | | |
 |--|--|
-| סטטוס | Discovery + reuse `notifications` + realtime hooks |
+| סטטוס | Discovery + reuse `notifications` + realtime hooks · **מרכז אדמין (ענף `feature/d-admin-notifications-center`, PR פתוח — לא למזג לפני סקירה)** |
 | תלויות | אירועי C1/C2 כמקור; תשתית כללית לחוזים/כספים |
 | קבלה | מודל אירועים · מרכז אדמין (לא Placeholder) · read/unread · ללא כפילויות |
 | הערה | לא לבנות מחדש את `notificationsService` / broker-buyer pages — להרחיב |
-| ענף מוצע | `feature/d-notifications-platform` |
+| ענף מוצע | `feature/d-notifications-platform` · מימוש UI אדמין: `feature/d-admin-notifications-center` |
 | פער מתועד | `check-alerts` Edge חסר למרות אזכורים בתיעוד ישן |
 
 ### WP-BACKUP — Database Backup & DR (P1)

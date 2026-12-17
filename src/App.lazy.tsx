@@ -66,6 +66,9 @@ export const LazyAiLeaseImportPage = lazy(() =>
 export const LazyAdminHome = lazy(() =>
   import('./pages/admin/Home').then((m) => ({ default: m.AdminHome })),
 );
+export const LazyAdminNotificationsPage = lazy(() =>
+  import('./pages/admin/NotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })),
+);
 export const LazyBuyerHome = lazy(() =>
   import('./pages/buyer/Home').then((m) => ({ default: m.BuyerHome })),
 );

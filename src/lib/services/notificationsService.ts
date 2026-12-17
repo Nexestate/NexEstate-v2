@@ -28,8 +28,33 @@ export async function fetchNotifications(userId?: string): Promise<AppNotificati
     message: row.message ?? '',
     severity: row.severity,
     is_read: row.is_read,
+    link: row.link ?? undefined,
     created_at: row.created_at,
   }));
+}
+
+/** Stable idempotency key for server-side notification emitters (e.g. inquiry, delivery_failed). */
+export function emitNotificationDedupeKey(parts: {
+  source: string;
+  eventType: string;
+  entityType?: string;
+  entityId?: string;
+}): string {
+  const segments = [parts.source.trim(), parts.eventType.trim()];
+  if (parts.entityType?.trim() && parts.entityId?.trim()) {
+    segments.push(parts.entityType.trim(), parts.entityId.trim());
+  }
+  return segments.join(':');
+}
+
+/** First occurrence wins; list is assumed newest-first from fetch. */
+export function uniqueNotificationsById(notifications: AppNotification[]): AppNotification[] {
+  const seen = new Set<string>();
+  return notifications.filter((n) => {
+    if (seen.has(n.id)) return false;
+    seen.add(n.id);
+    return true;
+  });
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -103,6 +128,7 @@ export async function createNotification(payload: CreateNotificationPayload): Pr
     message: data.message ?? '',
     severity: data.severity,
     is_read: data.is_read,
+    link: data.link ?? undefined,
     created_at: data.created_at,
   };
 }

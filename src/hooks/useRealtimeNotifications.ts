@@ -53,3 +53,30 @@ export function useRealtimeNotifications(userId?: string) {
     };
   }, [userId]);
 }
+
+/** Refetch in-app notification lists when rows change for the signed-in user. */
+export function useNotificationsListRefresh(userId: string | undefined, onRefresh: () => void) {
+  useEffect(() => {
+    if (!userId || isDemoMode() || !isSupabaseConfigured || !supabase) return;
+
+    const channel = supabase
+      .channel(`notifications-list:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        () => {
+          onRefresh();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [userId, onRefresh]);
+}
