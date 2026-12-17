@@ -1,6 +1,6 @@
 # WP-FIN — אוטומציות כספים (Inventory קצר)
 
-**ענף:** `feature/wp-fin-automations-scaffold` · **סטטוס:** DEVELOPMENT (לא COMPLETED)  
+**ענף:** `feature/finance-automations-functional-wave` · **סטטוס:** DEVELOPMENT (לא COMPLETED)  
 **מטרה:** מיפוי יכולות קיימות + ממשק הגדרות מקומי ללא כתיבות שרת שמשנות כסף.
 
 ## קיים בקוד
@@ -17,13 +17,13 @@
 
 - התראות סיום חוזה / חוב — אין Cron/Edge `check-alerts` ב-repo.
 - חשבוניות AI / iCount — **אסור** ב-NexEstate ללא אישור נפרד.
-- העדפות אוטומציה פר-משתמש ב-DB — לא בשלב זה.
+- העדפות אוטומציה פר-משתמש ב-DB — SQL held `20261217200000_finance_automation_prefs_held.sql` (**לא להחיל בפרוד**).
 
 ## מה נוסף בענף זה
 
-- `/broker/settings/finance-automations` (וגם `/admin/settings/finance-automations`) — טוגלים ב-`localStorage` בלבד.
-- רצועת יכולות בדף דוחות + קישור מהגדרות גבייה.
-- בדיקות יחידה לעזרי העדפות ולסיכום דגלים.
+- `/broker/settings/finance-automations` — `financeAutomationPrefsService` + `financeAutomationsEngine` (dry-run: חוזים, תשלומים, חוב, הצמדה, אופציות).
+- רצועת יכולות בדף דוחות + כפתור סימולציה בהגדרות.
+- בדיקות יחידה לסורקים, העדפות, ומנוע dry-run.
 
 ## קבלה לשלב הבא
 
