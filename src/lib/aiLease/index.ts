@@ -47,8 +47,22 @@ export {
 } from './mockMatchCatalog';
 export {
   enqueueUploads,
+  enqueueSyntheticFixturesByName,
   processQueueItem,
   resolveSyntheticFixtureId,
   queueStatusLabelHe,
   type AiLeaseQueueItem,
+  type SyntheticFixtureEnqueueSpec,
 } from './mockProcessingPipeline';
+export {
+  inferUploadDocumentKind,
+  documentKindLabelHe,
+  syntheticFixtureUploadFileName,
+  type AiLeaseUploadDocumentKind,
+} from './documentKind';
+export {
+  AI_LEASE_STUB_PROCESSING_PROVIDER,
+  AI_LEASE_PROCESSING_PROVIDERS,
+  getAiLeaseProcessingProvider,
+  type AiLeaseProcessingProvider,
+} from './processingProvider';

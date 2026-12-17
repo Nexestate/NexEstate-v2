@@ -1,6 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import type { AiLeaseQueueItem } from '../lib/aiLease/mockProcessingPipeline';
-import { enqueueUploads, processQueueItem } from '../lib/aiLease/mockProcessingPipeline';
+import {
+  enqueueSyntheticFixturesByName,
+  enqueueUploads,
+  processQueueItem,
+  type SyntheticFixtureEnqueueSpec,
+} from '../lib/aiLease/mockProcessingPipeline';
 
 type InternalItem = AiLeaseQueueItem & { _file?: File };
 
@@ -55,6 +60,20 @@ export function useAiLeaseImportQueue() {
     setSelectedId(null);
   }, []);
 
+  const loadFixturesByName = useCallback((specs: SyntheticFixtureEnqueueSpec[]) => {
+    if (specs.length === 0) return;
+    setItems((prev) => {
+      const { items: next, newIds } = enqueueSyntheticFixturesByName(prev, specs);
+      if (newIds.length > 0) {
+        setSelectedId((cur) => cur ?? newIds.find((id) => {
+          const row = next.find((i) => i.id === id);
+          return row && row.status !== 'duplicate_blocked';
+        }) ?? newIds[0]);
+      }
+      return next as InternalItem[];
+    });
+  }, []);
+
   const selected = items.find((i) => i.id === selectedId) ?? null;
 
   return {
@@ -63,6 +82,7 @@ export function useAiLeaseImportQueue() {
     selectedId,
     setSelectedId,
     addFiles,
+    loadFixturesByName,
     runProcessing,
     updateItem,
     clearQueue,

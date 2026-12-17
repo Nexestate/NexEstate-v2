@@ -1,10 +1,13 @@
 import {
   AlertTriangle,
   Check,
+  FileStack,
   FileUp,
+  GitBranch,
   Loader2,
   Play,
   RefreshCw,
+  ScanLine,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -16,14 +19,19 @@ import {
   AI_LEASE_DEMO_CATALOG,
   AI_LEASE_EXTENDED_FIELD_LABELS,
   AI_LEASE_RECONCILE_FIELD_LABELS,
+  AI_LEASE_STUB_PROCESSING_PROVIDER,
   applyApprovedDiffs,
   confidencePercent,
   countPendingDecisions,
+  documentKindLabelHe,
+  listSyntheticFixtureIds,
   mergeReconcileDecisions,
   queueStatusLabelHe,
   tierFromConfidence,
   versionRoleLabelHe,
+  type AiLeaseDocumentVersionMeta,
   type AiLeaseExtendedFieldKey,
+  type AiLeaseUploadDocumentKind,
   type AiLeaseFieldDecisionState,
   type AiLeaseMatchRefs,
   type AiLeaseReconcileDecisions,
@@ -59,6 +67,7 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
     selectedId,
     setSelectedId,
     addFiles,
+    loadFixturesByName,
     runProcessing,
     updateItem,
     clearQueue,
@@ -200,6 +209,57 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
           </div>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 space-y-2">
+            <p className="text-sm font-medium text-foreground">טעינה מהירה לפי שם פיקסציה</p>
+            <div className="flex flex-wrap gap-2">
+              {listSyntheticFixtureIds().map((fixtureId) => (
+                <div
+                  key={fixtureId}
+                  className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/20 px-2 py-1"
+                >
+                  <span className="max-w-[11rem] truncate text-xs text-muted-foreground">{fixtureId}</span>
+                  {(['pdf', 'docx', 'scan'] as const satisfies readonly AiLeaseUploadDocumentKind[]).map((kind) => (
+                    <Button
+                      key={kind}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => loadFixturesByName([{ fixtureId, documentKind: kind }])}
+                    >
+                      {documentKindLabelHe(kind)}
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    title="נספח לפי אותה פיקסציה"
+                    onClick={() =>
+                      loadFixturesByName([{ fixtureId, documentKind: 'pdf', asAddendum: true }])
+                    }
+                  >
+                    <GitBranch className="ms-1 h-3 w-3" />
+                    נספח
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  loadFixturesByName(
+                    listSyntheticFixtureIds().map((fixtureId) => ({ fixtureId, documentKind: 'pdf' as const })),
+                  )
+                }
+              >
+                <FileStack className="ms-1 h-4 w-4" />
+                טען את שלושת הפיילוט
+              </Button>
+            </div>
+          </div>
           <label
             className={cn(
               'flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:bg-primary/10',
@@ -281,6 +341,7 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
                     <CardTitle className="text-base">{selected.extraction?.document_meta.title}</CardTitle>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Badge variant="primary">סינתטי</Badge>
+                      <Badge variant="outline">{documentKindLabelHe(selected.documentKind)}</Badge>
                       <Badge variant="outline">{versionRoleLabelHe(selected.versionMeta.document_role)}</Badge>
                       <Badge variant="outline">גרסה {selected.versionMeta.revision}</Badge>
                     </div>
@@ -289,13 +350,20 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
                     תצוגת יישום (מקומית)
                   </Button>
                 </CardHeader>
-                <CardContent className="grid gap-4 md:grid-cols-2">
-                  <MatchPanel
-                    match={effectiveMatch}
-                    draft={matchDraft}
-                    onChange={setMatchDraft}
-                    onSave={saveMatchOverrides}
-                  />
+                <CardContent className="grid gap-4 lg:grid-cols-2">
+                  <div className="flex flex-col gap-4">
+                    <VersionMetaPanel meta={selected.versionMeta} items={items} />
+                    <ProviderTracePanel
+                      providerName={AI_LEASE_STUB_PROCESSING_PROVIDER.displayNameHe}
+                      trace={selected.providerTrace ?? []}
+                    />
+                    <MatchPanel
+                      match={effectiveMatch}
+                      draft={matchDraft}
+                      onChange={setMatchDraft}
+                      onSave={saveMatchOverrides}
+                    />
+                  </div>
                   <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3 text-sm">
                     <span className="font-medium">ניהול ביטחון</span>
                     <label className="flex items-center justify-between gap-2">
@@ -409,8 +477,18 @@ function QueueRow({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-medium">{item.uploadFileName}</span>
-        <Badge variant={variant}>{queueStatusLabelHe(item.status)}</Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge variant="outline" className="text-[10px]">
+            {documentKindLabelHe(item.documentKind)}
+          </Badge>
+          <Badge variant={variant}>{queueStatusLabelHe(item.status)}</Badge>
+        </div>
       </div>
+      {item.status === 'duplicate_blocked' && item.duplicateOfQueueId ? (
+        <p className="mt-1 text-xs text-warning">
+          כפילות — מקור בתור: {item.duplicateOfQueueId.slice(0, 8)}…
+        </p>
+      ) : null}
       {item.status === 'processing' || item.status === 'queued' ? (
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${item.progress}%` }} />
@@ -564,8 +642,14 @@ function ReconcileFieldRow({
   onShowSource: (page: number) => void;
 }) {
   const disabled = item.status === 'unchanged' || item.status === 'missing_in_extraction';
+  const decisionBorder =
+    decision === 'approved'
+      ? 'border-success/40 bg-success/5'
+      : decision === 'rejected'
+        ? 'border-destructive/40 bg-destructive/5'
+        : 'border-border bg-muted/10';
   return (
-    <div className="rounded-xl border border-border bg-muted/10 p-3">
+    <div className={cn('rounded-xl border p-3', decisionBorder)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">{label}</span>
         <div className="flex items-center gap-2">
@@ -619,6 +703,66 @@ function ReconcileFieldRow({
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">ללא פעולה נדרשת</p>
       )}
+    </div>
+  );
+}
+
+function VersionMetaPanel({
+  meta,
+  items,
+}: {
+  meta: AiLeaseDocumentVersionMeta;
+  items: AiLeaseQueueItem[];
+}) {
+  const parent = meta.parent_queue_item_id
+    ? items.find((i) => i.id === meta.parent_queue_item_id)
+    : null;
+  return (
+    <div className="rounded-xl border border-border bg-muted/15 p-3 text-sm">
+      <div className="flex items-center gap-2 font-medium">
+        <GitBranch className="h-4 w-4 text-primary" />
+        מטא-נתוני גרסה / נספח
+      </div>
+      <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">תפקיד מסמך</dt>
+          <dd>{versionRoleLabelHe(meta.document_role)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">מספר גרסה</dt>
+          <dd>{meta.revision}</dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">תווית</dt>
+          <dd className="font-mono">{meta.label}</dd>
+        </div>
+        {parent ? (
+          <div className="sm:col-span-2">
+            <dt className="text-muted-foreground">מסמך אב בתור</dt>
+            <dd>{parent.uploadFileName}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
+  );
+}
+
+function ProviderTracePanel({ providerName, trace }: { providerName: string; trace: string[] }) {
+  if (trace.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+        <ScanLine className="mb-1 inline h-3.5 w-3.5" /> ספק עיבוד: {providerName} — יופיעו כאן שלבי OCR/חילוץ מדומים לאחר העיבוד.
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-border bg-muted/10 p-3 text-xs">
+      <p className="mb-2 font-medium text-foreground">ממשק ספק (stub): {providerName}</p>
+      <ul className="list-inside list-disc space-y-1 text-muted-foreground">
+        {trace.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </div>
   );
 }
