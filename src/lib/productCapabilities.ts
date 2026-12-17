@@ -4,6 +4,11 @@ function envTrue(name: keyof ImportMetaEnv): boolean {
   return import.meta.env[name] === 'true';
 }
 
+/** Read-only tenant portal MVP (`/tenant/portal`). */
+export function isTenantPortalEnabled(): boolean {
+  return isDemoMode() || envTrue('VITE_ENABLE_TENANT_PORTAL');
+}
+
 /** Tenant outbound messaging (in-app batch; email only when Edge provider configured). */
 export function isTenantMessagingProductEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_TENANT_MESSAGING');
