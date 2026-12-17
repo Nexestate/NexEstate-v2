@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "artifact": "sample.sql.enc",
+  "synthetic": true,
+  "min_size_bytes": 64,
+  "plaintext_sha256": "e4b5e7b7e4f17a9f1e4d480fde2afb868be2ad176b52bba4e95a7f6a8fba2669",
+  "encrypted_sha256": "c930c15439cfb52a74b71e686982f22f174598b74ce5b0170f97230324e89f4a",
+  "backup_simulated_at": "2026-12-17T15:23:14.273Z",
+  "retention_policy": {
+    "daily": 7,
+    "weekly": 4,
+    "monthly": 6
+  }
+}

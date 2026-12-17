@@ -1,0 +1,21 @@
+# WP-BACKUP Wave 2 — synthetic drill only (no secrets, no remote dump, no paid storage).
+name: backup-wave2-synthetic
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+
+jobs:
+  synthetic-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Wave 2 synthetic backup tests
+        env:
+          BACKUP_PASSPHRASE: nexestate-s4-synthetic-fixture-dev-only
+          BACKUP_ALERT_DRY_RUN: 'true'
+        run: node scripts/backup/backup-wave2.test.mjs

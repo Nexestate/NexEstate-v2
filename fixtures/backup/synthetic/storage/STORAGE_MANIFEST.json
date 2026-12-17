@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "kind": "storage_bundle",
+  "artifact": "objects.json.enc",
+  "plaintext_sha256": "31b633faefb1b8fb86f4924d512fcc33a2fa7340c3b9eaf5b6e91ff77041b128",
+  "encrypted_sha256": "cebd7ac9bbc0b0d4be85c65078df63b6bf9d9b5c278ac6b1aa6a0794ad0a920f",
+  "min_size_bytes": 64,
+  "captured_at": "2026-12-17T15:23:14.605Z"
+}
