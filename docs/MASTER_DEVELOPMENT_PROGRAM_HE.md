@@ -22,7 +22,7 @@
 | Comms B | DEPLOYED / UAT UI | `/admin/support` Professional Center | Owner visual UAT |
 | Comms C1 | DEPLOYED · email disabled | Edge `admin-reply-inquiry` v1 · tables/RPC · Kill switch | UAT send + Allowlist PR #144 (לא פרוס) |
 | Comms C2 | DEVELOPMENT | PR #149 scaffold · Svix · held SQL · kill-switch | **Hold** — אין מיזוג Edge ללא אישור · אין DNS/webhook |
-| Notifications D | DEVELOPMENT | PR #147 · מרכז אדמין · `src/lib/notifications` · SQL **held** | חיווט מפיקים · העדפות DB · RLS tests |
+| Notifications D | PARTIAL | PR #147 MERGED · מרכז אדמין שמיש · `emitInApp` (FE) · SQL **held** | מפיקי Edge/RPC · העדפות DB · dedupe שרת |
 | Sprint E Users | COMPLETED | `admin-manage-user` · Owner Principal · ban gates | — |
 | Admin Users UX | DEPLOYED | PR #146 MERGED | — |
 | Admin Properties | DEVELOPMENT | PR #151 drill-down FE (`/admin/properties/:id`) | RLS grants + Audit server |
