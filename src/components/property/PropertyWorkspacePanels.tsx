@@ -23,6 +23,11 @@ import {
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
 import { sumDisplayRent } from '../../lib/rentVat';
+import {
+  WORK_ORDER_PRIORITY_LABELS,
+  WORK_ORDER_STATUS_LABELS,
+  workOrdersForProperty,
+} from '../../lib/maintenance/workOrdersDemo';
 import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
@@ -390,8 +395,11 @@ export function ActivityPanel({ items }: { items: ActivityItem[] }) {
 }
 
 export function MaintenancePanel({ count, propertyId }: { count: number; propertyId: string }) {
+  const workOrders = workOrdersForProperty(propertyId);
+  const openOrders = workOrders.filter((o) => o.status !== 'done').length;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="maintenance-panel">
       <StatCardGrid className="sm:grid-cols-2">
         <StatCard
           label="יחידות בתחזוקה"
@@ -401,26 +409,59 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
           to={maintenanceUnitsHref(propertyId)}
         />
         <StatCard
-          label="סינון יחידות"
-          value={count > 0 ? count : 0}
-          subtitle="מעבר לרשימת יחידות בתחזוקה"
+          label="קריאות פתוחות (דמו)"
+          value={openOrders}
+          subtitle="נתוני תרגול מקומיים"
           icon={Wrench}
           color="#64748b"
-          to={maintenanceUnitsHref(propertyId)}
+          to="/broker/vendors"
         />
       </StatCardGrid>
       <SectionHeading
         title="תחזוקה"
-        description="יחידות במצב תחזוקה בנכס."
+        description="יחידות במצב תחזוקה וקריאות שירות (MVP דמו)."
         action={
-          <Link to={maintenanceUnitsHref(propertyId)}>
-            <Button size="sm" variant="outline">
-              <Wrench className="h-4 w-4" />
-              יחידות בתחזוקה
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to={maintenanceUnitsHref(propertyId)}>
+              <Button size="sm" variant="outline">
+                <Wrench className="h-4 w-4" />
+                יחידות בתחזוקה
+              </Button>
+            </Link>
+            <Link to="/broker/vendors">
+              <Button size="sm" variant="outline">
+                ספקים
+              </Button>
+            </Link>
+          </div>
         }
       />
+      {workOrders.length > 0 ? (
+        <ul className="space-y-2">
+          {workOrders.map((order) => (
+            <li
+              key={order.id}
+              className="flex flex-col gap-2 rounded-xl border border-border/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">{order.title}</p>
+                <p className="text-meta text-sm">
+                  {order.unitLabel}
+                  {order.vendorName ? ` · ${order.vendorName}` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{WORK_ORDER_STATUS_LABELS[order.status]}</Badge>
+                <Badge variant={order.priority === 'urgent' ? 'destructive' : 'outline'}>
+                  {WORK_ORDER_PRIORITY_LABELS[order.priority]}
+                </Badge>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-meta text-sm">אין קריאות שירות לדוגמה לנכס זה — ניתן לצפות ברשימת הספקים.</p>
+      )}
       {count === 0 ? (
         <EmptyState icon={Wrench} title="אין יחידות בתחזוקה" description="כל היחידות זמינות או תפוסות." />
       ) : (

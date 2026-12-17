@@ -19,6 +19,7 @@ import {
   Upload,
   User,
   Users,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import type { NavSection } from '../types';
@@ -37,6 +38,7 @@ export const BROKER_NAV: NavSection[] = [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
       { to: '/broker/lease-import', label: 'ייבוא חוזים (סינתטי)', icon: Sparkles },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
+      { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench },
     ],
   },
   {

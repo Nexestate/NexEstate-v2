@@ -23,6 +23,7 @@ import {
   LazyPropertyDetailPage,
   LazyReportsPage,
   LazyFinanceAutomationsSettingsPage,
+  LazyVendorsPage,
   LazySettingsPage,
   LazyTasksPage,
   LazyTenantsPage,
@@ -244,6 +245,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazyReportsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="vendors"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyVendorsPage />
               </Suspense>
             }
           />
