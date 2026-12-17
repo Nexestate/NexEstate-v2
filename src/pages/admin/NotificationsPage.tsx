@@ -17,6 +17,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Tabs } from '../../components/ui/Tabs';
 import { useAuth } from '../../contexts/AuthContext';
+import { formatNotificationForViewer, resolveSafeNotificationLink } from '../../lib/notifications';
 import { useNotificationsListRefresh } from '../../hooks/useRealtimeNotifications';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
@@ -63,10 +64,12 @@ function timeAgo(iso: string) {
 
 function NotificationLink({ href }: { href: string }) {
   const label = 'מעבר לפרטים';
-  if (href.startsWith('http://') || href.startsWith('https://')) {
+  const safe = resolveSafeNotificationLink(href, '/admin/notifications');
+  if (!safe) return null;
+  if (safe.startsWith('http://') || safe.startsWith('https://')) {
     return (
       <a
-        href={href}
+        href={safe}
         target="_blank"
         rel="noopener noreferrer"
         className="mt-2 inline-flex text-sm text-primary hover:underline"
@@ -76,7 +79,7 @@ function NotificationLink({ href }: { href: string }) {
     );
   }
   return (
-    <Link to={href} className="mt-2 inline-flex text-sm text-primary hover:underline">
+    <Link to={safe} className="mt-2 inline-flex text-sm text-primary hover:underline">
       <ForwardLinkText>{label}</ForwardLinkText>
     </Link>
   );
@@ -84,6 +87,7 @@ function NotificationLink({ href }: { href: string }) {
 
 export function AdminNotificationsPage() {
   const { user } = useAuth();
+  const viewerRole = user?.role;
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
@@ -170,6 +174,19 @@ export function AdminNotificationsPage() {
                 const Icon = TYPE_ICONS[n.type] ?? Bell;
                 const severity = n.severity ?? 'info';
                 const severityMeta = SEVERITY_BADGE[severity];
+                const display = formatNotificationForViewer(
+                  {
+                    title: n.title,
+                    message: n.message,
+                    technicalDetail: n.technical_detail,
+                    eventType: n.event_type,
+                    severityKind: n.severity_kind,
+                  },
+                  viewerRole,
+                );
+                const safeLink = n.link
+                  ? resolveSafeNotificationLink(n.link, '/admin/notifications')
+                  : undefined;
                 return (
                   <div
                     key={n.id}
@@ -193,9 +210,14 @@ export function AdminNotificationsPage() {
                               {severityMeta.label}
                             </Badge>
                           </div>
-                          <p className="font-medium">{n.title}</p>
-                          <p className="text-sm text-muted-foreground">{n.message}</p>
-                          {n.link ? <NotificationLink href={n.link} /> : null}
+                          <p className="font-medium">{display.title}</p>
+                          <p className="text-sm text-muted-foreground">{display.message}</p>
+                          {display.technicalDetail ? (
+                            <p className="mt-1 font-mono text-xs text-muted-foreground/80">
+                              {display.technicalDetail}
+                            </p>
+                          ) : null}
+                          {safeLink ? <NotificationLink href={safeLink} /> : null}
                         </div>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {timeAgo(n.created_at)}

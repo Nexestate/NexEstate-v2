@@ -1,4 +1,5 @@
 import { DEMO_NOTIFICATIONS } from '../../data/demoData';
+import { buildNotificationDedupeKey } from '../notifications/dedupe';
 import type { AppNotification, NotificationSeverity } from '../../types/domain';
 import { isDemoMode, requireSupabase, throwIfError } from './serviceHelpers';
 
@@ -30,6 +31,9 @@ export async function fetchNotifications(userId?: string): Promise<AppNotificati
     is_read: row.is_read,
     link: row.link ?? undefined,
     created_at: row.created_at,
+    event_type: row.event_type ?? undefined,
+    severity_kind: row.severity_kind ?? undefined,
+    technical_detail: row.technical_detail ?? undefined,
   }));
 }
 
@@ -39,12 +43,9 @@ export function emitNotificationDedupeKey(parts: {
   eventType: string;
   entityType?: string;
   entityId?: string;
+  scopeId?: string;
 }): string {
-  const segments = [parts.source.trim(), parts.eventType.trim()];
-  if (parts.entityType?.trim() && parts.entityId?.trim()) {
-    segments.push(parts.entityType.trim(), parts.entityId.trim());
-  }
-  return segments.join(':');
+  return buildNotificationDedupeKey(parts);
 }
 
 /** First occurrence wins; list is assumed newest-first from fetch. */

@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { isDemoMode } from '../lib/services/serviceHelpers';
+import {
+  DEFAULT_EXTENDED_NOTIFICATION_PREFS,
+  legacyTypeEnabledInPrefs,
+} from '../lib/notifications/preferences';
 import { loadNotificationPrefs, shouldPushForNotificationType } from '../lib/notificationPrefs';
+import { resolveSafeNotificationLink } from '../lib/notifications/deepLinks';
 import { showBrowserNotification } from '../lib/pushNotifications';
 
 /** Live push toasts when new rows land in notifications (e.g. new lead). */
@@ -28,10 +33,18 @@ export function useRealtimeNotifications(userId?: string) {
             link?: string;
           };
           const prefs = loadNotificationPrefs();
+          const extended = { ...DEFAULT_EXTENDED_NOTIFICATION_PREFS, ...prefs };
           const type = row.type ?? 'system';
-          if (!shouldPushForNotificationType(type, prefs)) return;
+          if (
+            !shouldPushForNotificationType(type, prefs) ||
+            !legacyTypeEnabledInPrefs(type, extended)
+          ) {
+            return;
+          }
 
-          let url = row.link ?? '/broker/notifications';
+          let url =
+            resolveSafeNotificationLink(row.link, '/broker/notifications') ??
+            '/broker/notifications';
           // Support replies historically linked to /broker/settings without the support tab.
           if (type === 'support' && (url === '/broker/settings' || url === '/broker/settings/')) {
             url = '/broker/settings?tab=support';

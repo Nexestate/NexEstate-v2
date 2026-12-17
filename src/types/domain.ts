@@ -10,6 +10,10 @@ export type InviteStatus = 'pending' | 'claimed' | 'cancelled';
 export type TaskStatus = 'open' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type NotificationSeverity = 'info' | 'warning' | 'critical';
+export type NotificationSeverityKind =
+  | 'operational'
+  | 'planned_maintenance'
+  | 'unexpected_outage';
 export type AuctionStatus = 'draft' | 'scheduled' | 'active' | 'ended' | 'cancelled';
 export type PaymentStatus = 'pending' | 'paid' | 'overdue' | 'cancelled' | 'failed' | 'pending_verification';
 export type PaymentMethod = 'check' | 'transfer' | 'cash' | 'credit' | 'direct_debit' | 'bit' | 'recurring' | 'other';
@@ -352,6 +356,10 @@ export interface AppNotification {
   is_read: boolean;
   link?: string;
   created_at: string;
+  /** WP-D Wave 2 metadata (when held migration applied). */
+  event_type?: string;
+  severity_kind?: NotificationSeverityKind;
+  technical_detail?: string;
 }
 
 export interface Auction {
