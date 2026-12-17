@@ -37,7 +37,7 @@ export function VendorsPage() {
               <Card className="h-full transition-colors hover:border-primary/40">
                 <CardContent className="space-y-3 pt-6">
                   <div className="flex items-start justify-between gap-2">
-                    <motionlessWrench />
+                    <VendorIcon />
                     <Badge variant="outline">{vendor.trade}</Badge>
                   </div>
                   <p className="text-lg font-semibold">{vendor.name}</p>
@@ -60,7 +60,7 @@ export function VendorsPage() {
   );
 }
 
-function motionlessWrench() {
+function VendorIcon() {
   return (
     <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary">
       <Wrench className="h-5 w-5" aria-hidden />
