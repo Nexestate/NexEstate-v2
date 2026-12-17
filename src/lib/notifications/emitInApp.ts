@@ -14,7 +14,7 @@ import {
   loadExtendedNotificationPrefs,
   shouldDeliverInAppForEvent,
 } from './preferences';
-import { isPlatformAdminRole } from './permissions';
+import { assertRecipientAllowedForEvent } from './permissions';
 
 const CLIENT_EMIT_SESSION_PREFIX = 'nexestate-client-inapp-emit:';
 
@@ -46,7 +46,16 @@ export async function emitInAppPlatformNotification(
   const prefs = loadExtendedNotificationPrefs();
   if (!shouldDeliverInAppForEvent(payload.eventType, prefs)) return null;
 
-  if (!isPlatformAdminRole(payload.viewerRole)) {
+  const viewerRole = payload.viewerRole;
+  if (
+    !viewerRole ||
+    !assertRecipientAllowedForEvent(payload.eventType, {
+      recipientRole: viewerRole,
+      recipientUserId: payload.recipientUserId,
+      allowedUserIds: new Set([payload.recipientUserId]),
+      agencyProfileId: payload.agencyProfileId,
+    })
+  ) {
     return null;
   }
 
@@ -130,5 +139,33 @@ export async function emitInquiryEmailDeliveryFailedInApp(opts: {
     severity: 'warning',
     technicalDetail: technicalDetail || undefined,
     link: adminDeepLinkForEntity(NOTIFICATION_ENTITY_TYPE.INQUIRY, opts.inquiryId),
+  });
+}
+
+export async function emitLeaseEndingInApp(opts: {
+  recipientUserId: string;
+  viewerRole: UserRole | undefined;
+  leaseId: string;
+  propertyLabel: string;
+  daysUntilEnd: number;
+  agencyProfileId: string;
+}): Promise<AppNotification | null> {
+  const label = opts.propertyLabel.trim() || 'נכס';
+  const days =
+    opts.daysUntilEnd <= 0
+      ? 'הסתיים או עומד להסתיים'
+      : `בעוד ${opts.daysUntilEnd} ימים`;
+  return emitInAppPlatformNotification({
+    recipientUserId: opts.recipientUserId,
+    viewerRole: opts.viewerRole,
+    agencyProfileId: opts.agencyProfileId,
+    source: NOTIFICATION_EVENT_SOURCE.LEASES,
+    eventType: NOTIFICATION_EVENT_TYPE.LEASE_ENDING,
+    entityType: NOTIFICATION_ENTITY_TYPE.LEASE,
+    entityId: opts.leaseId,
+    title: 'חוזה שכירות מסתיים בקרוב',
+    message: `חוזה ב«${label}» ${days}. בדקו חידוש או סיום.`,
+    severity: opts.daysUntilEnd <= 14 ? 'warning' : 'info',
+    link: adminDeepLinkForEntity(NOTIFICATION_ENTITY_TYPE.LEASE, opts.leaseId),
   });
 }

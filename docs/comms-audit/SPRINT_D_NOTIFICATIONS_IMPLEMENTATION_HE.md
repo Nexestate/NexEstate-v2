@@ -17,6 +17,7 @@
 | נושא | הערה |
 |------|------|
 | `emit_platform_notification` RPC | קיים רק ב־**migrations-held**; לא מוחל בפרוד |
+| `emitServer.ts` + `scripts/lib/platform-notification-emit.mjs` | מיפוי ל-RPC + dry-run לסקריפטים (גיבוי, סריקת חוזה stub) · Edge: `planEdgeEmitPlatformNotification` |
 | מפיקי Edge `notify-public-inquiry` | in-app לאדמין נשען על `claim_public_inquiry_inapp_notify` (service_role) — לא על FE emit |
 | פניות חדשות לכל אדמיני פלטפורמה | דורש פאנאאוט שרת (held SQL או Edge), לא רק `createNotification` מהדפדפן |
 | `notification_preferences` בדאטאבייס | טבלה ב-held; UI משתמש ב-localStorage עד deploy |

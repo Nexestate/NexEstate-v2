@@ -7,4 +7,5 @@ export * from './preferences';
 export * from './realtime';
 export * from './emitPayload';
 export * from './emitInApp';
+export * from './emitServer';
 export * from './eventFamilies';
