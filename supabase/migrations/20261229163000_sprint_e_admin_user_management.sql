@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS public.admin_action_audit (
       'assign_role',
       'ban_user',
       'unban_user',
-      'revoke_sessions'
+      'revoke_sessions',
+      'bootstrap_owner',
+      'transfer_owner'
     )
   ),
   CONSTRAINT admin_action_audit_result_check CHECK (
@@ -35,6 +37,21 @@ CREATE INDEX IF NOT EXISTS admin_action_audit_target_idx
   ON public.admin_action_audit (target_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS admin_action_audit_actor_idx
   ON public.admin_action_audit (actor_id, created_at DESC);
+
+-- Re-assert action_type set for environments that already created the table.
+ALTER TABLE public.admin_action_audit
+  DROP CONSTRAINT IF EXISTS admin_action_audit_action_type_check;
+ALTER TABLE public.admin_action_audit
+  ADD CONSTRAINT admin_action_audit_action_type_check CHECK (
+    action_type IN (
+      'assign_role',
+      'ban_user',
+      'unban_user',
+      'revoke_sessions',
+      'bootstrap_owner',
+      'transfer_owner'
+    )
+  );
 
 ALTER TABLE public.admin_action_audit ENABLE ROW LEVEL SECURITY;
 
@@ -142,6 +159,206 @@ $$;
 
 REVOKE ALL ON FUNCTION public.require_active_user() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.require_active_user() TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 2b) Owner Principal singleton (UUID only; no email; empty until bootstrap)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.platform_owner_principal (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  user_id uuid NOT NULL REFERENCES public.profiles(id),
+  bootstrapped_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid REFERENCES public.profiles(id),
+  note text
+);
+
+ALTER TABLE public.platform_owner_principal ENABLE ROW LEVEL SECURITY;
+
+-- No authenticated write path. Reads only via SECURITY DEFINER helpers / admin RPC.
+REVOKE ALL ON TABLE public.platform_owner_principal FROM PUBLIC, anon, authenticated;
+-- service_role bypasses RLS; keep table locked for Data API roles.
+DROP POLICY IF EXISTS platform_owner_principal_no_direct ON public.platform_owner_principal;
+
+CREATE OR REPLACE FUNCTION public.owner_principal_user_id()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT user_id FROM public.platform_owner_principal WHERE id = true LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.owner_principal_user_id() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.owner_principal_user_id() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.is_owner_principal_user(p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.platform_owner_principal o
+    WHERE o.id = true
+      AND o.user_id = p_user_id
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_owner_principal_user(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_owner_principal_user(uuid) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.is_owner_principal()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT
+    auth.uid() IS NOT NULL
+    AND public.is_owner_principal_user(auth.uid())
+    AND NOT public.admin_is_user_banned(auth.uid());
+$$;
+
+REVOKE ALL ON FUNCTION public.is_owner_principal() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_owner_principal() TO authenticated, service_role;
+
+-- One-time bootstrap: service_role / postgres only (auth.uid() IS NULL). No auto-pick.
+CREATE OR REPLACE FUNCTION public.admin_bootstrap_owner_principal(
+  p_user_id uuid,
+  p_reason text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_role public.user_role;
+  v_action_id text := gen_random_uuid()::text;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    RAISE EXCEPTION 'bootstrap_service_role_only' USING ERRCODE = '42501';
+  END IF;
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'missing_target' USING ERRCODE = 'P0001';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(87231406);
+
+  IF EXISTS (SELECT 1 FROM public.platform_owner_principal WHERE id = true) THEN
+    RAISE EXCEPTION 'owner_principal_already_set' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT role INTO v_role FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF v_role IS NULL THEN
+    RAISE EXCEPTION 'profile_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_role NOT IN ('admin', 'superadmin') THEN
+    RAISE EXCEPTION 'owner_candidate_not_admin' USING ERRCODE = 'P0001';
+  END IF;
+  IF public.admin_is_user_banned(p_user_id) THEN
+    RAISE EXCEPTION 'owner_candidate_banned' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'auth_user_not_found' USING ERRCODE = 'P0002';
+  END IF;
+
+  INSERT INTO public.platform_owner_principal (id, user_id, updated_by, note)
+  VALUES (true, p_user_id, NULL, nullif(trim(p_reason), ''));
+
+  PERFORM public.admin_log_action(
+    v_action_id, NULL, p_user_id, 'bootstrap_owner',
+    '{}'::jsonb,
+    jsonb_build_object('user_id', p_user_id, 'role', v_role),
+    p_reason, 'success'
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'user_id', p_user_id,
+    'action_id', v_action_id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_bootstrap_owner_principal(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_bootstrap_owner_principal(uuid, text) TO service_role;
+
+-- Ops recovery transfer: service_role only. Does not re-open bootstrap.
+CREATE OR REPLACE FUNCTION public.admin_transfer_owner_principal(
+  p_new_user_id uuid,
+  p_reason text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_prev uuid;
+  v_role public.user_role;
+  v_action_id text := gen_random_uuid()::text;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    RAISE EXCEPTION 'bootstrap_service_role_only' USING ERRCODE = '42501';
+  END IF;
+  IF p_new_user_id IS NULL THEN
+    RAISE EXCEPTION 'missing_target' USING ERRCODE = 'P0001';
+  END IF;
+  IF nullif(trim(p_reason), '') IS NULL THEN
+    RAISE EXCEPTION 'reason_required' USING ERRCODE = 'P0001';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(87231406);
+
+  SELECT user_id INTO v_prev FROM public.platform_owner_principal WHERE id = true FOR UPDATE;
+  IF v_prev IS NULL THEN
+    RAISE EXCEPTION 'owner_principal_required' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_new_user_id = v_prev THEN
+    RETURN jsonb_build_object('ok', true, 'unchanged', true, 'user_id', v_prev);
+  END IF;
+
+  SELECT role INTO v_role FROM public.profiles WHERE id = p_new_user_id FOR UPDATE;
+  IF v_role IS NULL THEN
+    RAISE EXCEPTION 'profile_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_role NOT IN ('admin', 'superadmin') THEN
+    RAISE EXCEPTION 'owner_candidate_not_admin' USING ERRCODE = 'P0001';
+  END IF;
+  IF public.admin_is_user_banned(p_new_user_id) THEN
+    RAISE EXCEPTION 'owner_candidate_banned' USING ERRCODE = 'P0001';
+  END IF;
+
+  UPDATE public.platform_owner_principal
+  SET user_id = p_new_user_id,
+      updated_at = now(),
+      updated_by = NULL,
+      note = nullif(trim(p_reason), '')
+  WHERE id = true;
+
+  PERFORM public.admin_log_action(
+    v_action_id, NULL, p_new_user_id, 'transfer_owner',
+    jsonb_build_object('previous_user_id', v_prev),
+    jsonb_build_object('user_id', p_new_user_id, 'role', v_role),
+    p_reason, 'success'
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'previous_user_id', v_prev,
+    'user_id', p_new_user_id,
+    'action_id', v_action_id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_transfer_owner_principal(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_transfer_owner_principal(uuid, text) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 3) Audit writer + session revoke
@@ -368,15 +585,37 @@ BEGIN
     );
   END IF;
 
-  -- Only superadmin may assign or modify superadmin.
-  IF (p_role = 'superadmin' OR v_prev = 'superadmin') AND v_actor_role IS DISTINCT FROM 'superadmin' THEN
+  -- Owner principal account cannot have role changed via this RPC.
+  IF public.is_owner_principal_user(p_target) THEN
     PERFORM public.admin_log_action(
       v_action_id, v_actor, p_target, 'assign_role',
       jsonb_build_object('previous_role', v_prev),
-      jsonb_build_object('requested_role', p_role, 'error', 'superadmin_protected'),
+      jsonb_build_object('requested_role', p_role, 'error', 'owner_principal_protected'),
       p_reason, 'rejected'
     );
-    RAISE EXCEPTION 'superadmin_protected' USING ERRCODE = 'P0001';
+    RAISE EXCEPTION 'owner_principal_protected' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Granting/removing admin or superadmin requires Owner Principal (no FE/JWT bypass).
+  IF p_role IN ('admin', 'superadmin') OR v_prev IN ('admin', 'superadmin') THEN
+    IF public.owner_principal_user_id() IS NULL THEN
+      PERFORM public.admin_log_action(
+        v_action_id, v_actor, p_target, 'assign_role',
+        jsonb_build_object('previous_role', v_prev),
+        jsonb_build_object('requested_role', p_role, 'error', 'owner_principal_required'),
+        p_reason, 'rejected'
+      );
+      RAISE EXCEPTION 'owner_principal_required' USING ERRCODE = 'P0001';
+    END IF;
+    IF NOT public.is_owner_principal() THEN
+      PERFORM public.admin_log_action(
+        v_action_id, v_actor, p_target, 'assign_role',
+        jsonb_build_object('previous_role', v_prev),
+        jsonb_build_object('requested_role', p_role, 'error', 'owner_principal_only'),
+        p_reason, 'rejected'
+      );
+      RAISE EXCEPTION 'owner_principal_only' USING ERRCODE = 'P0001';
+    END IF;
   END IF;
 
   -- Last available admin protection (banned admins do not count).
@@ -516,6 +755,39 @@ BEGIN
 
   v_action_type := CASE WHEN p_banned_until IS NULL THEN 'unban_user' ELSE 'ban_user' END;
 
+  -- Owner principal cannot be banned/unbanned via normal user-management RPC.
+  IF public.is_owner_principal_user(p_target) THEN
+    PERFORM public.admin_log_action(
+      v_action_id, v_actor, p_target, v_action_type,
+      jsonb_build_object('previous_banned_until', v_prev_ban, 'role', v_target_role),
+      jsonb_build_object('error', 'owner_principal_protected'),
+      p_reason, 'rejected'
+    );
+    RAISE EXCEPTION 'owner_principal_protected' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Ban/unban of admin or superadmin requires Owner Principal.
+  IF v_target_role IN ('admin', 'superadmin') THEN
+    IF public.owner_principal_user_id() IS NULL THEN
+      PERFORM public.admin_log_action(
+        v_action_id, v_actor, p_target, v_action_type,
+        jsonb_build_object('previous_banned_until', v_prev_ban, 'role', v_target_role),
+        jsonb_build_object('error', 'owner_principal_required'),
+        p_reason, 'rejected'
+      );
+      RAISE EXCEPTION 'owner_principal_required' USING ERRCODE = 'P0001';
+    END IF;
+    IF NOT public.is_owner_principal() THEN
+      PERFORM public.admin_log_action(
+        v_action_id, v_actor, p_target, v_action_type,
+        jsonb_build_object('previous_banned_until', v_prev_ban, 'role', v_target_role),
+        jsonb_build_object('error', 'owner_principal_only'),
+        p_reason, 'rejected'
+      );
+      RAISE EXCEPTION 'owner_principal_only' USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
   -- Banning an available admin requires another available admin.
   IF p_banned_until IS NOT NULL
      AND p_banned_until > now()
@@ -581,6 +853,7 @@ GRANT EXECUTE ON FUNCTION public.admin_set_user_ban(uuid, timestamptz, text, tex
 -- ---------------------------------------------------------------------------
 -- 7) Admin user list (profiles + auth enrichment)
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.admin_list_managed_users();
 CREATE OR REPLACE FUNCTION public.admin_list_managed_users()
 RETURNS TABLE (
   id uuid,
@@ -592,7 +865,8 @@ RETURNS TABLE (
   last_sign_in_at timestamptz,
   banned_until timestamptz,
   is_banned boolean,
-  email_confirmed_at timestamptz
+  email_confirmed_at timestamptz,
+  is_owner_principal boolean
 )
 LANGUAGE plpgsql
 STABLE
@@ -615,7 +889,8 @@ BEGIN
     u.last_sign_in_at,
     u.banned_until,
     (u.banned_until IS NOT NULL AND u.banned_until > now()) AS is_banned,
-    u.email_confirmed_at
+    u.email_confirmed_at,
+    public.is_owner_principal_user(p.id) AS is_owner_principal
   FROM public.profiles p
   LEFT JOIN auth.users u ON u.id = p.id
   ORDER BY p.created_at DESC
@@ -685,13 +960,15 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Only superadmin may touch superadmin.
-  IF (NEW.role = 'superadmin' OR OLD.role = 'superadmin') THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM public.profiles p
-      WHERE p.id = v_actor AND p.role = 'superadmin'
-        AND NOT public.admin_is_user_banned(p.id)
-    ) THEN
+  -- Owner principal role is immutable via direct UPDATE.
+  IF public.is_owner_principal_user(NEW.id) THEN
+    NEW.role := OLD.role;
+    RETURN NEW;
+  END IF;
+
+  -- admin/superadmin transitions require Owner Principal (closes direct UPDATE bypass).
+  IF NEW.role IN ('admin', 'superadmin') OR OLD.role IN ('admin', 'superadmin') THEN
+    IF NOT public.is_owner_principal() THEN
       NEW.role := OLD.role;
       RETURN NEW;
     END IF;
@@ -739,6 +1016,7 @@ DECLARE
   v_sessions_status text := 'ok';
   v_result text := 'success';
   v_partial boolean := false;
+  v_target_role public.user_role;
 BEGIN
   IF v_actor IS NULL OR NOT public.is_admin() THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
@@ -755,6 +1033,30 @@ BEGIN
       '{}'::jsonb, p_reason, 'rejected'
     );
     RAISE EXCEPTION 'self_change_forbidden' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF public.is_owner_principal_user(p_target) THEN
+    PERFORM public.admin_log_action(
+      v_action_id, v_actor, p_target, 'revoke_sessions',
+      jsonb_build_object('error', 'owner_principal_protected'),
+      '{}'::jsonb, p_reason, 'rejected'
+    );
+    RAISE EXCEPTION 'owner_principal_protected' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT role INTO v_target_role FROM public.profiles WHERE id = p_target;
+  IF v_target_role IN ('admin', 'superadmin') THEN
+    IF public.owner_principal_user_id() IS NULL THEN
+      RAISE EXCEPTION 'owner_principal_required' USING ERRCODE = 'P0001';
+    END IF;
+    IF NOT public.is_owner_principal() THEN
+      PERFORM public.admin_log_action(
+        v_action_id, v_actor, p_target, 'revoke_sessions',
+        jsonb_build_object('role', v_target_role, 'error', 'owner_principal_only'),
+        '{}'::jsonb, p_reason, 'rejected'
+      );
+      RAISE EXCEPTION 'owner_principal_only' USING ERRCODE = 'P0001';
+    END IF;
   END IF;
 
   BEGIN
@@ -863,6 +1165,11 @@ DECLARE
     'admin_log_action',
     'admin_revoke_user_sessions',
     'is_admin',
+    'is_owner_principal',
+    'is_owner_principal_user',
+    'owner_principal_user_id',
+    'admin_bootstrap_owner_principal',
+    'admin_transfer_owner_principal',
     'is_broker_staff',
     'owns_property',
     'has_property_share',

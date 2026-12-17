@@ -41,9 +41,13 @@ Ban נוכחי עד `2026-12-24T08:38:47Z`.
 - ניתוק סשנים: מחיקת `auth.sessions` / `auth.refresh_tokens` לפי UUID (`admin_force_revoke_sessions`). `auth.admin.signOut` הרשמי דורש JWT של היעד — לא בשימוש.
 - כשל חלקי: ban/role מצליחים גם אם revoke נכשל; תוצאה `partial` + Audit + הודעת מנהל. שערי החסימה עדיין חוסמים JWT ישן.
 
-## הצעת בעלים ראשי
+## Owner Principal (מומש מקומית)
 
-ראו `SPRINT_E_OWNER_PRINCIPAL_PROPOSAL_HE.md` — **לאישור בלבד, ללא מימוש**.
+- טבלת singleton `platform_owner_principal` (UUID בלבד; ריקה עד Bootstrap)
+- `is_owner_principal()` / Bootstrap + Transfer ב־service_role בלבד
+- מנהל רגיל: Broker/Buyer; Owner בלבד: admin/superadmin + חסימה/revoke של מנהלים
+- Runbook: `SPRINT_E_OWNER_PRINCIPAL_RUNBOOK_HE.md`
+- **אין Bootstrap בפרודקשן בסבב זה**
 
 ## מגבלות ידועות
 

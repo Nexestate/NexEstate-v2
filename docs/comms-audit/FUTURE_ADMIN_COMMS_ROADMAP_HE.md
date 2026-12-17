@@ -5,7 +5,7 @@
 | סבב | תוכן | סטטוס |
 |-----|------|--------|
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED — Production UAT PASS** (17.12.2026) |
-| **E** | ניהול תפקידים מאובטח + השלמת פרישת QA | **Draft PR** — מימוש מקומי; לא בפרודקשן; פרישת QA ממתינה לאישור |
+| **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **Draft PR #136** — מימוש מקומי + QA; לא בפרודקשן; Bootstrap/פרישת QA ממתינים לאישור |
 | **B** | UX/UI מלא לפניות ותמיכה | Checkpoint **D** — ממתין |
 | **C** | מענה אישי לפונים (מייל + שרשור) | Checkpoint **D** — ממתין |
 | **D** | התראות פנימיות וטכניות | Roadmap אדמין — ממתין |
@@ -33,15 +33,17 @@
 - מעקב סטטוסי שליחה
 
 ## סבב E — Draft (מקומי בלבד)
-פירוט: `docs/comms-audit/SPRINT_E_SECURE_USER_ROLE_HE.md`
+פירוט: `docs/comms-audit/SPRINT_E_SECURE_USER_ROLE_HE.md` · Runbook: `SPRINT_E_OWNER_PRINCIPAL_RUNBOOK_HE.md` · Release: `SPRINT_E_RELEASE_PLAN_HE.md`
 
 מומש בענף (לא בפרוד):
 - RPC מוקשח + last-admin + ban-aware `is_admin()` + `admin_action_audit`
-- `/admin/users` מלא (תפקיד/חסימה/סינון/היסטוריה)
-- Edge `admin-manage-user` (revoke sessions בלבד)
+- שערי חסימה מרכזיים (RESTRICTIVE + `require_active_user`)
+- `platform_owner_principal` + מדיניות Owner-only לניהול מנהלים
+- `/admin/users` מלא (תפקיד/חסימה/סינון/היסטוריה/סימון בעלים)
+- Edge `admin-manage-user` fail-closed
 - תכנון פרישת QA — **לא בוצע** על משתמש אמיתי
 
-נותר לאישור בעלים לפני פרוד: מיגרציה `63000`, Edge deploy, UAT, פרישת QA.
+נותר לאישור בעלים לפני פרוד: מיגרציה `63000`, Bootstrap Owner, Edge deploy, UAT, פרישת QA (לפני פקיעת Ban ב־24.12.2026 08:38 UTC).
 
 פריטים שנשמרו (לא להסיר):
 

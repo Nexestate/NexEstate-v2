@@ -18,25 +18,17 @@ import {
   fetchAdminActionAudit,
   fetchAdminManagedUsers,
   fetchAdminRoleChangeImpact,
+  fetchIsOwnerPrincipal,
   INDEFINITE_BAN_UNTIL,
+  isPrivilegedAdminRole,
+  OWNER_ASSIGNABLE_ROLES,
+  REGULAR_ASSIGNABLE_ROLES,
   setAdminUserBan,
   type AdminActionAuditRow,
   type AdminProfileRow,
   type AdminRoleChangeImpact,
 } from '../../lib/services/adminUsersService';
 import type { UserRole } from '../../types';
-
-const ASSIGNABLE_ROLES: UserRole[] = [
-  'buyer',
-  'broker',
-  'owner',
-  'manager',
-  'partner',
-  'developer',
-  'investor',
-  'receiver',
-  'admin',
-];
 
 type AccountFilter = 'all' | 'active' | 'banned';
 type Flash = { tone: 'success' | 'error' | 'warning'; text: string };
@@ -78,6 +70,7 @@ export function AdminUsersPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
   const [confirmRole, setConfirmRole] = useState(false);
+  const [actorIsOwner, setActorIsOwner] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -88,12 +81,14 @@ export function AdminUsersPage() {
     if (!opts?.quiet) setLoading(true);
     setError('');
     try {
-      const [users, actions] = await Promise.all([
+      const [users, actions, owner] = await Promise.all([
         fetchAdminManagedUsers(),
         fetchAdminActionAudit(30).catch(() => [] as AdminActionAuditRow[]),
+        fetchIsOwnerPrincipal().catch(() => false),
       ]);
       setRows(users);
       setAudit(actions);
+      setActorIsOwner(owner);
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'לא הצלחנו לטעון משתמשים');
       if (!opts?.quiet) setRows([]);
@@ -114,12 +109,14 @@ export function AdminUsersPage() {
       setReason('');
       return;
     }
-    setNextRole(selected.role === 'superadmin' ? 'admin' : selected.role);
+    const assignable = actorIsOwner ? OWNER_ASSIGNABLE_ROLES : REGULAR_ASSIGNABLE_ROLES;
+    const fallback = assignable.includes(selected.role) ? selected.role : 'buyer';
+    setNextRole(selected.role === 'superadmin' ? 'admin' : fallback);
     setFlash(null);
     fetchAdminRoleChangeImpact(selected.id)
       .then(setImpact)
       .catch(() => setImpact(null));
-  }, [selected]);
+  }, [selected, actorIsOwner]);
 
   const filtered = useMemo(() => {
     const q = debounced.trim().toLowerCase();
@@ -136,6 +133,15 @@ export function AdminUsersPage() {
   }, [rows, debounced, roleFilter, accountFilter]);
 
   const isSelf = selected?.id === user?.id;
+  const selectedIsOwner = Boolean(selected?.is_owner_principal);
+  const selectedIsPrivileged = isPrivilegedAdminRole(selected?.role);
+  const assignableRoles = actorIsOwner ? OWNER_ASSIGNABLE_ROLES : REGULAR_ASSIGNABLE_ROLES;
+  const canManageSelected =
+    !isSelf && !selectedIsOwner && (actorIsOwner || !selectedIsPrivileged);
+  const roleNeedsOwner = isPrivilegedAdminRole(nextRole) || selectedIsPrivileged;
+  const roleActionBlocked =
+    !canManageSelected || (roleNeedsOwner && !actorIsOwner);
+  const banActionBlocked = !canManageSelected || (selectedIsPrivileged && !actorIsOwner);
 
   async function runAction(key: string, fn: () => Promise<void>) {
     if (busy) return;
@@ -160,7 +166,7 @@ export function AdminUsersPage() {
   }
 
   async function onAssignRole() {
-    if (!selected || isSelf) return;
+    if (!selected || roleActionBlocked) return;
     if (!confirmRole) {
       setConfirmRole(true);
       return;
@@ -178,7 +184,7 @@ export function AdminUsersPage() {
   }
 
   async function onBan() {
-    if (!selected || isSelf) return;
+    if (!selected || banActionBlocked) return;
     const until =
       banMode === 'indefinite'
         ? INDEFINITE_BAN_UNTIL
@@ -194,7 +200,7 @@ export function AdminUsersPage() {
   }
 
   async function onUnban() {
-    if (!selected || isSelf) return;
+    if (!selected || banActionBlocked) return;
     await runAction('unban', async () => {
       const result = await setAdminUserBan({
         targetId: selected.id,
@@ -273,7 +279,14 @@ export function AdminUsersPage() {
                 const status = accountStatus(u);
                 return (
                   <TableRow key={u.id}>
-                    <TableCell className="font-medium">{u.full_name || '—'}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{u.full_name || '—'}</span>
+                        {u.is_owner_principal ? (
+                          <Badge variant="warning">בעלים ראשי</Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell className="max-w-[220px] break-all text-muted-foreground">
                       {u.email}
                     </TableCell>
@@ -343,7 +356,13 @@ export function AdminUsersPage() {
               </div>
               <div>
                 <div className="text-muted-foreground">תפקיד נוכחי</div>
-                <div className="font-medium">{ROLE_LABELS[selected.role] ?? selected.role}</div>
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <span>{ROLE_LABELS[selected.role] ?? selected.role}</span>
+                  {selectedIsOwner ? <Badge variant="warning">בעלים ראשי</Badge> : null}
+                  {!selectedIsOwner && selectedIsPrivileged ? (
+                    <Badge variant="outline">מנהל מערכת</Badge>
+                  ) : null}
+                </div>
               </div>
               <div>
                 <div className="text-muted-foreground">מצב</div>
@@ -375,7 +394,26 @@ export function AdminUsersPage() {
             {isSelf ? (
               <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>לא ניתן לבצע פעולות ניהול על החשבון שלכם ממסך זה.</span>
+                <span>
+                  לא ניתן לבצע פעולות ניהול על החשבון שלכם ממסך זה. / You cannot manage your own
+                  account from this screen.
+                </span>
+              </div>
+            ) : selectedIsOwner ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  חשבון הבעלים הראשי מוגן. שינוי בעלות מתבצע רק במסלול תפעולי מאושר. / The primary
+                  owner account is protected and cannot be changed here.
+                </span>
+              </div>
+            ) : !canManageSelected ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  ניהול מנהלים שמור לבעלים הראשי בלבד. / Managing administrators is reserved for the
+                  primary owner.
+                </span>
               </div>
             ) : (
               <>
@@ -391,6 +429,12 @@ export function AdminUsersPage() {
 
                 <section className="space-y-3 rounded-xl border border-border p-3">
                   <h3 className="text-sm font-semibold">שינוי תפקיד</h3>
+                  {!actorIsOwner ? (
+                    <p className="text-xs text-muted-foreground">
+                      הענקת או הסרת תפקיד מנהל זמינה לבעלים הראשי בלבד. / Granting or removing admin
+                      is available to the primary owner only.
+                    </p>
+                  ) : null}
                   {impact?.significant ? (
                     <div className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
                       למשתמש יש נתונים עסקיים קשורים (נכסים {impact.properties}, חוזים{' '}
@@ -414,15 +458,16 @@ export function AdminUsersPage() {
                         setNextRole(e.target.value as UserRole);
                         setConfirmRole(false);
                       }}
+                      disabled={roleActionBlocked}
                     >
-                      {ASSIGNABLE_ROLES.map((r) => (
+                      {assignableRoles.map((r) => (
                         <option key={r} value={r}>
                           {ROLE_LABELS[r]}
                         </option>
                       ))}
                     </select>
                     <Button
-                      disabled={Boolean(busy) || nextRole === selected.role}
+                      disabled={Boolean(busy) || roleActionBlocked || nextRole === selected.role}
                       onClick={onAssignRole}
                     >
                       {busy === 'role'
@@ -441,7 +486,12 @@ export function AdminUsersPage() {
 
                 <section className="space-y-3 rounded-xl border border-border p-3">
                   <h3 className="text-sm font-semibold">חסימה</h3>
-                  {selected.is_banned ? (
+                  {banActionBlocked ? (
+                    <p className="text-xs text-muted-foreground">
+                      חסימת מנהלים שמורה לבעלים הראשי. / Banning administrators requires the primary
+                      owner.
+                    </p>
+                  ) : selected.is_banned ? (
                     <Button variant="outline" disabled={Boolean(busy)} onClick={onUnban}>
                       {busy === 'unban' ? 'מסיר חסימה...' : 'הסר חסימה'}
                     </Button>

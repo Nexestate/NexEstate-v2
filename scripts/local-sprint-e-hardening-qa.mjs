@@ -147,6 +147,14 @@ async function main() {
       await admin.from('profiles').update({ role: 'buyer' }).in('id', others.map((r) => r.id));
     }
 
+    // Local-only: reset + bootstrap owner so privileged ban/role paths are exercisable.
+    await admin.from('platform_owner_principal').delete().eq('id', true);
+    const boot = await admin.rpc('admin_bootstrap_owner_principal', {
+      p_user_id: ids.admin,
+      p_reason: 'hardening qa bootstrap',
+    });
+    record('owner_bootstrap', !boot.error ? 'PASS' : 'FAIL', boot.error?.message || boot.data?.user_id);
+
     const { data: prop } = await admin
       .from('properties')
       .insert({
@@ -195,6 +203,7 @@ async function main() {
     async function bannedJwtSuite(roleKey, email, userId, checks) {
       const sess = await signIn(email, password);
       const until = new Date(Date.now() + 3600_000).toISOString();
+      // Privileged targets require owner principal actor (ids.admin is bootstrapped owner).
       const ban = await asAdmin.client.rpc('admin_set_user_ban', {
         p_target: userId,
         p_banned_until: until,
