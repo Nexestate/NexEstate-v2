@@ -22,6 +22,7 @@ import {
   LazyPropertiesPage,
   LazyPropertyDetailPage,
   LazyReportsPage,
+  LazyFinanceAutomationsSettingsPage,
   LazySettingsPage,
   LazyTasksPage,
   LazyTenantsPage,
@@ -40,6 +41,7 @@ import { AdminApprovedPage } from './pages/admin/ApprovedPage';
 import { AdminDashboard } from './pages/admin/Dashboard';
 import { AdminImportPage } from './pages/admin/ImportPage';
 import { AdminPendingPage } from './pages/admin/PendingPage';
+import { AdminPropertyDrilldownPage } from './pages/admin/AdminPropertyDrilldownPage';
 import { AdminPropertiesPage } from './pages/admin/PropertiesPage';
 import { AdminRejectedPage } from './pages/admin/RejectedPage';
 import { AdminSharesPage } from './pages/admin/SharesPage';
@@ -262,6 +264,14 @@ export function App() {
             }
           />
           <Route
+            path="settings/finance-automations"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyFinanceAutomationsSettingsPage basePath="/broker" />
+              </Suspense>
+            }
+          />
+          <Route
             path="tenants"
             element={
               <Suspense fallback={<PageLoader />}>
@@ -344,6 +354,7 @@ export function App() {
             }
           />
           <Route path="properties" element={<AdminPropertiesPage />} />
+          <Route path="properties/:id" element={<AdminPropertyDrilldownPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="shares" element={<AdminSharesPage />} />
           <Route path="support" element={<AdminSupportPage />} />
@@ -356,6 +367,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazySettingsPage variant="admin" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="settings/finance-automations"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyFinanceAutomationsSettingsPage basePath="/admin" />
               </Suspense>
             }
           />

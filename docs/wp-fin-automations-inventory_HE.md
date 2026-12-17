@@ -1,0 +1,32 @@
+# WP-FIN — אוטומציות כספים (Inventory קצר)
+
+**ענף:** `feature/wp-fin-automations-scaffold` · **סטטוס:** DEVELOPMENT (לא COMPLETED)  
+**מטרה:** מיפוי יכולות קיימות + ממשק הגדרות מקומי ללא כתיבות שרת שמשנות כסף.
+
+## קיים בקוד
+
+| אזור | רכיב / שירות | הערות |
+|------|--------------|--------|
+| כרטסת נכס | `PropertyFinancePanel` | מאחורי `VITE_ENABLE_FINANCE_LEDGER` (כבוי בפרוד כברירת מחדל) |
+| תשלומי שכירות | `ManagedPaymentsSection` · `lease_payments` | נפרד מהכרטסת — אין כפל ספירה |
+| דוחות | `ReportsPage` · `brokerDashboardInsights` | תשלומים באיחור, חוזים לסיום, ייצוא CSV |
+| Edge כספים | `payment-webhook`, `init-payment-session`, `issue-invoice` | **לא** לפרוס / Secrets מעבר לאישור |
+| דגלים | `productCapabilities` | ledger · tenant modules — literal `true` בלבד |
+
+## פערים (תכנון אוטומציות)
+
+- התראות סיום חוזה / חוב — אין Cron/Edge `check-alerts` ב-repo.
+- חשבוניות AI / iCount — **אסור** ב-NexEstate ללא אישור נפרד.
+- העדפות אוטומציה פר-משתמש ב-DB — לא בשלב זה.
+
+## מה נוסף בענף זה
+
+- `/broker/settings/finance-automations` (וגם `/admin/settings/finance-automations`) — טוגלים ב-`localStorage` בלבד.
+- רצועת יכולות בדף דוחות + קישור מהגדרות גבייה.
+- בדיקות יחידה לעזרי העדפות ולסיכום דגלים.
+
+## קבלה לשלב הבא
+
+- [ ] אפיון אירועים מול `notifications` (WP-D) לפני שליחה אמיתית  
+- [ ] אישור בעלים לפני ledger בפרוד / Edge תשלום  
+- [ ] אין COMPLETED עד Cron מבוקר + UAT

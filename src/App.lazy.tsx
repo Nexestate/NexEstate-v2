@@ -57,6 +57,11 @@ export const LazyVideoStudioPage = lazy(() =>
 export const LazyReportsPage = lazy(() =>
   import('./pages/broker/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
+export const LazyFinanceAutomationsSettingsPage = lazy(() =>
+  import('./pages/broker/FinanceAutomationsSettingsPage').then((m) => ({
+    default: m.FinanceAutomationsSettingsPage,
+  })),
+);
 export const LazyLeasesPage = lazy(() =>
   import('./pages/broker/LeasesPage').then((m) => ({ default: m.LeasesPage })),
 );
