@@ -17,6 +17,15 @@ export interface SupportTicket {
   user_email?: string;
 }
 
+export interface SupportTicketMessage {
+  id: string;
+  ticket_id: string;
+  author_id: string;
+  body: string;
+  is_staff: boolean;
+  created_at: string;
+}
+
 export async function createSupportTicket(
   userId: string,
   payload: { subject: string; message: string; priority?: SupportTicketPriority },
@@ -55,8 +64,73 @@ export async function createSupportTicket(
   return data as unknown as SupportTicket;
 }
 
+/** Isolated demo fixtures for local Sprint B QA — never written to production. */
+const DEMO_ADMIN_TICKETS: SupportTicket[] = [
+  {
+    id: 'demo-ticket-1',
+    user_id: 'demo-broker-1',
+    subject: 'בעיה בהעלאת מסמכים לחוזה',
+    message:
+      'שלום, ניסיתי להעלות קובץ PDF של חוזה שכירות והמערכת מציגה שגיאה אחרי כמה שניות. המייל שלי הוא broker.support.demo@nexestate.example עם כתובת ארוכה לבדיקת שבירה בממשק.',
+    status: 'open',
+    priority: 'high',
+    admin_notes: null,
+    created_at: '2026-12-16T09:15:00.000Z',
+    updated_at: '2026-12-16T09:15:00.000Z',
+    user_name: 'דנה כהן',
+    user_email: 'broker.support.demo@nexestate.example',
+  },
+  {
+    id: 'demo-ticket-2',
+    user_id: 'demo-buyer-1',
+    subject: 'שאלה על שיתוף נכס',
+    message: 'קיבלתי קישור לשיתוף נכס אבל איני רואה את הפרטים המלאים. האם צריך אימות מייל?',
+    status: 'in_progress',
+    priority: 'medium',
+    admin_notes: 'נבדק — ממתין לאימות מייל מהמשתמש.',
+    created_at: '2026-12-15T14:40:00.000Z',
+    updated_at: '2026-12-17T08:00:00.000Z',
+    user_name: 'יוסי לוי',
+    user_email: 'buyer.very.long.email.address.for.layout@example-domain.co.il',
+  },
+  {
+    id: 'demo-ticket-3',
+    user_id: 'demo-owner-1',
+    subject: 'בקשה להבהרה על חשבונית',
+    message: 'הנושא טופל בטלפון. תודה.',
+    status: 'resolved',
+    priority: 'low',
+    admin_notes: 'נסגר לאחר שיחה.',
+    created_at: '2026-12-10T11:00:00.000Z',
+    updated_at: '2026-12-12T16:20:00.000Z',
+    user_name: 'מיכל אברהם',
+    user_email: 'owner.demo@nexestate.example',
+  },
+];
+
+const DEMO_TICKET_MESSAGES: Record<string, SupportTicketMessage[]> = {
+  'demo-ticket-2': [
+    {
+      id: 'demo-msg-1',
+      ticket_id: 'demo-ticket-2',
+      author_id: 'demo-staff',
+      body: 'שלום יוסי, בדקנו — נדרש אימות כתובת המייל. שלחנו קישור מחדש.',
+      is_staff: true,
+      created_at: '2026-12-16T10:00:00.000Z',
+    },
+    {
+      id: 'demo-msg-2',
+      ticket_id: 'demo-ticket-2',
+      author_id: 'demo-buyer-1',
+      body: 'תודה, אבדוק ואעדכן.',
+      is_staff: false,
+      created_at: '2026-12-16T12:30:00.000Z',
+    },
+  ],
+};
+
 export async function fetchMySupportTickets(userId: string): Promise<SupportTicket[]> {
-  if (isDemoMode()) return [];
+  if (isDemoMode()) return DEMO_ADMIN_TICKETS.filter((t) => t.user_id === userId);
 
   const client = requireSupabase();
   const { data, error } = await client
@@ -70,7 +144,17 @@ export async function fetchMySupportTickets(userId: string): Promise<SupportTick
 }
 
 export async function fetchAdminSupportTickets(search?: string): Promise<SupportTicket[]> {
-  if (isDemoMode()) return [];
+  if (isDemoMode()) {
+    const q = search?.trim().toLowerCase();
+    if (!q) return DEMO_ADMIN_TICKETS.map((t) => ({ ...t }));
+    return DEMO_ADMIN_TICKETS.filter(
+      (t) =>
+        t.subject.toLowerCase().includes(q) ||
+        t.message.toLowerCase().includes(q) ||
+        (t.user_email ?? '').toLowerCase().includes(q) ||
+        (t.user_name ?? '').toLowerCase().includes(q),
+    ).map((t) => ({ ...t }));
+  }
 
   const client = requireSupabase();
   const { data, error } = await client
@@ -119,27 +203,9 @@ export async function fetchAdminSupportTickets(search?: string): Promise<Support
   );
 }
 
-export interface SupportTicketMessage {
-  id: string;
-  ticket_id: string;
-  author_id: string;
-  body: string;
-  is_staff: boolean;
-  created_at: string;
-}
-
 export async function fetchSupportTicketMessages(ticketId: string): Promise<SupportTicketMessage[]> {
   if (isDemoMode()) {
-    return [
-      {
-        id: 'demo-1',
-        ticket_id: ticketId,
-        author_id: 'demo-user',
-        body: 'הודעה ראשונית (הדגמה מקומית).',
-        is_staff: false,
-        created_at: new Date().toISOString(),
-      },
-    ];
+    return (DEMO_TICKET_MESSAGES[ticketId] ?? []).map((m) => ({ ...m }));
   }
 
   const client = requireSupabase();
@@ -159,7 +225,19 @@ export async function appendSupportTicketMessage(
   asStaff = false,
 ): Promise<string> {
   if (!body.trim()) throw new ServiceError('נא לכתוב הודעה');
-  if (isDemoMode()) return `demo-msg-${Date.now()}`;
+  if (isDemoMode()) {
+    const id = `demo-msg-${Date.now()}`;
+    const list = DEMO_TICKET_MESSAGES[ticketId] ?? (DEMO_TICKET_MESSAGES[ticketId] = []);
+    list.push({
+      id,
+      ticket_id: ticketId,
+      author_id: asStaff ? 'demo-staff' : 'demo-user',
+      body: body.trim(),
+      is_staff: asStaff,
+      created_at: new Date().toISOString(),
+    });
+    return id;
+  }
 
   const client = requireSupabase();
   const { data, error } = await client.rpc('append_support_ticket_message', {
@@ -188,7 +266,14 @@ export async function updateSupportTicketStatus(
   ticketId: string,
   updates: { status?: SupportTicketStatus; admin_notes?: string | null },
 ): Promise<void> {
-  if (isDemoMode()) return;
+  if (isDemoMode()) {
+    const ticket = DEMO_ADMIN_TICKETS.find((t) => t.id === ticketId);
+    if (!ticket) throw new ServiceError('הפנייה לא נמצאה.', 'NOT_FOUND');
+    if (updates.status !== undefined) ticket.status = updates.status;
+    if (updates.admin_notes !== undefined) ticket.admin_notes = updates.admin_notes;
+    ticket.updated_at = new Date().toISOString();
+    return;
+  }
 
   const client = requireSupabase();
   const { error } = await client

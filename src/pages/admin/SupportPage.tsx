@@ -1,20 +1,37 @@
-import { AlertCircle, CheckCircle, Clock, LifeBuoy } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  Inbox,
+  LifeBuoy,
+  Search,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { SupportDetailPanel } from '../../components/admin/SupportDetailPanel';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { FilterBar } from '../../components/ui/FilterBar';
-import { Modal } from '../../components/ui/Modal';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { PageLoader } from '../../components/ui/PageLoader';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { SlidePanel } from '../../components/ui/SlidePanel';
 import {
-  emailStatusLabel,
   inquiryTypeLabel,
   retryOutcomeMessage,
   shouldShowEmailRetry,
 } from '../../lib/publicInquiryLabels';
+import {
+  computeSupportCounts,
+  filterSupportItems,
+  formatSupportDateTime,
+  mapInquiryToUnified,
+  mapTicketToUnified,
+  paginateSupportItems,
+  SUPPORT_PAGE_SIZE,
+  type SupportBucket,
+  type SupportSortKey,
+  type SupportViewMode,
+  type UnifiedSupportItem,
+} from '../../lib/supportCenter';
 import {
   fetchAdminPublicSiteInquiries,
   retryPublicInquiryEmailNotify,
@@ -31,58 +48,76 @@ import {
   type SupportTicketStatus,
 } from '../../lib/services/supportTicketsService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
+import { cn } from '../../lib/utils';
 
-const STATUS_LABELS: Record<SupportTicketStatus, string> = {
-  open: 'פתוח',
-  in_progress: 'בטיפול',
-  resolved: 'נפתר',
-};
+const PRIORITY_LABELS = { low: 'נמוכה', medium: 'בינונית', high: 'גבוהה' } as const;
 
-const STATUS_VARIANTS: Record<SupportTicketStatus, 'destructive' | 'warning' | 'success'> = {
-  open: 'destructive',
-  in_progress: 'warning',
-  resolved: 'success',
-};
+type Flash = { tone: 'success' | 'warning' | 'error' | 'info'; text: string };
+type InquiryAction = 'status' | 'retry';
 
-const PRIORITY_LABELS = { low: 'נמוכה', medium: 'בינונית', high: 'גבוהה' };
+function useIsDesktopSplit() {
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setDesktop(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return desktop;
+}
 
-type RowAction = 'status' | 'retry';
-
-type InquiryFlash = {
-  tone: 'success' | 'warning' | 'error' | 'info';
-  text: string;
-};
+function SupportListSkeleton() {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="טוען פניות">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <Skeleton key={i} className="h-24 rounded-xl" />
+      ))}
+    </div>
+  );
+}
 
 export function AdminSupportPage() {
+  const isDesktop = useIsDesktopSplit();
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [view, setView] = useState<SupportViewMode>('all');
+  const [bucket, setBucket] = useState<'all' | SupportBucket>('all');
+  const [sort, setSort] = useState<SupportSortKey>('newest');
+  const [page, setPage] = useState(1);
+
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [publicInquiries, setPublicInquiries] = useState<PublicSiteInquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<SupportTicket | null>(null);
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
-  const [ticketSaving, setTicketSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState('');
-  const [thread, setThread] = useState<SupportTicketMessage[]>([]);
   const [staffReply, setStaffReply] = useState('');
-  /** Per-inquiry busy map — other rows stay interactive. */
-  const [busyById, setBusyById] = useState<Record<string, RowAction>>({});
-  const busyRef = useRef<Record<string, RowAction>>({});
-  const [flashById, setFlashById] = useState<Record<string, InquiryFlash>>({});
+  const [thread, setThread] = useState<SupportTicketMessage[]>([]);
+  const [ticketBusy, setTicketBusy] = useState(false);
+  const [detailFlash, setDetailFlash] = useState<Flash | null>(null);
+
+  const [busyById, setBusyById] = useState<Record<string, InquiryAction>>({});
+  const busyRef = useRef<Record<string, InquiryAction>>({});
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [debounced, view, bucket, sort]);
+
   const load = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!opts?.quiet) setLoading(true);
     setError('');
     try {
       const [t, pub] = await Promise.all([
-        fetchAdminSupportTickets(debounced),
+        fetchAdminSupportTickets(),
         fetchAdminPublicSiteInquiries().catch(() => [] as PublicSiteInquiry[]),
       ]);
       setTickets(t);
@@ -91,65 +126,98 @@ export function AdminSupportPage() {
       setError(
         err instanceof ServiceError
           ? err.message
-          : 'לא הצלחנו לטעון פניות. ודאו שמיגרציית support_tickets הופעלה.',
+          : 'לא הצלחנו לטעון פניות. נסו לרענן את העמוד.',
       );
-      if (!opts?.quiet) setTickets([]);
+      if (!opts?.quiet) {
+        setTickets([]);
+        setPublicInquiries([]);
+      }
     } finally {
       if (!opts?.quiet) setLoading(false);
     }
-  }, [debounced]);
+  }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  const unified = useMemo(() => {
+    const fromTickets = tickets.map(mapTicketToUnified);
+    const fromInquiries = publicInquiries.map((inq) =>
+      mapInquiryToUnified(inq, inquiryTypeLabel(inq.inquiry_type)),
+    );
+    return [...fromTickets, ...fromInquiries];
+  }, [tickets, publicInquiries]);
+
+  const counts = useMemo(
+    () =>
+      computeSupportCounts(unified, {
+        ticketRawCount: tickets.length,
+        inquiryRawCount: publicInquiries.length,
+      }),
+    [unified, tickets.length, publicInquiries.length],
+  );
 
   const filtered = useMemo(
     () =>
-      tickets.filter((t) => statusFilter === 'all' || t.status === statusFilter),
-    [tickets, statusFilter],
+      filterSupportItems(unified, {
+        view,
+        query: debounced,
+        bucket,
+        sort,
+      }),
+    [unified, view, debounced, bucket, sort],
   );
 
-  const stats = useMemo(
-    () => ({
-      open: tickets.filter((t) => t.status === 'open').length,
-      in_progress: tickets.filter((t) => t.status === 'in_progress').length,
-      resolved: tickets.filter((t) => t.status === 'resolved').length,
-    }),
-    [tickets],
+  const paged = useMemo(
+    () => paginateSupportItems(filtered, page, SUPPORT_PAGE_SIZE),
+    [filtered, page],
   );
 
-  const openTicket = async (ticket: SupportTicket) => {
-    setSelected(ticket);
-    setAdminNotes(ticket.admin_notes ?? '');
-    setSaveMsg('');
+  const selected = useMemo(
+    () => (selectedKey ? unified.find((i) => i.key === selectedKey) ?? null : null),
+    [selectedKey, unified],
+  );
+
+  const openItem = async (item: UnifiedSupportItem) => {
+    setSelectedKey(item.key);
+    setDetailFlash(null);
     setStaffReply('');
-    try {
-      setThread(await fetchSupportTicketMessages(ticket.id));
-    } catch {
+    if (item.source === 'registered' && item.ticket) {
+      setAdminNotes(item.ticket.admin_notes ?? '');
+      try {
+        setThread(await fetchSupportTicketMessages(item.ticket.id));
+      } catch {
+        setThread([]);
+      }
+    } else {
+      setAdminNotes('');
       setThread([]);
     }
   };
 
-  const saveTicket = async (status?: SupportTicketStatus) => {
-    if (!selected) return;
-    setTicketSaving(true);
-    setSaveMsg('');
-    try {
-      await updateSupportTicketStatus(selected.id, {
-        status: status ?? selected.status,
-        admin_notes: adminNotes.trim() || null,
-      });
-      setSaveMsg('נשמר');
-      await load({ quiet: true });
-      setSelected(null);
-    } catch (err) {
-      setSaveMsg(err instanceof ServiceError ? err.message : 'שגיאה בשמירה');
-    } finally {
-      setTicketSaving(false);
-    }
+  const closeDetail = () => {
+    setSelectedKey(null);
+    setDetailFlash(null);
+    setStaffReply('');
+    setThread([]);
   };
 
-  const tryLockRow = (id: string, action: RowAction): boolean => {
+  const captureMainScrollTop = () => {
+    const main = document.querySelector(
+      'main.overflow-y-auto, main[class*="overflow-y-auto"]',
+    ) as HTMLElement | null;
+    return { el: main, top: main?.scrollTop ?? window.scrollY };
+  };
+
+  const restoreMainScrollTop = (el: HTMLElement | null, top: number) => {
+    requestAnimationFrame(() => {
+      if (el) el.scrollTop = top;
+      else window.scrollTo({ top });
+    });
+  };
+
+  const tryLockRow = (id: string, action: InquiryAction): boolean => {
     if (busyRef.current[id]) return false;
     busyRef.current = { ...busyRef.current, [id]: action };
     setBusyById({ ...busyRef.current });
@@ -163,21 +231,64 @@ export function AdminSupportPage() {
     setBusyById(next);
   };
 
-  const setRowFlash = (id: string, flash: InquiryFlash) => {
-    setFlashById((prev) => ({ ...prev, [id]: flash }));
+  const saveTicket = async (status?: SupportTicketStatus) => {
+    if (!selected?.ticket) return;
+    if (ticketBusy) return;
+    const { el, top } = captureMainScrollTop();
+    setTicketBusy(true);
+    setDetailFlash(null);
+    const ticketId = selected.ticket.id;
+    const selectedKeySnapshot = selected.key;
+    try {
+      await updateSupportTicketStatus(ticketId, {
+        status: status ?? selected.ticket.status,
+        admin_notes: adminNotes.trim() || null,
+      });
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticketId
+            ? {
+                ...t,
+                status: status ?? t.status,
+                admin_notes: adminNotes.trim() || null,
+                updated_at: new Date().toISOString(),
+              }
+            : t,
+        ),
+      );
+      setDetailFlash({ tone: 'success', text: 'הפנייה עודכנה בהצלחה.' });
+      setSelectedKey(selectedKeySnapshot);
+      if (Object.keys(busyRef.current).length === 0) {
+        void load({ quiet: true });
+      }
+    } catch (err) {
+      setDetailFlash({
+        tone: 'error',
+        text: err instanceof ServiceError ? err.message : 'שגיאה בשמירת הפנייה.',
+      });
+    } finally {
+      setTicketBusy(false);
+      restoreMainScrollTop(el, top);
+    }
   };
 
-  /** Dashboard scrolls inside <main>, not window — preserve that container. */
-  const captureMainScrollTop = () => {
-    const main = document.querySelector('main.overflow-y-auto, main[class*="overflow-y-auto"]') as HTMLElement | null;
-    return { el: main, top: main?.scrollTop ?? window.scrollY };
-  };
-
-  const restoreMainScrollTop = (el: HTMLElement | null, top: number) => {
-    requestAnimationFrame(() => {
-      if (el) el.scrollTop = top;
-      else window.scrollTo({ top });
-    });
+  const sendThreadReply = async () => {
+    if (!selected?.ticket || !staffReply.trim() || ticketBusy) return;
+    setTicketBusy(true);
+    setDetailFlash(null);
+    try {
+      await appendSupportTicketMessage(selected.ticket.id, staffReply, true);
+      setStaffReply('');
+      setThread(await fetchSupportTicketMessages(selected.ticket.id));
+      setDetailFlash({ tone: 'success', text: 'התשובה נשמרה בשרשור.' });
+    } catch (err) {
+      setDetailFlash({
+        tone: 'error',
+        text: err instanceof ServiceError ? err.message : 'שגיאה בשליחת התשובה.',
+      });
+    } finally {
+      setTicketBusy(false);
+    }
   };
 
   const updateInquiryStatus = async (row: PublicSiteInquiry, st: PublicSiteInquiry['status']) => {
@@ -186,11 +297,11 @@ export function AdminSupportPage() {
     try {
       await updateAdminPublicSiteInquiryStatus(row.id, st);
       setPublicInquiries((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: st } : r)));
-      setRowFlash(row.id, { tone: 'success', text: 'סטטוס הפנייה עודכן.' });
+      setDetailFlash({ tone: 'success', text: 'סטטוס הפנייה עודכן.' });
     } catch (err) {
-      setRowFlash(row.id, {
+      setDetailFlash({
         tone: 'error',
-        text: err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס',
+        text: err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס.',
       });
     } finally {
       unlockRow(row.id);
@@ -213,7 +324,7 @@ export function AdminSupportPage() {
     try {
       const result = await retryPublicInquiryEmailNotify(row.id);
       const msg = retryOutcomeMessage(result.outcome, result.channels);
-      setRowFlash(row.id, { tone: msg.tone, text: msg.text });
+      setDetailFlash({ tone: msg.tone, text: msg.text });
       setPublicInquiries((prev) =>
         prev.map((r) =>
           r.id === row.id
@@ -226,303 +337,325 @@ export function AdminSupportPage() {
         ),
       );
     } catch (err) {
-      setRowFlash(row.id, {
+      setDetailFlash({
         tone: 'error',
-        text: err instanceof ServiceError ? err.message : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
+        text:
+          err instanceof ServiceError
+            ? err.message
+            : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
       });
     } finally {
       unlockRow(row.id);
       restoreMainScrollTop(el, top);
-      // Avoid quiet reload while other rows are still in-flight (prevents state clobber).
       if (Object.keys(busyRef.current).length === 0) {
         void load({ quiet: true }).then(() => restoreMainScrollTop(el, top));
       }
     }
   };
 
-  const flashToneClass = (tone: 'success' | 'warning' | 'error' | 'info') => {
-    if (tone === 'success') return 'text-success';
-    if (tone === 'warning') return 'text-warning';
-    if (tone === 'error') return 'text-destructive';
-    return 'text-muted-foreground';
-  };
+  const detailNode =
+    selected != null ? (
+      <SupportDetailPanel
+        item={selected}
+        thread={thread}
+        adminNotes={adminNotes}
+        onAdminNotesChange={setAdminNotes}
+        staffReply={staffReply}
+        onStaffReplyChange={setStaffReply}
+        flash={detailFlash}
+        ticketBusy={ticketBusy}
+        inquiryBusy={selected.source === 'public' ? busyById[selected.id] ?? null : null}
+        onSaveTicket={saveTicket}
+        onSendThreadReply={sendThreadReply}
+        onUpdateInquiryStatus={(st) => {
+          if (selected.inquiry) void updateInquiryStatus(selected.inquiry, st);
+        }}
+        onRetryInquiry={() => {
+          if (selected.inquiry) void retryInquiryEmail(selected.inquiry);
+        }}
+      />
+    ) : null;
+
+  const viewTabs: { id: SupportViewMode; label: string }[] = [
+    { id: 'all', label: 'כל הפניות' },
+    { id: 'public', label: 'פניות ציבוריות' },
+    { id: 'registered', label: 'משתמשים רשומים' },
+  ];
+
+  const bucketTabs: { id: 'all' | SupportBucket; label: string }[] = [
+    { id: 'all', label: 'הכל' },
+    { id: 'new', label: 'חדשות' },
+    { id: 'active', label: 'בטיפול' },
+    { id: 'done', label: 'שטופלו' },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="פניות ותמיכה"
-        description={`${tickets.length} כרטיסי תמיכה · ${publicInquiries.length} פניות מהאתר`}
+        description={
+          counts.possiblyTruncated
+            ? `מוצגות עד ${counts.total} פניות מהמקורות הזמינים (ייתכן שיש עוד).`
+            : `${counts.total} פניות במערכת`
+        }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'פתוחות', value: stats.open, icon: AlertCircle, color: 'text-destructive' },
-          { label: 'בטיפול', value: stats.in_progress, icon: Clock, color: 'text-warning' },
-          { label: 'נפתרו', value: stats.resolved, icon: CheckCircle, color: 'text-success' },
+          { label: 'סה״כ פניות', value: counts.total, icon: Inbox, color: 'text-primary' },
+          { label: 'פניות חדשות', value: counts.new, icon: AlertCircle, color: 'text-destructive' },
+          { label: 'פניות בטיפול', value: counts.active, icon: Clock3, color: 'text-warning' },
+          { label: 'פניות שטופלו', value: counts.done, icon: CheckCircle2, color: 'text-success' },
         ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="rounded-xl border border-border p-4">
-            <div className="flex items-center gap-2">
-              <Icon className={`h-5 w-5 ${color}`} />
-              <span className="text-2xl font-bold">{value}</span>
+          <div key={label} className="rounded-xl border border-border bg-card/40 p-4">
+            <div className="flex items-center gap-3">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-full bg-muted ${color}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold tabular-nums">{value}</p>
+                <p className="text-sm text-muted-foreground">{label}</p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">{label}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {(['all', 'open', 'in_progress', 'resolved'] as const).map((s) => (
+      {counts.possiblyTruncated ? (
+        <p className="text-xs text-warning">
+          המונים מתייחסים לפניות שנטענו בלבד — ייתכן שיש פניות נוספות מעבר לתקרת הטעינה.
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="מקור פניות">
+        {viewTabs.map((tab) => (
           <button
-            key={s}
+            key={tab.id}
             type="button"
-            onClick={() => setStatusFilter(s)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              statusFilter === s ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'
-            }`}
+            role="tab"
+            aria-selected={view === tab.id}
+            onClick={() => setView(tab.id)}
+            className={cn(
+              'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+              view === tab.id
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted text-muted-foreground hover:text-foreground',
+            )}
           >
-            {s === 'all' ? 'הכל' : STATUS_LABELS[s]}
+            {tab.label}
+            <span className="ms-1.5 tabular-nums opacity-80">
+              (
+              {tab.id === 'all'
+                ? counts.total
+                : tab.id === 'public'
+                  ? counts.public
+                  : counts.registered}
+              )
+            </span>
           </button>
         ))}
       </div>
 
-      <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש פנייה..." />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="סינון לפי סטטוס">
+          {bucketTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={bucket === tab.id}
+              onClick={() => setBucket(tab.id)}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-sm transition-colors',
+                bucket === tab.id
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label className="relative min-w-0 flex-1 sm:w-72">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="חיפוש לפי שם, מייל, נושא…"
+              className="w-full rounded-xl border border-border bg-background py-2 pe-3 ps-9 text-sm"
+              aria-label="חיפוש פניות"
+            />
+          </label>
+          <select
+            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SupportSortKey)}
+            aria-label="מיון"
+          >
+            <option value="newest">חדש לישן</option>
+            <option value="oldest">ישן לחדש</option>
+            <option value="status">לפי סטטוס</option>
+            <option value="name">לפי שם</option>
+          </select>
+        </div>
+      </div>
 
       {loading ? (
-        <PageLoader />
+        <SupportListSkeleton />
       ) : error ? (
         <EmptyState
           icon={LifeBuoy}
           title="שגיאה בטעינה"
           description={error}
           actionLabel="נסה שוב"
-          onAction={() => load()}
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={LifeBuoy}
-          title="אין פניות"
-          description="פניות ממשתמשים יופיעו כאן"
+          onAction={() => void load()}
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>נושא</TableHead>
-              <TableHead>משתמש</TableHead>
-              <TableHead>עדיפות</TableHead>
-              <TableHead>סטטוס</TableHead>
-              <TableHead>תאריך</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.map((ticket) => (
-              <TableRow key={ticket.id}>
-                <TableCell>
-                  <p className="font-medium">{ticket.subject}</p>
-                  <p className="max-w-xs truncate text-xs text-muted-foreground">{ticket.message}</p>
-                </TableCell>
-                <TableCell>
-                  <p>{ticket.user_name ?? '—'}</p>
-                  <p className="text-xs text-muted-foreground">{ticket.user_email}</p>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={ticket.priority === 'high' ? 'destructive' : 'outline'}>
-                    {PRIORITY_LABELS[ticket.priority]}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={STATUS_VARIANTS[ticket.status]}>{STATUS_LABELS[ticket.status]}</Badge>
-                </TableCell>
-                <TableCell>{new Date(ticket.created_at).toLocaleString('he-IL')}</TableCell>
-                <TableCell>
-                  <Button size="sm" variant="outline" onClick={() => openTicket(ticket)}>
-                    פתח
+        <div
+          className={cn(
+            'gap-4',
+            isDesktop && selected ? 'grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]' : 'block',
+          )}
+        >
+          <div className="min-w-0 space-y-3">
+            {paged.pageItems.length === 0 ? (
+              <EmptyState
+                icon={LifeBuoy}
+                title="אין פניות להצגה"
+                description="נסו לשנות את הסינון או את החיפוש."
+              />
+            ) : (
+              <ul className="space-y-2" role="listbox" aria-label="רשימת פניות">
+                {paged.pageItems.map((item) => {
+                  const active = item.key === selectedKey;
+                  const retryHint =
+                    item.source === 'public' &&
+                    item.inquiry &&
+                    shouldShowEmailRetry(
+                      item.inquiry.visitor_email_status,
+                      item.inquiry.admin_email_status,
+                    );
+                  return (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => void openItem(item)}
+                        className={cn(
+                          'w-full rounded-xl border p-4 text-start transition-colors',
+                          'hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                          active
+                            ? 'border-primary/50 bg-primary/10'
+                            : 'border-border bg-card/30',
+                        )}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-foreground">{item.requesterName}</span>
+                              <Badge variant="outline">{item.typeLabel}</Badge>
+                              <Badge
+                                variant={
+                                  item.bucket === 'new'
+                                    ? 'destructive'
+                                    : item.bucket === 'active'
+                                      ? 'warning'
+                                      : 'success'
+                                }
+                              >
+                                {item.statusLabel}
+                              </Badge>
+                              {item.priority ? (
+                                <Badge variant={item.priority === 'high' ? 'destructive' : 'outline'}>
+                                  {PRIORITY_LABELS[item.priority]}
+                                </Badge>
+                              ) : null}
+                              {retryHint ? (
+                                <Badge variant="warning">מייל ממתין לטיפול</Badge>
+                              ) : null}
+                            </div>
+                            <p className="line-clamp-2 text-sm text-foreground/90">{item.subject}</p>
+                            <p className="line-clamp-1 text-xs text-muted-foreground">{item.preview}</p>
+                            <p
+                              className="max-w-full truncate text-xs text-muted-foreground"
+                              dir="ltr"
+                              title={item.requesterEmail}
+                            >
+                              {item.requesterEmail}
+                            </p>
+                          </div>
+                          <time
+                            className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                            dateTime={item.createdAt}
+                          >
+                            {formatSupportDateTime(item.createdAt)}
+                          </time>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {paged.total > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-sm text-muted-foreground">
+                <p>
+                  מציג {paged.from}–{paged.to} מתוך {paged.total}
+                  {counts.possiblyTruncated ? ' (נטענו)' : ''}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={paged.page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    הקודם
                   </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  <span className="tabular-nums">
+                    {paged.page} / {paged.totalPages}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={paged.page >= paged.totalPages}
+                    onClick={() => setPage((p) => Math.min(paged.totalPages, p + 1))}
+                  >
+                    הבא
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {isDesktop && selected ? (
+            <aside className="sticky top-4 hidden max-h-[calc(100vh-6rem)] min-h-0 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-detail-panel p-5 lg:block">
+              {detailNode}
+              <div className="mt-4 border-t border-border/60 pt-3">
+                <Button size="sm" variant="ghost" onClick={closeDetail}>
+                  סגור פרטים
+                </Button>
+              </div>
+            </aside>
+          ) : null}
+        </div>
       )}
 
-      <Link to="/admin/users">
-        <Button variant="outline">ניהול משתמשים</Button>
-      </Link>
-
-      <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.subject ?? 'פנייה'}>
-        {selected && (
-          <div className="space-y-4 text-sm">
-            <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-border/60 p-2">
-              <p className="whitespace-pre-wrap text-muted-foreground">{selected.message}</p>
-              {thread.map((m) => (
-                <p key={m.id} className={m.is_staff ? 'rounded bg-primary/10 p-2' : 'rounded bg-muted/50 p-2'}>
-                  <span className="text-[10px] font-semibold">{m.is_staff ? 'צוות' : 'לקוח'}</span>
-                  <br />
-                  {m.body}
-                </p>
-              ))}
-            </div>
-            <label className="block">
-              <span className="text-muted-foreground">תשובה ללקוח (בשרשור)</span>
-              <textarea
-                className="mt-1 w-full min-h-20 rounded-lg border border-border bg-background p-2"
-                value={staffReply}
-                onChange={(e) => setStaffReply(e.target.value)}
-                placeholder="טקסט שיוצג להיסטוריית הפנייה..."
-              />
-            </label>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={ticketSaving || !staffReply.trim()}
-              onClick={async () => {
-                if (!selected) return;
-                setTicketSaving(true);
-                try {
-                  await appendSupportTicketMessage(selected.id, staffReply, true);
-                  setStaffReply('');
-                  setThread(await fetchSupportTicketMessages(selected.id));
-                  setSaveMsg('התשובה נשמרה בשרשור');
-                } catch (err) {
-                  setSaveMsg(err instanceof ServiceError ? err.message : 'שגיאה');
-                } finally {
-                  setTicketSaving(false);
-                }
-              }}
-            >
-              שלח תשובה בשרשור
-            </Button>
-            <p>
-              <span className="text-muted-foreground">מאת: </span>
-              {selected.user_name} ({selected.user_email})
-            </p>
-            <label className="block">
-              <span className="text-muted-foreground">הערות אדמין</span>
-              <textarea
-                className="mt-1 w-full min-h-24 rounded-lg border border-border bg-background p-2"
-                value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={ticketSaving} onClick={() => saveTicket('in_progress')}>
-                סמן בטיפול
-              </Button>
-              <Button size="sm" variant="outline" disabled={ticketSaving} onClick={() => saveTicket('resolved')}>
-                סמן נפתר
-              </Button>
-              {selected.status === 'resolved' ? (
-                <Button size="sm" variant="outline" disabled={ticketSaving} onClick={() => saveTicket('open')}>
-                  פתח מחדש
-                </Button>
-              ) : null}
-              <Button size="sm" variant="ghost" disabled={ticketSaving} onClick={() => saveTicket()}>
-                שמור הערות
-              </Button>
-            </div>
-            {saveMsg && <p className="text-primary">{saveMsg}</p>}
-          </div>
-        )}
-      </Modal>
-
-      <section className="space-y-4 border-t border-border pt-8">
-        <PageHeader
-          title="פניות מהאתר הציבורי"
-          description={`${publicInquiries.length} פניות מהטופס הציבורי`}
-        />
-        <p
-          className="text-xs text-muted-foreground"
-          title="סטטוס המייל מציג האם ההודעה הועברה לשירות השליחה. הוא אינו מאשר שההודעה הופיעה בתיבת הדואר של הנמען."
+      {!isDesktop ? (
+        <SlidePanel
+          open={Boolean(selected)}
+          onClose={closeDetail}
+          title={selected?.subject ?? 'פרטי פנייה'}
+          className="max-w-full sm:max-w-xl"
         >
-          סטטוס המייל מציג האם ההודעה הועברה לשליחה. מעבר עם העכבר להסבר נוסף.
-        </p>
-        {publicInquiries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">אין פניות ציבוריות כרגע.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>סוג</TableHead>
-                <TableHead>שם</TableHead>
-                <TableHead>דוא״ל</TableHead>
-                <TableHead>נושא</TableHead>
-                <TableHead>סטטוס</TableHead>
-                <TableHead>סטטוס מייל</TableHead>
-                <TableHead className="hidden md:table-cell">מקור</TableHead>
-                <TableHead className="hidden lg:table-cell">תאריך</TableHead>
-                <TableHead>פעולות</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {publicInquiries.map((row) => {
-                const rowAction = busyById[row.id];
-                const rowBusy = Boolean(rowAction);
-                const retryBusy = rowAction === 'retry';
-                const statusBusy = rowAction === 'status';
-                const flash = flashById[row.id] ?? null;
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="whitespace-normal">{inquiryTypeLabel(row.inquiry_type)}</TableCell>
-                    <TableCell className="max-w-[7rem] whitespace-normal break-words">{row.full_name}</TableCell>
-                    <TableCell className="max-w-[9rem] whitespace-normal break-all text-xs">{row.email}</TableCell>
-                    <TableCell className="max-w-[8rem] whitespace-normal break-words">{row.subject}</TableCell>
-                    <TableCell>
-                      <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
-                        {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="min-w-[9rem] max-w-[12rem] whitespace-normal text-xs text-muted-foreground">
-                      <div>פונה: {emailStatusLabel(row.visitor_email_status)}</div>
-                      <div>מנהל: {emailStatusLabel(row.admin_email_status)}</div>
-                      {flash && (
-                        <p className={`mt-1 whitespace-normal text-[11px] font-medium leading-snug ${flashToneClass(flash.tone)}`}>
-                          {flash.text}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell
-                      className="hidden max-w-[8rem] truncate text-xs md:table-cell"
-                      title={row.source_path}
-                    >
-                      {row.source_path}
-                    </TableCell>
-                    <TableCell className="hidden text-xs whitespace-nowrap lg:table-cell">
-                      {new Date(row.created_at).toLocaleString('he-IL')}
-                    </TableCell>
-                    <TableCell className="min-w-[11rem]">
-                      <div className="flex flex-wrap gap-1">
-                        {(['reviewed', 'closed', 'new'] as const).map((st) => (
-                          <Button
-                            key={st}
-                            size="sm"
-                            variant="ghost"
-                            disabled={rowBusy || row.status === st}
-                            onClick={() => updateInquiryStatus(row, st)}
-                          >
-                            {statusBusy && row.status !== st ? '...' : st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
-                          </Button>
-                        ))}
-                        {shouldShowEmailRetry(row.visitor_email_status, row.admin_email_status) && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="shrink-0"
-                            disabled={rowBusy}
-                            onClick={() => retryInquiryEmail(row)}
-                          >
-                            {retryBusy ? 'שולח...' : 'שליחה חוזרת'}
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </section>
+          {detailNode}
+        </SlidePanel>
+      ) : null}
     </div>
   );
 }
