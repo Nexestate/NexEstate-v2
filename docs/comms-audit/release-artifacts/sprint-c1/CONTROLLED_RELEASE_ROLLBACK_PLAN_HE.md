@@ -26,8 +26,9 @@
 - אין EXECUTE ל־anon; RLS על templates/replies/attempts/flags.
 
 ### 4) Edge החדש עם שליחה מושבתת כברירת מחדל
-- Deploy `admin-reply-inquiry` עם **`SUPPORT_REPLY_SEND_DISABLED=true`**.
-- בנוסף: `support_runtime_flags.support_reply_send_disabled = 'true'`.
+- Migration `20261230171000` זורעת `support_reply_send_disabled = 'true'` (fail-closed).
+- Deploy `admin-reply-inquiry` עם **`SUPPORT_REPLY_SEND_DISABLED=true`** (הגנה כפולה).
+- אם הדגל חסר / שגיאת קריאה — Edge חוסם שליחה (fail-closed).
 - בשלב זה כל קריאת שליחה מחזירה 503 — אין Resend אמיתי.
 
 ### 5) בדיקות קריאה והרשאות

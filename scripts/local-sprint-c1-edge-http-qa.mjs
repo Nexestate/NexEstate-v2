@@ -145,6 +145,12 @@ async function main() {
   applySql(FLAG_MIG);
   psql(`INSERT INTO supabase_migrations.schema_migrations(version) VALUES
     ('20261230170000'),('20261230171000') ON CONFLICT DO NOTHING;`);
+  const seeded = psql(
+    `SELECT value FROM public.support_runtime_flags WHERE key='support_reply_send_disabled';`,
+  );
+  assert(seeded === 'true', `migration seed must be true (fail-closed), got ${seeded}`);
+  record('kill_switch_seed_default_true', 'PASS', seeded);
+  // Local QA opens the gate only after verifying the production-safe seed.
   psql(`UPDATE public.support_runtime_flags SET value='false', updated_at=now()
         WHERE key='support_reply_send_disabled';`);
   record('local_migrations', 'PASS', '170000+171000 applied locally');
@@ -345,9 +351,8 @@ WHERE id='${reply.id}'::uuid;
     record('edge_retry_allowed_after_failed', 'PASS', `mock_delta=${after - before}`);
   }
 
-  // --- kill switch ---
+  // --- kill switch explicit true ---
   {
-    // Avoid admin create rate-limit from earlier scenarios — use owner session for queue.
     psql(`UPDATE public.support_runtime_flags SET value='true', updated_at=now()
           WHERE key='support_reply_send_disabled';`);
     const inq = insertInquiry(`kill+${stamp}@nexestate.local`);
@@ -357,9 +362,25 @@ WHERE id='${reply.id}'::uuid;
     assert(res.status === 503 && res.json?.error === 'support_reply_send_disabled', JSON.stringify(res));
     const after = mockAttemptCount(since);
     assert(after === before, 'kill switch must not call provider');
-    psql(`UPDATE public.support_runtime_flags SET value='false', updated_at=now()
-          WHERE key='support_reply_send_disabled';`);
     record('edge_kill_switch', 'PASS', `status=${res.status} mock_unchanged=${after === before}`);
+  }
+
+  // --- fail-closed: missing flag row ---
+  {
+    psql(`DELETE FROM public.support_runtime_flags WHERE key='support_reply_send_disabled';`);
+    const inq = insertInquiry(`missing-flag+${stamp}@nexestate.local`);
+    const reply = await createQueuedReply(ownerS.client, inq);
+    const before = mockAttemptCount(since);
+    const res = await edgePost(ownerS.token, { replyId: reply.id });
+    assert(res.status === 503 && res.json?.error === 'support_reply_send_disabled', JSON.stringify(res));
+    const after = mockAttemptCount(since);
+    assert(after === before, 'missing flag must not call provider');
+    psql(`
+INSERT INTO public.support_runtime_flags (key, value)
+VALUES ('support_reply_send_disabled', 'false')
+ON CONFLICT (key) DO UPDATE SET value = 'false', updated_at = now();
+`);
+    record('edge_kill_switch_missing_flag_fail_closed', 'PASS', `status=${res.status}`);
   }
 
   // Production mock refusal — static source check (cannot point local edge at prod URL here)

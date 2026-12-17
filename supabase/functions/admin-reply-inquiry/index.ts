@@ -13,6 +13,7 @@
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
+import { interpretSupportReplySendDisabled } from '../_shared/supportReplyKillSwitch.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 type Body = {
@@ -118,13 +119,26 @@ async function assertAdmin(authHeader: string): Promise<{ ok: true } | { ok: fal
 }
 
 async function isSendDisabled(admin: SupabaseClient): Promise<boolean> {
-  if ((Deno.env.get('SUPPORT_REPLY_SEND_DISABLED') || '').toLowerCase() === 'true') return true;
-  const { data } = await admin
-    .from('support_runtime_flags')
-    .select('value')
-    .eq('key', 'support_reply_send_disabled')
-    .maybeSingle();
-  return (data?.value || '').toLowerCase() === 'true';
+  const envValue = Deno.env.get('SUPPORT_REPLY_SEND_DISABLED');
+  try {
+    const { data, error } = await admin
+      .from('support_runtime_flags')
+      .select('value')
+      .eq('key', 'support_reply_send_disabled')
+      .maybeSingle();
+    return interpretSupportReplySendDisabled({
+      envValue,
+      dbValue: data?.value ?? null,
+      dbError: Boolean(error),
+      dbRowMissing: !error && !data,
+    });
+  } catch {
+    // Fail-closed on unexpected DB/client failures.
+    return interpretSupportReplySendDisabled({
+      envValue,
+      dbError: true,
+    });
+  }
 }
 
 function resolveProviderMode(url: string): 'resend' | 'mock' | 'disabled' {

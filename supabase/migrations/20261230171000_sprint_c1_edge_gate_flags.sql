@@ -12,9 +12,12 @@ ALTER TABLE public.support_runtime_flags ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.support_runtime_flags FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.support_runtime_flags TO service_role;
 
+-- Fail-closed default: staff reply email is blocked until explicitly enabled after release UAT.
 INSERT INTO public.support_runtime_flags (key, value)
-VALUES ('support_reply_send_disabled', 'false')
-ON CONFLICT (key) DO NOTHING;
+VALUES ('support_reply_send_disabled', 'true')
+ON CONFLICT (key) DO UPDATE
+SET value = 'true',
+    updated_at = now();
 
 CREATE TABLE IF NOT EXISTS public.support_reply_provider_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
