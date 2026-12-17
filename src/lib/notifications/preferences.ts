@@ -30,6 +30,7 @@ export type ExtendedNotificationPrefs = NotificationPrefs & {
   platformAlerts: boolean;
   inquiryAlerts: boolean;
   supportAlerts: boolean;
+  leaseAlerts: boolean;
   paymentAlerts: boolean;
   maintenanceAlerts: boolean;
   systemAlerts: boolean;
@@ -45,6 +46,7 @@ export const DEFAULT_EXTENDED_NOTIFICATION_PREFS: ExtendedNotificationPrefs = {
   platformAlerts: true,
   inquiryAlerts: true,
   supportAlerts: true,
+  leaseAlerts: true,
   paymentAlerts: true,
   maintenanceAlerts: true,
   systemAlerts: true,
