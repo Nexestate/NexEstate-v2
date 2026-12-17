@@ -7,9 +7,17 @@ import { Button } from '../../components/ui/Button';
 import { FilterBar } from '../../components/ui/FilterBar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { fetchProperties } from '../../lib/services';
+import { PROPERTY_KIND_LABELS } from '../../lib/constants';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useMemo, useState } from 'react';
+import type { PropertyKind } from '../../types';
+
+function hebrewPropertyCount(n: number): string {
+  if (n === 1) return 'נכס אחד';
+  return `${n} נכסים`;
+}
+
 export function AdminPropertiesPage() {
   const [search, setSearch] = useState('');
   const { data: properties, loading } = useAsyncData(() => fetchProperties(), []);
@@ -23,7 +31,7 @@ export function AdminPropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ניהול נכסים" description={`${filtered.length} נכסים`} />
+      <PageHeader title="ניהול נכסים" description={hebrewPropertyCount(filtered.length)} />
       <FilterBar search={search} onSearchChange={setSearch} placeholder="חיפוש נכס..." />
       <Table>
         <TableHeader>
@@ -53,7 +61,11 @@ export function AdminPropertiesPage() {
                 </Badge>
               </TableCell>
               <TableCell>{formatCurrency(p.monthlyIncome)}</TableCell>
-              <TableCell><Badge variant="outline">{p.kind}</Badge></TableCell>
+              <TableCell>
+                <Badge variant="outline">
+                  {PROPERTY_KIND_LABELS[p.kind as PropertyKind] ?? p.kind}
+                </Badge>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
