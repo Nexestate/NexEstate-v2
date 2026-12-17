@@ -3,14 +3,13 @@ import {
   syntheticFixtureUploadFileName,
   type AiLeaseUploadDocumentKind,
 } from './documentKind';
-import { loadSyntheticFixture, listSyntheticFixtureIds, parseAiLeaseExtractionJson } from './loadFixture';
+import { maybeUploadAiLeaseImportFile } from './aiLeaseStorageUpload';
+import { resolveSyntheticFixtureId } from './fixtureId';
+import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
 import { reconcileDiff } from './reconcileDiff';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { loadStandInText } from './standInContent';
-import {
-  AI_LEASE_STUB_PROCESSING_PROVIDER,
-  getAiLeaseProcessingProvider,
-} from './processingProvider';
+import { getAiLeaseProcessingProvider, resolveProcessingProviderIdForFileName } from './processingProvider';
 import { createAddendumVersionMeta, createPrimaryVersionMeta } from './versioning';
 import type {
   AiLeaseDocumentVersionMeta,
@@ -38,16 +37,10 @@ export type AiLeaseQueueItem = {
   documentKind: AiLeaseUploadDocumentKind;
   processingProviderId: string;
   providerTrace?: string[];
+  storagePath?: string;
 };
 
-const FIXTURE_ID_FROM_NAME = /(synthetic-lease-[a-z0-9-]+)/i;
-
-export function resolveSyntheticFixtureId(fileName: string): string | null {
-  const match = fileName.match(FIXTURE_ID_FROM_NAME);
-  if (!match) return null;
-  const id = match[1].toLowerCase();
-  return listSyntheticFixtureIds().includes(id) ? id : null;
-}
+export { resolveSyntheticFixtureId } from './fixtureId';
 
 function newQueueId(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -136,7 +129,7 @@ export function enqueueUploads(
       duplicateOfQueueId,
       versionMeta: versionMetaForUpload(file.name, [...existing, ...newItems]),
       documentKind: inferUploadDocumentKind(file.name),
-      processingProviderId: AI_LEASE_STUB_PROCESSING_PROVIDER.id,
+      processingProviderId: resolveProcessingProviderIdForFileName(file.name),
       _file: file,
     } as AiLeaseQueueItem & { _file: File };
 
@@ -168,6 +161,7 @@ async function parseUploadedFile(file: File): Promise<AiLeaseExtraction> {
  */
 export async function processQueueItem(
   item: AiLeaseQueueItem,
+  options?: { userId?: string | null },
 ): Promise<AiLeaseQueueItem> {
   const internal = item as InternalQueueItem;
   if (item.status === 'duplicate_blocked' || item.status === 'ready' || item.status === 'error') {
@@ -196,6 +190,15 @@ export async function processQueueItem(
     });
     providerTrace.push(ingest.messageHe);
     working = { ...working, progress: 35, providerTrace: [...providerTrace] };
+    const storagePath = await maybeUploadAiLeaseImportFile({
+      userId: options?.userId,
+      queueItemId: item.id,
+      file,
+    });
+    if (storagePath) {
+      providerTrace.push(`אחסון פרטי: ${storagePath}`);
+      working = { ...working, storagePath, providerTrace: [...providerTrace] };
+    }
     const extractTrace = await provider.runExtractStub({
       fileName: file.name,
       documentKind: item.documentKind,
@@ -217,6 +220,7 @@ export async function processQueueItem(
       match,
       reconcile,
       providerTrace: [...providerTrace],
+      storagePath: working.storagePath,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';

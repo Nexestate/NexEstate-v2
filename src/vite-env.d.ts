@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_MARKETING_VIDEO?: string;
   readonly VITE_ENABLE_PROPERTY_REELS?: string;
   readonly VITE_ENABLE_LEASE_RENEWAL_ATOMIC?: string;
+  readonly VITE_ENABLE_AI_LEASE_IMPORT?: string;
+  readonly VITE_ENABLE_AI_LEASE_STORAGE?: string;
 }
 
 interface ImportMeta {

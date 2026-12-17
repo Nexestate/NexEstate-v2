@@ -76,6 +76,7 @@ export interface NavItem {
   /** aria-label לכפתור + (למשל מכרז) */
   addNewLabel?: string;
   adminOnly?: boolean;
+  aiLeaseImportOnly?: boolean;
 }
 
 export interface NavSection {
