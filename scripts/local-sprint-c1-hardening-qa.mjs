@@ -22,6 +22,7 @@ const MIG = join(ROOT, 'supabase/migrations/20261230170000_sprint_c1_support_out
 const OUT_DIR = join(ROOT, 'docs/comms-audit/release-artifacts/sprint-c1');
 const results = [];
 let mockSendCount = 0;
+let mockSendCountTotal = 0;
 
 assertLocalSupabaseTarget({ apiUrl: LOCAL_API_URL, label: 'sprint-c1-hardening-qa' });
 if (!LOCAL_API_URL.includes('127.0.0.1') && !LOCAL_API_URL.includes('localhost')) {
@@ -124,6 +125,7 @@ function mockProviderSend(claimed, priorProviderId, uncertain) {
   if (priorProviderId) return { sent: false, reason: 'recovered' };
   if (uncertain) return { sent: false, reason: 'uncertain_blocked' };
   mockSendCount += 1;
+  mockSendCountTotal += 1;
   return { sent: true, provider_id: `mock_c1_${mockSendCount}` };
 }
 
@@ -609,7 +611,9 @@ WHERE id = '${r5.id}'::uuid;
   const report = {
     at: new Date().toISOString(),
     target: { api: LOCAL_API_URL, container: CONTAINER, production: false },
-    mockSendCountTotal: mockSendCount,
+    mockSendCountTotal,
+    mockSendCountNote:
+      'mockSendCountTotal is cumulative across scenarios. Per-block mockSendCount may be reset to 0 for local assertions.',
     results,
     aclMatrix: matrix,
   };

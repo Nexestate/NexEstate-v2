@@ -1,14 +1,19 @@
 /**
  * Sprint C1 — Admin staff reply email sender.
- * verify_jwt=true; uses dedicated claim/idempotency namespace (nexestate-reply-*).
+ * verify_jwt=true; dedicated claim/idempotency namespace (nexestate-reply-*).
  * Does NOT touch notify-public-inquiry or Sprint A inquiry email slots.
  *
- * Kill switch: SUPPORT_REPLY_SEND_DISABLED=true → refuse sends without claiming.
- * Local mock: SUPPORT_REPLY_EMAIL_PROVIDER=mock → count/send without Resend.
+ * Kill switch (either):
+ *   SUPPORT_REPLY_SEND_DISABLED=true (env)
+ *   support_runtime_flags.support_reply_send_disabled = 'true' (DB, service_role)
+ *
+ * Mock provider is LOCAL ONLY (kong/127.0.0.1/localhost). Never on production hosts.
+ * Every provider attempt is recorded in support_reply_provider_attempts for measurement.
  */
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 type Body = {
   replyId?: string;
@@ -45,6 +50,14 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function isLocalSupabaseUrl(url: string): boolean {
+  return /kong:8000|127\.0\.0\.1|localhost/.test(url);
+}
+
+function isProductionSupabaseUrl(url: string): boolean {
+  return /ynpdtbgmbunntckqmcaf|supabase\.co/i.test(url);
 }
 
 function renderBrandedHtml(input: {
@@ -104,37 +117,137 @@ async function assertAdmin(authHeader: string): Promise<{ ok: true } | { ok: fal
   return { ok: true };
 }
 
-function providerMode(): 'resend' | 'mock' | 'disabled' {
+async function isSendDisabled(admin: SupabaseClient): Promise<boolean> {
+  if ((Deno.env.get('SUPPORT_REPLY_SEND_DISABLED') || '').toLowerCase() === 'true') return true;
+  const { data } = await admin
+    .from('support_runtime_flags')
+    .select('value')
+    .eq('key', 'support_reply_send_disabled')
+    .maybeSingle();
+  return (data?.value || '').toLowerCase() === 'true';
+}
+
+function resolveProviderMode(url: string): 'resend' | 'mock' | 'disabled' {
   if ((Deno.env.get('SUPPORT_REPLY_SEND_DISABLED') || '').toLowerCase() === 'true') {
     return 'disabled';
   }
   const explicit = (Deno.env.get('SUPPORT_REPLY_EMAIL_PROVIDER') || '').toLowerCase();
-  if (explicit === 'mock' || explicit === 'resend' || explicit === 'disabled') return explicit;
-  const url = Deno.env.get('SUPABASE_URL') || '';
-  if (/kong:8000|127\.0\.0\.1|localhost/.test(url)) return 'mock';
+  // Production hosts: never mock — refuse fake success even if misconfigured.
+  if (isProductionSupabaseUrl(url)) {
+    if (explicit === 'mock') return 'disabled';
+    if (explicit === 'disabled') return 'disabled';
+    return 'resend';
+  }
+  if (explicit === 'disabled') return 'disabled';
+  if (explicit === 'resend') return 'resend';
+  if (explicit === 'mock') {
+    return isLocalSupabaseUrl(url) ? 'mock' : 'disabled';
+  }
+  // Default: mock only on local Kong/loopback; otherwise Resend.
+  if (isLocalSupabaseUrl(url)) return 'mock';
   return 'resend';
 }
 
-async function sendViaProvider(input: {
-  to: string;
-  subject: string;
-  html: string;
-  idempotencyKey: string;
-}): Promise<{ ok: boolean; id?: string; error?: string }> {
-  const mode = providerMode();
-  if (mode === 'disabled') return { ok: false, error: 'support_reply_send_disabled' };
-  if (mode === 'mock') {
-    // Deterministic mock id from idempotency key so retries do not invent a second message.
-    const digest = Array.from(new TextEncoder().encode(input.idempotencyKey))
-      .reduce((a, b) => (a + b) % 9973, 0);
-    return { ok: true, id: `mock-reply-${digest}` };
+async function recordAttempt(
+  admin: SupabaseClient,
+  input: {
+    replyId: string;
+    idempotencyKey: string;
+    provider: string;
+    outcome: string;
+    providerMessageId?: string | null;
+    errorCode?: string | null;
+  },
+): Promise<void> {
+  await admin.from('support_reply_provider_attempts').insert({
+    reply_id: input.replyId,
+    idempotency_key: input.idempotencyKey,
+    provider: input.provider,
+    outcome: input.outcome,
+    provider_message_id: input.providerMessageId ?? null,
+    error_code: input.errorCode ?? null,
+  });
+}
+
+async function sendViaProvider(
+  admin: SupabaseClient,
+  input: {
+    replyId: string;
+    to: string;
+    subject: string;
+    html: string;
+    idempotencyKey: string;
+  },
+): Promise<{ ok: boolean; id?: string; error?: string; provider: string; crashBeforeFinalize?: boolean }> {
+  const url = Deno.env.get('SUPABASE_URL') || '';
+  const mode = resolveProviderMode(url);
+  if (mode === 'disabled') {
+    await recordAttempt(admin, {
+      replyId: input.replyId,
+      idempotencyKey: input.idempotencyKey,
+      provider: 'disabled',
+      outcome: 'blocked',
+      errorCode: 'support_reply_send_disabled',
+    });
+    return { ok: false, error: 'support_reply_send_disabled', provider: 'disabled' };
   }
-  return sendResendEmail({
+
+  if (mode === 'mock') {
+    const localTag = input.to.toLowerCase();
+    // Synthetic local-only recipient behaviors (never real customer domains).
+    if (localTag.includes('fail-before@') || localTag.startsWith('fail-before+')) {
+      await recordAttempt(admin, {
+        replyId: input.replyId,
+        idempotencyKey: input.idempotencyKey,
+        provider: 'mock',
+        outcome: 'failed_before_send',
+        errorCode: 'mock_fail_before',
+      });
+      return { ok: false, error: 'mock_fail_before', provider: 'mock' };
+    }
+    if (localTag.includes('timeout@') || localTag.startsWith('timeout+')) {
+      await recordAttempt(admin, {
+        replyId: input.replyId,
+        idempotencyKey: input.idempotencyKey,
+        provider: 'mock',
+        outcome: 'timeout',
+        errorCode: 'timeout',
+      });
+      return { ok: false, error: 'timeout', provider: 'mock' };
+    }
+
+    const digest = Array.from(new TextEncoder().encode(input.idempotencyKey)).reduce(
+      (a, b) => (a + b) % 9973,
+      0,
+    );
+    const id = `mock-reply-${digest}`;
+    await recordAttempt(admin, {
+      replyId: input.replyId,
+      idempotencyKey: input.idempotencyKey,
+      provider: 'mock',
+      outcome: 'accepted',
+      providerMessageId: id,
+    });
+    const crashBeforeFinalize =
+      localTag.includes('crash-finalize@') || localTag.startsWith('crash-finalize+');
+    return { ok: true, id, provider: 'mock', crashBeforeFinalize };
+  }
+
+  const send = await sendResendEmail({
     to: input.to,
     subject: input.subject,
     html: input.html,
     idempotencyKey: input.idempotencyKey,
   });
+  await recordAttempt(admin, {
+    replyId: input.replyId,
+    idempotencyKey: input.idempotencyKey,
+    provider: 'resend',
+    outcome: send.ok ? 'accepted' : 'failed',
+    providerMessageId: send.id ?? null,
+    errorCode: send.ok ? null : send.error || 'resend_failed',
+  });
+  return { ...send, provider: 'resend' };
 }
 
 Deno.serve(async (req: Request) => {
@@ -142,16 +255,16 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
 
   try {
-    if (providerMode() === 'disabled') {
-      return jsonResponse({ error: 'support_reply_send_disabled', outcome: 'disabled' }, 503);
-    }
-
     const authHeader = req.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) {
       return jsonResponse({ error: 'unauthorized' }, 401);
     }
 
     const admin = createAdminClient();
+    if (await isSendDisabled(admin)) {
+      return jsonResponse({ error: 'support_reply_send_disabled', outcome: 'disabled' }, 503);
+    }
+
     const token = authHeader.replace('Bearer ', '');
     const { data: userData, error: userError } = await admin.auth.getUser(token);
     if (userError || !userData.user) {
@@ -172,7 +285,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'missing_reply_id' }, 400);
     }
 
-    // Recipient / subject / body are NEVER taken from the client — claim returns server-stored row.
     const { data: claimRows, error: claimError } = await admin.rpc('claim_support_outbound_reply', {
       p_reply_id: replyId,
       p_retry: retry,
@@ -225,12 +337,35 @@ Deno.serve(async (req: Request) => {
       bodyText: claim.body_text,
     });
 
-    const send = await sendViaProvider({
+    const send = await sendViaProvider(admin, {
+      replyId,
       to: claim.recipient_email,
       subject: claim.subject,
       html,
       idempotencyKey: claim.idempotency_key,
     });
+
+    if (send.ok && send.crashBeforeFinalize) {
+      // Simulate process crash after provider accept — leave row in sending with provider id unset
+      // until a later reclaim marks uncertain (provider id present path) or operator inspects attempts log.
+      await admin
+        .from('support_outbound_replies')
+        .update({
+          provider_message_id: send.id ?? null,
+          delivery_status: 'sending',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', replyId)
+        .eq('claim_token', claim.claim_token);
+      return jsonResponse({
+        success: true,
+        outcome: 'delivery_uncertain',
+        deliveryStatus: 'sending',
+        providerMessageId: send.id ?? null,
+        attemptedSend: true,
+        warning: 'simulated_crash_after_provider_accept',
+      });
+    }
 
     if (!send.ok) {
       const uncertain =
@@ -245,13 +380,16 @@ Deno.serve(async (req: Request) => {
         p_body_html: html,
         p_error_code: send.error || 'resend_failed',
       });
-      return jsonResponse({
-        success: false,
-        outcome: uncertain ? 'delivery_uncertain' : 'all_failed',
-        deliveryStatus: status,
-        attemptedSend: true,
-        error: send.error || 'resend_failed',
-      }, uncertain ? 200 : 502);
+      return jsonResponse(
+        {
+          success: false,
+          outcome: uncertain ? 'delivery_uncertain' : 'all_failed',
+          deliveryStatus: status,
+          attemptedSend: true,
+          error: send.error || 'resend_failed',
+        },
+        uncertain ? 200 : 502,
+      );
     }
 
     const { error: finError } = await admin.rpc('finalize_support_outbound_reply', {
@@ -264,16 +402,17 @@ Deno.serve(async (req: Request) => {
     });
 
     if (finError) {
-      // Provider accepted but finalize failed — mark uncertain with provider id; never auto-resend.
       console.error('finalize_support_outbound_reply', (finError.message || '').slice(0, 200));
-      await admin.rpc('finalize_support_outbound_reply', {
-        p_reply_id: replyId,
-        p_claim_token: claim.claim_token,
-        p_status: 'delivery_uncertain',
-        p_provider_message_id: send.id ?? null,
-        p_body_html: html,
-        p_error_code: 'finalize_failed_after_provider_accept',
-      }).catch(() => null);
+      await admin
+        .rpc('finalize_support_outbound_reply', {
+          p_reply_id: replyId,
+          p_claim_token: claim.claim_token,
+          p_status: 'delivery_uncertain',
+          p_provider_message_id: send.id ?? null,
+          p_body_html: html,
+          p_error_code: 'finalize_failed_after_provider_accept',
+        })
+        .catch(() => null);
       return jsonResponse({
         success: true,
         outcome: 'delivery_uncertain',
