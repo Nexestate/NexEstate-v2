@@ -134,6 +134,8 @@ function buildLeaseEndingPayloads(
         eventType: NOTIFICATION_EVENT_TYPE.LEASE_ENDING,
         entityType: NOTIFICATION_ENTITY_TYPE.LEASE,
         entityId: lease.id,
+        title: 'חוזה עומד להסתיים',
+        message: `${label} · ${property}`,
       }).dedupeKey,
     };
   });
@@ -154,6 +156,8 @@ function buildOverduePaymentPayloads(payments: Payment[]): FinanceAutomationEmit
       eventType: NOTIFICATION_EVENT_TYPE.PAYMENT_OVERDUE,
       entityType: NOTIFICATION_ENTITY_TYPE.PAYMENT,
       entityId: payment.id,
+      title: 'תשלום שכירות באיחור',
+      message: `${payment.tenant_name || 'שוכר'} · ${payment.property_title ?? 'נכס'}`,
     }).dedupeKey,
   }));
 }
