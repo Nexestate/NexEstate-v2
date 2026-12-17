@@ -67,7 +67,7 @@ test.describe('Public site inquiries', () => {
     await page.getByLabel('דוא״ל').fill(`ui-${tag}@test.local`);
     await page.getByRole('textbox', { name: 'נושא' }).fill(`broker ${tag}`);
     await page.getByRole('button', { name: 'שליחת פנייה' }).click();
-    await expect(page.getByRole('status')).toContainText('הפנייה התקבלה', { timeout: 15_000 });
+    await expect(page.getByRole('status')).toContainText(/הפנייה (התקבלה|נשמרה)/, { timeout: 15_000 });
   });
 
   test('admin support page lists public inquiry', async ({ page }) => {

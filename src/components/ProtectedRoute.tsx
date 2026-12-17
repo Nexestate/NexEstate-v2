@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { canAccessRoute, getDashboardPath } from '../lib/roles';
+import { canAccessRoute } from '../lib/roles';
 import type { UserRole } from '../types';
+import { AccessDenied } from './AccessDenied';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
@@ -24,11 +25,11 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={getDashboardPath(user.role)} replace />;
+    return <AccessDenied role={user.role} />;
   }
 
   if (!canAccessRoute(user.role, location.pathname)) {
-    return <Navigate to={getDashboardPath(user.role)} replace />;
+    return <AccessDenied role={user.role} />;
   }
 
   return <Outlet />;

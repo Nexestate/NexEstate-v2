@@ -1,3 +1,4 @@
+import { invokeEdgeFunction } from './edgeFunctions';
 import { requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
 
 export type PublicInquiryType =
@@ -19,6 +20,16 @@ export type PublicSiteInquiry = {
   source_path: string;
   status: 'new' | 'reviewed' | 'closed';
   created_at: string;
+  visitor_email_status?: string | null;
+  admin_email_status?: string | null;
+};
+
+export type PublicInquirySubmitResult = {
+  id: string;
+  /** Provider acceptance for visitor confirmation email, when notify ran. */
+  visitorEmailStatus?: string | null;
+  adminEmailStatus?: string | null;
+  notifyAttempted: boolean;
 };
 
 export async function submitPublicSiteInquiry(input: {
@@ -30,7 +41,7 @@ export async function submitPublicSiteInquiry(input: {
   message?: string;
   sourcePath: string;
   websiteTrap?: string;
-}): Promise<string> {
+}): Promise<PublicInquirySubmitResult> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('submit_public_site_inquiry', {
     p_inquiry_type: input.inquiryType,
@@ -45,12 +56,31 @@ export async function submitPublicSiteInquiry(input: {
   if (error) {
     const code = error.message ?? '';
     // Honeypot: pretend success so bots do not learn the trap field.
-    if (code.includes('spam_detected')) return 'blocked';
+    if (code.includes('spam_detected')) {
+      return { id: 'blocked', notifyAttempted: false };
+    }
     if (code.includes('rate_limited')) throw new ServiceError('יותר מדי פניות בזמן קצר. נסו שוב מאוחר יותר.');
     if (code.includes('invalid_')) throw new ServiceError('נא לבדוק את השדות ולנסות שוב.');
     throwIfError(error);
   }
-  return String(data);
+  const id = String(data);
+
+  // Persistence already succeeded — notify is best-effort and must not undo the inquiry.
+  try {
+    const notify = await invokeEdgeFunction<{
+      visitorEmailStatus?: string;
+      adminEmailStatus?: string;
+      duplicate?: boolean;
+    }>('notify-public-inquiry', { inquiryId: id });
+    return {
+      id,
+      notifyAttempted: true,
+      visitorEmailStatus: notify.visitorEmailStatus ?? null,
+      adminEmailStatus: notify.adminEmailStatus ?? null,
+    };
+  } catch {
+    return { id, notifyAttempted: true, visitorEmailStatus: 'failed', adminEmailStatus: null };
+  }
 }
 
 export async function fetchAdminPublicSiteInquiries(): Promise<PublicSiteInquiry[]> {
@@ -76,4 +106,19 @@ export async function updateAdminPublicSiteInquiryStatus(
     if (code.includes('not_found')) throw new ServiceError('הפנייה לא נמצאה.', 'NOT_FOUND');
     throwIfError(error);
   }
+}
+
+/** Admin-only secure retry of failed/skipped inquiry emails (server enforces role + atomic claim). */
+export async function retryPublicInquiryEmailNotify(inquiryId: string): Promise<{
+  visitorEmailStatus?: string | null;
+  adminEmailStatus?: string | null;
+}> {
+  const notify = await invokeEdgeFunction<{
+    visitorEmailStatus?: string;
+    adminEmailStatus?: string;
+  }>('notify-public-inquiry', { inquiryId, retry: true });
+  return {
+    visitorEmailStatus: notify.visitorEmailStatus ?? null,
+    adminEmailStatus: notify.adminEmailStatus ?? null,
+  };
 }

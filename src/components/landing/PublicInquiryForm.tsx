@@ -21,6 +21,28 @@ type PublicInquiryFormProps = {
   compact?: boolean;
 };
 
+function successCopy(visitorEmailStatus: string | null | undefined, notifyAttempted: boolean): {
+  title: string;
+  body: string;
+} {
+  if (visitorEmailStatus === 'sent_to_provider') {
+    return {
+      title: 'הפנייה התקבלה',
+      body: 'שמרנו את הפרטים ושלחנו אישור לכתובת המייל שסיפקתם (מסירה לתיבת הדואר תלויה בספק המייל). צוות NexEstate יחזור אליכם לאחר בדיקה.',
+    };
+  }
+  if (!notifyAttempted) {
+    return {
+      title: 'הפנייה התקבלה',
+      body: 'שמרנו את הפרטים. צוות NexEstate יחזור אליכם לאחר בדיקה.',
+    };
+  }
+  return {
+    title: 'הפנייה נשמרה בהצלחה',
+    body: 'הפרטים התקבלו אצל צוות NexEstate. אם לא קיבלתם אישור במייל, אין צורך לשלוח שוב — נחזור אליכם לאחר בדיקה.',
+  };
+}
+
 export function PublicInquiryForm({
   inquiryType,
   sourcePath,
@@ -36,7 +58,7 @@ export function PublicInquiryForm({
   const [trap, setTrap] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<{ title: string; body: string } | null>(null);
 
   useEffect(() => {
     if (defaultSubject) setSubject(defaultSubject);
@@ -54,9 +76,9 @@ export function PublicInquiryForm({
     }
     setLoading(true);
     setError('');
-    setSuccess(false);
+    setSuccess(null);
     try {
-      await submitPublicSiteInquiry({
+      const result = await submitPublicSiteInquiry({
         inquiryType,
         fullName: name,
         email: mail,
@@ -66,7 +88,7 @@ export function PublicInquiryForm({
         sourcePath,
         websiteTrap: trap,
       });
-      setSuccess(true);
+      setSuccess(successCopy(result.visitorEmailStatus, result.notifyAttempted));
       setMessage('');
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'לא הצלחנו לשלוח את הפנייה');
@@ -78,10 +100,8 @@ export function PublicInquiryForm({
   if (success) {
     return (
       <div role="status" className="rounded-2xl border border-success/30 bg-success/10 p-6 text-center">
-        <p className="font-semibold text-success">הפנייה התקבלה</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          נחזור אליכם לאחר בדיקה. אין שליחת אימייל אוטומטית בשלב הפיתוח.
-        </p>
+        <p className="font-semibold text-success">{success.title}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{success.body}</p>
       </div>
     );
   }

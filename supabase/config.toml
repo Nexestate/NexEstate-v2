@@ -37,6 +37,10 @@ verify_jwt = true
 [functions.notify-share]
 verify_jwt = true
 
+# Public form may call with anon JWT after RPC insert; retry path enforces admin inside the function.
+[functions.notify-public-inquiry]
+verify_jwt = true
+
 [functions.save-integration-connection]
 
 [functions.generate-agreement-pdf]

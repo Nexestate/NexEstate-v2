@@ -79,7 +79,7 @@ const ADMIN_MAIN: NavItem[] = [
 
 const ADMIN_MORE: NavItem[] = [
   { label: 'שיתופים', to: '/admin/shares', icon: Building2 },
-  { label: 'תמיכה', to: '/admin/support', icon: ClipboardList },
+  { label: 'פניות ותמיכה', to: '/admin/support', icon: ClipboardList },
   { label: 'ייבוא', to: '/admin/import', icon: FileText },
   { label: 'ממתינים', to: '/admin/pending', icon: ClipboardList },
   { label: 'הגדרות', to: '/admin/settings', icon: Settings },
