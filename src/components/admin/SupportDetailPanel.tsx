@@ -2,6 +2,7 @@ import { Check, ChevronDown, Copy, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { SupportReplyComposer } from './SupportReplyComposer';
 import { emailStatusLabel, shouldShowEmailRetry } from '../../lib/publicInquiryLabels';
 import {
   copyText,
@@ -9,6 +10,8 @@ import {
   type UnifiedSupportItem,
 } from '../../lib/supportCenter';
 import type { PublicSiteInquiry } from '../../lib/services/publicSiteInquiryService';
+import type { SupportOutboundReply } from '../../lib/services/supportReplyService';
+import { supportReplyDeliveryLabel } from '../../lib/services/supportReplyService';
 import type {
   SupportTicketMessage,
   SupportTicketStatus,
@@ -21,17 +24,21 @@ type Flash = { tone: 'success' | 'warning' | 'error' | 'info'; text: string };
 type Props = {
   item: UnifiedSupportItem;
   thread: SupportTicketMessage[];
+  outboundReplies: SupportOutboundReply[];
+  onOutboundRepliesChange: (rows: SupportOutboundReply[]) => void;
   adminNotes: string;
   onAdminNotesChange: (value: string) => void;
   staffReply: string;
   onStaffReplyChange: (value: string) => void;
   flash: Flash | null;
+  onFlash: (flash: Flash) => void;
   ticketBusy: boolean;
   inquiryBusy: 'status' | 'retry' | null;
   onSaveTicket: (status?: SupportTicketStatus) => void;
   onSendThreadReply: () => void;
   onUpdateInquiryStatus: (status: PublicSiteInquiry['status']) => void;
   onRetryInquiry: () => void;
+  appendThreadThenEmail?: (body: string) => Promise<string | null>;
 };
 
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -82,17 +89,21 @@ function flashClass(tone: Flash['tone']) {
 export function SupportDetailPanel({
   item,
   thread,
+  outboundReplies,
+  onOutboundRepliesChange,
   adminNotes,
   onAdminNotesChange,
   staffReply,
   onStaffReplyChange,
   flash,
+  onFlash,
   ticketBusy,
   inquiryBusy,
   onSaveTicket,
   onSendThreadReply,
   onUpdateInquiryStatus,
   onRetryInquiry,
+  appendThreadThenEmail,
 }: Props) {
   const [techOpen, setTechOpen] = useState(false);
   const inquiry = item.inquiry;
@@ -101,6 +112,9 @@ export function SupportDetailPanel({
     item.source === 'public' &&
     inquiry &&
     shouldShowEmailRetry(inquiry.visitor_email_status, inquiry.admin_email_status);
+
+  const originBody =
+    item.source === 'public' ? inquiry?.message?.trim() || '—' : ticket?.message?.trim() || '—';
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-5">
@@ -153,43 +167,47 @@ export function SupportDetailPanel({
         </div>
       </section>
 
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-foreground">תוכן ההודעה</h3>
-        <div className="max-h-[min(40vh,28rem)] overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-muted/20 p-4">
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-            {item.source === 'public'
-              ? inquiry?.message?.trim() || '—'
-              : ticket?.message?.trim() || '—'}
-          </p>
+      <section className="space-y-2" aria-label="היסטוריית התכתבות">
+        <h3 className="text-sm font-semibold text-foreground">היסטוריית התכתבות</h3>
+        <div className="max-h-[min(45vh,32rem)] space-y-2 overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-muted/20 p-3">
+          <div className="rounded-lg bg-muted/50 p-3 text-sm">
+            <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground">
+              <span>הודעת מקור · {item.typeLabel}</span>
+              <span>{formatSupportDateTime(item.createdAt)}</span>
+            </div>
+            <p className="whitespace-pre-wrap break-words leading-relaxed">{originBody}</p>
+          </div>
+          {thread.map((m) => (
+            <div
+              key={m.id}
+              className={`rounded-lg p-3 text-sm ${m.is_staff ? 'bg-primary/10' : 'bg-muted/50'}`}
+            >
+              <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground">
+                <span>{m.is_staff ? 'צוות · שרשור' : 'לקוח · שרשור'}</span>
+                <span>{formatSupportDateTime(m.created_at)}</span>
+              </div>
+              <p className="whitespace-pre-wrap break-words">{m.body}</p>
+            </div>
+          ))}
+          {outboundReplies.map((r) => (
+            <div key={r.id} className="rounded-lg bg-primary/10 p-3 text-sm">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground">
+                <span>צוות · מייל · {supportReplyDeliveryLabel(r.delivery_status)}</span>
+                <span>{formatSupportDateTime(r.created_at)}</span>
+              </div>
+              <p className="font-medium">{r.subject}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words">{r.body_text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {item.source === 'registered' && ticket ? (
         <>
           <section className="space-y-3" aria-label="שרשור פנייה">
-            <h3 className="text-sm font-semibold">שרשור</h3>
-            <div className="max-h-56 space-y-2 overflow-y-auto overscroll-contain rounded-xl border border-border/70 p-3">
-              {thread.length === 0 ? (
-                <p className="text-sm text-muted-foreground">אין הודעות נוספות בשרשור.</p>
-              ) : (
-                thread.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-lg p-3 text-sm ${
-                      m.is_staff ? 'bg-primary/10' : 'bg-muted/50'
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground">
-                      <span>{m.is_staff ? 'צוות' : 'לקוח'}</span>
-                      <span>{formatSupportDateTime(m.created_at)}</span>
-                    </div>
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  </div>
-                ))
-              )}
-            </div>
+            <h3 className="text-sm font-semibold">תשובה בשרשור (ברירת מחדל)</h3>
             <label className="block space-y-1">
-              <span className="text-xs text-muted-foreground">תשובה בשרשור (פנימי)</span>
+              <span className="text-xs text-muted-foreground">הודעה פנימית למשתמש הרשום</span>
               <textarea
                 className="w-full min-h-20 rounded-xl border border-border bg-background p-3 text-sm"
                 value={staffReply}
@@ -293,8 +311,13 @@ export function SupportDetailPanel({
         </section>
       ) : null}
 
-      {/* Reserved structure for Sprint C/D — no inactive CTAs. */}
-      <div className="mt-auto space-y-2 border-t border-border/60 pt-4" data-support-extensible="c-d" />
+      <SupportReplyComposer
+        item={item}
+        replies={outboundReplies}
+        onRepliesChange={onOutboundRepliesChange}
+        onFlash={onFlash}
+        appendThreadThenEmail={appendThreadThenEmail}
+      />
 
       <details
         className="rounded-xl border border-border/70 bg-muted/10"
@@ -323,6 +346,15 @@ export function SupportDetailPanel({
               <p>priority: {ticket.priority}</p>
             </>
           ) : null}
+          {outboundReplies.map((r) => (
+            <div key={r.id} className="border-t border-border/40 pt-2">
+              <p>reply_id: {r.id}</p>
+              <p>action_id: {r.action_id}</p>
+              <p>delivery_status: {r.delivery_status}</p>
+              <p>provider_message_id: {r.provider_message_id ?? 'null'}</p>
+              <p>idempotency_key: {r.idempotency_key ?? 'null'}</p>
+            </div>
+          ))}
         </div>
       </details>
 

@@ -47,6 +47,10 @@ import {
   type SupportTicketMessage,
   type SupportTicketStatus,
 } from '../../lib/services/supportTicketsService';
+import {
+  fetchSupportOutboundReplies,
+  type SupportOutboundReply,
+} from '../../lib/services/supportReplyService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { cn } from '../../lib/utils';
 
@@ -97,6 +101,7 @@ export function AdminSupportPage() {
   const [adminNotes, setAdminNotes] = useState('');
   const [staffReply, setStaffReply] = useState('');
   const [thread, setThread] = useState<SupportTicketMessage[]>([]);
+  const [outboundReplies, setOutboundReplies] = useState<SupportOutboundReply[]>([]);
   const [ticketBusy, setTicketBusy] = useState(false);
   const [detailFlash, setDetailFlash] = useState<Flash | null>(null);
 
@@ -183,6 +188,7 @@ export function AdminSupportPage() {
     setSelectedKey(item.key);
     setDetailFlash(null);
     setStaffReply('');
+    setOutboundReplies([]);
     if (item.source === 'registered' && item.ticket) {
       setAdminNotes(item.ticket.admin_notes ?? '');
       try {
@@ -190,9 +196,25 @@ export function AdminSupportPage() {
       } catch {
         setThread([]);
       }
+      try {
+        setOutboundReplies(
+          await fetchSupportOutboundReplies({ source: 'registered', ticketId: item.ticket.id }),
+        );
+      } catch {
+        setOutboundReplies([]);
+      }
     } else {
       setAdminNotes('');
       setThread([]);
+      if (item.source === 'public' && item.inquiry) {
+        try {
+          setOutboundReplies(
+            await fetchSupportOutboundReplies({ source: 'public', inquiryId: item.inquiry.id }),
+          );
+        } catch {
+          setOutboundReplies([]);
+        }
+      }
     }
   };
 
@@ -201,6 +223,7 @@ export function AdminSupportPage() {
     setDetailFlash(null);
     setStaffReply('');
     setThread([]);
+    setOutboundReplies([]);
   };
 
   const captureMainScrollTop = () => {
@@ -353,16 +376,27 @@ export function AdminSupportPage() {
     }
   };
 
+  const appendThreadThenEmail = async (body: string): Promise<string | null> => {
+    if (!selected?.ticket) return null;
+    const id = await appendSupportTicketMessage(selected.ticket.id, body, true);
+    setStaffReply('');
+    setThread(await fetchSupportTicketMessages(selected.ticket.id));
+    return id;
+  };
+
   const detailNode =
     selected != null ? (
       <SupportDetailPanel
         item={selected}
         thread={thread}
+        outboundReplies={outboundReplies}
+        onOutboundRepliesChange={setOutboundReplies}
         adminNotes={adminNotes}
         onAdminNotesChange={setAdminNotes}
         staffReply={staffReply}
         onStaffReplyChange={setStaffReply}
         flash={detailFlash}
+        onFlash={setDetailFlash}
         ticketBusy={ticketBusy}
         inquiryBusy={selected.source === 'public' ? busyById[selected.id] ?? null : null}
         onSaveTicket={saveTicket}
@@ -373,6 +407,7 @@ export function AdminSupportPage() {
         onRetryInquiry={() => {
           if (selected.inquiry) void retryInquiryEmail(selected.inquiry);
         }}
+        appendThreadThenEmail={appendThreadThenEmail}
       />
     ) : null;
 
