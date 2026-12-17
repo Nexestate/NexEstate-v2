@@ -36,10 +36,21 @@
 | חתימת Svix (Resend) fail-closed | `src/lib/supportInbound/webhookSignature.ts` |
 | שיוך `In-Reply-To` / `References` / `+reply.<uuid>` | `src/lib/supportInbound/threadMatching.ts` |
 | מניעת לולאות (auto-reply / mailer-daemon) | `src/lib/supportInbound/loopPrevention.ts` |
+| Replay + dedupe (in-memory stub) | `src/lib/supportInbound/replayProtection.ts` |
+| אימות שולח מול נמען ידוע | `src/lib/supportInbound/senderMatch.ts` |
+| unmatched / quarantine | `src/lib/supportInbound/unmatchedHandling.ts` |
+| סניטיזציה HTML | `src/lib/supportInbound/htmlSanitize.ts` |
+| קבצים מצורפים (מטא-דאטה בלבד) | `src/lib/supportInbound/attachments.ts` |
+| Audit hooks (לוג JSON) | `src/lib/supportInbound/auditHooks.ts` |
+| Hook עתידי למרכז התראות | `src/lib/supportInbound/notificationHook.ts` |
+| Pipeline scaffold | `src/lib/supportInbound/processInboundEmail.ts` |
+| Kill-switch ingest (ברירת מחדל חסום) | `src/lib/supportInbound/inboundKillSwitch.ts` |
 | Edge stub (ללא שליחה, ללא DB) | `supabase/functions/support-inbound-email/index.ts` |
 | `verify_jwt=false` + חתימה חובה | `supabase/config.toml` → `[functions.support-inbound-email]` |
-| SQL מוצע (branch-only) | `docs/comms-audit/release-artifacts/c2/support_inbound_messages_BRANCH_ONLY.sql` |
+| SQL held (לא ב־`migrations/`) | `supabase/migrations-held/20261217190000_c2_support_inbound_messages_held.sql` |
+| SQL ארכיון branch-only | `docs/comms-audit/release-artifacts/c2/support_inbound_messages_BRANCH_ONLY.sql` |
 | QA מקומי | `npm test -- src/lib/supportInbound` · `node scripts/local-c2-inbound-mock-qa.mjs` |
+| HTTP Edge מקומי (אופציונלי) | `node scripts/local-c2-inbound-edge-http.mjs` |
 
 ### דיאגרמת שיוך (טיוטה)
 
@@ -68,8 +79,9 @@ sequenceDiagram
 ## קריטריוני קבלה לשלב Dev
 - [x] Spec + דיאגרמת שיוך (טיוטה למעלה)  
 - [x] Local mock webhook suite (vitest + `scripts/local-c2-inbound-mock-qa.mjs`)  
-- [x] Migration branch-only (קובץ SQL מוערה — לא ב־`supabase/migrations/`)  
-- [ ] PR ממוקד · אין deploy prod (לאחור merge)  
+- [x] Migration held draft (`supabase/migrations-held/…` — לא מוחל אוטומטית)  
+- [x] `tsc -b` — `src/**/*.test.ts` excluded מ־`tsconfig.app.json`  
+- [ ] PR ממוקד · אין deploy prod (לאחר merge)  
 
 ## חסמים ל־Production
 אישור DNS/MX · Secret חתימה · Edge deploy · מדיניות קבצים מצורפים.

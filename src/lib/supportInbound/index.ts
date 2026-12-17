@@ -25,3 +25,22 @@ export {
   referencesDepth,
   type LoopCheckResult,
 } from './loopPrevention';
+export { interpretSupportInboundIngestDisabled } from './inboundKillSwitch';
+export { checkProviderEventReplay, createBoundedReplayStore, type ReplayCheckResult, type ReplayStore } from './replayProtection';
+export { normalizeEmailAddress, validateInboundSender, type SenderValidationResult } from './senderMatch';
+export { resolveInboundRouting, type InboundRoutingOutcome } from './unmatchedHandling';
+export { sanitizeInboundBody, stripDangerousInboundHtml, type SanitizedInboundBody } from './htmlSanitize';
+export { parseInboundAttachments, type AttachmentParseResult, type InboundAttachmentMeta, type RawInboundAttachment } from './attachments';
+export {
+  buildSupportInboundAuditRecord,
+  serializeAuditRecordForQueue,
+  type SupportInboundAuditEvent,
+  type SupportInboundAuditRecord,
+} from './auditHooks';
+export { planInboundNotification, type PlannedInboundNotification } from './notificationHook';
+export {
+  processInboundEmailScaffold,
+  type InboundSenderContext,
+  type ProcessInboundEmailResult,
+  type ResendInboundPayload,
+} from './processInboundEmail';
