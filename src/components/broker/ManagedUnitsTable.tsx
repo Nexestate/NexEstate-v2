@@ -10,6 +10,7 @@ import { UnitMarketingButton } from './UnitMarketingButton';
 import { UNIT_STATUS_LABELS } from '../../types/domain';
 import { EntityLinkButton } from './EntityLinkButton';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
+import { cn } from '../../lib/utils';
 
 const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outline'> = {
   occupied: 'success',
@@ -24,6 +25,8 @@ interface ManagedUnitsTableProps {
   units: PropertyUnit[];
   onEdit?: (unit: PropertyUnit) => void;
   highlightUnitId?: string | null;
+  /** Admin drill-down: no entity drawers, marketing, or edit affordances. */
+  readOnly?: boolean;
 }
 
 export function ManagedUnitsTable({
@@ -32,6 +35,7 @@ export function ManagedUnitsTable({
   units,
   onEdit,
   highlightUnitId,
+  readOnly = false,
 }: ManagedUnitsTableProps) {
   const propertySlice = propertyMeta ?? {
     id: propertyId,
@@ -54,16 +58,23 @@ export function ManagedUnitsTable({
           <TableHead>סטטוס</TableHead>
           <TableHead>שוכר</TableHead>
           <TableHead>חוזה</TableHead>
-          <TableHead className="min-w-[9rem]">שיווק</TableHead>
-          {onEdit && <TableHead className="w-12" />}
+          {!readOnly ? <TableHead className="min-w-[9rem]">שיווק</TableHead> : null}
+          {onEdit && !readOnly ? <TableHead className="w-12" /> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
         {units.map((unit) => (
           <TableRow
             key={unit.id}
-            className={`cursor-pointer ${highlightUnitId === unit.id ? 'bg-primary/5 ring-1 ring-primary/30' : ''}`}
-            onClick={() => openUnit({ ...unit, propertyTitle: unit.unit_number, property_id: propertyId })}
+            className={cn(
+              highlightUnitId === unit.id ? 'bg-primary/5 ring-1 ring-primary/30' : '',
+              !readOnly && 'cursor-pointer',
+            )}
+            onClick={
+              readOnly
+                ? undefined
+                : () => openUnit({ ...unit, propertyTitle: unit.unit_number, property_id: propertyId })
+            }
           >
             <TableCell className="font-medium">
               {unit.unit_number}
@@ -78,33 +89,43 @@ export function ManagedUnitsTable({
             </TableCell>
             <TableCell>
               {unit.tenant_id ? (
-                <EntityLinkButton onClick={() => void openTenantById(unit.tenant_id!)}>
-                  {unit.tenant_name}
-                </EntityLinkButton>
+                readOnly ? (
+                  unit.tenant_name ?? '—'
+                ) : (
+                  <EntityLinkButton onClick={() => void openTenantById(unit.tenant_id!)}>
+                    {unit.tenant_name}
+                  </EntityLinkButton>
+                )
               ) : (
                 <span className="text-muted-foreground">—</span>
               )}
             </TableCell>
             <TableCell>
               {unit.lease_id ? (
-                <EntityLinkButton onClick={() => void openLeaseById(unit.lease_id!)}>
-                  צפייה
-                </EntityLinkButton>
+                readOnly ? (
+                  'מקושר'
+                ) : (
+                  <EntityLinkButton onClick={() => void openLeaseById(unit.lease_id!)}>
+                    צפייה
+                  </EntityLinkButton>
+                )
               ) : (
                 <span className="text-muted-foreground">—</span>
               )}
             </TableCell>
-            <TableCell onClick={(e) => e.stopPropagation()}>
-              <UnitMarketingButton
-                property={{
-                  ...propertySlice,
-                  title: propertySlice.title || `נכס`,
-                }}
-                unit={unit}
-                showStatus
-              />
-            </TableCell>
-            {onEdit && (
+            {!readOnly ? (
+              <TableCell onClick={(e) => e.stopPropagation()}>
+                <UnitMarketingButton
+                  property={{
+                    ...propertySlice,
+                    title: propertySlice.title || `נכס`,
+                  }}
+                  unit={unit}
+                  showStatus
+                />
+              </TableCell>
+            ) : null}
+            {onEdit && !readOnly ? (
               <TableCell>
                 <Button
                   type="button"
@@ -116,7 +137,7 @@ export function ManagedUnitsTable({
                   <Pencil className="h-4 w-4" />
                 </Button>
               </TableCell>
-            )}
+            ) : null}
           </TableRow>
         ))}
       </TableBody>

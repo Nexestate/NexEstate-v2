@@ -25,17 +25,27 @@ import { PageLoader } from '../../components/ui/PageLoader';
 import { Tabs } from '../../components/ui/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useAuth } from '../../contexts/AuthContext';
+import { summarizePropertyOccupancy } from '../../lib/adminPropertyOccupancy';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
 import { loadAdminPropertyDrilldown, type AdminPropertyDrilldown } from '../../lib/services/adminPropertyDrilldownService';
 import { ServiceError } from '../../lib/services/serviceHelpers';
 import { formatShortDate } from '../../lib/propertyWorkspace';
-import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
+import { formatCurrency } from '../../lib/utils';
 import type { PropertyKind } from '../../types';
 import { TENANT_STATUS_LABELS, UNIT_STATUS_LABELS } from '../../types/domain';
 
 type DrillTab = 'overview' | 'units' | 'leases' | 'tenants' | 'shares' | 'finance';
 
 const PERMISSION_LABELS = { view: 'צפייה', edit: 'עריכה', admin: 'מנהל' } as const;
+
+const TAB_HINTS: Record<DrillTab, string> = {
+  overview: 'סיכום נכס, תפוסה והכנסה — ללא עריכה.',
+  units: 'פירוט יחידות לקריאה בלבד; עדכונים במרחב הברוקר.',
+  leases: 'חוזים משויכים לנכס — תצוגת מטא-דאטה.',
+  tenants: 'שוכרים; פרטי קשר מוסתרים בצפיית פלטפורמה.',
+  shares: 'שיתופי גישה פעילים לנכס.',
+  finance: 'כרטסת מלאה רק עם הרשאת עסק והפעלת Finance Ledger.',
+};
 
 export function AdminPropertyDrilldownPage() {
   const { id } = useParams<{ id: string }>();
@@ -111,7 +121,11 @@ export function AdminPropertyDrilldownPage() {
   }
 
   const { property, leases, tenants, shares, access, brokerLabel } = payload;
-  const occupancy = getOccupancyPercent(property.occupiedUnits, property.totalUnits);
+  const occupancySummary = summarizePropertyOccupancy(property.units);
+  const occupancy = occupancySummary.occupancyPercent;
+
+  const tabIds = new Set(tabs.map((t) => t.id));
+  const effectiveTab = tabIds.has(tab) ? tab : 'overview';
 
   return (
     <div className="space-y-6">
@@ -157,17 +171,30 @@ export function AdminPropertyDrilldownPage() {
       <Card className="border-primary/25 bg-primary/5">
         <CardContent className="flex flex-wrap items-start gap-3 py-4 text-sm text-muted-foreground">
           <Eye className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <p>{access.auditHint}</p>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">ביקורת וצפייה ניהולית</p>
+            <p>{access.auditHint}</p>
+            <p className="text-xs">
+              הרשאת עסק: {access.businessPermission ?? 'ללא'} · כרטסת:{' '}
+              {access.canViewFinanceLedger ? 'מותרת' : 'חסומה'} · עריכה: אין ממרחב אדמין.
+            </p>
+          </div>
         </CardContent>
       </Card>
 
-      <Tabs tabs={tabs} active={tab} onChange={setTab} sticky variant="embedded" />
+      <Tabs tabs={tabs} active={effectiveTab} onChange={setTab} sticky variant="embedded" />
+      <p className="text-sm text-muted-foreground">{TAB_HINTS[effectiveTab]}</p>
 
-      {tab === 'overview' && (
+      {effectiveTab === 'overview' && (
         <div className="space-y-6">
           <StatCardGrid>
             <StatCard icon={Building2} label="יחידות" value={String(property.totalUnits)} color="#3b82f6" />
-            <StatCard icon={Users} label="תפוסה" value={`${occupancy}%`} color="#10b981" />
+            <StatCard
+              icon={Users}
+              label="תפוסה"
+              value={`${occupancy}% · ${occupancySummary.occupiedUnits}/${occupancySummary.totalUnits}`}
+              color="#10b981"
+            />
             <StatCard
               icon={Shield}
               label="הכנסה חודשית (סיכום)"
@@ -181,6 +208,23 @@ export function AdminPropertyDrilldownPage() {
               color="#f59e0b"
             />
           </StatCardGrid>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>פילוח תפוסה לפי סטטוס יחידה</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {occupancySummary.breakdown.length === 0 ? (
+                <p className="text-sm text-muted-foreground">אין יחידות לפילוח.</p>
+              ) : (
+                occupancySummary.breakdown.map((row) => (
+                  <Badge key={row.status} variant="outline" className="gap-1">
+                    {row.label}: {row.count}
+                  </Badge>
+                ))
+              )}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
@@ -208,7 +252,7 @@ export function AdminPropertyDrilldownPage() {
         </div>
       )}
 
-      {tab === 'units' && (
+      {effectiveTab === 'units' && (
         <Card>
           <CardHeader>
             <CardTitle>יחידות ותפוסה</CardTitle>
@@ -217,13 +261,18 @@ export function AdminPropertyDrilldownPage() {
             {property.units.length === 0 ? (
               <EmptyState icon={Grid3X3} title="אין יחידות" description="לא הוגדרו יחידות לנכס זה." />
             ) : (
-              <ManagedUnitsTable propertyId={property.id} property={property} units={property.units} />
+              <ManagedUnitsTable
+                propertyId={property.id}
+                property={property}
+                units={property.units}
+                readOnly
+              />
             )}
           </CardContent>
         </Card>
       )}
 
-      {tab === 'leases' && (
+      {effectiveTab === 'leases' && (
         <Card>
           <CardHeader>
             <CardTitle>חוזי שכירות</CardTitle>
@@ -265,7 +314,7 @@ export function AdminPropertyDrilldownPage() {
         </Card>
       )}
 
-      {tab === 'tenants' && (
+      {effectiveTab === 'tenants' && (
         <Card>
           <CardHeader>
             <CardTitle>שוכרים</CardTitle>
@@ -299,7 +348,7 @@ export function AdminPropertyDrilldownPage() {
         </Card>
       )}
 
-      {tab === 'shares' && (
+      {effectiveTab === 'shares' && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>שיתופי גישה</CardTitle>
@@ -341,7 +390,7 @@ export function AdminPropertyDrilldownPage() {
         </Card>
       )}
 
-      {tab === 'finance' && (
+      {effectiveTab === 'finance' && (
         <Card>
           <CardHeader>
             <CardTitle>כספים</CardTitle>
@@ -358,7 +407,17 @@ export function AdminPropertyDrilldownPage() {
               <EmptyState
                 icon={Lock}
                 title="נתונים פיננסיים מוגבלים"
-                description="אדמין פלטפורמה רואה סיכום הכנסה ברמת נכס בלבד. כרטסת מלאה דורשת הרשאת עסק + הפעלת Finance Ledger."
+                description={
+                  access.viewMode === 'platform_inspect'
+                    ? 'צפיית פלטפורמה: סיכום הכנסה חודשית בלבד בסקירה. כרטסת מלאה דורשת בעלות/שיתוף עריכה והפעלת Finance Ledger — ללא חריגת עריכה לאדמין.'
+                    : 'אין הרשאת כרטסת: יש לפתוח מרחב ניהול עסקי עם הרשאת edit/admin ודגל Finance Ledger פעיל.'
+                }
+                actionLabel={access.canOpenBusinessWorkspace ? 'פתיחת מרחב עסקי' : undefined}
+                onAction={
+                  access.canOpenBusinessWorkspace
+                    ? () => navigate(`/broker/properties/${property.id}`)
+                    : undefined
+                }
               />
             )}
             {access.canViewOccupancySummary && (
