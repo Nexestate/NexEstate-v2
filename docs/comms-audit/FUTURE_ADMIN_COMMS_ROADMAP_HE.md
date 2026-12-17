@@ -81,6 +81,41 @@
 - הצגת תאריכים ושעות בצורה אחידה וברורה
 - מניעת פעולות חוזרות הנובעות מחוסר ודאות לגבי הצלחה
 
+## משימה עתידית — Database Backup, Disaster Recovery & Restore Verification — **P1**
+**סטטוס:** Roadmap only · **לא להפעיל שירות בתשלום / לא לשנות הגדרות גיבוי ללא אישור בעלים**  
+**ממצא (17.12.2026, RO על `ynpdtbgmbunntckqmcaf`):** `walg_enabled=true` · `pitr_enabled=false` · `backups=[]` · `physical_backup_data={}` · add-on PITR זמין אך **לא נבחר** (`selected_addons=[]`)
+
+### למה PITR כבוי ורשימת הגיבויים ריקה
+- **PITR** הוא add-on בתשלום (לא ברירת מחדל). נדרש בחירה מפורשת ב־Dashboard / Billing.
+- **גיבויים יומיים** מסופקים אוטומטית בתוכניות Pro/Team/Enterprise. רשימה ריקה ב־Management API מצביעה על היעדר עותקים נגישים כרגע (תוכנית ללא daily backups, או שחלון הגיבוי הפיזי עדיין לא נפתח / לא נחשף ב־API).
+- `walg_enabled=true` מציין תשתית WAL-G/physical זמינה — **לא** אומר שקיים עותק שחזור מוכן.
+
+### פתרונות אפשריים (לאישור בלבד)
+| אפשרות | מה זה נותן | עלות משוערת (Supabase) | הערות |
+|--------|------------|-------------------------|--------|
+| A — וידוא/שדרוג ל־Pro + daily backups | שחזור יומי ~7 ימים | לפי תוכנית Pro | ברירת דרך ראשונה אם עדיין Free / ללא רשימת backups |
+| B — PITR 7 ימים | RPO עד ~2 דקות | ~$100/חודש | מחליף daily backups לפי תיעוד Supabase |
+| C — PITR 14 / 28 ימים | חלון שחזור ארוך יותר | ~$200 / ~$400 לחודש | לאירועי compliance / RPO קשיח |
+| D — Logical dump אוטומטי Off-site | עותק עצמאי מחוץ ל־Supabase | עלות אחסון + אוטומציה | `supabase db dump` / `pg_dump` ל־S3/GCS מוצפן |
+| E — שכפול פרויקט (restore-to-new) | בדיקות שחזור מבודדות | זמן + פרויקט זמני | חובה לפני שחזור על Production |
+
+### מדיניות שמירה מוצעת (טיוטה לאישור)
+- שמירה מינימלית: **7 ימים** daily או PITR-7
+- שמירה מומלצת לעסקים: **14 ימים** PITR או daily Team
+- Off-site logical: שבועי + לפני כל Migration/Edge release גדול
+- Retention ל־Audit/comms: לא למחוק עותקי pre-release ידניים ב־`docs/comms-audit/release-artifacts/`
+
+### בדיקות שחזור (סביבה מבודדת בלבד)
+1. שחזור ל־**פרויקט חדש** (לא על Production).
+2. השוואת ספירות: leases / profiles / inquiries / migrations.
+3. בדיקת RLS + Owner Principal + ban gates אחרי שחזור.
+4. תיעוד RTO/RPO בפועל + דוח לבעלים.
+5. **אין** שחזור מלא על Production ללא אישור + חלון תחזוקה.
+
+### מגבלות
+- אין להפעיל PITR / לשנות compute / custom domain ללא אישור.
+- אין למחוק נתונים כחלק מבדיקת Rollback.
+
 ## סבב B — ממשק פניות ותמיכה (DEPLOYED / OWNER UAT PENDING)
 
 ### פרסום (17.12.2026)
@@ -110,17 +145,20 @@
 | מיגרציות | `20261230170000` + `20261230171000` (הוחלו) |
 | Edge | `admin-reply-inquiry` v1 · `verify_jwt=true` |
 | Kill switch | `support_reply_send_disabled=true` (DB) · שליחה חסומה בפועל (503) |
-| שליחת מייל | **מושבתת** — ממתין לאישור UAT נפרד להפעלה מבוקרת |
+| שליחת מייל | **מושבתת** — ממתין לכתובת בדיקה מאושרת + Allowlist נמען לפני Kill Switch |
 | C2 / D | **לא התחילו** |
 
 מסמך אפיון: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`  
-תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`
+תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`  
+סנכרון `rls_auto_enable`: `docs/comms-audit/release-artifacts/sprint-c1/RLS_AUTO_ENABLE_SYNC_HE.md`
 
 היקף C1 שפורסם:
 - מענה אישי לפניות ציבוריות במייל + היסטוריה (שליחה כבויה)
 - משתמש רשום: שרשור ברירת מחדל · «שלח גם במייל» כבוי כברירת מחדל
 - תבניות he/en · claim/idempotency ייעודי · Audit · ללא שינוי סטטוס אוטומטי
 - Inbound / C2 / Sprint D — לא מתחילים כאן
+
+**חסם UAT נוכחי:** אין כתובת בדיקה ייעודית מאושרת בתיעוד, ואין Allowlist נמען ב־Edge — פתיחת Kill Switch תאפשר שליחה כללית. נדרש אישור בעלים לכתובת + מנגנון בידוד לפני שליחת מייל בדיקה.
 
 ## סבב D — התראות (PENDING)
 - התראות אדמין על כשלי משלוח מייל / שגיאות טכניות
