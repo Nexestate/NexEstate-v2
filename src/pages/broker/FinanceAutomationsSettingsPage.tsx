@@ -1,49 +1,96 @@
-import { ArrowRight, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Play, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardContent, CardTitle } from '../../components/ui/Card';
+import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import {
   DEFAULT_FINANCE_AUTOMATION_PREFS,
   FINANCE_AUTOMATION_META,
-  loadFinanceAutomationPrefs,
-  saveFinanceAutomationPrefs,
+  loadFinanceAutomationPrefs as loadFinanceAutomationPrefsLocal,
   type FinanceAutomationId,
   type FinanceAutomationPrefs,
 } from '../../lib/finance/financeAutomationPrefs';
+import { runFinanceAutomationsScan } from '../../lib/finance/financeAutomationsEngine';
+import {
+  loadFinanceAutomationPrefs,
+  saveFinanceAutomationPrefs,
+} from '../../lib/services/financeAutomationPrefsService';
 import { cn } from '../../lib/utils';
 
 type Props = {
-  /** Base path prefix for breadcrumbs (`/broker` or `/admin`). */
   basePath: '/broker' | '/admin';
 };
 
 export function FinanceAutomationsSettingsPage({ basePath }: Props) {
+  const { user } = useAuth();
   const settingsSelf = `${basePath}/settings/finance-automations`;
   const backToSettings = `${basePath}/settings`;
-  useSetPageHeader('אוטומציות כספים', 'העדפות מקומיות בלבד — ללא שינוי נתוני שרת');
+  useSetPageHeader('אוטומציות כספים', 'העדפות מסונכרנות — dry-run בלבד, ללא חיובים אוטומטיים');
 
-  const [prefs, setPrefs] = useState<FinanceAutomationPrefs>(DEFAULT_FINANCE_AUTOMATION_PREFS);
+  const [prefs, setPrefs] = useState<FinanceAutomationPrefs>(() =>
+    loadFinanceAutomationPrefsLocal(user?.id),
+  );
   const [savedFlash, setSavedFlash] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [dryRunBusy, setDryRunBusy] = useState(false);
+  const [dryRunSummary, setDryRunSummary] = useState<string | null>(null);
 
   useEffect(() => {
-    setPrefs(loadFinanceAutomationPrefs());
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    void loadFinanceAutomationPrefs(user?.id).then((next) => {
+      if (!cancelled) {
+        setPrefs(next);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const ids = useMemo(
     () => Object.keys(DEFAULT_FINANCE_AUTOMATION_PREFS) as FinanceAutomationId[],
     [],
   );
 
-  const toggle = (id: FinanceAutomationId) => {
-    const next = { ...prefs, [id]: !prefs[id] };
-    setPrefs(next);
-    saveFinanceAutomationPrefs(next);
-    setSavedFlash(true);
-    window.setTimeout(() => setSavedFlash(false), 2000);
-  };
+  const toggle = useCallback(
+    (id: FinanceAutomationId) => {
+      const next = { ...prefs, [id]: !prefs[id] };
+      setPrefs(next);
+      void saveFinanceAutomationPrefs(user?.id, next).then(() => {
+        setSavedFlash(true);
+        window.setTimeout(() => setSavedFlash(false), 2000);
+      });
+    },
+    [prefs, user?.id],
+  );
+
+  const runDryRun = useCallback(() => {
+    if (!user?.id) {
+      setDryRunSummary('יש להתחבר כדי להריץ סימולציה.');
+      return;
+    }
+    setDryRunBusy(true);
+    setDryRunSummary(null);
+    void runFinanceAutomationsScan({
+      recipientUserId: user.id,
+      dryRun: true,
+    })
+      .then((result) => {
+        const stubCount = result.approvedActionStubs.length;
+        setDryRunSummary(
+          `סימולציה הושלמה: ${result.payloads.length} התראות מוכנות, ${stubCount} פעולות מאושרות (stub) — ללא כתיבה לשרת.`,
+        );
+      })
+      .catch(() => {
+        setDryRunSummary('הסימולציה נכשלה. בדקו חיבור והרשאות קריאה בלבד.');
+      })
+      .finally(() => setDryRunBusy(false));
+  }, [user?.id]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-10">
@@ -54,18 +101,19 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
         </Link>
       </p>
 
-      <FinanceCapabilitiesStrip settingsPath={settingsSelf} />
+      <FinanceCapabilitiesStrip settingsPath={settingsSelf} userId={user?.id} />
 
       <Card>
         <CardContent className="space-y-4 pt-6">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            <CardTitle>אוטומציות מתוכננות</CardTitle>
-            {savedFlash ? <Badge variant="success">נשמר במכשיר</Badge> : null}
+            <CardTitle>אוטומציות כספים</CardTitle>
+            {savedFlash ? <Badge variant="success">נשמר</Badge> : null}
+            {loading ? <Badge variant="outline">טוען…</Badge> : null}
           </div>
           <p className="text-meta text-sm leading-relaxed">
-            המתגים נשמרים ב-<code className="text-xs">localStorage</code> בדפדפן בלבד. אין שליחת מייל,
-            אין יצירת חיובים ואין קריאות Edge שמשנות כסף.
+            העדפות נשמרות במכשיר ומסתנכרנות לחשבון כשטבלת השרת פעילה (מיגרציה מוחזקת — לא בפרוד).
+            אין שליחת מייל אוטומטית, אין יצירת חיובים ואין גבייה אוטומטית.
           </p>
           <ul className="space-y-3">
             {ids.map((id) => {
@@ -88,10 +136,12 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
                     type="button"
                     role="switch"
                     aria-checked={prefs[id]}
+                    disabled={loading}
                     onClick={() => toggle(id)}
                     className={cn(
                       'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
                       prefs[id] ? 'border-primary bg-primary/30' : 'border-border bg-muted/40',
+                      loading && 'opacity-50',
                     )}
                   >
                     <span
@@ -105,6 +155,22 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
               );
             })}
           </ul>
+          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-medium">סימולציית dry-run</p>
+              <p className="text-meta text-sm">סריקת חוזים ותשלומים לקריאה בלבד + הכנת התראות פנימיות.</p>
+              {dryRunSummary ? <p className="text-sm mt-2 text-foreground/90">{dryRunSummary}</p> : null}
+            </div>
+            <button
+              type="button"
+              disabled={dryRunBusy || loading}
+              onClick={runDryRun}
+              className="inline-flex min-h-10 h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              <Play className="h-4 w-4" />
+              {dryRunBusy ? 'מריץ…' : 'הרץ סימולציה'}
+            </button>
+          </div>
           <Link
             to={basePath === '/admin' ? '/broker/reports' : `${basePath}/reports`}
             className="inline-flex min-h-10 h-10 items-center justify-center rounded-xl border border-border bg-transparent px-3 text-sm font-medium hover:bg-muted"

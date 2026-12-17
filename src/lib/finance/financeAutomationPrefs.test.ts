@@ -2,11 +2,11 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   countEnabledFinanceAutomations,
   DEFAULT_FINANCE_AUTOMATION_PREFS,
-  loadFinanceAutomationPrefs,
-  saveFinanceAutomationPrefs,
+  financeAutomationPrefsStorageKey,
+  loadFinanceAutomationPrefsFromStorage,
+  mergeFinanceAutomationPrefs,
+  saveFinanceAutomationPrefsLocal,
 } from './financeAutomationPrefs';
-
-const KEY = 'nexestate-finance-automation-prefs';
 
 describe('financeAutomationPrefs', () => {
   beforeEach(() => {
@@ -19,28 +19,37 @@ describe('financeAutomationPrefs', () => {
   });
 
   it('returns defaults when storage empty', () => {
-    expect(loadFinanceAutomationPrefs()).toEqual(DEFAULT_FINANCE_AUTOMATION_PREFS);
+    expect(loadFinanceAutomationPrefsFromStorage()).toEqual(DEFAULT_FINANCE_AUTOMATION_PREFS);
   });
 
   it('merges partial stored prefs', () => {
-    localStorage.setItem(KEY, JSON.stringify({ overdue_payment_alerts: false }));
-    expect(loadFinanceAutomationPrefs().overdue_payment_alerts).toBe(false);
-    expect(loadFinanceAutomationPrefs().lease_ending_alerts).toBe(true);
+    localStorage.setItem(
+      financeAutomationPrefsStorageKey(),
+      JSON.stringify({ overdue_payment_alerts: false }),
+    );
+    expect(loadFinanceAutomationPrefsFromStorage().overdue_payment_alerts).toBe(false);
+    expect(loadFinanceAutomationPrefsFromStorage().lease_ending_alerts).toBe(true);
   });
 
-  it('persists round-trip', () => {
+  it('persists round-trip per user key', () => {
     const next = { ...DEFAULT_FINANCE_AUTOMATION_PREFS, weekly_finance_digest: true };
-    saveFinanceAutomationPrefs(next);
-    expect(loadFinanceAutomationPrefs()).toEqual(next);
+    saveFinanceAutomationPrefsLocal(next, 'uid-1');
+    expect(loadFinanceAutomationPrefsFromStorage('uid-1')).toEqual(next);
   });
 
   it('counts enabled toggles', () => {
-    expect(countEnabledFinanceAutomations(DEFAULT_FINANCE_AUTOMATION_PREFS)).toBe(2);
+    expect(countEnabledFinanceAutomations(DEFAULT_FINANCE_AUTOMATION_PREFS)).toBe(3);
     expect(
       countEnabledFinanceAutomations({
         ...DEFAULT_FINANCE_AUTOMATION_PREFS,
         weekly_finance_digest: true,
+        indexation_review_alerts: true,
       }),
-    ).toBe(3);
+    ).toBe(5);
+  });
+
+  it('merge adds new automation keys for legacy JSON blobs', () => {
+    const legacy = { lease_ending_alerts: false };
+    expect(mergeFinanceAutomationPrefs(legacy).debt_escalation_alerts).toBe(true);
   });
 });

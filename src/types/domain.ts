@@ -204,6 +204,12 @@ export interface Tenant {
   vat_rate?: number | null;
 }
 
+/** Optional finance-automation hints (JSON / future columns). Does not alter VAT math. */
+export type LeaseFinanceAutomationHints = {
+  indexation_review_date?: string;
+  lease_option_deadline?: string;
+};
+
 export interface Lease {
   id: string;
   property_id: string;
@@ -225,6 +231,7 @@ export interface Lease {
   monthly_rent_includes_vat?: boolean | null;
   monthly_rent_amount_basis?: 'net' | 'gross' | 'unknown' | null;
   payment_method?: PaymentMethod;
+  finance_hints?: LeaseFinanceAutomationHints;
 }
 
 export interface SigningLink {

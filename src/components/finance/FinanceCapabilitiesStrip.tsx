@@ -7,11 +7,15 @@ import { countEnabledFinanceAutomations, loadFinanceAutomationPrefs } from '../.
 
 type Props = {
   settingsPath: string;
+  userId?: string | null;
 };
 
-export function FinanceCapabilitiesStrip({ settingsPath }: Props) {
+export function FinanceCapabilitiesStrip({ settingsPath, userId }: Props) {
   const rows = useMemo(() => buildFinanceCapabilityRows(), []);
-  const automationCount = useMemo(() => countEnabledFinanceAutomations(loadFinanceAutomationPrefs()), []);
+  const automationCount = useMemo(
+    () => countEnabledFinanceAutomations(loadFinanceAutomationPrefs(userId)),
+    [userId],
+  );
 
   return (
     <div
@@ -20,10 +24,10 @@ export function FinanceCapabilitiesStrip({ settingsPath }: Props) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">כספים ואוטומציות (תצוגה מקומית)</p>
+          <p className="font-semibold">כספים ואוטומציות</p>
           <p className="text-meta text-sm">{financeCapabilitiesHeadline(rows)}</p>
           <p className="text-meta text-xs mt-1">
-            {automationCount} אוטומציות מתוכננות מסומנות כפעילות בהעדפות מקומיות — ללא הרצה בשרת.
+            {automationCount} אוטומציות פעילות בהעדפות — מנוע dry-run בדפדפן בלבד, ללא שינוי כסף בשרת.
           </p>
         </div>
         <Link
