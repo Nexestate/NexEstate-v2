@@ -330,23 +330,40 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
             )}
 
             {active === 'security' && (
-              <div className="space-y-4">
-                <CardTitle className="text-base">שינוי סיסמא</CardTitle>
-                <Input
-                  label="סיסמא חדשה"
-                  type="password"
-                  value={password.new}
-                  onChange={(e) => setPassword({ ...password, new: e.target.value })}
-                />
-                <Input
-                  label="אימות סיסמא"
-                  type="password"
-                  value={password.confirm}
-                  onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
-                />
-                <Button onClick={() => void handleSavePassword()} disabled={saving}>
-                  {saved ? 'עודכן!' : saving ? 'שומר...' : 'עדכן סיסמא'}
-                </Button>
+              <div className="space-y-6">
+                <div className="space-y-4">
+                  <CardTitle className="text-base">שינוי סיסמא</CardTitle>
+                  <Input
+                    label="סיסמא חדשה"
+                    type="password"
+                    value={password.new}
+                    onChange={(e) => setPassword({ ...password, new: e.target.value })}
+                  />
+                  <Input
+                    label="אימות סיסמא"
+                    type="password"
+                    value={password.confirm}
+                    onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
+                  />
+                  <Button onClick={() => void handleSavePassword()} disabled={saving}>
+                    {saved ? 'עודכן!' : saving ? 'שומר...' : 'עדכן סיסמא'}
+                  </Button>
+                </div>
+                <div className="space-y-3 rounded-xl border border-border p-4">
+                  <CardTitle className="text-base">אימות דו־שלבי (MFA)</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    הכנה ל־TOTP / אפליקציית Authenticator. ההרשמה לשרת והחלת חובה על חשבונות רגישים
+                    דורשות מיגרציה ואישור Production — כרגע התצוגה בלבד, ללא שינוי הרשאות.
+                  </p>
+                  <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
+                    <li>שלב 1: יצירת סוד TOTP בשרת (held)</li>
+                    <li>שלב 2: סריקת QR ואימות קוד</li>
+                    <li>שלב 3: קודי גיבוי + אכיפה לתפקידי מנהל</li>
+                  </ul>
+                  <Button type="button" variant="outline" disabled>
+                    הרשמת MFA — בקרוב (ממתין לאישור שרת)
+                  </Button>
+                </div>
               </div>
             )}
 
