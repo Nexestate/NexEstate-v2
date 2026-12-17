@@ -11,7 +11,7 @@ import { useVendorsList } from '../../hooks/useVendorsList';
 export function VendorsPage() {
   const { user } = useAuth();
   const { vendors, source, loading } = useVendorsList(user?.id);
-  const isDemoSource = source === 'demo';
+  const isDemoSource = source === 'dev';
 
   useSetPageHeader(
     'ספקי תחזוקה',

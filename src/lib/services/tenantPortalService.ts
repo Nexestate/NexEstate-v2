@@ -7,19 +7,22 @@ import {
   type TenantPortalDemoLease,
   type TenantPortalDemoMessage,
 } from '../tenantPortal/demoPortalData';
+import { devTenantFixturesForEmail, listDevPortalDocumentsForTenants } from '../maintenance/opsDevStore';
 import { requirementsForTenantType } from '../propertyWorkspace';
-import { tenantIdsForProfileEmail } from '../tenantPortal/tenantIsolation';
+import { filterPortalDocumentsByTenantScope, tenantIdsForProfileEmail } from '../tenantPortal/tenantIsolation';
 import type { TenantType } from '../../types/domain';
 import { fetchTenantDocumentFiles } from './tenantDocumentsService';
 import { isDemoMode, isMissingRelation, requireSupabase, throwIfError } from './serviceHelpers';
 
 export type TenantPortalContext = {
   tenantIds: string[];
+  orgIds: string[];
   primaryTenantId: string | null;
   tenantName: string;
   propertyId: string | null;
   unitId: string | null;
   tenantType?: TenantType;
+  source: 'live' | 'dev';
 };
 
 export type TenantPortalSnapshot = {
@@ -33,11 +36,31 @@ export type TenantPortalSnapshot = {
   context: TenantPortalContext | null;
 };
 
+function resolveDevTenantPortalContext(
+  profileEmail: string | null | undefined,
+  profileName: string,
+): TenantPortalContext | null {
+  const fixtures = devTenantFixturesForEmail(profileEmail);
+  if (fixtures.length === 0) return null;
+  const primary = fixtures[0]!;
+  return {
+    tenantIds: fixtures.map((f) => f.id),
+    orgIds: [...new Set(fixtures.map((f) => f.org_id))],
+    primaryTenantId: primary.id,
+    tenantName: primary.full_name || profileName,
+    propertyId: primary.property_id,
+    unitId: primary.unit_id,
+    source: 'dev',
+  };
+}
+
 export async function resolveTenantPortalContext(
   profileEmail: string | null | undefined,
   profileName: string,
 ): Promise<TenantPortalContext | null> {
-  if (isDemoMode()) return null;
+  if (isDemoMode()) {
+    return resolveDevTenantPortalContext(profileEmail, profileName);
+  }
   const client = requireSupabase();
   const { data, error } = await client.from('tenants').select('id, email, full_name, tenant_type, property_id, unit_id');
   if (error && !isMissingRelation(error)) throwIfError(error);
@@ -50,16 +73,30 @@ export async function resolveTenantPortalContext(
     unit_id?: string | null;
   }>;
   const ids = tenantIdsForProfileEmail(profileEmail, rows);
-  if (ids.length === 0) return null;
+  if (ids.length === 0) {
+    return resolveDevTenantPortalContext(profileEmail, profileName);
+  }
   const primary = rows.find((t) => t.id === ids[0]);
   return {
     tenantIds: ids,
+    orgIds: [],
     primaryTenantId: ids[0] ?? null,
     tenantName: primary?.full_name ?? profileName,
     propertyId: primary?.property_id ?? null,
     unitId: primary?.unit_id ?? null,
     tenantType: primary?.tenant_type,
+    source: 'live',
   };
+}
+
+function fetchDevPortalDocuments(context: TenantPortalContext): TenantPortalDemoDocument[] {
+  const tenantSet = new Set(context.tenantIds);
+  const orgSet = new Set(context.orgIds);
+  const rows = filterPortalDocumentsByTenantScope(
+    listDevPortalDocumentsForTenants(context.tenantIds, context.orgIds),
+    { tenantIds: tenantSet, orgIds: orgSet },
+  );
+  return rows.map((d) => ({ label: d.label, status: d.status }));
 }
 
 async function fetchLivePortalMessages(tenantIds: string[]): Promise<TenantPortalDemoMessage[] | null> {
@@ -132,14 +169,28 @@ export async function loadTenantPortalSnapshot(input: {
     };
   }
 
-  const liveMessages = await fetchLivePortalMessages(context.tenantIds);
+  const liveMessages =
+    context.source === 'dev' ? null : await fetchLivePortalMessages(context.tenantIds);
   const liveDocs =
-    context.primaryTenantId != null
-      ? await fetchLivePortalDocuments(context.primaryTenantId, context.tenantType)
-      : null;
+    context.source === 'dev'
+      ? fetchDevPortalDocuments(context)
+      : context.primaryTenantId != null
+        ? await fetchLivePortalDocuments(context.primaryTenantId, context.tenantType)
+        : null;
 
   let lease: TenantPortalDemoLease = TENANT_PORTAL_DEMO_LEASE;
-  if (context.propertyId && !isDemoMode()) {
+  if (context.source === 'dev') {
+    const fixture = devTenantFixturesForEmail(input.profileEmail).find((f) => f.id === context.primaryTenantId);
+    if (fixture) {
+      lease = {
+        propertyTitle: fixture.property_id === 'prop-3' ? 'מגדלי השרון (DEV)' : 'משרדים רוטשילד (DEV)',
+        unitLabel: fixture.unit_label,
+        monthlyRent: 6200,
+        endsAt: '2027-06-30T00:00:00+03:00',
+        status: 'active',
+      };
+    }
+  } else if (context.propertyId && !isDemoMode()) {
     const client = requireSupabase();
     const { data: leaseRow } = await client
       .from('leases')
@@ -172,7 +223,12 @@ export async function loadTenantPortalSnapshot(input: {
     messages: liveMessages && liveMessages.length > 0 ? liveMessages : demoInbox,
     documents: liveDocs && liveDocs.length > 0 ? liveDocs : TENANT_PORTAL_DEMO_DOCUMENTS,
     messageSource: liveMessages && liveMessages.length > 0 ? 'live' : 'demo',
-    documentSource: liveDocs && liveDocs.length > 0 ? 'live' : 'demo',
+    documentSource:
+      context.source === 'dev' && liveDocs && liveDocs.length > 0
+        ? 'live'
+        : liveDocs && liveDocs.length > 0
+          ? 'live'
+          : 'demo',
     context,
   };
 }

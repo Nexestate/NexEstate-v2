@@ -1,48 +1,36 @@
-import type { WorkOrderPriority, WorkOrderStatus } from '../maintenance/workOrdersDemo';
+import type { WorkOrderPriority } from '../maintenance/workOrdersDemo';
+import type { DemoVendor, DemoWorkOrder } from '../maintenance/workOrdersDemo';
 import {
-  DEMO_VENDORS,
-  workOrdersForProperty,
-  type DemoVendor,
-  type DemoWorkOrder,
-} from '../maintenance/workOrdersDemo';
+  createDevServiceRequest,
+  devTenantFixturesForEmail,
+  listDevServiceRequestsForProperty,
+  listDevServiceRequestsForTenantIds,
+  listDevVendorsForUser,
+} from '../maintenance/opsDevStore';
+import type {
+  OpsDataSource,
+  OpsServiceRequestRecord,
+  ServiceRequestRow,
+  VendorRow,
+} from '../maintenance/opsModels';
 import {
   filterRowsByTenantIds,
   tenantIdsForProfileEmail,
 } from '../tenantPortal/tenantIsolation';
 import { isDemoMode, isMissingRelation, requireSupabase, throwIfError } from './serviceHelpers';
 
-export type ServiceRequestStatus = WorkOrderStatus | 'cancelled';
-
-export type ServiceRequestRow = {
-  id: string;
-  property_id: string;
-  unit_id: string | null;
-  tenant_id: string | null;
-  status: ServiceRequestStatus;
-  assignee: string | null;
-  vendor_id: string | null;
-  notes: string | null;
-  cost: number | null;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-};
+export type {
+  OpsDataSource,
+  ServiceRequestRow,
+  ServiceRequestStatus,
+  VendorRow,
+} from '../maintenance/opsModels';
 
 export type ServiceRequestDisplay = DemoWorkOrder & {
-  source: 'live' | 'demo';
+  source: OpsDataSource;
 };
 
-export type VendorRow = {
-  id: string;
-  name: string;
-  trade: string | null;
-  phone: string | null;
-  rating: number | null;
-  created_by: string;
-  created_at: string;
-};
-
-export type VendorDisplay = DemoVendor & { source: 'live' | 'demo' };
+export type VendorDisplay = DemoVendor & { source: OpsDataSource };
 
 export function serviceRequestTitle(notes: string | null | undefined): string {
   const trimmed = (notes ?? '').trim();
@@ -51,14 +39,16 @@ export function serviceRequestTitle(notes: string | null | undefined): string {
   return line.length > 80 ? `${line.slice(0, 77)}…` : line;
 }
 
-function mapStatus(status: string): WorkOrderStatus {
+function mapStatus(status: string): DemoWorkOrder['status'] {
   if (status === 'scheduled' || status === 'done') return status;
+  if (status === 'cancelled') return 'done';
   return 'open';
 }
 
 export function mapServiceRequestRow(
   row: ServiceRequestRow,
-  extras?: { unitLabel?: string; vendorName?: string },
+  extras?: { unitLabel?: string; vendorName?: string; priority?: WorkOrderPriority },
+  source: OpsDataSource = 'live',
 ): ServiceRequestDisplay {
   return {
     id: row.id,
@@ -66,11 +56,26 @@ export function mapServiceRequestRow(
     unitLabel: extras?.unitLabel ?? '—',
     title: serviceRequestTitle(row.notes),
     status: mapStatus(row.status),
-    priority: 'normal' satisfies WorkOrderPriority,
+    priority: extras?.priority ?? 'normal',
     openedAt: row.created_at,
     vendorName: extras?.vendorName,
-    source: 'live',
+    source,
   };
+}
+
+function mapDevRecord(record: OpsServiceRequestRecord, vendors: VendorRow[]): ServiceRequestDisplay {
+  const vendorName = record.vendor_id
+    ? vendors.find((v) => v.id === record.vendor_id)?.name
+    : undefined;
+  return mapServiceRequestRow(
+    record,
+    {
+      unitLabel: record.unit_label,
+      vendorName,
+      priority: record.priority,
+    },
+    'dev',
+  );
 }
 
 export async function probeServiceRequestsTable(): Promise<boolean> {
@@ -80,12 +85,24 @@ export async function probeServiceRequestsTable(): Promise<boolean> {
   return !isMissingRelation(error);
 }
 
+/** True when tenants can open or list service requests (live DB or DEV store). */
+export async function isServiceRequestsModuleAvailable(): Promise<boolean> {
+  if (isDemoMode()) return true;
+  if (await probeServiceRequestsTable()) return true;
+  return true;
+}
+
+function devOrdersForProperty(propertyId: string): ServiceRequestDisplay[] {
+  const snapshotVendors = listDevVendorsForUser('broker-dev');
+  return listDevServiceRequestsForProperty(propertyId).map((r) => mapDevRecord(r, snapshotVendors));
+}
+
 export async function fetchServiceRequestsForProperty(propertyId: string): Promise<{
   orders: ServiceRequestDisplay[];
-  source: 'live' | 'demo';
+  source: OpsDataSource;
 }> {
   if (isDemoMode()) {
-    return { orders: workOrdersForProperty(propertyId).map((o) => ({ ...o, source: 'demo' as const })), source: 'demo' };
+    return { orders: devOrdersForProperty(propertyId), source: 'dev' };
   }
   const client = requireSupabase();
   const { data, error } = await client
@@ -97,10 +114,7 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
     .order('created_at', { ascending: false });
 
   if (isMissingRelation(error)) {
-    return {
-      orders: workOrdersForProperty(propertyId).map((o) => ({ ...o, source: 'demo' as const })),
-      source: 'demo',
-    };
+    return { orders: devOrdersForProperty(propertyId), source: 'dev' };
   }
   throwIfError(error);
 
@@ -111,20 +125,34 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
     };
     const unit = row.property_units;
     const unitLabel = unit?.unit_name ?? unit?.unit_number ?? '—';
-    return mapServiceRequestRow(row, {
-      unitLabel,
-      vendorName: row.vendors?.name,
-    });
+    return mapServiceRequestRow(
+      row,
+      {
+        unitLabel,
+        vendorName: row.vendors?.name,
+      },
+      'live',
+    );
   });
   return { orders, source: 'live' };
 }
 
 export async function fetchVendorsForSession(userId: string): Promise<{
   vendors: VendorDisplay[];
-  source: 'live' | 'demo';
+  source: OpsDataSource;
 }> {
   if (isDemoMode()) {
-    return { vendors: DEMO_VENDORS.map((v) => ({ ...v, source: 'demo' as const })), source: 'demo' };
+    return {
+      vendors: listDevVendorsForUser(userId).map((v) => ({
+        id: v.id,
+        name: v.name,
+        trade: v.trade ?? 'כללי',
+        phone: v.phone ?? '—',
+        rating: v.rating ?? 0,
+        source: 'dev' as const,
+      })),
+      source: 'dev',
+    };
   }
   const client = requireSupabase();
   const { data, error } = await client
@@ -134,21 +162,29 @@ export async function fetchVendorsForSession(userId: string): Promise<{
     .order('created_at', { ascending: false });
 
   if (isMissingRelation(error)) {
-    return { vendors: DEMO_VENDORS.map((v) => ({ ...v, source: 'demo' as const })), source: 'demo' };
+    const vendors = listDevVendorsForUser(userId).map((v) => ({
+      id: v.id,
+      name: v.name,
+      trade: v.trade ?? 'כללי',
+      phone: v.phone ?? '—',
+      rating: v.rating ?? 0,
+      source: 'dev' as const,
+    }));
+    return { vendors, source: 'dev' };
   }
   throwIfError(error);
 
   const vendors = (data ?? []).map((row) => {
-      const v = row as VendorRow;
-      return {
-        id: v.id,
-        name: v.name,
-        trade: v.trade ?? 'כללי',
-        phone: v.phone ?? '—',
-        rating: v.rating ?? 0,
-        source: 'live' as const,
-      };
-    });
+    const v = row as VendorRow;
+    return {
+      id: v.id,
+      name: v.name,
+      trade: v.trade ?? 'כללי',
+      phone: v.phone ?? '—',
+      rating: v.rating ?? 0,
+      source: 'live' as const,
+    };
+  });
 
   return { vendors, source: 'live' };
 }
@@ -161,9 +197,38 @@ export async function createTenantServiceRequest(input: {
   tenantId: string;
   notes: string;
 }): Promise<ServiceRequestRow | null> {
-  if (isDemoMode()) return null;
-  const available = await probeServiceRequestsTable();
-  if (!available) return null;
+  const notes = input.notes.trim();
+  if (!notes) return null;
+
+  if (isDemoMode()) {
+    const fixtures = devTenantFixturesForEmail(input.profileEmail);
+    const fixture = fixtures.find((f) => f.id === input.tenantId) ?? fixtures[0];
+    if (!fixture) return null;
+    return createDevServiceRequest({
+      userId: input.userId,
+      propertyId: input.propertyId,
+      unitId: input.unitId,
+      tenantId: input.tenantId,
+      notes,
+      orgId: fixture.org_id,
+      unitLabel: fixture.unit_label,
+    });
+  }
+
+  const live = await probeServiceRequestsTable();
+  if (!live) {
+    const fixtures = devTenantFixturesForEmail(input.profileEmail);
+    const fixture = fixtures.find((f) => f.id === input.tenantId);
+    return createDevServiceRequest({
+      userId: input.userId,
+      propertyId: input.propertyId,
+      unitId: input.unitId,
+      tenantId: input.tenantId,
+      notes,
+      orgId: fixture?.org_id ?? 'org-unknown',
+      unitLabel: fixture?.unit_label,
+    });
+  }
 
   const client = requireSupabase();
   const { data, error } = await client
@@ -172,7 +237,7 @@ export async function createTenantServiceRequest(input: {
       property_id: input.propertyId,
       unit_id: input.unitId ?? null,
       tenant_id: input.tenantId,
-      notes: input.notes.trim(),
+      notes,
       status: 'open',
       created_by: input.userId,
     })
@@ -190,7 +255,11 @@ export async function fetchServiceRequestsForTenantViewer(input: {
   tenantRows: ReadonlyArray<{ id: string; email?: string | null }>;
 }): Promise<ServiceRequestRow[]> {
   const allowedIds = tenantIdsForProfileEmail(input.profileEmail, input.tenantRows);
-  if (allowedIds.length === 0 || isDemoMode()) return [];
+  if (allowedIds.length === 0) return [];
+
+  if (isDemoMode()) {
+    return listDevServiceRequestsForTenantIds(allowedIds);
+  }
 
   const client = requireSupabase();
   const { data, error } = await client
@@ -201,9 +270,14 @@ export async function fetchServiceRequestsForTenantViewer(input: {
     .in('tenant_id', allowedIds)
     .order('created_at', { ascending: false });
 
-  if (isMissingRelation(error)) return [];
+  if (isMissingRelation(error)) {
+    return listDevServiceRequestsForTenantIds(allowedIds);
+  }
   throwIfError(error);
 
   const allowed = new Set(allowedIds);
   return filterRowsByTenantIds((data ?? []) as ServiceRequestRow[], allowed, (r) => r.tenant_id);
 }
+
+export { findDevServiceRequest, transitionDevServiceRequestStatus } from '../maintenance/opsDevStore';
+export { canTransitionServiceRequestStatus } from '../maintenance/workOrderStatusTransitions';
