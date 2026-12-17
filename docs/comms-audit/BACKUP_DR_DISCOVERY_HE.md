@@ -61,9 +61,15 @@
 - לא לשנות PITR/compute/custom domain.
 - לא למחוק נתונים כחלק מ־Rollback.
 
+## S4 toolkit PR (dev-only, ללא מיזוג אוטומטי)
+- ענף: `feature/backup-s4-dev-toolkit` — סקריפטים תחת `scripts/backup/` + fixtures סינתטיים ב־`fixtures/backup/synthetic/`.
+- תיעוד הפעלה: `scripts/backup/README_S4_HE.md`.
+- בדיקות: `BACKUP_PASSPHRASE='nexestate-s4-synthetic-fixture-dev-only' node scripts/backup/backup-s4.test.mjs`.
+- **אין** ייצוא DB מרחוק, אין אחסון בתשלום, אין PITR — המשך דורש אישור בעלים.
+
 ## קריטריוני קבלה לחבילת המימוש (עתידי)
-- [ ] סקריפט גיבוי מוצפן מתועד (dev)  
-- [ ] מדיניות שמירה בקוד/docs  
-- [ ] בדיקת restore מבודדת אחת מתועדת  
+- [x] סקריפט גיבוי מוצפן מתועד (dev) — `scripts/backup/` (S4 first cut)  
+- [x] מדיניות שמירה בקוד/docs — טיוטה ב־`README_S4_HE.md`  
+- [x] בדיקת restore מבודדת אחת מתועדת — `restore-synthetic-drill.mjs` על fixtures  
 - [ ] Runbook Rollback משולב ל־release  
 - [ ] אישור בעלים לפני חיבור אחסון חיצוני / PITR  

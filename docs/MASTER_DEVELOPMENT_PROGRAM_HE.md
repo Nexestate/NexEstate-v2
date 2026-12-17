@@ -85,10 +85,11 @@
 ### WP-BACKUP — Database Backup & DR (P1)
 | | |
 |--|--|
-| סטטוס | Discovery |
-| תלויות | אישור לפני שירות בתשלום / ייצוא חיצוני |
+| סטטוס | Discovery + **S4 dev toolkit** (PR `feature/backup-s4-dev-toolkit`, לא ממוזג) |
+| תלויות | אישור לפני שירות בתשלום / ייצוא חיצוני / CI מתוזמן |
 | קבלה | תוכנית עלויות · מדיניות שמירה · תרגיל שחזור מבודד מתועד |
-| מסמך | `docs/comms-audit/BACKUP_DR_DISCOVERY_HE.md` |
+| מסמך | `docs/comms-audit/BACKUP_DR_DISCOVERY_HE.md` · `scripts/backup/README_S4_HE.md` |
+| ענף מוצע | `feature/backup-s4-dev-toolkit` |
 
 ### WP-ADMIN-PROP — Admin Property Management
 | | |

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "artifact": "sample.sql.enc",
+  "synthetic": true,
+  "min_size_bytes": 64,
+  "plaintext_sha256": "58ff7683075d6addc07ce52340d94bfc533495bbb0fec04c889efcaa5b0104bc",
+  "encrypted_sha256": "37e06055156ac60e290240aba3bcf994468f56a1582bccbcaaab2038bbff55a3"
+}

@@ -1,0 +1,3 @@
+Placeholder for optional gzip+encrypt artifact.
+Committed synthetic path uses sample.sql + sample.sql.enc (generated via tests or restore drill).
+Do not place real pg_dump output here without owner approval.
