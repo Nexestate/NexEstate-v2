@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle, Clock, LifeBuoy } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -48,6 +48,11 @@ const PRIORITY_LABELS = { low: 'נמוכה', medium: 'בינונית', high: 'ג
 
 type RowAction = 'status' | 'retry';
 
+type InquiryFlash = {
+  tone: 'success' | 'warning' | 'error' | 'info';
+  text: string;
+};
+
 export function AdminSupportPage() {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -62,12 +67,10 @@ export function AdminSupportPage() {
   const [saveMsg, setSaveMsg] = useState('');
   const [thread, setThread] = useState<SupportTicketMessage[]>([]);
   const [staffReply, setStaffReply] = useState('');
-  const [rowBusy, setRowBusy] = useState<{ id: string; action: RowAction } | null>(null);
-  const [inquiryFlash, setInquiryFlash] = useState<{
-    id: string;
-    tone: 'success' | 'warning' | 'error' | 'info';
-    text: string;
-  } | null>(null);
+  /** Per-inquiry busy map — other rows stay interactive. */
+  const [busyById, setBusyById] = useState<Record<string, RowAction>>({});
+  const busyRef = useRef<Record<string, RowAction>>({});
+  const [flashById, setFlashById] = useState<Record<string, InquiryFlash>>({});
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -146,41 +149,71 @@ export function AdminSupportPage() {
     }
   };
 
+  const tryLockRow = (id: string, action: RowAction): boolean => {
+    if (busyRef.current[id]) return false;
+    busyRef.current = { ...busyRef.current, [id]: action };
+    setBusyById({ ...busyRef.current });
+    return true;
+  };
+
+  const unlockRow = (id: string) => {
+    const next = { ...busyRef.current };
+    delete next[id];
+    busyRef.current = next;
+    setBusyById(next);
+  };
+
+  const setRowFlash = (id: string, flash: InquiryFlash) => {
+    setFlashById((prev) => ({ ...prev, [id]: flash }));
+  };
+
+  /** Dashboard scrolls inside <main>, not window — preserve that container. */
+  const captureMainScrollTop = () => {
+    const main = document.querySelector('main.overflow-y-auto, main[class*="overflow-y-auto"]') as HTMLElement | null;
+    return { el: main, top: main?.scrollTop ?? window.scrollY };
+  };
+
+  const restoreMainScrollTop = (el: HTMLElement | null, top: number) => {
+    requestAnimationFrame(() => {
+      if (el) el.scrollTop = top;
+      else window.scrollTo({ top });
+    });
+  };
+
   const updateInquiryStatus = async (row: PublicSiteInquiry, st: PublicSiteInquiry['status']) => {
-    if (rowBusy) return;
-    const scrollY = window.scrollY;
-    setRowBusy({ id: row.id, action: 'status' });
-    setInquiryFlash(null);
+    if (!tryLockRow(row.id, 'status')) return;
+    const { el, top } = captureMainScrollTop();
     try {
       await updateAdminPublicSiteInquiryStatus(row.id, st);
       setPublicInquiries((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: st } : r)));
-      setInquiryFlash({ id: row.id, tone: 'success', text: 'סטטוס הפנייה עודכן.' });
+      setRowFlash(row.id, { tone: 'success', text: 'סטטוס הפנייה עודכן.' });
     } catch (err) {
-      setInquiryFlash({
-        id: row.id,
+      setRowFlash(row.id, {
         tone: 'error',
         text: err instanceof ServiceError ? err.message : 'שגיאה בעדכון סטטוס',
       });
     } finally {
-      setRowBusy(null);
-      requestAnimationFrame(() => window.scrollTo({ top: scrollY }));
+      unlockRow(row.id);
+      restoreMainScrollTop(el, top);
+      if (Object.keys(busyRef.current).length === 0) {
+        void load({ quiet: true });
+      }
     }
   };
 
   const retryInquiryEmail = async (row: PublicSiteInquiry) => {
-    if (rowBusy) return;
+    if (busyRef.current[row.id]) return;
     const confirmed = window.confirm(
       'לבצע שליחה חוזרת של מיילי הפנייה?\nיישלח מחדש רק לערוץ שטרם הועבר לשליחה בהצלחה.',
     );
     if (!confirmed) return;
+    if (!tryLockRow(row.id, 'retry')) return;
 
-    const scrollY = window.scrollY;
-    setRowBusy({ id: row.id, action: 'retry' });
-    setInquiryFlash(null);
+    const { el, top } = captureMainScrollTop();
     try {
       const result = await retryPublicInquiryEmailNotify(row.id);
       const msg = retryOutcomeMessage(result.outcome, result.channels);
-      setInquiryFlash({ id: row.id, tone: msg.tone, text: msg.text });
+      setRowFlash(row.id, { tone: msg.tone, text: msg.text });
       setPublicInquiries((prev) =>
         prev.map((r) =>
           r.id === row.id
@@ -192,16 +225,18 @@ export function AdminSupportPage() {
             : r,
         ),
       );
-      await load({ quiet: true });
     } catch (err) {
-      setInquiryFlash({
-        id: row.id,
+      setRowFlash(row.id, {
         tone: 'error',
         text: err instanceof ServiceError ? err.message : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
       });
     } finally {
-      setRowBusy(null);
-      requestAnimationFrame(() => window.scrollTo({ top: scrollY }));
+      unlockRow(row.id);
+      restoreMainScrollTop(el, top);
+      // Avoid quiet reload while other rows are still in-flight (prevents state clobber).
+      if (Object.keys(busyRef.current).length === 0) {
+        void load({ quiet: true }).then(() => restoreMainScrollTop(el, top));
+      }
     }
   };
 
@@ -414,51 +449,55 @@ export function AdminSupportPage() {
                 <TableHead>נושא</TableHead>
                 <TableHead>סטטוס</TableHead>
                 <TableHead>סטטוס מייל</TableHead>
-                <TableHead>מקור</TableHead>
-                <TableHead>תאריך</TableHead>
-                <TableHead />
+                <TableHead className="hidden md:table-cell">מקור</TableHead>
+                <TableHead className="hidden lg:table-cell">תאריך</TableHead>
+                <TableHead>פעולות</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {publicInquiries.map((row) => {
-                const busy = rowBusy?.id === row.id;
-                const retryBusy = busy && rowBusy?.action === 'retry';
-                const statusBusy = busy && rowBusy?.action === 'status';
-                const flash = inquiryFlash?.id === row.id ? inquiryFlash : null;
+                const rowAction = busyById[row.id];
+                const rowBusy = Boolean(rowAction);
+                const retryBusy = rowAction === 'retry';
+                const statusBusy = rowAction === 'status';
+                const flash = flashById[row.id] ?? null;
                 return (
                   <TableRow key={row.id}>
-                    <TableCell>{inquiryTypeLabel(row.inquiry_type)}</TableCell>
-                    <TableCell>{row.full_name}</TableCell>
-                    <TableCell>{row.email}</TableCell>
-                    <TableCell>{row.subject}</TableCell>
+                    <TableCell className="whitespace-normal">{inquiryTypeLabel(row.inquiry_type)}</TableCell>
+                    <TableCell className="max-w-[7rem] whitespace-normal break-words">{row.full_name}</TableCell>
+                    <TableCell className="max-w-[9rem] whitespace-normal break-all text-xs">{row.email}</TableCell>
+                    <TableCell className="max-w-[8rem] whitespace-normal break-words">{row.subject}</TableCell>
                     <TableCell>
                       <Badge variant={row.status === 'new' ? 'warning' : row.status === 'closed' ? 'success' : 'outline'}>
                         {row.status === 'new' ? 'חדש' : row.status === 'reviewed' ? 'נבדק' : 'סגור'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="min-w-[10rem] text-xs text-muted-foreground">
+                    <TableCell className="min-w-[9rem] max-w-[12rem] whitespace-normal text-xs text-muted-foreground">
                       <div>פונה: {emailStatusLabel(row.visitor_email_status)}</div>
                       <div>מנהל: {emailStatusLabel(row.admin_email_status)}</div>
                       {flash && (
-                        <p className={`mt-1 whitespace-normal text-[11px] font-medium ${flashToneClass(flash.tone)}`}>
+                        <p className={`mt-1 whitespace-normal text-[11px] font-medium leading-snug ${flashToneClass(flash.tone)}`}>
                           {flash.text}
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[8rem] truncate text-xs" title={row.source_path}>
+                    <TableCell
+                      className="hidden max-w-[8rem] truncate text-xs md:table-cell"
+                      title={row.source_path}
+                    >
                       {row.source_path}
                     </TableCell>
-                    <TableCell className="text-xs whitespace-nowrap">
+                    <TableCell className="hidden text-xs whitespace-nowrap lg:table-cell">
                       {new Date(row.created_at).toLocaleString('he-IL')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="min-w-[11rem]">
                       <div className="flex flex-wrap gap-1">
                         {(['reviewed', 'closed', 'new'] as const).map((st) => (
                           <Button
                             key={st}
                             size="sm"
                             variant="ghost"
-                            disabled={Boolean(rowBusy) || row.status === st}
+                            disabled={rowBusy || row.status === st}
                             onClick={() => updateInquiryStatus(row, st)}
                           >
                             {statusBusy && row.status !== st ? '...' : st === 'new' ? 'חדש' : st === 'reviewed' ? 'נבדק' : 'סגור'}
@@ -468,7 +507,8 @@ export function AdminSupportPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={Boolean(rowBusy)}
+                            className="shrink-0"
+                            disabled={rowBusy}
                             onClick={() => retryInquiryEmail(row)}
                           >
                             {retryBusy ? 'שולח...' : 'שליחה חוזרת'}

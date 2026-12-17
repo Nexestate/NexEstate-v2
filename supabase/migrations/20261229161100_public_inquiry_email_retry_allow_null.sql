@@ -4,8 +4,12 @@
 -- Root cause: 61000 retry eligibility omitted NULL (only failed/skipped/pending/stale-sending).
 -- Failed pre-fix inquiries stayed NULL → Edge retry returned HTTP 200 no-op (inapp only).
 --
+-- Also: after Resend Idempotency-Key window (24h), reclaiming a stale "sending" attempt
+-- without provider_id must NOT mint a new key or re-send (delivery uncertain).
+-- Uses email_delivery jsonb only — no table schema / CHECK / RLS / grant expansion.
+--
 -- Preserves: FOR UPDATE concurrency, claim_token ownership, finalize token match,
--- stale sending (>5m) reclaim with stable Idempotency-Key (provider-accepted / finalize-missed).
+-- stale sending (>5m) reclaim with stable Idempotency-Key within 24h.
 -- Does not rewrite existing inquiry rows. Grants unchanged (service_role only).
 
 CREATE OR REPLACE FUNCTION public.claim_public_inquiry_email_slot(
@@ -44,7 +48,15 @@ DECLARE
   v_claimed_at_key text;
   v_token_key text;
   v_idem_key text;
+  v_idem_created_key text;
+  v_uncertain_key text;
+  v_uncertain_at_key text;
+  v_uncertain_reason_key text;
   v_status text;
+  v_prior_provider text := NULL;
+  v_idem_created_at timestamptz := NULL;
+  v_idem_age_hours numeric := NULL;
+  v_uncertain boolean := false;
 BEGIN
   IF p_channel NOT IN ('visitor', 'admin') THEN
     RAISE EXCEPTION 'invalid_channel' USING ERRCODE = 'P0001';
@@ -54,10 +66,18 @@ BEGIN
     v_claimed_at_key := 'visitor_claimed_at';
     v_token_key := 'visitor_claim_token';
     v_idem_key := 'visitor_idempotency_key';
+    v_idem_created_key := 'visitor_idempotency_created_at';
+    v_uncertain_key := 'visitor_delivery_uncertain';
+    v_uncertain_at_key := 'visitor_delivery_uncertain_at';
+    v_uncertain_reason_key := 'visitor_delivery_uncertain_reason';
   ELSE
     v_claimed_at_key := 'admin_claimed_at';
     v_token_key := 'admin_claim_token';
     v_idem_key := 'admin_idempotency_key';
+    v_idem_created_key := 'admin_idempotency_created_at';
+    v_uncertain_key := 'admin_delivery_uncertain';
+    v_uncertain_at_key := 'admin_delivery_uncertain_at';
+    v_uncertain_reason_key := 'admin_delivery_uncertain_reason';
   END IF;
 
   SELECT * INTO v_row
@@ -101,6 +121,13 @@ BEGIN
     AND coalesce((v_delivery ->> v_claimed_at_key)::timestamptz, v_row.created_at)
       < now() - interval '5 minutes';
 
+  -- Prior provider acceptance recorded in email_delivery → safe to reclaim for recover-only finalize.
+  IF v_delivery ? p_channel
+     AND jsonb_typeof(v_delivery -> p_channel) = 'object'
+     AND coalesce(v_delivery -> p_channel ->> 'provider_id', '') <> '' THEN
+    v_prior_provider := v_delivery -> p_channel ->> 'provider_id';
+  END IF;
+
   IF p_retry THEN
     -- Include NULL: pre-fix / never-attempted channels must be retryable.
     -- sent_to_provider is intentionally excluded (no duplicate provider send).
@@ -116,22 +143,64 @@ BEGIN
     END IF;
   END IF;
 
-  IF v_ok THEN
+  -- Stale "sending" without provider_id: only reclaim while Resend still holds the key (24h).
+  -- Otherwise mark delivery uncertain and refuse claim — do not mint a new Idempotency-Key.
+  IF v_ok AND v_sending_stale AND v_prior_provider IS NULL THEN
+    IF coalesce(v_delivery ->> v_idem_key, '') <> '' THEN
+      v_idem_created_at := coalesce(
+        (v_delivery ->> v_idem_created_key)::timestamptz,
+        (v_delivery ->> v_claimed_at_key)::timestamptz,
+        v_row.created_at
+      );
+      v_idem_age_hours := extract(epoch FROM (now() - v_idem_created_at)) / 3600.0;
+      IF v_idem_age_hours > 24 THEN
+        v_uncertain := true;
+        v_ok := false;
+      END IF;
+    ELSE
+      -- Stale sending with no key and no provider_id — cannot safely invent a new attempt key.
+      v_uncertain := true;
+      v_ok := false;
+    END IF;
+  END IF;
+
+  IF v_uncertain THEN
+    v_delivery := v_delivery
+      || jsonb_build_object(
+        v_uncertain_key, to_jsonb(true),
+        v_uncertain_at_key, to_jsonb(now()),
+        v_uncertain_reason_key, to_jsonb('idempotency_window_expired_or_missing'::text)
+      );
+    UPDATE public.public_site_inquiries AS i
+    SET email_delivery = v_delivery
+    WHERE i.id = p_inquiry_id
+    RETURNING i.* INTO v_row;
+  ELSIF v_ok THEN
     v_token := gen_random_uuid();
-    -- Fresh attempt → new provider idempotency key.
-    -- Stale reclaim of active sending → keep prior key so Resend dedupes the same attempt
-    -- (covers: provider accepted, finalize timed out / failed).
+    -- Fresh attempt → new provider idempotency key + creation timestamp.
+    -- Stale reclaim of active sending → keep prior key + prior created_at so Resend dedupes.
     IF v_sending_stale AND coalesce(v_delivery ->> v_idem_key, '') <> '' THEN
       v_idem := v_delivery ->> v_idem_key;
+      v_idem_created_at := coalesce(
+        (v_delivery ->> v_idem_created_key)::timestamptz,
+        (v_delivery ->> v_claimed_at_key)::timestamptz,
+        now()
+      );
     ELSE
       v_idem := 'nexestate-inq-' || p_inquiry_id::text || '-' || p_channel || '-' || v_token::text;
+      v_idem_created_at := now();
     END IF;
 
     v_delivery := v_delivery
       || jsonb_build_object(
         v_claimed_at_key, to_jsonb(now()),
         v_token_key, to_jsonb(v_token),
-        v_idem_key, to_jsonb(v_idem)
+        v_idem_key, to_jsonb(v_idem),
+        v_idem_created_key, to_jsonb(v_idem_created_at)
+      )
+      -- Clear prior uncertain flags when a safe reclaim/fresh claim proceeds.
+      || jsonb_build_object(
+        v_uncertain_key, to_jsonb(false)
       );
 
     IF p_channel = 'visitor' THEN
@@ -173,4 +242,4 @@ GRANT EXECUTE ON FUNCTION public.claim_public_inquiry_email_slot(uuid, text, boo
   TO service_role;
 
 COMMENT ON FUNCTION public.claim_public_inquiry_email_slot(uuid, text, boolean, int) IS
-  'Atomic per-channel claim for public inquiry emails. Retry allows NULL/failed/skipped/pending/stale-sending; never reclaims sent_to_provider.';
+  'Atomic per-channel claim for public inquiry emails. Retry allows NULL/failed/skipped/pending/stale-sending; never reclaims sent_to_provider; blocks stale reclaim without provider_id after 24h idempotency window.';

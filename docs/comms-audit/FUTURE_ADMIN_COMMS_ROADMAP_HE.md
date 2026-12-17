@@ -4,7 +4,7 @@
 
 | סבב | תוכן | שיוך |
 |-----|------|------|
-| **A** | תיקון Retry (NULL claim + FE feedback + Edge outcomes) | תפעול / אמינות |
+| **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | תפעול / אמינות |
 | **E** | ניהול תפקידים מאובטח + השלמת פרישת QA | אבטחת אדמין |
 | **B** | UX/UI מלא לפניות ותמיכה | Checkpoint **D** |
 | **C** | מענה אישי לפונים (מייל + שרשור) | Checkpoint **D** |

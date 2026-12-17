@@ -42,7 +42,11 @@ export type RetryOutcomeCode =
   | 'no_eligible_channels'
   | 'already_complete'
   | 'in_progress'
-  | 'recovered_prior_provider';
+  | 'recovered_prior_provider'
+  | 'delivery_uncertain';
+
+export const DELIVERY_UNCERTAIN_MESSAGE =
+  'לא ניתן לאמת את מצב השליחה הקודמת. נדרשת בדיקה לפני שליחה נוספת.';
 
 export function retryOutcomeMessage(
   outcome: string | null | undefined,
@@ -85,6 +89,8 @@ export function retryOutcomeMessage(
       return { tone: 'info', text: 'לא נדרשת שליחה חוזרת.' };
     case 'in_progress':
       return { tone: 'info', text: 'מתבצעת כעת שליחה עבור פנייה זו.' };
+    case 'delivery_uncertain':
+      return { tone: 'warning', text: DELIVERY_UNCERTAIN_MESSAGE };
     case 'all_failed':
       return { tone: 'error', text: 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.' };
     default:

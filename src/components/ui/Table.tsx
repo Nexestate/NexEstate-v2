@@ -3,7 +3,7 @@ import { cn } from '../../lib/utils';
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
     <div className="elevation-card overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className={cn('w-full min-w-[640px] text-base', className)} {...props} />
+      <table className={cn('w-full min-w-[520px] text-base', className)} {...props} />
     </div>
   );
 }

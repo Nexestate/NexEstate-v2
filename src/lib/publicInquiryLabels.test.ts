@@ -30,5 +30,7 @@ describe('publicInquiryLabels', () => {
     expect(retryOutcomeMessage('both_channels_sent').tone).toBe('success');
     expect(retryOutcomeMessage('all_failed').tone).toBe('error');
     expect(retryOutcomeMessage('partial_sent').tone).toBe('warning');
+    expect(retryOutcomeMessage('delivery_uncertain').text).toContain('לא ניתן לאמת');
+    expect(retryOutcomeMessage('delivery_uncertain').tone).toBe('warning');
   });
 });

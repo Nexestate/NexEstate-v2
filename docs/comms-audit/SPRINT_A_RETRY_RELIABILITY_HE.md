@@ -6,9 +6,9 @@
 ## תיקון
 | רכיב | שינוי |
 |------|--------|
-| DB | `20261229161100_public_inquiry_email_retry_allow_null.sql` — retry כולל NULL; לא נוגע ב־sent_to_provider; stale sending שומר Idempotency-Key |
-| Edge | `outcome` מפורש; אין success מטעה; דילוג על inapp ב־retry no-op |
-| FE | loading פר־שורה; אישור לפני שליחה; רענון שקט; תוויות אנושיות |
+| DB | `20261229161100` — retry כולל NULL; לא נוגע ב־sent_to_provider; stale sending שומר Idempotency-Key בתוך 24ש׳; אחרי פקיעת החלון ללא `provider_id` → חסימה + `*_delivery_uncertain` ב־`email_delivery` (ללא שינוי סכמת טבלאות) |
+| Edge | `outcome` מפורש כולל `delivery_uncertain`; אין success מטעה; דילוג על inapp ב־retry no-op |
+| FE | busy **פר־שורה** (מקביליות בין פניות); אישור לפני שליחה; רענון שקט רק כשאין פעולות אחרות; תוויות אנושיות; נגישות מובייל מינימלית לעמודות פעולות/סטטוס |
 
 ## תאריך מיגרציות 20261229*
 מזהי המיגרציות בגל תכנון דצמבר (29.12) — מספור לוגי של גל עבודה, לא באג שעון. כבר יושמו בפרוד: `60000`, `61000`. `61100` מוצעת בלבד — **לא** הוחלה בפרוד בסבב זה.
@@ -20,7 +20,8 @@
 1. החלת מיגרציה `61100` בפרוד  
 2. Deploy Edge `notify-public-inquiry` (v3)  
 3. Frontend (Vercel Production)  
-Rollback: החזרת Edge ל־v2; FE ל־main קודם; DB function ניתן להחליף חזרה לגרסת 61000 במידת הצורך (מיגרציה הפוכה מאושרת).
+
+Rollback: החזרת Edge ל־v2; FE ל־main קודם; DB — מיגרציה מתקנת שמחזירה גוף פונקציית claim לגרסת 61000 **ללא** מחיקת `email_delivery` / סטטוסי שליחות.
 
 ## סבבים המשך (לא בסבב זה)
-A ✓ · E תפקידים/QA · B UX Checkpoint D · C מענה במייל · D התראות  
+A ✓ · E תפקידים/QA · B UX Checkpoint D (טבלה/מובייל/i18n) · C מענה במייל · D התראות  

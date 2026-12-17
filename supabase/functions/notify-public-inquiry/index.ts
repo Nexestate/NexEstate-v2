@@ -31,7 +31,8 @@ type RetryOutcome =
   | 'no_eligible_channels'
   | 'already_complete'
   | 'in_progress'
-  | 'recovered_prior_provider';
+  | 'recovered_prior_provider'
+  | 'delivery_uncertain';
 
 type ClaimRow = {
   id: string;
@@ -188,6 +189,14 @@ function priorProviderId(
   return typeof id === 'string' && id.trim() ? id.trim() : null;
 }
 
+function isDeliveryUncertain(
+  delivery: Record<string, unknown> | null | undefined,
+  channel: 'visitor' | 'admin',
+): boolean {
+  const flag = delivery?.[`${channel}_delivery_uncertain`];
+  return flag === true || flag === 'true';
+}
+
 function classifyRetryOutcome(input: {
   visitorClaimed: boolean;
   adminClaimed: boolean;
@@ -197,11 +206,21 @@ function classifyRetryOutcome(input: {
   adminRecovered: boolean;
   visitorDbBefore: string | null;
   adminDbBefore: string | null;
-}): { outcome: RetryOutcome; success: boolean; code: string } {
+  visitorUncertain: boolean;
+  adminUncertain: boolean;
+}): { outcome: RetryOutcome; success: boolean; code: string; error?: string } {
   const { visitorClaimed, adminClaimed, visitorStatus, adminStatus, visitorRecovered, adminRecovered } =
     input;
 
   if (!visitorClaimed && !adminClaimed) {
+    if (input.visitorUncertain || input.adminUncertain) {
+      return {
+        outcome: 'delivery_uncertain',
+        success: true,
+        code: 'DELIVERY_UNCERTAIN',
+        error: 'לא ניתן לאמת את מצב השליחה הקודמת. נדרשת בדיקה לפני שליחה נוספת.',
+      };
+    }
     if (isAccepted(input.visitorDbBefore) && isAccepted(input.adminDbBefore)) {
       return { outcome: 'already_complete', success: true, code: 'ALREADY_COMPLETE' };
     }
@@ -396,6 +415,8 @@ Deno.serve(async (req) => {
     }
 
     if (retry) {
+      const visitorUncertain = isDeliveryUncertain(visitorClaim?.email_delivery, 'visitor');
+      const adminUncertain = isDeliveryUncertain(adminClaim?.email_delivery, 'admin');
       const classified = classifyRetryOutcome({
         visitorClaimed: Boolean(visitorClaim?.claimed),
         adminClaimed: Boolean(adminClaim?.claimed),
@@ -405,6 +426,8 @@ Deno.serve(async (req) => {
         adminRecovered,
         visitorDbBefore,
         adminDbBefore,
+        visitorUncertain,
+        adminUncertain,
       });
 
       return jsonResponse(
@@ -421,18 +444,23 @@ Deno.serve(async (req) => {
               status: visitorStatus,
               recovered: visitorRecovered,
               attemptedSend: visitorAttemptedSend,
+              uncertain: visitorUncertain,
             },
             admin: {
               claimed: Boolean(adminClaim?.claimed),
               status: adminStatus,
               recovered: adminRecovered,
               attemptedSend: adminAttemptedSend,
+              uncertain: adminUncertain,
             },
           },
           config: configFlags(),
-          error: classified.success
-            ? undefined
-            : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
+          error:
+            classified.outcome === 'delivery_uncertain'
+              ? classified.error
+              : classified.success
+                ? undefined
+                : 'לא הצלחנו לשלוח את המייל. ניתן לנסות שוב.',
         },
         classified.success ? 200 : 422,
       );
