@@ -1,4 +1,5 @@
-import { AlertCircle, Banknote, CalendarClock, Wallet } from 'lucide-react';
+import { AlertCircle, Banknote, CalendarClock, Sparkles, Wallet } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CHARGE_CATEGORY_LABELS,
@@ -153,6 +154,12 @@ export function PropertyFinancePanel({ propertyId }: Props) {
 
       <PropertyMetersSection propertyId={propertyId} />
 
+      <p className="text-meta text-xs">
+        <Link to="/broker/settings/finance-automations" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <Sparkles className="h-3.5 w-3.5" />
+          אוטומציות כספים (העדפות מקומיות)
+        </Link>
+      </p>
     </div>
   );
 }

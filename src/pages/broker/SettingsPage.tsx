@@ -1,9 +1,9 @@
-import { Bell, CreditCard, Globe, Lock, Palette, Plug, Shield, User } from 'lucide-react';
+import { Bell, CreditCard, Globe, Lock, Palette, Plug, Shield, Sparkles, User } from 'lucide-react';
 import { AgencyPublicProfilePanel } from '../../components/broker/AgencyPublicProfilePanel';
 import { BrokerPublicProfilePanel } from '../../components/broker/BrokerPublicProfilePanel';
 import { MyAgencyMembershipsPanel } from '../../components/broker/MyAgencyMembershipsPanel';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getAuthErrorDisplay } from '../../lib/authErrors';
@@ -484,6 +484,18 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                   <Plug className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                   <span className="flex-1">חיבור ספקי חשבוניות וסליקה (Morning, iCount ועוד) מתבצע בלשונית «אינטגרציות»</span>
                 </button>
+
+                <Link
+                  to={
+                    variant === 'admin'
+                      ? '/admin/settings/finance-automations'
+                      : '/broker/settings/finance-automations'
+                  }
+                  className="flex w-full items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 text-sm transition-colors hover:border-primary/60"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <span className="flex-1">אוטומציות כספים (התראות חוזה / איחור תשלום) — העדפות מקומיות בלבד</span>
+                </Link>
               </div>
             )}
 

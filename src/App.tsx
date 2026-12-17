@@ -22,6 +22,7 @@ import {
   LazyPropertiesPage,
   LazyPropertyDetailPage,
   LazyReportsPage,
+  LazyFinanceAutomationsSettingsPage,
   LazySettingsPage,
   LazyTasksPage,
   LazyTenantsPage,
@@ -263,6 +264,14 @@ export function App() {
             }
           />
           <Route
+            path="settings/finance-automations"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyFinanceAutomationsSettingsPage basePath="/broker" />
+              </Suspense>
+            }
+          />
+          <Route
             path="tenants"
             element={
               <Suspense fallback={<PageLoader />}>
@@ -358,6 +367,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazySettingsPage variant="admin" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="settings/finance-automations"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyFinanceAutomationsSettingsPage basePath="/admin" />
               </Suspense>
             }
           />
