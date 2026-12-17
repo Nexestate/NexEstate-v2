@@ -19,8 +19,8 @@ import {
   AI_LEASE_DEMO_CATALOG,
   AI_LEASE_EXTENDED_FIELD_LABELS,
   AI_LEASE_RECONCILE_FIELD_LABELS,
-  AI_LEASE_STUB_PROCESSING_PROVIDER,
   applyApprovedDiffs,
+  getAiLeaseProcessingProvider,
   confidencePercent,
   countPendingDecisions,
   documentKindLabelHe,
@@ -38,6 +38,7 @@ import {
 } from '../../lib/aiLease';
 import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
+import { isAiLeaseStorageUploadEnabled } from '../../lib/productCapabilities';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
 
@@ -57,10 +58,11 @@ function ConfidenceBadge({ confidence }: { confidence?: number }) {
 }
 
 type Props = {
+  userId?: string | null;
   onApplyPreview?: (message: string) => void;
 };
 
-export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
+export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
   const {
     items,
     selected,
@@ -71,7 +73,7 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
     runProcessing,
     updateItem,
     clearQueue,
-  } = useAiLeaseImportQueue();
+  } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
   const [extendedDecisions, setExtendedDecisions] = useState<
@@ -354,9 +356,14 @@ export function AiLeaseImportWorkspace({ onApplyPreview }: Props) {
                   <div className="flex flex-col gap-4">
                     <VersionMetaPanel meta={selected.versionMeta} items={items} />
                     <ProviderTracePanel
-                      providerName={AI_LEASE_STUB_PROCESSING_PROVIDER.displayNameHe}
+                      providerName={getAiLeaseProcessingProvider(selected.processingProviderId).displayNameHe}
                       trace={selected.providerTrace ?? []}
                     />
+                    {selected.storagePath ? (
+                      <p className="text-xs text-muted-foreground">
+                        נתיב אחסון: <span className="font-mono">{selected.storagePath}</span>
+                      </p>
+                    ) : null}
                     <MatchPanel
                       match={effectiveMatch}
                       draft={matchDraft}

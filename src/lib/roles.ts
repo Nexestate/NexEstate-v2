@@ -30,7 +30,14 @@ export function getDashboardPath(role: UserRole): string {
   return ROLE_DASHBOARD_PATH[role] ?? '/broker';
 }
 
+const AI_LEASE_IMPORT_ROLES: UserRole[] = ['broker', 'admin', 'superadmin'];
+
+export function canAccessAiLeaseImport(role: UserRole): boolean {
+  return AI_LEASE_IMPORT_ROLES.includes(role);
+}
+
 export function canAccessRoute(role: UserRole, path: string): boolean {
+  if (path.includes('/broker/lease-import')) return canAccessAiLeaseImport(role);
   if (path.startsWith('/admin')) {
     return role === 'admin' || role === 'superadmin';
   }

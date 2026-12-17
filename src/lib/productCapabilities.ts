@@ -58,3 +58,5 @@ export function isVideoStudioProductEnabled(): boolean {
 export function isAiLeaseImportPilotEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_AI_LEASE_IMPORT') || import.meta.env.DEV;
 }
+
+export { isAiLeaseStorageUploadEnabled, shouldUploadAiLeaseImportToStorage } from './aiLease/storageGate';

@@ -62,7 +62,13 @@ export {
 } from './documentKind';
 export {
   AI_LEASE_STUB_PROCESSING_PROVIDER,
+  AI_LEASE_MOCK_OCR_PROVIDER,
   AI_LEASE_PROCESSING_PROVIDERS,
   getAiLeaseProcessingProvider,
+  resolveProcessingProviderIdForFileName,
+  providerSupportsDocumentKind,
   type AiLeaseProcessingProvider,
+  type AiLeaseExternalOcrProvider,
 } from './processingProvider';
+export { isAiLeaseStorageUploadEnabled, shouldUploadAiLeaseImportToStorage } from './storageGate';
+export { buildAiLeaseImportStoragePath, AI_LEASE_IMPORTS_BUCKET } from './aiLeaseStorageUpload';

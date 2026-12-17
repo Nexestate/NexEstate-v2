@@ -97,6 +97,9 @@ export function Sidebar({
                 if (item.adminOnly && user?.role !== 'admin' && user?.role !== 'superadmin') {
                   return null;
                 }
+                if (item.aiLeaseImportOnly && user?.role && !['broker', 'admin', 'superadmin'].includes(user.role)) {
+                  return null;
+                }
                 const Icon = item.icon;
                 const isManagedPropertiesItem = item.to === '/broker/properties';
                 return (
