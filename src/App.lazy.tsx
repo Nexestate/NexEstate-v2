@@ -83,3 +83,6 @@ export const LazyBuyerHome = lazy(() =>
 export const LazyLandingPage = lazy(() =>
   import('./pages/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
+export const LazyTenantPortalPage = lazy(() =>
+  import('./pages/tenant/TenantPortalPage').then((m) => ({ default: m.TenantPortalPage })),
+);

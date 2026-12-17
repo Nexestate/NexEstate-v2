@@ -11,6 +11,7 @@ import {
   LazyBuyerHome,
   LazyDocumentsVaultPage,
   LazyLandingPage,
+  LazyTenantPortalPage,
   LazyLeadsPage,
   LazyLeasesPage,
   LazyAiLeaseImportPage,
@@ -77,6 +78,7 @@ import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
 import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
 import { SignPage } from './pages/sign/SignPage';
+import { TenantPortalFeatureGate } from './components/tenant/TenantPortalFeatureGate';
 
 export function App() {
   return (
@@ -110,6 +112,17 @@ export function App() {
       <Route path="/listing-terms" element={<ListingTermsPage />} />
       <Route path="/accessibility" element={<AccessibilityPage />} />
       <Route path="/sign/:token" element={<SignPage />} />
+
+      <Route element={<TenantPortalFeatureGate />}>
+        <Route
+          path="/tenant/portal"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <LazyTenantPortalPage />
+            </Suspense>
+          }
+        />
+      </Route>
 
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />

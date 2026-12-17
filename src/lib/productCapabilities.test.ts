@@ -11,7 +11,9 @@ describe('productCapabilities flags', () => {
     vi.stubEnv('VITE_ENABLE_TENANT_MESSAGING', 'true');
     vi.stubEnv('VITE_ENABLE_TENANT_CARD_SHARE', 'TRUE');
     vi.stubEnv('VITE_ENABLE_TENANT_DOCUMENTS', '1');
+    vi.stubEnv('VITE_ENABLE_TENANT_PORTAL', 'true');
     const mod = await import('./productCapabilities');
+    expect(mod.isTenantPortalEnabled()).toBe(true);
     expect(mod.isTenantMessagingProductEnabled()).toBe(true);
     expect(mod.isTenantSecureShareEnabled()).toBe(false);
     expect(mod.isTenantDocumentsVaultEnabled()).toBe(false);

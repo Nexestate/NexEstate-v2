@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_MARKETING_LISTING_DRAFT?: string;
   readonly VITE_ENABLE_TENANT_CARD_SHARE?: string;
   readonly VITE_ENABLE_TENANT_MESSAGING?: string;
+  readonly VITE_ENABLE_TENANT_PORTAL?: string;
   readonly VITE_ENABLE_TENANT_DOCUMENTS?: string;
   /** Finance Phase B ledger — requires finance draft migrations; off in production. */
   readonly VITE_ENABLE_FINANCE_LEDGER?: string;

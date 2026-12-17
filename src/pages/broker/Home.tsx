@@ -26,6 +26,7 @@ import { ForwardLinkText } from '../../components/ui/ForwardLinkText';
 import { PageSection } from '../../components/ui/PageSection';
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
+import { isTenantPortalEnabled } from '../../lib/productCapabilities';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 const IncomeByPropertyChart = lazy(() =>
@@ -351,6 +352,14 @@ export function BrokerHome() {
 
   return (
     <div className="space-y-8">
+      {isTenantPortalEnabled() ? (
+        <p className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm">
+          תצוגה מקדימה:{' '}
+          <Link to="/tenant/portal" className="font-medium text-primary hover:underline">
+            פורטל שוכר (קריאה בלבד)
+          </Link>
+        </p>
+      ) : null}
       <BrokerDashboardHero
         portfolioLoading={loading}
         portfolioProperties={properties.map((p) => ({ id: p.id, title: p.title }))}
