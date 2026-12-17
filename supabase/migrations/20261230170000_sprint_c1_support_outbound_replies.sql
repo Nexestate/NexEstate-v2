@@ -319,8 +319,24 @@ BEGIN
   IF v_subj IS NULL OR v_body IS NULL THEN
     RAISE EXCEPTION 'subject_body_required' USING ERRCODE = 'P0001';
   END IF;
+  -- Header injection / HTML payload guards (plain-text replies only).
+  IF v_subj ~ E'[\\r\\n\\x00]' THEN
+    RAISE EXCEPTION 'invalid_subject' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_body ~* '<[[:space:]]*/?[[:space:]]*[a-z!]' OR v_body ~ E'\\x00' THEN
+    RAISE EXCEPTION 'html_not_allowed' USING ERRCODE = 'P0001';
+  END IF;
   IF char_length(v_body) > 20000 OR char_length(v_subj) > 300 THEN
     RAISE EXCEPTION 'message_too_long' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Server-side rate limit: max 10 queued/sent creates per admin per minute.
+  IF (
+    SELECT count(*) FROM public.support_outbound_replies r
+    WHERE r.author_id = v_actor
+      AND r.created_at > now() - interval '1 minute'
+  ) >= 10 THEN
+    RAISE EXCEPTION 'rate_limited' USING ERRCODE = 'P0001';
   END IF;
 
   IF p_source = 'public' THEN
@@ -483,13 +499,39 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Provider already returned an id while row is still "sending": do not resend; force uncertain.
+  IF v_row.delivery_status = 'sending' AND coalesce(v_row.provider_message_id, '') <> '' THEN
+    UPDATE public.support_outbound_replies r
+    SET delivery_status = 'delivery_uncertain',
+        delivery_uncertain = true,
+        delivery_uncertain_at = now(),
+        delivery_uncertain_reason = 'provider_id_present_before_finalize',
+        updated_at = now()
+    WHERE r.id = p_reply_id
+    RETURNING * INTO v_row;
+    v_outcome := 'delivery_uncertain';
+    id := v_row.id; action_id := v_row.action_id; source := v_row.source;
+    inquiry_id := v_row.inquiry_id; ticket_id := v_row.ticket_id; author_id := v_row.author_id;
+    recipient_email := v_row.recipient_email; recipient_name := v_row.recipient_name;
+    subject := v_row.subject; body_text := v_row.body_text; body_html := v_row.body_html;
+    body_hash := v_row.body_hash; locale := v_row.locale; delivery_status := v_row.delivery_status;
+    claimed := false; claim_token := NULL; idempotency_key := v_row.idempotency_key;
+    provider_message_id := v_row.provider_message_id; delivery_uncertain := true;
+    outcome := v_outcome;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
   v_sending_stale :=
     v_row.delivery_status = 'sending'
     AND coalesce(v_row.claimed_at, v_row.created_at) < now() - interval '5 minutes';
 
+  -- Retry may mint a NEW idempotency key only after a definitive prior failure (not uncertain / not in-flight).
   IF p_retry THEN
-    IF v_row.delivery_status IN ('queued', 'failed', 'skipped_no_provider', 'skipped_no_recipient')
-       OR v_sending_stale THEN
+    IF v_row.delivery_status IN ('queued', 'failed', 'skipped_no_provider', 'skipped_no_recipient') THEN
+      v_ok := true;
+    ELSIF v_sending_stale THEN
+      -- Stale sending: reclaim with SAME key only (handled below); never invent a new key blindly.
       v_ok := true;
     END IF;
   ELSE
@@ -501,6 +543,7 @@ BEGIN
   END IF;
 
   -- Stale sending without provider_id: only reclaim while Resend may still hold the key (24h).
+  -- After the provider idempotency window, mark uncertain — do not mint a replacement key.
   IF v_ok AND v_sending_stale AND coalesce(v_row.provider_message_id, '') = '' THEN
     IF coalesce(v_row.idempotency_key, '') <> '' THEN
       v_idem_age_hours := extract(epoch FROM (now() - coalesce(v_row.idempotency_created_at, v_row.claimed_at, v_row.created_at))) / 3600.0;
@@ -565,10 +608,11 @@ BEGIN
 END;
 $$;
 
+-- Internal claim RPC: Edge (service_role) only — not callable by browser JWT.
 REVOKE ALL ON FUNCTION public.claim_support_outbound_reply(uuid, boolean, text)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_support_outbound_reply(uuid, boolean, text)
-  TO authenticated, service_role;
+  TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 8) Finalize claim (token-matched)
@@ -613,8 +657,13 @@ BEGIN
     RAISE EXCEPTION 'claim_token_mismatch' USING ERRCODE = 'P0001';
   END IF;
 
-  -- Do not overwrite a successful provider handoff with a later failed finalize.
+  -- Do not overwrite a successful provider handoff with a later failed/uncertain finalize.
   IF v_row.delivery_status = 'sent_to_provider' THEN
+    RETURN v_row;
+  END IF;
+
+  -- Terminal uncertain stays sticky; refuse downgrade/overwrite from a stale caller.
+  IF v_row.delivery_status = 'delivery_uncertain' OR v_row.delivery_uncertain THEN
     RETURN v_row;
   END IF;
 
@@ -625,9 +674,20 @@ BEGIN
       error_code = p_error_code,
       delivery_uncertain = (p_status = 'delivery_uncertain'),
       delivery_uncertain_at = CASE WHEN p_status = 'delivery_uncertain' THEN now() ELSE r.delivery_uncertain_at END,
+      delivery_uncertain_reason = CASE
+        WHEN p_status = 'delivery_uncertain' THEN coalesce(p_error_code, r.delivery_uncertain_reason)
+        ELSE r.delivery_uncertain_reason
+      END,
       updated_at = now()
   WHERE r.id = p_reply_id
+    AND r.claim_token IS NOT DISTINCT FROM p_claim_token
+    AND r.delivery_status IS DISTINCT FROM 'sent_to_provider'
   RETURNING * INTO v_row;
+
+  IF NOT FOUND THEN
+    SELECT * INTO v_row FROM public.support_outbound_replies WHERE id = p_reply_id;
+    RETURN v_row;
+  END IF;
 
   PERFORM public._support_reply_audit(
     v_row.action_id,
@@ -652,10 +712,11 @@ BEGIN
 END;
 $$;
 
+-- Internal finalize RPC: Edge (service_role) only — not callable by browser JWT.
 REVOKE ALL ON FUNCTION public.finalize_support_outbound_reply(uuid, uuid, text, text, text, text)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_support_outbound_reply(uuid, uuid, text, text, text, text)
-  TO authenticated, service_role;
+  TO service_role;
 
 COMMENT ON TABLE public.support_outbound_replies IS
   'Sprint C1 staff email replies. Separate idempotency namespace from public inquiry notify (Sprint A).';

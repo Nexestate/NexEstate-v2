@@ -102,9 +102,9 @@ export function supportReplyDeliveryLabel(status: string | null | undefined): st
     case 'queued':
       return 'ממתין לשליחה';
     case 'sending':
-      return 'בתהליך שליחה';
+      return 'מתבצעת שליחה';
     case 'sent_to_provider':
-      return 'הועבר לשליחה';
+      return 'הועבר לספק המייל';
     case 'failed':
       return 'השליחה נכשלה';
     case 'skipped_no_provider':
@@ -112,7 +112,7 @@ export function supportReplyDeliveryLabel(status: string | null | undefined): st
     case 'skipped_no_recipient':
       return 'דולג — אין נמען';
     case 'delivery_uncertain':
-      return 'מצב שליחה לא ודאי';
+      return 'לא ניתן לאמת את תוצאת השליחה';
     default:
       return 'סטטוס לא ידוע';
   }
@@ -142,7 +142,8 @@ export function supportReplyOutcomeMessage(
     case 'delivery_uncertain':
       return {
         tone: 'warning',
-        text: 'לא ניתן לאמת את מצב השליחה הקודמת. נדרשת בדיקה לפני שליחה נוספת.',
+        text:
+          'לא ניתן לאמת את מצב השליחה הקודמת. שליחה חוזרת חסומה כדי למנוע כפילות — נדרשת בדיקה ידנית.',
       };
     case 'in_progress':
       return { tone: 'info', text: 'מתבצעת כעת שליחה עבור תשובה זו.' };
@@ -246,6 +247,10 @@ export async function createSupportOutboundReply(input: {
     if (code.includes('not_allowed')) throw new ServiceError('אין הרשאת אדמין לשליחת תשובה.', 'FORBIDDEN');
     if (code.includes('subject_body_required')) throw new ServiceError('נא למלא נושא ותוכן.', 'VALIDATION');
     if (code.includes('message_too_long')) throw new ServiceError('ההודעה ארוכה מדי.', 'VALIDATION');
+    if (code.includes('html_not_allowed') || code.includes('invalid_subject')) {
+      throw new ServiceError('תוכן לא חוקי בנושא או בגוף ההודעה.', 'VALIDATION');
+    }
+    if (code.includes('rate_limited')) throw new ServiceError('חריגה ממגבלת שליחה. נסו שוב בעוד דקה.', 'RATE_LIMIT');
     if (code.includes('not_found')) throw new ServiceError('הפנייה לא נמצאה.', 'NOT_FOUND');
     throwIfError(error);
   }

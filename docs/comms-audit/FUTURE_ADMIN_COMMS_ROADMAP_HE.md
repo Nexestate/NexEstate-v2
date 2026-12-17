@@ -7,7 +7,7 @@
 | **A** | תיקון Retry (NULL claim + FE per-row + Edge outcomes + חסימת uncertain אחרי 24ש׳) | **COMPLETED** |
 | **E** | ניהול תפקידים מאובטח + Owner Principal + שערי חסימה | **COMPLETED / PRODUCTION UAT PASS / QA RETIRED** (17.12.2026) |
 | **B** | UX/UI מלא לפניות ותמיכה | **DEPLOYED / OWNER UAT PENDING** (17.12.2026) |
-| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 IN PROGRESS** (אפיון מאושר · אין Prod) |
+| **C** | מענה אישי לפונים (מייל + שרשור) | **C1 HARDENED / AWAITING RELEASE APPROVAL** (PR #141 · אין Prod) |
 | **D** | התראות פנימיות וטכניות | **PENDING** |
 
 ## סבב A — COMPLETED
@@ -99,10 +99,11 @@
 - Split View / SlidePanel · שרשור + Retry ללא שינוי claim/idempotency
 - בדיקת עיצוב בעלים — לא חוסמת Sprint C
 
-## סבב C — מענה לפונים (C1 IN PROGRESS)
-**סטטוס:** מימוש C1 בענף/PR בלבד · **אין Migration/Edge/Merge לפרודקשן ללא אישור**  
+## סבב C — מענה לפונים (C1 HARDENED / AWAITING RELEASE APPROVAL)
+**סטטוס:** PR #141 מוקשח + QA מקומי · **אין Migration/Edge/Merge לפרודקשן ללא אישור**  
 מסמך אפיון: `docs/comms-audit/SPRINT_C_REPLY_DISCOVERY_HE.md`  
-ענף: `feature/sprint-c1-admin-reply` · מיגרציה מקומית `20261230170000` · Edge `admin-reply-inquiry`
+תוכנית פרסום/Rollback: `docs/comms-audit/release-artifacts/sprint-c1/CONTROLLED_RELEASE_ROLLBACK_PLAN_HE.md`  
+ענף: `feature/sprint-c1-admin-reply` · מיגרציה `20261230170000` · Edge `admin-reply-inquiry` · Kill switch `SUPPORT_REPLY_SEND_DISABLED`
 
 היקף C1:
 - מענה אישי לפניות ציבוריות במייל + היסטוריה

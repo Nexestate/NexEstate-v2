@@ -28,8 +28,10 @@ describe('supportReplyService helpers', () => {
   });
 
   it('labels delivery without claiming mailbox delivery', () => {
-    expect(supportReplyDeliveryLabel('sent_to_provider')).toContain('הועבר לשליחה');
-    expect(supportReplyDeliveryLabel('sent_to_provider')).not.toMatch(/נמסר|delivered/i);
+    expect(supportReplyDeliveryLabel('sent_to_provider')).toContain('הועבר לספק');
+    expect(supportReplyDeliveryLabel('sent_to_provider')).not.toMatch(/נמסר ללקוח|delivered to recipient/i);
+    expect(supportReplyDeliveryLabel('delivery_uncertain')).toContain('לא ניתן לאמת');
+    expect(supportReplyDeliveryLabel('sending')).toBe('מתבצעת שליחה');
   });
 
   it('gates retry: failed yes, uncertain/sent no', () => {

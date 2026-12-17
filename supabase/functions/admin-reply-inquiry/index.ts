@@ -2,6 +2,9 @@
  * Sprint C1 — Admin staff reply email sender.
  * verify_jwt=true; uses dedicated claim/idempotency namespace (nexestate-reply-*).
  * Does NOT touch notify-public-inquiry or Sprint A inquiry email slots.
+ *
+ * Kill switch: SUPPORT_REPLY_SEND_DISABLED=true → refuse sends without claiming.
+ * Local mock: SUPPORT_REPLY_EMAIL_PROVIDER=mock → count/send without Resend.
  */
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { appBaseUrl, sendResendEmail } from '../_shared/resend.ts';
@@ -101,11 +104,48 @@ async function assertAdmin(authHeader: string): Promise<{ ok: true } | { ok: fal
   return { ok: true };
 }
 
+function providerMode(): 'resend' | 'mock' | 'disabled' {
+  if ((Deno.env.get('SUPPORT_REPLY_SEND_DISABLED') || '').toLowerCase() === 'true') {
+    return 'disabled';
+  }
+  const explicit = (Deno.env.get('SUPPORT_REPLY_EMAIL_PROVIDER') || '').toLowerCase();
+  if (explicit === 'mock' || explicit === 'resend' || explicit === 'disabled') return explicit;
+  const url = Deno.env.get('SUPABASE_URL') || '';
+  if (/kong:8000|127\.0\.0\.1|localhost/.test(url)) return 'mock';
+  return 'resend';
+}
+
+async function sendViaProvider(input: {
+  to: string;
+  subject: string;
+  html: string;
+  idempotencyKey: string;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const mode = providerMode();
+  if (mode === 'disabled') return { ok: false, error: 'support_reply_send_disabled' };
+  if (mode === 'mock') {
+    // Deterministic mock id from idempotency key so retries do not invent a second message.
+    const digest = Array.from(new TextEncoder().encode(input.idempotencyKey))
+      .reduce((a, b) => (a + b) % 9973, 0);
+    return { ok: true, id: `mock-reply-${digest}` };
+  }
+  return sendResendEmail({
+    to: input.to,
+    subject: input.subject,
+    html: input.html,
+    idempotencyKey: input.idempotencyKey,
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
   if (req.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
 
   try {
+    if (providerMode() === 'disabled') {
+      return jsonResponse({ error: 'support_reply_send_disabled', outcome: 'disabled' }, 503);
+    }
+
     const authHeader = req.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) {
       return jsonResponse({ error: 'unauthorized' }, 401);
@@ -121,11 +161,18 @@ Deno.serve(async (req: Request) => {
     const gate = await assertAdmin(authHeader);
     if (!gate.ok) return jsonResponse({ error: gate.error }, gate.status);
 
-    const body = (await req.json().catch(() => ({}))) as Body;
+    const rawText = await req.text();
+    if (rawText.length > 16_384) {
+      return jsonResponse({ error: 'payload_too_large' }, 413);
+    }
+    const body = (rawText ? JSON.parse(rawText) : {}) as Body;
     const replyId = typeof body.replyId === 'string' ? body.replyId.trim() : '';
     const retry = body.retry === true;
-    if (!replyId) return jsonResponse({ error: 'missing_reply_id' }, 400);
+    if (!replyId || !/^[0-9a-f-]{36}$/i.test(replyId)) {
+      return jsonResponse({ error: 'missing_reply_id' }, 400);
+    }
 
+    // Recipient / subject / body are NEVER taken from the client — claim returns server-stored row.
     const { data: claimRows, error: claimError } = await admin.rpc('claim_support_outbound_reply', {
       p_reply_id: replyId,
       p_retry: retry,
@@ -140,7 +187,7 @@ Deno.serve(async (req: Request) => {
       if (msg.includes('not_allowed')) {
         return jsonResponse({ error: 'forbidden' }, 403);
       }
-      console.error('claim_support_outbound_reply', msg);
+      console.error('claim_support_outbound_reply', msg.slice(0, 200));
       return jsonResponse({ error: 'claim_failed' }, 500);
     }
 
@@ -159,6 +206,18 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (!claim.recipient_email || claim.subject.length > 300 || claim.body_text.length > 20000) {
+      await admin.rpc('finalize_support_outbound_reply', {
+        p_reply_id: replyId,
+        p_claim_token: claim.claim_token,
+        p_status: 'failed',
+        p_provider_message_id: null,
+        p_body_html: null,
+        p_error_code: 'invalid_stored_payload',
+      });
+      return jsonResponse({ error: 'invalid_stored_payload', outcome: 'failed' }, 400);
+    }
+
     const html = renderBrandedHtml({
       locale: claim.locale,
       recipientName: claim.recipient_name || (claim.locale === 'en' ? 'there' : 'פונה יקר'),
@@ -166,7 +225,7 @@ Deno.serve(async (req: Request) => {
       bodyText: claim.body_text,
     });
 
-    const send = await sendResendEmail({
+    const send = await sendViaProvider({
       to: claim.recipient_email,
       subject: claim.subject,
       html,
@@ -174,7 +233,6 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!send.ok) {
-      // Timeout / unknown provider response → mark uncertain rather than inventing success.
       const uncertain =
         (send.error || '').toLowerCase().includes('timeout') ||
         (send.error || '').toLowerCase().includes('network');
@@ -206,12 +264,20 @@ Deno.serve(async (req: Request) => {
     });
 
     if (finError) {
-      // Provider accepted but finalize failed — do not resend; surface uncertain.
-      console.error('finalize_support_outbound_reply', finError.message);
+      // Provider accepted but finalize failed — mark uncertain with provider id; never auto-resend.
+      console.error('finalize_support_outbound_reply', (finError.message || '').slice(0, 200));
+      await admin.rpc('finalize_support_outbound_reply', {
+        p_reply_id: replyId,
+        p_claim_token: claim.claim_token,
+        p_status: 'delivery_uncertain',
+        p_provider_message_id: send.id ?? null,
+        p_body_html: html,
+        p_error_code: 'finalize_failed_after_provider_accept',
+      }).catch(() => null);
       return jsonResponse({
         success: true,
         outcome: 'delivery_uncertain',
-        deliveryStatus: 'sending',
+        deliveryStatus: 'delivery_uncertain',
         providerMessageId: send.id ?? null,
         attemptedSend: true,
         warning: 'finalize_failed_after_provider_accept',
@@ -226,7 +292,7 @@ Deno.serve(async (req: Request) => {
       attemptedSend: true,
     });
   } catch (err) {
-    console.error('admin-reply-inquiry', err instanceof Error ? err.message : 'unknown');
+    console.error('admin-reply-inquiry', err instanceof Error ? err.message.slice(0, 200) : 'unknown');
     return jsonResponse({ error: 'internal_error' }, 500);
   }
 });

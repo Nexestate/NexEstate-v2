@@ -179,11 +179,71 @@ export function SupportReplyComposer({
         }
         let threadId: string | null = null;
         if (appendThreadThenEmail) {
-          threadId = await appendThreadThenEmail(body.trim());
+          try {
+            threadId = await appendThreadThenEmail(body.trim());
+          } catch (threadErr) {
+            onFlash({
+              tone: 'error',
+              text:
+                threadErr instanceof ServiceError
+                  ? `השרשור לא נשמר — המייל לא נשלח. ${threadErr.message}`
+                  : 'השרשור לא נשמר — המייל לא נשלח.',
+            });
+            return;
+          }
+          if (!threadId) {
+            onFlash({
+              tone: 'error',
+              text: 'השרשור לא נשמר — המייל לא נשלח.',
+            });
+            return;
+          }
         }
-        await doSendEmail(threadId);
+        const created = await createSupportOutboundReply({
+          source: item.source,
+          ticketId: item.id,
+          subject: subject.trim(),
+          bodyText: body.trim(),
+          locale,
+          templateId: selectedTemplate?.id ?? null,
+          threadMessageId: threadId,
+        });
+        onRepliesChange([...replies, created]);
+        const result = await sendSupportOutboundReply(created.id, { retry: false });
+        const msg = supportReplyOutcomeMessage(result.outcome);
+        if (result.outcome === 'sent_to_provider') {
+          onFlash({ tone: 'success', text: 'השרשור נשמר והמייל הועבר לשליחה.' });
+          setBody('');
+        } else if (result.outcome === 'delivery_uncertain') {
+          onFlash({
+            tone: 'warning',
+            text: 'השרשור נשמר, אך לא ניתן לאמת את שליחת המייל. שליחה חוזרת חסומה עד בדיקה.',
+          });
+        } else {
+          onFlash({
+            tone: 'warning',
+            text: `השרשור נשמר, אך שליחת המייל נכשלה. ${msg.text}`,
+          });
+        }
+        if (result.deliveryStatus) {
+          onRepliesChange(
+            [...replies, created].map((r) =>
+              r.id === created.id
+                ? {
+                    ...r,
+                    delivery_status:
+                      (result.deliveryStatus as SupportOutboundReply['delivery_status']) ??
+                      r.delivery_status,
+                    provider_message_id: result.providerMessageId ?? r.provider_message_id,
+                    delivery_uncertain: Boolean(result.deliveryUncertain),
+                    thread_message_id: threadId,
+                    updated_at: new Date().toISOString(),
+                  }
+                : r,
+            ),
+          );
+        }
         setConfirmOpen(false);
-        setBody('');
         return;
       }
 
