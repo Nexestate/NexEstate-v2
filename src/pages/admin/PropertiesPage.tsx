@@ -46,12 +46,15 @@ export function AdminPropertiesPage() {
         </TableHeader>
         <TableBody>
           {filtered.map((p) => (
-            <TableRow key={p.id}>
+            <TableRow key={p.id} className="cursor-pointer hover:bg-muted/40">
               <TableCell>
-                <div className="flex items-center gap-2">
+                <Link
+                  to={`/admin/properties/${p.id}`}
+                  className="flex items-center gap-2 font-medium hover:text-primary"
+                >
                   <Building2 className="h-4 w-4 text-primary" />
-                  <span className="font-medium">{p.title}</span>
-                </div>
+                  {p.title}
+                </Link>
               </TableCell>
               <TableCell>{p.city}</TableCell>
               <TableCell>{p.totalUnits}</TableCell>

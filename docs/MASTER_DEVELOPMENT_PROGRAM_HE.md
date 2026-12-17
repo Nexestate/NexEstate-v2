@@ -1,4 +1,4 @@
-# NexEstate — Master Development Program
+﻿# NexEstate — Master Development Program
 
 **מקור אמת מרכזי לתכנון** (משלים את `docs/comms-audit/FUTURE_ADMIN_COMMS_ROADMAP_HE.md` — לא מחליף משימות קיימות).  
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
@@ -25,7 +25,7 @@
 | Notifications D | DEVELOPMENT | PR #147 · מרכז אדמין · `src/lib/notifications` · SQL **held** | חיווט מפיקים · העדפות DB · RLS tests |
 | Sprint E Users | COMPLETED | `admin-manage-user` · Owner Principal · ban gates | — |
 | Admin Users UX | DEPLOYED | PR #146 MERGED | — |
-| Admin Properties | DEVELOPMENT | PR #151 drill-down (FE) | RLS grants + Audit server |
+| Admin Properties | DEVELOPMENT | PR #151 drill-down FE (`/admin/properties/:id`) | RLS grants + Audit server |
 | Leases | STRONG | 29 leases prod · renew · VAT · agreements/signing | AI import Stage 1.5+ |
 | Finance | DISCOVERY→DEVELOPMENT | ledger flag · payment edges | דוחות · חובות · automations |
 | Tenants | DISCOVERY→DEVELOPMENT | messaging/docs flags | פורטל שוכרים MVP |
@@ -92,9 +92,10 @@
 ### WP-ADMIN-PROP — Admin Property Management
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT** · PR #151 FE drill-down |
+| סטטוס | **DEVELOPMENT** · PR #151 FE drill-down (מיזוג FE מותר) |
 | תלויות | הפרדת Platform Admin vs Business Owner |
 | קבלה | צפייה ניהולית · אין grant גורף · Audit שרת |
+| מסמכים | `WP_ADMIN_PROP_INVENTORY_HE.md` · `WP_ADMIN_PROP_RLS_DRAFT_HE.md` |
 
 ### WP-ADMIN-UX — Admin Users UX Polish
 | | |
@@ -131,7 +132,7 @@
 1. ~~#146 Admin UX~~ MERGED  
 2. ~~#148 Backup synthetic~~ MERGED  
 3. ~~#150 AI Lease Stage 1 FE~~ MERGED  
-4. #147 Notifications FE (+ held SQL)  
+4. ~~#147 Notifications FE (+ held SQL)~~ MERGED  
 5. #151 Admin Property FE  
 6. **#149 C2** — רק אחרי אישור רגיש (Edge)  
 7. #144 C1 allowlist — רק אחרי כתובת UAT  
