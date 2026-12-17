@@ -27,7 +27,7 @@
 | Admin Users UX | DEPLOYED | PR #146 MERGED | — |
 | Admin Properties | DEVELOPMENT | PR #151 drill-down FE (`/admin/properties/:id`) | RLS grants + Audit server |
 | Leases | STRONG | 29 leases prod · renew · VAT · agreements/signing | AI import Stage 1.5+ |
-| Finance | DISCOVERY→DEVELOPMENT | ledger flag · payment edges | דוחות · חובות · automations |
+| Finance | DEVELOPMENT | ledger flag · Reports · automations prefs (local) PR #154 | חובות · server automations · AI invoices |
 | Tenants | DISCOVERY→DEVELOPMENT | messaging/docs flags | פורטל שוכרים MVP |
 | Maintenance | DISCOVERY→DEVELOPMENT | `MaintenancePanel` | work orders · vendors |
 | MFA | DISCOVERY | roadmap | TOTP/MFA |
@@ -112,7 +112,7 @@
 ### WP-FIN — Finance & Automations
 | | |
 |--|--|
-| סטטוס | **DISCOVERY / DEVELOPMENT** (ענפים חדשים) |
+| סטטוס | **DEVELOPMENT** · PR #154 FE (העדפות localStorage בלבד — אין כתיבת כסף) |
 | תלויות | Finance flag · human approval |
 
 ### WP-OPS — Maintenance + Tenant Portal + Vendors

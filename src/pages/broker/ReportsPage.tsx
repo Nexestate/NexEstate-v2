@@ -42,6 +42,7 @@ import {
   tenantsFilterHref,
 } from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
+import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
 
 export function ReportsPage() {
   useSetPageHeader('דוחות וניתוח', undefined, { showRentVat: true });
@@ -289,6 +290,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-4">
+      <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
       {!propertyFilter ? (
         <GlobalPortfolioBanner moduleLabel="דוחות וניתוחים" globalPath="/broker/reports" />
       ) : (
