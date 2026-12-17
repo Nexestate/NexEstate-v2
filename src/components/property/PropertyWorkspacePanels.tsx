@@ -394,7 +394,7 @@ export function ActivityPanel({ items }: { items: ActivityItem[] }) {
 export function MaintenancePanel({ count, propertyId }: { count: number; propertyId: string }) {
   const { orders: workOrders, source, loading } = usePropertyServiceRequests(propertyId);
   const openOrders = workOrders.filter((o) => o.status !== 'done').length;
-  const isDemoSource = source === 'demo';
+  const isDemoSource = source === 'dev';
 
   return (
     <div className="space-y-4" data-testid="maintenance-panel">

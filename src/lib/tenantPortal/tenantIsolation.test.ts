@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  filterPortalDocumentsByTenantScope,
+  filterRowsByPropertyId,
   filterRowsByTenantIds,
   normalizeTenantEmail,
   serviceRequestVisibleToTenantViewer,
@@ -25,6 +27,28 @@ describe('tenantIsolation', () => {
       { id: 'c', tenant_id: null },
     ];
     expect(filterRowsByTenantIds(rows, allowed, (r) => r.tenant_id)).toEqual([{ id: 'a', tenant_id: 't-1' }]);
+  });
+
+  it('filters rows by property id', () => {
+    const rows = [
+      { id: '1', property_id: 'p-a' },
+      { id: '2', property_id: 'p-b' },
+    ];
+    expect(filterRowsByPropertyId(rows, 'p-a', (r) => r.property_id)).toEqual([{ id: '1', property_id: 'p-a' }]);
+  });
+
+  it('filters portal documents across tenant and org boundaries', () => {
+    const rows = [
+      { tenant_id: 't-1', org_id: 'org-1', label: 'a' },
+      { tenant_id: 't-2', org_id: 'org-1', label: 'b' },
+      { tenant_id: 't-1', org_id: 'org-2', label: 'c' },
+    ];
+    expect(
+      filterPortalDocumentsByTenantScope(rows, {
+        tenantIds: new Set(['t-1']),
+        orgIds: new Set(['org-1']),
+      }),
+    ).toEqual([{ tenant_id: 't-1', org_id: 'org-1', label: 'a' }]);
   });
 
   it('serviceRequestVisibleToTenantViewer respects tenant scope', () => {

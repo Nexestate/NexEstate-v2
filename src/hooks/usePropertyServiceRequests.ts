@@ -10,7 +10,7 @@ export function usePropertyServiceRequests(propertyId: string) {
   const { data, loading, error } = useAsyncData(fetcher, [propertyId]);
   return {
     orders: data?.orders ?? [],
-    source: data?.source ?? 'demo',
+    source: data?.source ?? 'dev',
     loading,
     error,
   };

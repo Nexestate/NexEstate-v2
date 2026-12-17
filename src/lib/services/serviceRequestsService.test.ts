@@ -27,6 +27,25 @@ describe('serviceRequestsService', () => {
     );
     expect(display.title).toBe('בדיקת מזגן');
     expect(display.source).toBe('live');
+    const devDisplay = mapServiceRequestRow(
+      {
+        id: 'sr-2',
+        property_id: 'p-1',
+        unit_id: null,
+        tenant_id: 't-1',
+        status: 'open',
+        assignee: null,
+        vendor_id: null,
+        notes: 'דליפה',
+        cost: null,
+        created_by: 'u-1',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      { unitLabel: 'דירה 1' },
+      'dev',
+    );
+    expect(devDisplay.source).toBe('dev');
     expect(display.unitLabel).toBe('דירה 4');
   });
 });

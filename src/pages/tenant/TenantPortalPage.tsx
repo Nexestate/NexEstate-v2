@@ -10,7 +10,7 @@ import { isTenantOutboundEmailUiEnabled } from '../../lib/productCapabilities';
 import {
   createTenantServiceRequest,
   fetchServiceRequestsForTenantViewer,
-  probeServiceRequestsTable,
+  isServiceRequestsModuleAvailable,
 } from '../../lib/services/serviceRequestsService';
 import { loadTenantPortalSnapshot, type TenantPortalSnapshot } from '../../lib/services/tenantPortalService';
 import { formatCurrency } from '../../lib/utils';
@@ -37,13 +37,13 @@ export function TenantPortalPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [portal, tableOk] = await Promise.all([
+      const [portal, moduleOk] = await Promise.all([
         loadTenantPortalSnapshot({ profileEmail: user.email, profileName: user.full_name ?? 'שוכר' }),
-        probeServiceRequestsTable(),
+        isServiceRequestsModuleAvailable(),
       ]);
       setSnapshot(portal);
-      setServiceRequestsEnabled(tableOk && portal.context != null);
-      if (portal.context && tableOk) {
+      setServiceRequestsEnabled(moduleOk && portal.context != null);
+      if (portal.context && moduleOk) {
         const rows = await fetchServiceRequestsForTenantViewer({
           profileEmail: user.email,
           viewerUserId: user.id,
