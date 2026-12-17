@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexestate.co/schemas/ai-lease-extraction/v1.json",
+  "title": "NexEstate AI Lease Extraction (Synthetic Pilot)",
+  "description": "Structured fields from a lease document with per-field provenance. Missing fields must remain absent or null — never invented at validation time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixture_id", "synthetic", "document_meta", "tenant_hint", "fields"],
+  "properties": {
+    "fixture_id": {
+      "type": "string",
+      "pattern": "^synthetic-lease-[a-z0-9-]+$"
+    },
+    "synthetic": {
+      "type": "boolean",
+      "const": true
+    },
+    "document_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "language", "page_count", "stand_in_file"],
+      "properties": {
+        "title": { "type": "string", "minLength": 3 },
+        "language": { "type": "string", "enum": ["he", "en", "he-en"] },
+        "page_count": { "type": "integer", "minimum": 1 },
+        "stand_in_file": { "type": "string" }
+      }
+    },
+    "tenant_hint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display_name"],
+      "properties": {
+        "display_name": { "type": "string" },
+        "fake_id_number": { "type": "string" },
+        "fake_phone": { "type": "string" }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_date": { "$ref": "#/$defs/dateField" },
+        "end_date": { "$ref": "#/$defs/dateField" },
+        "monthly_rent": { "$ref": "#/$defs/moneyField" },
+        "deposit": { "$ref": "#/$defs/moneyField" },
+        "include_vat": { "$ref": "#/$defs/booleanField" },
+        "vat_rate": { "$ref": "#/$defs/rateField" },
+        "monthly_rent_includes_vat": { "$ref": "#/$defs/booleanField" },
+        "indexation": { "$ref": "#/$defs/indexationField" },
+        "renewal_options": { "$ref": "#/$defs/textField" },
+        "notice_period_days": { "$ref": "#/$defs/integerField" },
+        "special_terms": { "$ref": "#/$defs/textField" }
+      }
+    }
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_page", "confidence"],
+      "properties": {
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "dateField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["string", "null"], "format": "date" },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "moneyField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "currency", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["number", "null"] },
+        "currency": { "type": "string", "enum": ["ILS"] },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "booleanField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["boolean", "null"] },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "rateField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "integerField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["integer", "null"] },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "textField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": { "type": ["string", "null"] },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    },
+    "indexationField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source_page", "confidence"],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["cpi", "fixed", "none", "other", "unknown"]
+            },
+            "frequency_months": { "type": ["integer", "null"], "minimum": 1 },
+            "notes": { "type": "string" }
+          }
+        },
+        "source_page": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source_snippet": { "type": "string" }
+      }
+    }
+  }
+}

@@ -108,7 +108,7 @@
 ### WP-AI-LEASE — AI Lease Import / Reconciliation / Versioning (P1)
 | | |
 |--|--|
-| סטטוס | Inventory + תכנון + פיילוט סינתטי |
+| סטטוס | שלב 0 פיילוט סינתטי — fixtures + סכמה + reconcile TS (PR, ללא prod) |
 | תלויות | Storage פרטי · אישור ספק AI · אין חוזים אמיתיים ל־GitHub |
 | קבלה | 3 חוזים סינתטיים · human approve · אין overwrite אוטומטי · confidence/source page |
 

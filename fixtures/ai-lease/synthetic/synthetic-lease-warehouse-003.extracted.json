@@ -1,0 +1,64 @@
+{
+  "fixture_id": "synthetic-lease-warehouse-003",
+  "synthetic": true,
+  "document_meta": {
+    "title": "[SYNTHETIC] חוזה שכירות מחסן — אזור תעשייה דמיוני 9 (לא אמיתי)",
+    "language": "he",
+    "page_count": 2,
+    "stand_in_file": "synthetic-lease-warehouse-003.stand-in.txt"
+  },
+  "tenant_hint": {
+    "display_name": "לוגיסטיקה פיקטיבית בע\"מ",
+    "fake_id_number": "777888999",
+    "fake_phone": "03-0000000"
+  },
+  "fields": {
+    "start_date": {
+      "value": "2023-01-01",
+      "source_page": 1,
+      "confidence": 0.89
+    },
+    "end_date": {
+      "value": "2025-12-31",
+      "source_page": 1,
+      "confidence": 0.87
+    },
+    "monthly_rent": {
+      "value": 9800,
+      "currency": "ILS",
+      "source_page": 1,
+      "confidence": 0.84
+    },
+    "deposit": {
+      "value": null,
+      "currency": "ILS",
+      "source_page": 1,
+      "confidence": 0.35,
+      "source_snippet": "לא צוין במפורש בדוגמה"
+    },
+    "vat_rate": {
+      "value": 0.17,
+      "source_page": 2,
+      "confidence": 0.6
+    },
+    "indexation": {
+      "value": {
+        "type": "none",
+        "frequency_months": null,
+        "notes": "ללא הצמדה בטקסט הסינתטי"
+      },
+      "source_page": 2,
+      "confidence": 0.55
+    },
+    "renewal_options": {
+      "value": null,
+      "source_page": 2,
+      "confidence": 0.2
+    },
+    "notice_period_days": {
+      "value": 30,
+      "source_page": 2,
+      "confidence": 0.73
+    }
+  }
+}

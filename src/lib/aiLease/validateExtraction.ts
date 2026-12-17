@@ -1,0 +1,203 @@
+import type { AiLeaseExtraction, AiLeaseExtractionFields } from './types';
+
+export type AiLeaseValidationIssue = {
+  path: string;
+  message: string;
+};
+
+export type AiLeaseValidationResult =
+  | { ok: true; data: AiLeaseExtraction }
+  | { ok: false; issues: AiLeaseValidationIssue[] };
+
+const FIXTURE_ID_RE = /^synthetic-lease-[a-z0-9-]+$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function pushConfidence(
+  issues: AiLeaseValidationIssue[],
+  prefix: string,
+  confidence: unknown,
+): void {
+  if (typeof confidence !== 'number' || confidence < 0 || confidence > 1) {
+    issues.push({ path: `${prefix}.confidence`, message: 'confidence must be 0..1' });
+  }
+}
+
+function pushSourcePage(
+  issues: AiLeaseValidationIssue[],
+  prefix: string,
+  sourcePage: unknown,
+): void {
+  if (typeof sourcePage !== 'number' || !Number.isInteger(sourcePage) || sourcePage < 1) {
+    issues.push({ path: `${prefix}.source_page`, message: 'source_page must be integer >= 1' });
+  }
+}
+
+function validateProvenance(
+  issues: AiLeaseValidationIssue[],
+  prefix: string,
+  node: Record<string, unknown>,
+): void {
+  pushSourcePage(issues, prefix, node.source_page);
+  pushConfidence(issues, prefix, node.confidence);
+}
+
+function validateMoneyField(
+  issues: AiLeaseValidationIssue[],
+  key: string,
+  node: unknown,
+): void {
+  if (!isRecord(node)) {
+    issues.push({ path: `fields.${key}`, message: 'expected object' });
+    return;
+  }
+  validateProvenance(issues, `fields.${key}`, node);
+  if (node.currency !== 'ILS') {
+    issues.push({ path: `fields.${key}.currency`, message: 'currency must be ILS' });
+  }
+  if (node.value !== null && typeof node.value !== 'number') {
+    issues.push({ path: `fields.${key}.value`, message: 'value must be number or null' });
+  }
+}
+
+function validateScalarField(
+  issues: AiLeaseValidationIssue[],
+  key: string,
+  node: unknown,
+  allow: (v: unknown) => boolean,
+): void {
+  if (!isRecord(node)) {
+    issues.push({ path: `fields.${key}`, message: 'expected object' });
+    return;
+  }
+  validateProvenance(issues, `fields.${key}`, node);
+  if (!allow(node.value)) {
+    issues.push({ path: `fields.${key}.value`, message: 'invalid value type' });
+  }
+}
+
+function validateDateField(issues: AiLeaseValidationIssue[], key: string, node: unknown): void {
+  validateScalarField(issues, key, node, (v) => {
+    if (v === null) return true;
+    return typeof v === 'string' && ISO_DATE_RE.test(v);
+  });
+}
+
+function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fields is AiLeaseExtractionFields {
+  if (!isRecord(fields)) {
+    issues.push({ path: 'fields', message: 'fields must be an object' });
+    return false;
+  }
+  const allowed = new Set([
+    'start_date',
+    'end_date',
+    'monthly_rent',
+    'deposit',
+    'include_vat',
+    'vat_rate',
+    'monthly_rent_includes_vat',
+    'indexation',
+    'renewal_options',
+    'notice_period_days',
+    'special_terms',
+  ]);
+  for (const key of Object.keys(fields)) {
+    if (!allowed.has(key)) {
+      issues.push({ path: `fields.${key}`, message: 'unknown field key' });
+    }
+  }
+  if ('start_date' in fields) validateDateField(issues, 'start_date', fields.start_date);
+  if ('end_date' in fields) validateDateField(issues, 'end_date', fields.end_date);
+  if ('monthly_rent' in fields) validateMoneyField(issues, 'monthly_rent', fields.monthly_rent);
+  if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
+  if ('include_vat' in fields) {
+    validateScalarField(issues, 'include_vat', fields.include_vat, (v) => v === null || typeof v === 'boolean');
+  }
+  if ('vat_rate' in fields) {
+    validateScalarField(issues, 'vat_rate', fields.vat_rate, (v) => {
+      if ( v === null) return true;
+      return typeof v === 'number' && v >= 0 && v <= 1;
+    });
+  }
+  if ('monthly_rent_includes_vat' in fields) {
+    validateScalarField(
+      issues,
+      'monthly_rent_includes_vat',
+      fields.monthly_rent_includes_vat,
+      (v) => v === null || typeof v === 'boolean',
+    );
+  }
+  if ('notice_period_days' in fields) {
+    validateScalarField(issues, 'notice_period_days', fields.notice_period_days, (v) => {
+      if (v === null) return true;
+      return typeof v === 'number' && Number.isInteger(v);
+    });
+  }
+  if ('renewal_options' in fields || 'special_terms' in fields) {
+    if ('renewal_options' in fields) {
+      validateScalarField(issues, 'renewal_options', fields.renewal_options, (v) => v === null || typeof v === 'string');
+    }
+    if ('special_terms' in fields) {
+      validateScalarField(issues, 'special_terms', fields.special_terms, (v) => v === null || typeof v === 'string');
+    }
+  }
+  if ('indexation' in fields) {
+    const node = fields.indexation;
+    if (!isRecord(node)) {
+      issues.push({ path: 'fields.indexation', message: 'expected object' });
+    } else {
+      validateProvenance(issues, 'fields.indexation', node);
+      if (node.value !== null && !isRecord(node.value)) {
+        issues.push({ path: 'fields.indexation.value', message: 'expected object or null' });
+      }
+    }
+  }
+  return issues.length === 0;
+}
+
+/**
+ * Lightweight structural validation aligned with docs/ai-lease/extraction-schema.json.
+ * Does not invent or default missing field values.
+ */
+export function validateAiLeaseExtraction(input: unknown): AiLeaseValidationResult {
+  const issues: AiLeaseValidationIssue[] = [];
+  if (!isRecord(input)) {
+    return { ok: false, issues: [{ path: '$', message: 'root must be an object' }] };
+  }
+  if (typeof input.fixture_id !== 'string' || !FIXTURE_ID_RE.test(input.fixture_id)) {
+    issues.push({ path: 'fixture_id', message: 'invalid synthetic fixture_id' });
+  }
+  if (input.synthetic !== true) {
+    issues.push({ path: 'synthetic', message: 'synthetic must be true' });
+  }
+  if (!isRecord(input.document_meta)) {
+    issues.push({ path: 'document_meta', message: 'document_meta required' });
+  } else {
+    const dm = input.document_meta;
+    if (typeof dm.title !== 'string' || dm.title.length < 3) {
+      issues.push({ path: 'document_meta.title', message: 'title required' });
+    }
+    if (dm.language !== 'he' && dm.language !== 'en' && dm.language !== 'he-en') {
+      issues.push({ path: 'document_meta.language', message: 'invalid language' });
+    }
+    if (typeof dm.page_count !== 'number' || dm.page_count < 1) {
+      issues.push({ path: 'document_meta.page_count', message: 'page_count must be >= 1' });
+    }
+    if (typeof dm.stand_in_file !== 'string') {
+      issues.push({ path: 'document_meta.stand_in_file', message: 'stand_in_file required' });
+    }
+  }
+  if (!isRecord(input.tenant_hint) || typeof input.tenant_hint.display_name !== 'string') {
+    issues.push({ path: 'tenant_hint.display_name', message: 'tenant_hint.display_name required' });
+  }
+  if (!validateFields(issues, input.fields)) {
+    return { ok: false, issues };
+  }
+  if (issues.length > 0) {
+    return { ok: false, issues };
+  }
+  return { ok: true, data: input as AiLeaseExtraction };
+}

@@ -1,0 +1,69 @@
+{
+  "fixture_id": "synthetic-lease-retail-002",
+  "synthetic": true,
+  "document_meta": {
+    "title": "[SYNTHETIC] Retail lease — Fake Mall Unit 7B (demo only)",
+    "language": "en",
+    "page_count": 3,
+    "stand_in_file": "synthetic-lease-retail-002.stand-in.txt"
+  },
+  "tenant_hint": {
+    "display_name": "Demo Retail Ltd. (fictional)",
+    "fake_id_number": "888777666",
+    "fake_phone": "+972-50-111-2222"
+  },
+  "fields": {
+    "start_date": {
+      "value": "2024-06-15",
+      "source_page": 1,
+      "confidence": 0.92
+    },
+    "end_date": {
+      "value": "2027-06-14",
+      "source_page": 1,
+      "confidence": 0.9
+    },
+    "monthly_rent": {
+      "value": 12000,
+      "currency": "ILS",
+      "source_page": 1,
+      "confidence": 0.85,
+      "source_snippet": "Base rent NIS 12,000 per month"
+    },
+    "deposit": {
+      "value": 24000,
+      "currency": "ILS",
+      "source_page": 2,
+      "confidence": 0.83
+    },
+    "include_vat": {
+      "value": false,
+      "source_page": 2,
+      "confidence": 0.77
+    },
+    "monthly_rent_includes_vat": {
+      "value": false,
+      "source_page": 2,
+      "confidence": 0.76
+    },
+    "indexation": {
+      "value": {
+        "type": "fixed",
+        "frequency_months": null,
+        "notes": "Fixed for initial term — synthetic clause"
+      },
+      "source_page": 2,
+      "confidence": 0.65
+    },
+    "notice_period_days": {
+      "value": 60,
+      "source_page": 3,
+      "confidence": 0.71
+    },
+    "special_terms": {
+      "value": "Synthetic: signage subject to mall rules (not a real contract).",
+      "source_page": 3,
+      "confidence": 0.88
+    }
+  }
+}
