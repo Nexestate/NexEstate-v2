@@ -1,6 +1,10 @@
 import type { NotificationEventType } from './eventTypes';
 import { NOTIFICATION_EVENT_TYPE } from './eventTypes';
-import type { NotificationPrefs } from '../notificationPrefs';
+import {
+  loadNotificationPrefs,
+  saveNotificationPrefs,
+  type NotificationPrefs,
+} from '../notificationPrefs';
 
 export type InAppPreferenceKey =
   | 'platformAlerts'
@@ -75,4 +79,42 @@ export function legacyTypeEnabledInPrefs(
   if (legacyType === 'alert') return prefs.paymentAlerts || prefs.platformAlerts;
   if (legacyType === 'system') return prefs.systemAlerts;
   return true;
+}
+
+const EXTENDED_PREFS_STORAGE_KEY = 'nexestate-notification-extended-v1';
+
+export function loadExtendedNotificationPrefs(): ExtendedNotificationPrefs {
+  const base = loadNotificationPrefs();
+  try {
+    const raw = localStorage.getItem(EXTENDED_PREFS_STORAGE_KEY);
+    const extended = raw ? (JSON.parse(raw) as Partial<ExtendedNotificationPrefs>) : {};
+    return { ...DEFAULT_EXTENDED_NOTIFICATION_PREFS, ...base, ...extended };
+  } catch {
+    return { ...DEFAULT_EXTENDED_NOTIFICATION_PREFS, ...base };
+  }
+}
+
+export function saveExtendedNotificationPrefs(prefs: ExtendedNotificationPrefs): void {
+  saveNotificationPrefs(prefs);
+  const {
+    platformAlerts,
+    inquiryAlerts,
+    supportAlerts,
+    leaseAlerts,
+    paymentAlerts,
+    maintenanceAlerts,
+    systemAlerts,
+  } = prefs;
+  localStorage.setItem(
+    EXTENDED_PREFS_STORAGE_KEY,
+    JSON.stringify({
+      platformAlerts,
+      inquiryAlerts,
+      supportAlerts,
+      leaseAlerts,
+      paymentAlerts,
+      maintenanceAlerts,
+      systemAlerts,
+    }),
+  );
 }

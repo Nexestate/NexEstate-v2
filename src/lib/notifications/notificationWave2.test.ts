@@ -10,6 +10,7 @@ import {
   legacyTypeEnabledInPrefs,
 } from './preferences';
 import { normalizeEmitPayload } from './emitPayload';
+import { notificationEventFamily } from './eventFamilies';
 import { NOTIFICATION_EVENT_TYPE, NOTIFICATION_SEVERITY_KIND } from './eventTypes';
 
 const INQUIRY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -167,6 +168,37 @@ describe('preferences', () => {
   it('bridges legacy notification types for push hook', () => {
     const prefs = { ...DEFAULT_EXTENDED_NOTIFICATION_PREFS, systemAlerts: false };
     expect(legacyTypeEnabledInPrefs('system', prefs)).toBe(false);
+  });
+});
+
+describe('notificationEventFamily', () => {
+  it('uses event_type when present', () => {
+    expect(
+      notificationEventFamily({
+        id: '1',
+        type: 'system',
+        title: '',
+        message: '',
+        severity: 'info',
+        is_read: false,
+        created_at: '',
+        event_type: NOTIFICATION_EVENT_TYPE.INQUIRY_CREATED,
+      }),
+    ).toBe('comms');
+  });
+
+  it('falls back to legacy type', () => {
+    expect(
+      notificationEventFamily({
+        id: '1',
+        type: 'lease',
+        title: '',
+        message: '',
+        severity: 'info',
+        is_read: false,
+        created_at: '',
+      }),
+    ).toBe('leases');
   });
 });
 
