@@ -137,4 +137,38 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.start_date?.value).toBe('2026-04-01');
     expect(extracted.fields.end_date?.value).toBe('2027-03-31');
   });
+
+  it('extracts unlabeled commercial Hebrew lease phrasing without inventing missing values', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'commercial-prose.pdf',
+      text: `
+המשכיר הינו חברת הנכסים בע״מ
+השוכר הינו נועה לוי
+ח.פ.: 515151515
+הנכס ברחוב רוטשילד 12, תל אביב
+משרד 4 בקומה 2
+שטח ברוטו 92 מ״ר
+מטרת השכירות: משרד
+תקופת השכירות החל מיום 01/03/2026 ועד יום 28/02/2027
+דמי השכירות החודשיים הינם 8,500 ₪
+פיקדון: שלושה חודשי שכירות (25,500 ₪)
+המושכר ישמש למשרד
+`,
+      pageCount: 4,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('נועה לוי');
+    expect(extracted.tenant_hint.company_number).toBe('515151515');
+    expect(extracted.fields.landlord_name?.value).toContain('הנכסים');
+    expect(extracted.fields.property_address?.value).toContain('רוטשילד');
+    expect(extracted.fields.unit_number?.value).toBe('4');
+    expect(extracted.fields.floor?.value).toBe(2);
+    expect(extracted.fields.gross_area_sqm?.value).toBe(92);
+    expect(extracted.fields.start_date?.value).toBe('2026-03-01');
+    expect(extracted.fields.end_date?.value).toBe('2027-02-28');
+    expect(extracted.fields.monthly_rent?.value).toBe(8500);
+    expect(extracted.fields.deposit?.value).toBe(25500);
+    expect(extracted.fields.arnona?.value).toBeNull();
+    expect(extracted.fields.signature_date?.value).toBeNull();
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
 });

@@ -111,7 +111,7 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
       <div className="overflow-auto rounded-xl border border-border bg-muted/20 p-2">
         <canvas ref={canvasRef} className="mx-auto max-w-full" />
         {error && fallbackText ? (
-          <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap p-3 text-sm leading-6 text-foreground">
+          <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap p-3 text-base leading-7 text-foreground">
             {fallbackText}
           </pre>
         ) : null}

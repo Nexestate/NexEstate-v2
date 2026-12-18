@@ -1,6 +1,6 @@
 import { inferUploadDocumentKind } from './documentKind';
 import { localTesseractWorkerOptions, verifyLocalOcrAssets } from './ocrLocalAssets';
-import { preprocessCanvasForOcr } from './ocrPreprocess';
+import { preprocessCanvasForOcr, rotateCanvas } from './ocrPreprocess';
 import { layoutPdfPageText, looksLikeFloorPlanPage, type PdfTextItemLike } from './pdfTextLayout';
 
 export type LocalExtractResult = {
@@ -73,8 +73,16 @@ async function ocrSources(sources: Array<{ page: number; source: HTMLCanvasEleme
   try {
     const parts: string[] = [];
     for (const row of sources) {
-      const result = await worker.recognize(row.source);
-      parts.push(`--- עמוד ${row.page} ---\n${result.data.text.trim()}`);
+      let best = await worker.recognize(row.source);
+      if ((best.data.confidence ?? 100) < 55) {
+        for (const degrees of [90, 180, 270]) {
+          const rotated = await worker.recognize(rotateCanvas(row.source, degrees));
+          if ((rotated.data.confidence ?? 0) > (best.data.confidence ?? 0) + 5) {
+            best = rotated;
+          }
+        }
+      }
+      parts.push(`--- עמוד ${row.page} ---\n${best.data.text.trim()}`);
     }
     return parts.join('\n\n');
   } finally {

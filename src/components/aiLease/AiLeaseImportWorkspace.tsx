@@ -370,7 +370,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
               </div>
             </div>
           ) : null}
-          <label className="flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:bg-primary/10">
+          <label
+            className="flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:bg-primary/10"
+            onDragOver={(e) => {
+              e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              addFiles(e.dataTransfer.files);
+            }}
+          >
             <FileUp className="mb-2 h-8 w-8 text-primary" />
             <span className="font-medium text-foreground">גררו לכאן או בחרו קבצים</span>
             <span className="mt-1 text-xs text-muted-foreground">PDF, Word, טקסט או תמונת סריקה — עד 20MB</span>
@@ -461,7 +470,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
               )}
 
               {step >= 3 ? (
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid gap-4">
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-base">המסמך המקורי</CardTitle>
@@ -493,7 +502,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                       <CardHeader>
                         <CardTitle className="text-base">פרטי השוכר, הנכס ותנאי השכירות</CardTitle>
                       </CardHeader>
-                      <CardContent className="grid gap-3 sm:grid-cols-2">
+                      <CardContent className="grid gap-4">
                         {(
                           [
                             ['start_date', 'תאריך תחילה'],
@@ -547,7 +556,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                               )}
                               <div className="flex gap-2">
                                 <input
-                                  className="h-10 flex-1 rounded-lg border border-border bg-background px-2"
+                                  className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base text-foreground"
                                   value={correctionDraft[key] ?? current}
                                   onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
                                 />
