@@ -3,7 +3,7 @@ import {
   syntheticFixtureUploadFileName,
   type AiLeaseUploadDocumentKind,
 } from './documentKind';
-import { maybeUploadAiLeaseImportFile } from './aiLeaseStorageUpload';
+import { maybeUploadAiLeaseImportFile, uploadAiLeaseSessionJson } from './aiLeaseStorageUpload';
 import { resolveSyntheticFixtureId } from './fixtureId';
 import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
 import { createAttachmentStub } from './attachments';
@@ -45,6 +45,8 @@ export type AiLeaseQueueItem = {
   processingProviderId: string;
   providerTrace?: string[];
   storagePath?: string;
+  storageStatus?: 'saved' | 'local_only' | 'failed';
+  storageMessageHe?: string;
   attachmentStub?: import('./types').AiLeaseAttachmentStub;
   fileFingerprint?: string;
 };
@@ -228,15 +230,19 @@ export async function processQueueItem(
     });
     providerTrace.push(ingest.messageHe);
     working = { ...working, progress: 35, providerTrace: [...providerTrace] };
-    const storagePath = await maybeUploadAiLeaseImportFile({
+    const storage = await maybeUploadAiLeaseImportFile({
       userId: options?.userId,
       queueItemId: item.id,
       file,
     });
-    if (storagePath) {
-      providerTrace.push(`אחסון פרטי: ${storagePath}`);
-      working = { ...working, storagePath, providerTrace: [...providerTrace] };
-    }
+    providerTrace.push(storage.messageHe);
+    working = {
+      ...working,
+      storagePath: storage.path ?? undefined,
+      storageStatus: storage.status,
+      storageMessageHe: storage.messageHe,
+      providerTrace: [...providerTrace],
+    };
     const extractTrace = await provider.runExtractStub({
       fileName: file.name,
       documentKind: item.documentKind,
@@ -262,7 +268,7 @@ export async function processQueueItem(
       versionMeta: item.versionMeta,
       leaseId: match.refs.lease_id,
     });
-    return {
+    const ready: AiLeaseQueueItem = {
       ...stripInternal(working),
       status: 'ready',
       progress: 100,
@@ -270,8 +276,28 @@ export async function processQueueItem(
       reconcile,
       providerTrace: [...providerTrace],
       storagePath: working.storagePath,
+      storageStatus: working.storageStatus,
+      storageMessageHe: working.storageMessageHe,
       attachmentStub,
     };
+    if (options?.userId && ready.storageStatus === 'saved') {
+      await uploadAiLeaseSessionJson({
+        userId: options.userId,
+        queueItemId: item.id,
+        payload: {
+          queueItemId: item.id,
+          fileName: item.uploadFileName,
+          storagePath: ready.storagePath,
+          extraction,
+          match,
+          reconcile,
+          versionMeta: item.versionMeta,
+          status: 'ready',
+          savedAt: new Date().toISOString(),
+        },
+      });
+    }
+    return ready;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';
     return {

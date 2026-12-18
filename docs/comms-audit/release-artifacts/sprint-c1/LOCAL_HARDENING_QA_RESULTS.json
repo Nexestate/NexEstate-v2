@@ -1,11 +1,12 @@
 {
-  "at": "2026-12-17T14:16:41.039Z",
+  "at": "2026-12-18T07:53:17.014Z",
   "target": {
     "api": "http://127.0.0.1:54421",
     "container": "supabase_db_nexestate-v2",
     "production": false
   },
-  "mockSendCountTotal": 0,
+  "mockSendCountTotal": 4,
+  "mockSendCountNote": "mockSendCountTotal is cumulative across scenarios. Per-block mockSendCount may be reset to 0 for local assertions.",
   "results": [
     {
       "id": "docker_nexestate",
@@ -40,17 +41,17 @@
     {
       "id": "parallel_claim_idempotency",
       "status": "PASS",
-      "detail": "mock_sends=1 key=nexestate-reply-d1221e3d-0678-4731-b5f7-0312a6cca4b9-c7ac3dc8-4d76-485c-895a-dd1f2fcc32e9"
+      "detail": "mock_sends=1 key=nexestate-reply-3ca2e6e5-56ae-4586-8f8e-55c3b2cb4393-f569c8f2-eb30-44b4-a2f1-5d8e91d778b0"
     },
     {
       "id": "retry_new_key_after_failed",
       "status": "PASS",
-      "detail": "old=nexestate-reply-eba6cdd3-3794-4174-90be-eccf69cf26fc-f66956c4-44ad-4f64-a806-42c13993c345 new=nexestate-reply-eba6cdd3-3794-4174-90be-eccf69cf26fc-23da6c0d-51dc-4876-93ac-7b22542da5e0 mock_sends=2"
+      "detail": "old=nexestate-reply-a9c47753-59ce-47eb-9dfc-4fb4f44735f9-b16dabf7-9ead-4b88-a34f-de11df8d28a7 new=nexestate-reply-a9c47753-59ce-47eb-9dfc-4fb4f44735f9-9b1a9ce0-8601-45e8-9f83-049e61f2bddd mock_sends=2"
     },
     {
       "id": "stale_sending_keeps_idem_key",
       "status": "PASS",
-      "detail": "key=nexestate-reply-4a223d6a-0627-4d8f-9b7d-aae3243e8634-ea824593-3ee5-4443-9a9a-34fc48d837b0 mock_sends=1"
+      "detail": "key=nexestate-reply-3b1d39ec-8226-4aa2-89b0-618b6fb0fb6c-3dfec376-092b-4eaf-b243-8a89544fdbb5 mock_sends=1"
     },
     {
       "id": "idempotency_expired_uncertain",

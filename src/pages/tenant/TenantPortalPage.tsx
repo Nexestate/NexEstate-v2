@@ -136,7 +136,7 @@ export function TenantPortalPage() {
         {snapshot?.context
           ? 'מוצגים רק נתוני השוכר המשויך לחשבון המאומת.'
           : isDemoMode()
-            ? 'מצב דמו — אין חיבור למערכת חיה.'
+            ? 'מצב הדגמה — אין חיבור למערכת חיה.'
             : snapshot?.identityMessage ||
               'לא נמצא שיוך שוכר מאומת לחשבון. פנו למנהל הנכס.'}
       </p>

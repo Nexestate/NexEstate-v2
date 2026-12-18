@@ -27,7 +27,7 @@ export function FinanceCapabilitiesStrip({ settingsPath, userId }: Props) {
           <p className="font-semibold">כספים ואוטומציות</p>
           <p className="text-meta text-sm">{financeCapabilitiesHeadline(rows)}</p>
           <p className="text-meta text-xs mt-1">
-            {automationCount} אוטומציות פעילות בהעדפות — מנוע dry-run בדפדפן בלבד, ללא שינוי כסף בשרת.
+            {automationCount} אוטומציות פעילות בהעדפות — סימולציה בדפדפן בלבד, ללא שינוי כסף בשרת.
           </p>
         </div>
         <Link

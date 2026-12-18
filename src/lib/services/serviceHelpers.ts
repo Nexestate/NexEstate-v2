@@ -29,7 +29,7 @@ export function getSupabaseClient(): SupabaseClient | null {
 /** Returns client or throws — use inside live Supabase code paths. */
 export function requireSupabase(): SupabaseClient {
   if (!supabase) {
-    throw new ServiceError('Supabase is not configured', 'SUPABASE_NOT_CONFIGURED');
+    throw new ServiceError('החיבור למערכת אינו זמין כרגע.', 'SUPABASE_NOT_CONFIGURED');
   }
   return supabase;
 }

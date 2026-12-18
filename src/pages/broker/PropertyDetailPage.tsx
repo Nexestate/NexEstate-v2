@@ -361,7 +361,7 @@ export function PropertyDetailPage() {
             <section className="space-y-3 rounded-2xl border border-border/80 bg-card/50 p-4 sm:p-5">
               <h2 className="text-lg font-semibold">כרטסת פיננסית</h2>
               <p className="text-meta text-xs leading-relaxed">
-                חיובים, תקבולים ומונים — לא כוללים את רשומות תשלומי השכירות ההיסטוריים מטבלת lease_payments.
+                חיובים, תקבולים ומונים — לא כוללים את רשומות תשלומי השכירות ההיסטוריים.
               </p>
               <PropertyFinancePanel propertyId={id} />
             </section>
@@ -369,7 +369,7 @@ export function PropertyDetailPage() {
           <section className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-card/30 p-4 sm:p-5">
             <h2 className="text-lg font-semibold">תשלומי שכירות היסטוריים</h2>
             <p className="text-meta text-xs leading-relaxed">
-              מודול lease_payments הקיים — נפרד מהכרטסת הפיננסית וללא כפל ספירה מול חיובים בכרטסת.
+              תשלומי השכירות ההיסטוריים נפרדים מהכרטסת הפיננסית, בלי כפל ספירה מול חיובים בכרטסת.
             </p>
             <ManagedPaymentsSection propertyId={id} />
           </section>

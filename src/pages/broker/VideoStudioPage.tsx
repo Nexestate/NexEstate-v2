@@ -450,7 +450,7 @@ export function VideoStudioPage() {
       <EmptyState
         icon={Film}
         title="סטודיו וידאו אינו פעיל"
-        description="הפעילו VITE_ENABLE_VIDEO_STUDIO בסביבת הבדיקה. בפרודקשן הפיצ'ר מושבת עד אישור בעלים."
+        description="סטודיו הווידאו כבוי בסביבה זו עד אישור הפעלה."
       />
     );
   }

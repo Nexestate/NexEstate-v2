@@ -28,7 +28,7 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
   const { user } = useAuth();
   const settingsSelf = `${basePath}/settings/finance-automations`;
   const backToSettings = `${basePath}/settings`;
-  useSetPageHeader('אוטומציות כספים', 'העדפות מסונכרנות — dry-run בלבד, ללא חיובים אוטומטיים');
+  useSetPageHeader('אוטומציות כספים', 'העדפות מסונכרנות — סימולציה בלבד, ללא חיובים אוטומטיים');
 
   const [prefs, setPrefs] = useState<FinanceAutomationPrefs>(() =>
     loadFinanceAutomationPrefsLocal(user?.id),
@@ -93,9 +93,9 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
       dryRun: true,
     })
       .then((result) => {
-        const stubCount = result.approvedActionStubs.length;
+        const reviewCount = result.approvedActionStubs.length;
         setDryRunSummary(
-          `סימולציה הושלמה: ${result.payloads.length} התראות מוכנות, ${stubCount} פעולות מאושרות (stub) — ללא כתיבה לשרת.`,
+          `הסימולציה הושלמה: ${result.payloads.length} התראות מוכנות, ${reviewCount} פעולות שמורות לבדיקה — ללא שינוי חוזים וללא חיוב.`,
         );
       })
       .catch(() => {
@@ -124,8 +124,7 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
             {loading ? <Badge variant="outline">טוען…</Badge> : null}
           </div>
           <p className="text-meta text-sm leading-relaxed">
-            העדפות נשמרות במכשיר ומסתנכרנות לחשבון כשטבלת השרת פעילה (מיגרציה מוחזקת — לא בפרוד).
-            אין שליחת מייל אוטומטית, אין יצירת חיובים ואין גבייה אוטומטית.
+            ההעדפות נשמרות בחשבון. אין שליחת מייל אוטומטית, אין יצירת חיובים ואין גבייה אוטומטית.
           </p>
           <ul className="space-y-3">
             {ids.map((id) => {
@@ -169,7 +168,7 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
           </ul>
           <div className="flex flex-col gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-medium">סימולציית dry-run</p>
+              <p className="font-medium">סימולציית התראות</p>
               <p className="text-meta text-sm">סריקת חוזים ותשלומים לקריאה בלבד + הכנת התראות פנימיות.</p>
               {dryRunSummary ? <p className="text-sm mt-2 text-foreground/90">{dryRunSummary}</p> : null}
             </div>

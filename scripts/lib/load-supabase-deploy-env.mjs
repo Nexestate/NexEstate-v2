@@ -12,9 +12,15 @@ export const DEPLOY_ENV_EXAMPLE = join(REPO_ROOT, 'supabase', '.env.deploy.local
  */
 export function buildSupabaseDeployEnv(baseEnv = process.env) {
   if (!existsSync(DEPLOY_ENV_FILE)) {
-    throw new Error(
-      `Missing ${DEPLOY_ENV_FILE}. Copy supabase/.env.deploy.local.example → supabase/.env.deploy.local and set SUPABASE_ACCESS_TOKEN.`,
-    );
+    const inherited = (baseEnv.SUPABASE_ACCESS_TOKEN ?? '').trim();
+    if (!inherited) {
+      throw new Error(
+        `Missing ${DEPLOY_ENV_FILE}. Copy supabase/.env.deploy.local.example → supabase/.env.deploy.local and set SUPABASE_ACCESS_TOKEN.`,
+      );
+    }
+    const env = { ...baseEnv, SUPABASE_ACCESS_TOKEN: inherited };
+    delete env.NEXESTATE_SUPABASE_MCP_TOKEN;
+    return { env, repoRoot: REPO_ROOT };
   }
 
   let token = '';

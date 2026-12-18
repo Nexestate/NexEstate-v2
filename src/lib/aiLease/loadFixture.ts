@@ -18,6 +18,19 @@ export function listSyntheticFixtureIds(): readonly string[] {
   return SYNTHETIC_AI_LEASE_FIXTURE_IDS;
 }
 
+export function syntheticFixtureLabelHe(fixtureId: string): string {
+  switch (fixtureId) {
+    case 'synthetic-lease-office-tlv-001':
+      return 'חוזה משרדים לדוגמה — תל אביב';
+    case 'synthetic-lease-retail-002':
+      return 'חוזה מסחרי לדוגמה — חיפה';
+    case 'synthetic-lease-warehouse-003':
+      return 'חוזה מחסן לדוגמה — דרום';
+    default:
+      return 'מסמך דוגמה';
+  }
+}
+
 export function loadSyntheticFixture(fixtureId: string): AiLeaseExtraction {
   const raw = RAW_FIXTURES[fixtureId];
   if (!raw) {

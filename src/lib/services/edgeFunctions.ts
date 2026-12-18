@@ -8,7 +8,7 @@ type EdgePayload = Record<string, unknown>;
 function functionsBaseUrl(): string {
   const base = getSupabaseProjectUrl();
   if (!base) {
-    throw new ServiceError('Supabase URL אינו מוגדר', 'SUPABASE_NOT_CONFIGURED');
+    throw new ServiceError('החיבור לשרת אינו זמין כרגע.', 'SUPABASE_NOT_CONFIGURED');
   }
   return `${base}/functions/v1`;
 }

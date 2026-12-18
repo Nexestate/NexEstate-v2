@@ -49,27 +49,27 @@ export const FINANCE_AUTOMATION_META: Record<
   },
   overdue_payment_alerts: {
     title: 'תשלומי שכירות באיחור',
-    description: 'זיהוי lease_payments במצב overdue — ללא יצירת חיובים או גבייה אוטומטית.',
+    description: 'זיהוי תשלומי שכירות באיחור — ללא יצירת חיובים או גבייה אוטומטית.',
     planned: false,
   },
   debt_escalation_alerts: {
     title: 'הסלמת חוב (מעקב)',
-    description: 'תשלומים באיחור מעבר לסף ימים — הכנה להתראת debt.escalation; אין גבייה אוטומטית.',
+    description: 'תשלומים באיחור מעבר לסף ימים — הכנה להתראת הסלמת חוב; אין גבייה אוטומטית.',
     planned: false,
   },
   indexation_review_alerts: {
     title: 'בדיקת הצמדה מתוכננת',
-    description: 'לפי תאריך סקירה אופציונלי בחוזה (finance_hints) — dry-run בלבד, ללא שינוי מדד/מע״מ.',
+    description: 'לפי תאריך סקירה אופציונלי בחוזה — סימולציה בלבד, ללא שינוי מדד או מע״מ.',
     planned: true,
   },
   lease_option_expiry_alerts: {
     title: 'אופציות והארכה',
-    description: 'תזכורת לפני מועד אופציה (finance_hints) — ללא הפעלת אופציה אוטומטית.',
+    description: 'תזכורת לפני מועד אופציה — ללא הפעלת אופציה אוטומטית.',
     planned: true,
   },
   weekly_finance_digest: {
     title: 'דוח כספים שבועי (מייל)',
-    description: 'תכנון בלבד — נשען על WP-D והרשאות מייל; כבוי כברירת מחדל.',
+    description: 'תכנון בלבד — יישלח רק לאחר אישור הרשאות מייל; כבוי כברירת מחדל.',
     planned: true,
   },
 };

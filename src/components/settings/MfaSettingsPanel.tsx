@@ -35,7 +35,7 @@ export function MfaSettingsPanel() {
 
   async function startEnroll() {
     if (!supabase || isDemoMode()) {
-      setMessage('הרשמת MFA זמינה בחשבון מחובר בלבד.');
+      setMessage('הרשמת אימות דו־שלבי זמינה בחשבון מחובר בלבד.');
       return;
     }
     setBusy(true);
@@ -104,15 +104,15 @@ export function MfaSettingsPanel() {
 
   return (
     <div className="space-y-3 rounded-xl border border-border p-4">
-      <CardTitle className="text-base">אימות דו־שלבי (MFA)</CardTitle>
+      <CardTitle className="text-base">אימות דו־שלבי</CardTitle>
       <p className="text-sm text-muted-foreground">
-        אפליקציית Authenticator לחשבון זה. אין אכיפה אוטומטית על מנהלים עד אישור נפרד.
+        אפליקציית אימות לחשבון זה. אין אכיפה אוטומטית על מנהלים עד אישור נפרד.
       </p>
       {verified.length > 0 ? (
         <ul className="space-y-2 text-sm">
           {verified.map((factor) => (
             <li key={factor.id} className="flex items-center justify-between gap-2">
-              <span>{factor.friendly_name || 'Authenticator'} פעיל</span>
+              <span>{factor.friendly_name || 'אפליקציית אימות'} פעיל</span>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void disableFactor(factor.id)}>
                 ביטול
               </Button>
@@ -121,12 +121,12 @@ export function MfaSettingsPanel() {
         </ul>
       ) : (
         <Button type="button" variant="outline" disabled={busy} onClick={() => void startEnroll()}>
-          הרשמת MFA
+          הרשמת אימות דו־שלבי
         </Button>
       )}
       {qr ? (
         <div className="space-y-2">
-          <img src={qr} alt="קוד QR להרשמת MFA" className="h-40 w-40 rounded-lg border border-border bg-white p-2" />
+          <img src={qr} alt="קוד QR להרשמת אימות דו־שלבי" className="h-40 w-40 rounded-lg border border-border bg-white p-2" />
           <Input label="קוד אימות" value={code} onChange={(e) => setCode(e.target.value)} />
           <Button type="button" disabled={busy} onClick={() => void verifyEnroll()}>
             אימות והפעלה

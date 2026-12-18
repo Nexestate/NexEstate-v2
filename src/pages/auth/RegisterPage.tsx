@@ -95,7 +95,7 @@ export function RegisterPage() {
           <p className="mt-3 text-xs text-muted-foreground">
             לא מצאת? בדוק/י גם בתיקיית ספאם.
             <br />
-            מיילי אימות של Supabase לפעמים לא מגיעים — ראה פתרון מהיר למטה.
+            מייל האימות לפעמים לא מגיע מיד — בדקו גם בספאם.
           </p>
 
           {resendOk && (
@@ -129,7 +129,7 @@ export function RegisterPage() {
     <AuthShell
       demoHint={
         isDemoMode
-          ? 'מצב Demo — הרשמה מקומית ללא Supabase. בחר תפקיד ומלא פרטים.'
+          ? 'מצב הדגמה — הרשמה מקומית. בחרו תפקיד ומלאו פרטים.'
           : undefined
       }
     >

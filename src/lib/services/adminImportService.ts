@@ -45,7 +45,7 @@ export async function runAdminPropertyImport(
   }
 
   if (isDemoMode()) {
-    throw new ServiceError('ייבוא זמין רק עם חיבור Supabase');
+    throw new ServiceError('ייבוא זמין רק בחשבון מחובר.');
   }
 
   return await invokeEdgeFunction<AdminImportResult>('admin-import-deals', {

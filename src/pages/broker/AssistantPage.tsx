@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -16,6 +17,8 @@ export function AssistantPage() {
   const [facts, setFacts] = useState<AssistantFacts | null>(null);
   const [question, setQuestion] = useState('כמה חוזים פעילים?');
   const [answer, setAnswer] = useState<string | null>(null);
+  const [href, setHref] = useState<string | null>(null);
+  const [hrefLabel, setHrefLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export function AssistantPage() {
       scope="global"
       scopeDescription={
         isDemoMode()
-          ? 'מצב דמו — התשובות מבוססות על נתוני הדמו של הסשן'
+          ? 'מצב הדגמה — התשובות מבוססות על נתוני הדוגמה של הסשן'
           : 'העוזר קורא רק נתונים שכבר נטענו בהרשאות החשבון'
       }
       breadcrumbs={[
@@ -67,12 +70,23 @@ export function AssistantPage() {
           <Button
             type="button"
             disabled={!facts}
-            onClick={() => facts && setAnswer(answerAuthorizedQuestion(question, facts).answerHe)}
+            onClick={() => {
+              if (!facts) return;
+              const result = answerAuthorizedQuestion(question, facts);
+              setAnswer(result.answerHe);
+              setHref(result.href ?? null);
+              setHrefLabel(result.hrefLabel ?? null);
+            }}
           >
             הצג תשובה
           </Button>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           {answer ? <p className="rounded-xl border border-border bg-muted/20 p-3 text-sm">{answer}</p> : null}
+          {href && hrefLabel ? (
+            <Link to={href} className="text-sm font-medium text-primary underline">
+              {hrefLabel}
+            </Link>
+          ) : null}
         </CardContent>
       </Card>
     </BrokerWorkspaceShell>

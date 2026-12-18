@@ -31,6 +31,14 @@ function listDumpDirs(backupRoot) {
     .sort();
 }
 
+function hasManifest(path) {
+  return (
+    existsSync(join(path, 'MANIFEST.json')) ||
+    existsSync(join(path, 'MANIFEST.sha256.json')) ||
+    existsSync(join(path, 'manifest.json'))
+  );
+}
+
 function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--copy-storage') || argv.includes('--upload')) {
@@ -39,19 +47,22 @@ function main() {
   assertApprovedProjectRef();
   const { backupRoot, projectRef } = assertApprovedLocalRoots();
   const dumps = listDumpDirs(backupRoot);
-  const latest = dumps.at(-1) ?? null;
+  const completeDumps = dumps.filter(hasManifest);
+  const latestComplete = completeDumps.at(-1) ?? null;
+  const latestAttempt = dumps.at(-1) ?? null;
+  const latest = latestComplete ?? latestAttempt;
   const latestAgeHours = latest ? (Date.now() - statSync(latest).mtimeMs) / 36e5 : null;
-  const manifestOk = latest
-    ? existsSync(join(latest, 'MANIFEST.json')) ||
-      existsSync(join(latest, 'MANIFEST.sha256.json')) ||
-      existsSync(join(latest, 'manifest.json'))
-    : false;
+  const manifestOk = Boolean(latestComplete);
+  const incompleteLatest = Boolean(latestAttempt && latestAttempt !== latestComplete);
 
   const health = {
     projectRef,
     backupRoot,
     dumpCount: dumps.length,
+    completeDumpCount: completeDumps.length,
     latest,
+    latestAttempt,
+    incompleteLatest,
     latestAgeHours,
     manifestPresent: manifestOk,
     retention: RETENTION,
@@ -61,7 +72,7 @@ function main() {
   if (!latest || (latestAgeHours != null && latestAgeHours > 36) || !manifestOk) {
     logLine(backupRoot, `FAIL health latest=${latest ?? 'none'} ageHours=${latestAgeHours ?? 'n/a'} manifest=${manifestOk}`);
   } else {
-    logLine(backupRoot, `OK health latest=${latest} dumps=${dumps.length}`);
+    logLine(backupRoot, `OK health latest=${latest} dumps=${dumps.length} incompleteLatest=${incompleteLatest}`);
   }
 
   if (argv.includes('--retention-dry-run')) {

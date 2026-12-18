@@ -24,7 +24,7 @@ export function applyBlockedReasonHe(leaseId: string | null | undefined): string
     return 'אישור אנושי נשמר במסך בלבד — החוזים הקיימים לא משתנים בלי אישור נפרד לכתיבה.';
   }
   if (!isDemoCatalogLeaseId(leaseId)) {
-    return 'כתיבה לחוזה קיים חסומה עד אישור Production.';
+    return 'כתיבה לחוזה קיים חסומה עד אישור נפרד.';
   }
   return null;
 }

@@ -34,7 +34,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthShell showGoogle={false} demoHint={isDemoMode ? 'מצב Demo — האיפוס מדומה בלבד' : undefined}>
+    <AuthShell showGoogle={false} demoHint={isDemoMode ? 'מצב הדגמה — האיפוס מקומי בלבד' : undefined}>
       <div className="rounded-2xl border border-border bg-card/80 p-6 shadow-xl backdrop-blur-sm">
         <h2 className="mb-2 text-center text-xl font-bold">שחזור סיסמה</h2>
         <p className="mb-6 text-center text-sm text-muted-foreground">

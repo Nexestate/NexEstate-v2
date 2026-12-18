@@ -1,4 +1,4 @@
-import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue } from './types';
+import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
   const he = /[\u0590-\u05FF]/.test(text);
@@ -28,18 +28,27 @@ function parseAmount(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function isValidYmd(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 function toIsoDate(raw: string): string | null {
   const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (iso) return raw;
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    return isValidYmd(year, month, day) ? raw : null;
+  }
   const dmy = raw.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
   if (!dmy) return null;
   const day = dmy[1]!.padStart(2, '0');
   const month = dmy[2]!.padStart(2, '0');
   let year = dmy[3]!;
   if (year.length === 2) year = `20${year}`;
-  const monthNum = Number(month);
-  const dayNum = Number(day);
-  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) return null;
+  if (!isValidYmd(Number(year), Number(month), Number(day))) return null;
   return `${year}-${month}-${day}`;
 }
 
@@ -107,9 +116,21 @@ function textField(text: string, patterns: RegExp[], foundConfidence = 0.64) {
     return { value: null, source_page: 1, confidence: 0.15 };
   }
   return {
-    value: hit.value,
+    value: hit.value.replace(/\s+/g, ' ').trim(),
     source_page: pageAt(text, hit.index),
     confidence: hit.value.length > 1 ? foundConfidence : 0.3,
+    source_snippet: snippet(text, hit.index),
+  };
+}
+
+function numberField(text: string, patterns: RegExp[], foundConfidence = 0.66) {
+  const hit = firstMatch(text, patterns);
+  if (!hit) return { value: null, source_page: 1, confidence: 0.15 };
+  const n = Number(hit.value.replace(/[^\d.]/g, ''));
+  return {
+    value: Number.isFinite(n) ? n : null,
+    source_page: pageAt(text, hit.index),
+    confidence: Number.isFinite(n) ? foundConfidence : 0.25,
     source_snippet: snippet(text, hit.index),
   };
 }
@@ -236,16 +257,53 @@ function extractAddenda(text: string): AiLeaseExtractionFields['addenda_notes'] 
   };
 }
 
+function cleanPartyName(value: string): string {
+  return value
+    .replace(/\s+/g, ' ')
+    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*פ\.?|טלפון|דוא["״']ל).*$/i, '')
+    .replace(/[.,;:]+$/g, '')
+    .trim()
+    .slice(0, 80);
+}
+
+function extractTenantHint(text: string): AiLeaseTenantHint {
+  const tenantHit = firstMatch(text, [
+    /(?:שם\s*השוכר|השוכר|Tenant(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
+    /בין\s+([^\n,]{2,60})\s+(?:לבין|and)/i,
+  ]);
+  const companyHit = firstMatch(text, [
+    /(?:שם\s*החברה|company(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
+  ]);
+  const idHit = firstMatch(text, [/(?:ת\.?\s*ז\.?|מספר\s*זהות|ID(?:\s*number)?)\s*[:：\-]?\s*(\d{8,9})/i]);
+  const hpHit = firstMatch(text, [/(?:ח\.?\s*פ\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/i]);
+  const phoneHit = firstMatch(text, [
+    /(?:טלפון|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
+    /(0\d{1,2}[-\s]?\d{7})/,
+  ]);
+  const emailHit = firstMatch(text, [/(?:דוא["״']ל|email|e-mail)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i, /([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i]);
+  const addressHit = firstMatch(text, [/(?:כתובת(?:\s*השוכר)?|address)\s*[:：\-]\s*([^\n]{4,80})/i]);
+  const display = tenantHit ? cleanPartyName(tenantHit.value) : 'לא זוהה שם שוכר';
+  const company =
+    companyHit?.value ||
+    ( /בע["״']מ|ltd|llc/i.test(display) ? display : undefined);
+  return {
+    display_name: display || 'לא זוהה שם שוכר',
+    company_name: company ? cleanPartyName(company) : undefined,
+    company_number: hpHit?.value,
+    id_number: idHit?.value,
+    phone: phoneHit?.value.replace(/\s+/g, ''),
+    email: emailHit?.value.toLowerCase(),
+    address: addressHit?.value,
+  };
+}
+
 export function parseLeaseTextToExtraction(input: {
   fileName: string;
   text: string;
   pageCount: number;
 }): AiLeaseExtraction {
   const text = input.text.replace(/\r/g, '');
-  const tenantHit = firstMatch(text, [
-    /(?:שם\s*השוכר|השוכר|Tenant(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
-    /בין\s+([^\n,]{2,60})\s+לבין/i,
-  ]);
+  const tenantHint = extractTenantHint(text);
 
   const includeVat = boolFromLeaseText(
     text,
@@ -275,6 +333,9 @@ export function parseLeaseTextToExtraction(input: {
         'i',
       ),
       new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until|to)\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    signature_date: dateField(text, [
+      new RegExp(String.raw`(?:תאריך\s*חתימה|נחתם\s*ב(?:יום)?|signed\s*on)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
     ]),
     monthly_rent: moneyField(text, [
       /(?:דמי\s*שכירות|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,
@@ -308,11 +369,33 @@ export function parseLeaseTextToExtraction(input: {
     ),
     extra_payments: moneyField(
       text,
-      [/(?:תשלומים\s*נוספים|ארנונה|ועד\s*בית|additional\s*payments?)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i],
+      [/(?:תשלומים\s*נוספים|ועד\s*בית|additional\s*payments?)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i],
       0.58,
+    ),
+    arnona: moneyField(text, [/(?:ארנונה|arnona)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i], 0.6),
+    rent_per_sqm: moneyField(
+      text,
+      [/(?:מחיר\s*למ["״']ר|למ["״']ר|per\s*(?:sqm|m(?:²|2)?))\s*[:：\-]?\s*₪?\s*([\d,.]+)/i],
+      0.6,
     ),
     rent_schedule: extractRentSchedule(text),
     addenda_notes: extractAddenda(text),
+    property_address: textField(text, [
+      /(?:כתובת\s*(?:הנכס|המושכר)|property\s*address|premises)\s*[:：\-]\s*([^\n]{4,100})/i,
+      /(?:הנכס|המושכר)\s*(?:ברחוב|בכתובת)\s*([^\n]{4,100})/i,
+    ]),
+    unit_number: textField(text, [
+      /(?:מספר\s*יחידה|יחידה\s*(?:מספר)?|דירה|משרד|unit(?:\s*(?:no|number))?)\s*[:：\-]?\s*([A-Za-z0-9\-\/]{1,12})/i,
+    ]),
+    floor: numberField(text, [/(?:קומה|floor)\s*[:：\-]?\s*(-?\d{1,3})/i]),
+    net_area_sqm: numberField(text, [/(?:שטח\s*נטו|net\s*area)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["״']ר|sqm|m)?/i]),
+    gross_area_sqm: numberField(text, [/(?:שטח\s*ברוטו|gross\s*area)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["״']ר|sqm|m)?/i]),
+    shared_area_sqm: numberField(text, [/(?:שטחים?\s*משותפים|common\s*area)\s*[:：\-]?\s*([\d.]+)/i]),
+    lease_purpose: textField(text, [/(?:מטרת\s*(?:השכירות|השימוש)|purpose|use\s*of\s*premises)\s*[:：\-]\s*([^\n]{3,80})/i]),
+    payment_terms: textField(text, [/(?:מועד(?:י)?\s*תשלום|תנאי\s*תשלום|payment\s*(?:terms|date))\s*[:：\-]\s*([^\n]{3,120})/i]),
+    landlord_name: textField(text, [/(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i]),
+    guarantor_name: textField(text, [/(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i]),
+    signatory_name: textField(text, [/(?:מורשה\s*חתימה|authorized\s*signatory)\s*[:：\-]\s*([^\n]{2,80})/i]),
   };
 
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';
@@ -326,9 +409,7 @@ export function parseLeaseTextToExtraction(input: {
       page_count: Math.max(1, input.pageCount),
       stand_in_file: '',
     },
-    tenant_hint: {
-      display_name: tenantHit?.value.slice(0, 80) || 'לא זוהה שם שוכר',
-    },
+    tenant_hint: tenantHint,
     fields,
   };
 }

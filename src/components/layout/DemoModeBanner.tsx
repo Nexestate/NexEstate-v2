@@ -13,7 +13,7 @@ export function DemoModeBanner() {
     >
       <span className="inline-flex items-center justify-center gap-2 font-medium">
         <FlaskConical className="h-4 w-4 shrink-0" aria-hidden />
-        מצב Demo — הנתונים המוצגים הם להדגמה בלבד ואינם נתוני לקוח אמיתיים
+        מצב הדגמה — הנתונים המוצגים הם להדגמה בלבד ואינם נתוני לקוח אמיתיים
       </span>
     </div>
   );

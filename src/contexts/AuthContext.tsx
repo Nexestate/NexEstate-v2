@@ -202,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(demoUser);
         return { mfaRequired: false };
       }
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         logAuthError('signIn', error);
@@ -230,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyMfaLogin = useCallback(
     async (code: string) => {
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
       const factors = await supabase.auth.mfa.listFactors();
       const totp = factors.data?.totp?.find((factor) => factor.status === 'verified');
       if (!totp) throw new Error('לא נמצא אימות דו־שלבי פעיל לחשבון.');
@@ -272,7 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(demoUser);
         return { needsEmailConfirmation: false };
       }
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
 
       const metadata = normalizeSignupMetadata(fullName, role);
       console.info('[Auth:signUp] metadata', metadata);
@@ -325,7 +325,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(demoUser);
       return;
     }
-    if (!supabase) throw new Error('Supabase not configured');
+    if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -339,7 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(
     async (email: string) => {
       if (isDemoMode) return;
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: appUrl('/reset-password'),
       });
@@ -351,7 +351,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resendConfirmationEmail = useCallback(
     async (email: string) => {
       if (isDemoMode) return;
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email,
@@ -367,7 +367,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updatePassword = useCallback(
     async (password: string) => {
       if (isDemoMode) return;
-      if (!supabase) throw new Error('Supabase not configured');
+      if (!supabase) throw new Error('החיבור למערכת אינו זמין כרגע.');
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
     },

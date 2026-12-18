@@ -27,6 +27,7 @@ export type AiLeaseIndexationField = AiLeaseFieldProvenance & {
 export type AiLeaseExtractionFields = {
   start_date?: AiLeaseScalarField<string | null>;
   end_date?: AiLeaseScalarField<string | null>;
+  signature_date?: AiLeaseScalarField<string | null>;
   monthly_rent?: AiLeaseMoneyField;
   deposit?: AiLeaseMoneyField;
   include_vat?: AiLeaseScalarField<boolean | null>;
@@ -39,8 +40,21 @@ export type AiLeaseExtractionFields = {
   management_fee?: AiLeaseMoneyField;
   guarantee_amount?: AiLeaseMoneyField;
   extra_payments?: AiLeaseMoneyField;
+  arnona?: AiLeaseMoneyField;
+  rent_per_sqm?: AiLeaseMoneyField;
   rent_schedule?: AiLeaseScalarField<string | null>;
   addenda_notes?: AiLeaseScalarField<string | null>;
+  property_address?: AiLeaseScalarField<string | null>;
+  unit_number?: AiLeaseScalarField<string | null>;
+  floor?: AiLeaseScalarField<number | null>;
+  net_area_sqm?: AiLeaseScalarField<number | null>;
+  gross_area_sqm?: AiLeaseScalarField<number | null>;
+  shared_area_sqm?: AiLeaseScalarField<number | null>;
+  lease_purpose?: AiLeaseScalarField<string | null>;
+  payment_terms?: AiLeaseScalarField<string | null>;
+  landlord_name?: AiLeaseScalarField<string | null>;
+  guarantor_name?: AiLeaseScalarField<string | null>;
+  signatory_name?: AiLeaseScalarField<string | null>;
 };
 
 export type AiLeaseDocumentVersionMeta = {
@@ -76,6 +90,8 @@ export type AiLeaseMatchRefs = {
   tenant_label: string | null;
   lease_id: string | null;
   lease_label: string | null;
+  create_tenant?: boolean;
+  create_unit?: boolean;
 };
 
 export type AiLeaseFieldDecisionState = 'pending' | 'approved' | 'rejected';
@@ -89,7 +105,23 @@ export type AiLeaseExtendedFieldKey =
   | 'guarantee_amount'
   | 'extra_payments'
   | 'rent_schedule'
-  | 'addenda_notes';
+  | 'addenda_notes'
+  | 'arnona'
+  | 'rent_per_sqm'
+  | 'payment_terms'
+  | 'lease_purpose';
+
+export type AiLeaseTenantHint = {
+  display_name: string;
+  fake_id_number?: string;
+  fake_phone?: string;
+  company_name?: string;
+  company_number?: string;
+  id_number?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+};
 
 export type AiLeaseExtraction = {
   fixture_id: string;
@@ -100,11 +132,7 @@ export type AiLeaseExtraction = {
     page_count: number;
     stand_in_file: string;
   };
-  tenant_hint: {
-    display_name: string;
-    fake_id_number?: string;
-    fake_phone?: string;
-  };
+  tenant_hint: AiLeaseTenantHint;
   fields: AiLeaseExtractionFields;
 };
 

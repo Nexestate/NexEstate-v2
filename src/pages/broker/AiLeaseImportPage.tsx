@@ -16,8 +16,8 @@ export function AiLeaseImportPage() {
   useSetPageHeader(
     'ייבוא חוזים',
     demo
-      ? 'מצב דמו — פיקסציות סינתטיות בלבד, אין כתיבה ל-DB'
-      : 'העלאה, חילוץ מקומי והשוואה לחוזים קיימים — ללא כתיבה אוטומטית',
+      ? 'מצב הדגמה — מסמכי דוגמה בלבד, בלי עדכון חוזים אמיתיים'
+      : 'העלאה, קריאת המסמך, התאמה לשוכר וליחידה ואישור אנושי',
   );
   const [applyPreview, setApplyPreview] = useState<string | null>(null);
   const { user } = useAuth();
@@ -66,7 +66,7 @@ export function AiLeaseImportPage() {
       scopeDescription={
         isAiLeaseStorageUploadEnabled()
           ? 'קבצים נשמרים באחסון פרטי לפי משתמש; החילוץ מתבצע במחשב המקומי'
-          : 'עיבוד מקומי; אחסון ענן כבוי במצב דמו'
+          : 'עיבוד מקומי; שמירה בענן כבויה במצב הדגמה'
       }
       breadcrumbs={[
         { label: 'לוח בקרה', to: '/broker' },
@@ -88,8 +88,10 @@ export function AiLeaseImportPage() {
         </div>
       ) : null}
       <p className="mb-4 text-sm text-muted-foreground">
-        אחסון ענן פרטי: {isAiLeaseStorageUploadEnabled() ? 'מופעל' : 'כבוי'}
-        {demo ? ' · מצב דמו מציג פיקסציות סינתטיות בלבד' : ' · אין שימוש ב-OCR מדומה כעיבוד אמיתי'}
+        {isAiLeaseStorageUploadEnabled()
+          ? 'המסמך המקורי נשמר באחסון פרטי לפי החשבון שלכם.'
+          : 'במצב זה הקובץ נשמר במכשיר בלבד.'}
+        {demo ? ' מצב הדגמה מציג מסמכי דוגמה בלבד.' : ' אין עדכון אוטומטי של חוזים קיימים.'}
       </p>
       <AiLeaseImportWorkspace userId={user.id} onApplyPreview={setApplyPreview} />
     </BrokerWorkspaceShell>
