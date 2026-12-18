@@ -20,7 +20,7 @@ export function buildAiLeaseSessionPath(userId: string, queueItemId: string): st
 }
 
 function contentTypeFor(file: File): string {
-  if (file.type) return file.type;
+  if (file.type && file.type !== 'application/octet-stream') return file.type;
   const name = file.name.toLowerCase();
   if (name.endsWith('.pdf')) return 'application/pdf';
   if (name.endsWith('.json')) return 'application/json';
@@ -49,7 +49,7 @@ export async function maybeUploadAiLeaseImportFile(input: {
     return {
       path: null,
       status: 'local_only',
-      messageHe: 'הקובץ נשמר במכשיר זה. באחסון הפרטי הוא יישמר לאחר התחברות בסביבה החיה.',
+      messageHe: 'הקובץ נשמר במכשיר זה בלבד. הוא לא נשמר באחסון הפרטי.',
     };
   }
   if (!supabase) {

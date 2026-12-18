@@ -22,6 +22,11 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
   return toHex(digest);
 }
 
+export function looksLikeGzip(data: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(data);
+  return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
 export function assertSameOriginAssetUrl(url: string, origin = typeof location !== 'undefined' ? location.origin : ''): void {
   if (!origin) return;
   const resolved = new URL(url, origin);
@@ -37,14 +42,17 @@ export async function verifyLocalOcrAssets(
   for (const [path, expected] of Object.entries(OCR_ASSET_SHA256)) {
     const url = origin ? `${origin}${path}` : path;
     assertSameOriginAssetUrl(url, origin || 'http://local.test');
-    const res = await fetchImpl(url);
+    const res = await fetchImpl(url, { cache: 'no-store' });
     if (!res.ok) {
       throw new Error('קריאת המסמך נכשלה כי קובץ קריאה מקומי חסר או פגום.');
     }
     const buf = await res.arrayBuffer();
+    if (path.endsWith('.gz') && !looksLikeGzip(buf)) {
+      throw new Error('קריאת המסמך נכשלה כי קובץ השפה הוגש פרוס במקום דחוס.');
+    }
     const actual = await sha256Hex(buf);
     if (actual !== expected.toLowerCase()) {
-      throw new Error('קריאת המסמך נכשלה כי שלמות קובץ הקריאה לא אומתה.');
+      throw new Error(`קריאת המסמך נכשלה כי שלמות קובץ הקריאה לא אומתה (${path}).`);
     }
   }
 }

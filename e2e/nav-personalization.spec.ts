@@ -3,11 +3,11 @@ import { seedDemoSession } from './helpers';
 
 test('broker can pin and reorder nav items and keep them after reload', async ({ page }) => {
   await seedDemoSession(page);
-  const pin = page.getByRole('button', { name: 'נעיצה: ייבוא חוזים' });
+  const pin = page.getByRole('button', { name: 'נעיצה: ייבוא חוזה' });
   await pin.click({ force: true });
   const nav = page.getByRole('navigation', { name: 'ניווט ראשי' });
   await expect(nav.getByText('מועדפים')).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'הסרת נעיצה: ייבוא חוזים' }).first()).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'הסרת נעיצה: ייבוא חוזה' }).first()).toBeVisible();
 
   const grip = nav.getByRole('button', { name: 'גרירת חיפוש מרכזי' }).first();
   await grip.focus();

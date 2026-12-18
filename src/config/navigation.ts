@@ -42,7 +42,7 @@ export const BROKER_NAV: NavSection[] = [
     title: 'ניהול נדל"ן',
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
-      { to: '/broker/lease-import', label: 'ייבוא חוזים', icon: Sparkles, aiLeaseImportOnly: true },
+      { to: '/broker/lease-import', label: 'ייבוא חוזה', icon: Sparkles, aiLeaseImportOnly: true },
       { to: '/broker/lease-drafts', label: 'טיוטות חוזה', icon: FileSignature },
       { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt },
       { to: '/broker/assistant', label: 'עוזר תפעולי', icon: MessageSquare },

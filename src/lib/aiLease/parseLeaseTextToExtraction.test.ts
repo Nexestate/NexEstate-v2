@@ -171,4 +171,32 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.signature_date?.value).toBeNull();
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
+
+  it('reads tenant identity from a commercial OCR scan without using phone, landlord ID, or guarantor ID', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'scan.pdf',
+      text: `
+--- עמוד 1 ---
+נערך ונחתם ביום 12/03/2075
+בין: חברת נכסי הדגמה בע'ימ, ח.פ. 515000111, המשכיר
+לבין: אלמוג מערכות בעיימ, ח.פ. 514987654, השוכר
+טלפון השוכר: 03-5550199
+דוא״ל השוכר: tenant.demo@example.test
+--- עמוד 2 ---
+השכירות חייבת במע'יימ בשיעור 18%
+--- עמוד 5 ---
+ערב: דנה כהן, ת.ז. 203456789
+--- עמוד 6 ---
+תאריך חתימה: 12/03/2025
+`,
+      pageCount: 6,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('אלמוג מערכות');
+    expect(extracted.tenant_hint.company_number).toBe('514987654');
+    expect(extracted.tenant_hint.id_number).toBeUndefined();
+    expect(extracted.tenant_hint.phone).toBe('03-5550199');
+    expect(extracted.fields.vat_rate?.value).toBe(0.18);
+    expect(extracted.fields.signature_date?.value).toBe('2025-03-12');
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
 });

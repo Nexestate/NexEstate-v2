@@ -44,20 +44,27 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
       setError(null);
       try {
         const pdfjs = await import('pdfjs-dist');
-        const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        const { resolvePdfWorkerSrc } = await import('../../lib/aiLease/pdfWorker');
+        pdfjs.GlobalWorkerOptions.workerSrc = resolvePdfWorkerSrc();
         const data = new Uint8Array(await file.arrayBuffer());
         const doc = await pdfjs.getDocument({ data }).promise;
         const safePage = Math.min(Math.max(1, page), doc.numPages);
         const pdfPage = await doc.getPage(safePage);
         const viewport = pdfPage.getViewport({ scale: 1.25 });
         const canvas = canvasRef.current;
-        if (!canvas || cancelled) return;
+        if (!canvas || cancelled) {
+          await doc.destroy().catch(() => undefined);
+          return;
+        }
         canvas.width = viewport.width;
         canvas.height = viewport.height;
         const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+        if (!ctx) {
+          await doc.destroy().catch(() => undefined);
+          return;
+        }
         await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+        await doc.destroy().catch(() => undefined);
       } catch {
         if (!cancelled) {
           setError(
@@ -67,7 +74,7 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
           );
         }
       } finally {
-        if (!cancelled) setBusy(false);
+        setBusy(false);
       }
     }
     void render();

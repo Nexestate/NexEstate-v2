@@ -56,7 +56,7 @@ const BROKER_MORE: NavItem[] = [
   { label: 'יחידות (מרוכז)', to: '/broker/units', icon: Home },
   { label: 'שוכרים (מרוכז)', to: '/broker/tenants', icon: Users },
   { label: 'חוזים (מרוכז)', to: '/broker/leases', icon: FileSignature },
-  { label: 'ייבוא חוזים', to: '/broker/lease-import', icon: Sparkles },
+  { label: 'ייבוא חוזה', to: '/broker/lease-import', icon: Sparkles },
   { label: 'חשבוניות', to: '/broker/invoices', icon: FileText },
   { label: 'עוזר תפעולי', to: '/broker/assistant', icon: ClipboardList },
   { label: 'ספקי תחזוקה', to: '/broker/vendors', icon: Wrench },
