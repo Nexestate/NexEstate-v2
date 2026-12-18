@@ -4,9 +4,9 @@ function envTrue(name: keyof ImportMetaEnv): boolean {
   return import.meta.env[name] === 'true';
 }
 
-/** Read-only tenant portal MVP (`/tenant/portal`). */
+/** Read-only tenant portal (`/tenant/portal`) — live isolation when Supabase is configured. */
 export function isTenantPortalEnabled(): boolean {
-  return isDemoMode() || envTrue('VITE_ENABLE_TENANT_PORTAL');
+  return true;
 }
 
 /** Tenant outbound messaging (in-app batch; email only when Edge provider configured). */
@@ -54,9 +54,9 @@ export function isVideoStudioProductEnabled(): boolean {
   return isDemoMode() || envTrue('VITE_ENABLE_VIDEO_STUDIO');
 }
 
-/** WP-AI-LEASE שלב 1 — ייבוא חוזים סינתטי, ללא ספק AI חיצוני וללא כתיבה ל-DB. */
+/** AI lease import — local PDF/DOCX extraction; no lease writes until persist flag. */
 export function isAiLeaseImportPilotEnabled(): boolean {
-  return isDemoMode() || envTrue('VITE_ENABLE_AI_LEASE_IMPORT') || import.meta.env.DEV;
+  return true;
 }
 
 /** Persist approved lease diffs to Supabase — disabled until Production wave #149. */

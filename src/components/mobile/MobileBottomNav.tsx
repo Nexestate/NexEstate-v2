@@ -7,6 +7,8 @@ import {
   FileSignature,
   FileText,
   FolderOpen,
+  Sparkles,
+  Wrench,
   Gavel,
   Heart,
   Home,
@@ -54,6 +56,8 @@ const BROKER_MORE: NavItem[] = [
   { label: 'יחידות (מרוכז)', to: '/broker/units', icon: Home },
   { label: 'שוכרים (מרוכז)', to: '/broker/tenants', icon: Users },
   { label: 'חוזים (מרוכז)', to: '/broker/leases', icon: FileSignature },
+  { label: 'ייבוא חוזים', to: '/broker/lease-import', icon: Sparkles },
+  { label: 'ספקי תחזוקה', to: '/broker/vendors', icon: Wrench },
   { label: 'תשלומים (מרוכז)', to: '/broker/payments', icon: CreditCard },
   { label: 'הגדרות', to: '/broker/settings', icon: Settings },
 ];

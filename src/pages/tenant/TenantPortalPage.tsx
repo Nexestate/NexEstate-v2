@@ -4,9 +4,11 @@ import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { isTenantOutboundEmailUiEnabled } from '../../lib/productCapabilities';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import {
   createTenantServiceRequest,
   fetchServiceRequestsForTenantViewer,
@@ -21,6 +23,7 @@ export function TenantPortalPage() {
   const { user } = useAuth();
   const [snapshot, setSnapshot] = useState<TenantPortalSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [serviceRequestsEnabled, setServiceRequestsEnabled] = useState(false);
   const [requestNotes, setRequestNotes] = useState('');
   const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
@@ -30,12 +33,13 @@ export function TenantPortalPage() {
 
   useSetPageHeader(
     'פורטל השוכר',
-    snapshot?.context ? 'נתונים מהמערכת (ככל שזמינים)' : 'קריאה בלבד — נתוני דמו',
+    snapshot?.context ? 'נתונים מהמערכת' : isDemoMode() ? 'קריאה בלבד — נתוני דמו' : 'אין שוכר משויך לפרופיל',
   );
 
   const reload = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const [portal, moduleOk] = await Promise.all([
         loadTenantPortalSnapshot({ profileEmail: user.email, profileName: user.full_name ?? 'שוכר' }),
@@ -53,6 +57,8 @@ export function TenantPortalPage() {
       } else {
         setTenantRequests([]);
       }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'טעינת הפורטל נכשלה');
     } finally {
       setLoading(false);
     }
@@ -96,6 +102,14 @@ export function TenantPortalPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-6" dir="rtl">
+        <EmptyState icon={Inbox} title="לא ניתן לטעון את פורטל השוכר" description={loadError} />
+      </div>
+    );
+  }
+
   const profileLabel = snapshot?.profileLabel ?? 'שוכר';
   const lease = snapshot?.lease;
   const inbox = snapshot?.messages ?? [];
@@ -105,13 +119,24 @@ export function TenantPortalPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 pb-16" dir="rtl" data-testid="tenant-portal-page">
+      <h1 className="text-2xl font-bold">פורטל השוכר</h1>
       <p className="rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-3 text-sm text-meta">
-        תצוגת MVP לשוכר
+        פורטל שוכר
         {isTenantOutboundEmailUiEnabled() ? '' : ' (מייל כבוי במוצר)'} ·{' '}
         {snapshot?.context
-          ? 'מזוהה שוכר במערכת — מוצגים נתונים חיים ככל שזמינים.'
-          : 'מנהלים יכולים לצפות כתצוגה מקדימה עם נתוני דמו.'}
+          ? 'מוצגים רק נתוני השוכר המשויך לכתובת האימייל של החשבון.'
+          : isDemoMode()
+            ? 'מצב דמו — אין חיבור למערכת חיה.'
+            : 'לא נמצא שוכר עם כתובת האימייל של החשבון. פנו למנהל הנכס.'}
       </p>
+
+      {snapshot?.unmatched && !isDemoMode() ? (
+        <EmptyState
+          icon={Inbox}
+          title="אין נתוני שוכר להצגה"
+          description="החשבון אינו משויך לרשומת שוכר. לא יוצגו נתונים של משתמשים אחרים."
+        />
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -144,6 +169,8 @@ export function TenantPortalPage() {
             </Badge>
           </CardContent>
         </Card>
+      ) : snapshot?.context ? (
+        <EmptyState icon={ScrollText} title="אין חוזה פעיל" description="לא נמצא חוזה משויך לשוכר זה." />
       ) : null}
 
       <Card>
@@ -174,7 +201,7 @@ export function TenantPortalPage() {
                 שליחת קריאה
               </Button>
               {submitState === 'done' ? (
-                <p className="text-sm text-success">הקריאה נשמרה — המנהל יקבל עדכון במערכת.</p>
+                <p className="text-sm text-success">הקריאה נשמרה במערכת.</p>
               ) : null}
               {submitState === 'error' ? (
                 <p className="text-sm text-destructive">שמירה נכשלה — נסו שוב או פנו למנהל.</p>
@@ -182,7 +209,9 @@ export function TenantPortalPage() {
             </>
           ) : (
             <p className="text-meta text-sm">
-              טופס קריאת שירות יופעל לאחר פריסת מיגרציית service_requests וקישור שוכר לפרופיל.
+              {snapshot?.context
+                ? 'מודול קריאות השירות אינו זמין כרגע.'
+                : 'פתיחת קריאה זמינה רק לשוכר המשויך לפרופיל.'}
             </p>
           )}
           {tenantRequests.length > 0 ? (
@@ -196,6 +225,8 @@ export function TenantPortalPage() {
                 </li>
               ))}
             </ul>
+          ) : snapshot?.context && serviceRequestsEnabled ? (
+            <p className="text-meta text-sm">אין קריאות שירות פתוחות.</p>
           ) : null}
         </CardContent>
       </Card>
@@ -203,40 +234,48 @@ export function TenantPortalPage() {
       <Card>
         <CardHeader className="flex flex-row items-center gap-2">
           <Inbox className="h-5 w-5 text-primary" />
-          <CardTitle>הודעות{liveMessages ? '' : ' (דמו)'}</CardTitle>
+          <CardTitle>הודעות{liveMessages ? '' : snapshot?.messageSource === 'demo' ? ' (דמו)' : ''}</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-3">
-            {inbox.map((msg) => (
-              <li key={msg.id} className="rounded-xl border border-border px-4 py-3">
-                <p className="font-medium">{msg.subject}</p>
-                <p className="text-meta text-xs">{fmtDate(msg.sentAt)} · באפליקציה</p>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{msg.body}</p>
-              </li>
-            ))}
-          </ul>
+          {inbox.length === 0 ? (
+            <p className="text-meta text-sm">אין הודעות להצגה.</p>
+          ) : (
+            <ul className="space-y-3">
+              {inbox.map((msg) => (
+                <li key={msg.id} className="rounded-xl border border-border px-4 py-3">
+                  <p className="font-medium">{msg.subject}</p>
+                  <p className="text-meta text-xs">{fmtDate(msg.sentAt)} · באפליקציה</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{msg.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2">
           <FileText className="h-5 w-5 text-primary" />
-          <CardTitle>מסמכים{liveDocs ? '' : ' (דמו)'}</CardTitle>
+          <CardTitle>מסמכים{liveDocs ? '' : snapshot?.documentSource === 'demo' ? ' (דמו)' : ''}</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-2">
-            {documents.map((doc) => (
-              <li
-                key={doc.label}
-                className="flex items-center justify-between rounded-lg border border-border/80 px-3 py-2 text-sm"
-              >
-                <span>{doc.label}</span>
-                <Badge variant={doc.status === 'uploaded' ? 'success' : 'outline'}>
-                  {doc.status === 'uploaded' ? 'קיים' : 'חסר'}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          {documents.length === 0 ? (
+            <p className="text-meta text-sm">אין מסמכים להצגה.</p>
+          ) : (
+            <ul className="space-y-2">
+              {documents.map((doc) => (
+                <li
+                  key={doc.label}
+                  className="flex items-center justify-between rounded-lg border border-border/80 px-3 py-2 text-sm"
+                >
+                  <span>{doc.label}</span>
+                  <Badge variant={doc.status === 'uploaded' ? 'success' : 'outline'}>
+                    {doc.status === 'uploaded' ? 'קיים' : 'חסר'}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="text-meta mt-3 text-xs">העלאה ועריכה זמינות למנהל בדשבורד הנכס בלבד.</p>
         </CardContent>
       </Card>

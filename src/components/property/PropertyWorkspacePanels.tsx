@@ -25,6 +25,12 @@ import { leaseRentDisplayRow } from '../../lib/leaseRentDisplay';
 import { sumDisplayRent } from '../../lib/rentVat';
 import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '../../lib/maintenance/workOrdersDemo';
 import { usePropertyServiceRequests } from '../../hooks/usePropertyServiceRequests';
+import { useVendorsList } from '../../hooks/useVendorsList';
+import { useAuth } from '../../contexts/AuthContext';
+import {
+  createManagerServiceRequest,
+  updateServiceRequest,
+} from '../../lib/services/serviceRequestsService';
 import { activeTenantMetric } from '../../lib/brokerMetrics';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, PropertyWithUnits, SigningLink, Tenant } from '../../types/domain';
@@ -392,9 +398,59 @@ export function ActivityPanel({ items }: { items: ActivityItem[] }) {
 }
 
 export function MaintenancePanel({ count, propertyId }: { count: number; propertyId: string }) {
-  const { orders: workOrders, source, loading } = usePropertyServiceRequests(propertyId);
+  const { orders: workOrders, source, loading, error, reload } = usePropertyServiceRequests(propertyId);
+  const { user } = useAuth();
+  const { vendors } = useVendorsList(user?.id);
+  const [notes, setNotes] = useState('');
+  const [vendorId, setVendorId] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const openOrders = workOrders.filter((o) => o.status !== 'done').length;
   const isDemoSource = source === 'dev';
+
+  async function openRequest() {
+    if (!user?.id || !notes.trim()) return;
+    setActionError(null);
+    try {
+      await createManagerServiceRequest({
+        userId: user.id,
+        propertyId,
+        notes,
+        vendorId: vendorId || null,
+      });
+      setNotes('');
+      setVendorId('');
+      await reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'פתיחת הקריאה נכשלה');
+    }
+  }
+
+  async function markDone(id: string) {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await updateServiceRequest({ id, status: 'done' });
+      await reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'עדכון הסטטוס נכשל');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function assignVendor(id: string, nextVendorId: string) {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await updateServiceRequest({ id, vendorId: nextVendorId || null });
+      await reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'שיוך הספק נכשל');
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="space-y-4" data-testid="maintenance-panel">
@@ -438,6 +494,38 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
           </div>
         }
       />
+      {error ? (
+        <p className="text-sm text-destructive">לא ניתן לטעון קריאות שירות. {error}</p>
+      ) : null}
+      {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
+      {!isDemoSource ? (
+        <Card>
+          <CardContent className="grid gap-3 pt-6 sm:grid-cols-[1fr_12rem_auto]">
+            <input
+              className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+              placeholder="תיאור קריאת שירות חדשה"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <select
+              className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+              value={vendorId}
+              onChange={(e) => setVendorId(e.target.value)}
+              aria-label="שיוך ספק"
+            >
+              <option value="">ללא ספק</option>
+              {vendors.map((vendor) => (
+                <option key={vendor.id} value={vendor.id}>
+                  {vendor.name}
+                </option>
+              ))}
+            </select>
+            <Button type="button" size="sm" disabled={!notes.trim()} onClick={() => void openRequest()}>
+              פתיחת קריאה
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
       {workOrders.length > 0 ? (
         <ul className="space-y-2">
           {workOrders.map((order) => (
@@ -457,12 +545,41 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
                 <Badge variant={order.priority === 'urgent' ? 'destructive' : 'outline'}>
                   {WORK_ORDER_PRIORITY_LABELS[order.priority]}
                 </Badge>
+                {!isDemoSource && order.status !== 'done' ? (
+                  <>
+                    <select
+                      className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs"
+                      value=""
+                      disabled={busyId === order.id}
+                      onChange={(e) => void assignVendor(order.id, e.target.value)}
+                      aria-label="שיוך ספק לקריאה"
+                    >
+                      <option value="">שייך ספק</option>
+                      {vendors.map((vendor) => (
+                        <option key={vendor.id} value={vendor.id}>
+                          {vendor.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyId === order.id}
+                      onClick={() => void markDone(order.id)}
+                    >
+                      סמן כטופל
+                    </Button>
+                  </>
+                ) : null}
               </div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-meta text-sm">אין קריאות שירות לדוגמה לנכס זה — ניתן לצפות ברשימת הספקים.</p>
+        <p className="text-meta text-sm">
+          {loading ? 'טוען קריאות שירות…' : 'אין קריאות שירות לנכס זה.'}
+        </p>
       )}
       {count === 0 ? (
         <EmptyState icon={Wrench} title="אין יחידות בתחזוקה" description="כל היחידות זמינות או תפוסות." />

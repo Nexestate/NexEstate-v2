@@ -14,9 +14,12 @@ import {
 } from '../../lib/notificationPrefs';
 import {
   loadExtendedNotificationPrefs,
-  saveExtendedNotificationPrefs,
   type ExtendedNotificationPrefs,
 } from '../../lib/notifications/preferences';
+import {
+  loadNotificationPreferencesForUser,
+  saveNotificationPreferencesForUser,
+} from '../../lib/services/notificationPreferencesService';
 import {
   getPushPermission,
   isPushSupported,
@@ -89,7 +92,15 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
   useEffect(() => {
     setPrefs(variant === 'admin' ? loadExtendedNotificationPrefs() : loadNotificationPrefs());
     setPushStatus(getPushPermission());
-  }, [variant]);
+    if (!user?.id) return;
+    void loadNotificationPreferencesForUser(user.id)
+      .then((serverPrefs) => {
+        setPrefs((prev) => ({ ...prev, ...serverPrefs }));
+      })
+      .catch(() => {
+        /* keep local prefs if the server table is unreachable */
+      });
+  }, [variant, user?.id]);
 
   useEffect(() => {
     if (!user || variant === 'buyer' || active !== 'billing') return;
@@ -204,12 +215,23 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
 
   const handleSavePrefs = async () => {
     setError('');
-    if (variant === 'admin') {
-      saveExtendedNotificationPrefs(prefs as ExtendedNotificationPrefs);
-    } else {
-      saveNotificationPrefs(prefs);
+    try {
+      if (variant === 'admin') {
+        await saveNotificationPreferencesForUser(user?.id, prefs as ExtendedNotificationPrefs);
+      } else {
+        saveNotificationPrefs(prefs);
+        if (user?.id) {
+          const extended = {
+            ...loadExtendedNotificationPrefs(),
+            ...prefs,
+          };
+          await saveNotificationPreferencesForUser(user.id, extended);
+        }
+      }
+      flashSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'שמירת העדפות נכשלה');
     }
-    flashSaved();
   };
 
   const handleEnablePush = async () => {
@@ -553,7 +575,7 @@ export function SettingsPage({ variant = 'broker' }: SettingsPageProps) {
                   className="flex w-full items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 text-sm transition-colors hover:border-primary/60"
                 >
                   <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                  <span className="flex-1">אוטומציות כספים (התראות חוזה / איחור תשלום) — העדפות מקומיות בלבד</span>
+                  <span className="flex-1">אוטומציות כספים (התראות חוזה / איחור תשלום) — העדפות נשמרות בשרת, ללא חיובים אוטומטיים</span>
                 </Link>
               </div>
             )}

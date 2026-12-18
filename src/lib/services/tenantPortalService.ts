@@ -28,12 +28,13 @@ export type TenantPortalContext = {
 export type TenantPortalSnapshot = {
   profileLabel: string;
   managerLabel: string;
-  lease: TenantPortalDemoLease;
+  lease: TenantPortalDemoLease | null;
   messages: TenantPortalDemoMessage[];
   documents: TenantPortalDemoDocument[];
-  messageSource: 'live' | 'demo';
-  documentSource: 'live' | 'demo';
+  messageSource: 'live' | 'demo' | 'empty';
+  documentSource: 'live' | 'demo' | 'empty';
   context: TenantPortalContext | null;
+  unmatched: boolean;
 };
 
 function resolveDevTenantPortalContext(
@@ -74,7 +75,7 @@ export async function resolveTenantPortalContext(
   }>;
   const ids = tenantIdsForProfileEmail(profileEmail, rows);
   if (ids.length === 0) {
-    return resolveDevTenantPortalContext(profileEmail, profileName);
+    return null;
   }
   const primary = rows.find((t) => t.id === ids[0]);
   return {
@@ -157,6 +158,19 @@ export async function loadTenantPortalSnapshot(input: {
   const context = await resolveTenantPortalContext(input.profileEmail, input.profileName);
 
   if (!context) {
+    if (!isDemoMode()) {
+      return {
+        profileLabel: input.profileName || 'שוכר',
+        managerLabel: 'המנהל של הנכס',
+        lease: null,
+        messages: [],
+        documents: [],
+        messageSource: 'empty',
+        documentSource: 'empty',
+        context: null,
+        unmatched: true,
+      };
+    }
     return {
       profileLabel: TENANT_PORTAL_DEMO_PROFILE.tenantName,
       managerLabel: TENANT_PORTAL_DEMO_PROFILE.managerLabel,
@@ -166,6 +180,7 @@ export async function loadTenantPortalSnapshot(input: {
       messageSource: 'demo',
       documentSource: 'demo',
       context: null,
+      unmatched: true,
     };
   }
 
@@ -178,7 +193,7 @@ export async function loadTenantPortalSnapshot(input: {
         ? await fetchLivePortalDocuments(context.primaryTenantId, context.tenantType)
         : null;
 
-  let lease: TenantPortalDemoLease = TENANT_PORTAL_DEMO_LEASE;
+  let lease: TenantPortalDemoLease | null = isDemoMode() ? TENANT_PORTAL_DEMO_LEASE : null;
   if (context.source === 'dev') {
     const fixture = devTenantFixturesForEmail(input.profileEmail).find((f) => f.id === context.primaryTenantId);
     if (fixture) {
@@ -216,19 +231,16 @@ export async function loadTenantPortalSnapshot(input: {
     }
   }
 
+  const useDemoFallback = isDemoMode() || context.source === 'dev';
   return {
     profileLabel: context.tenantName,
-    managerLabel: TENANT_PORTAL_DEMO_PROFILE.managerLabel,
+    managerLabel: useDemoFallback ? TENANT_PORTAL_DEMO_PROFILE.managerLabel : 'המנהל של הנכס',
     lease,
-    messages: liveMessages && liveMessages.length > 0 ? liveMessages : demoInbox,
-    documents: liveDocs && liveDocs.length > 0 ? liveDocs : TENANT_PORTAL_DEMO_DOCUMENTS,
-    messageSource: liveMessages && liveMessages.length > 0 ? 'live' : 'demo',
-    documentSource:
-      context.source === 'dev' && liveDocs && liveDocs.length > 0
-        ? 'live'
-        : liveDocs && liveDocs.length > 0
-          ? 'live'
-          : 'demo',
+    messages: liveMessages && liveMessages.length > 0 ? liveMessages : useDemoFallback ? demoInbox : [],
+    documents: liveDocs && liveDocs.length > 0 ? liveDocs : useDemoFallback ? TENANT_PORTAL_DEMO_DOCUMENTS : [],
+    messageSource: liveMessages && liveMessages.length > 0 ? 'live' : useDemoFallback ? 'demo' : 'empty',
+    documentSource: liveDocs && liveDocs.length > 0 ? 'live' : useDemoFallback ? 'demo' : 'empty',
     context,
+    unmatched: false,
   };
 }

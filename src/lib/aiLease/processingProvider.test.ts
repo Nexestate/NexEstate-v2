@@ -27,7 +27,7 @@ describe('processingProvider stub', () => {
       AI_LEASE_STUB_PROCESSING_PROVIDER.id,
     );
     expect(resolveProcessingProviderIdForFileName('unknown-contract.pdf')).toBe(
-      AI_LEASE_MOCK_OCR_PROVIDER.id,
+      'nexestate-local-extract',
     );
   });
 

@@ -85,11 +85,10 @@ export async function probeServiceRequestsTable(): Promise<boolean> {
   return !isMissingRelation(error);
 }
 
-/** True when tenants can open or list service requests (live DB or DEV store). */
+/** True when tenants can open or list service requests. */
 export async function isServiceRequestsModuleAvailable(): Promise<boolean> {
   if (isDemoMode()) return true;
-  if (await probeServiceRequestsTable()) return true;
-  return true;
+  return probeServiceRequestsTable();
 }
 
 function devOrdersForProperty(propertyId: string): ServiceRequestDisplay[] {
@@ -114,7 +113,8 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
     .order('created_at', { ascending: false });
 
   if (isMissingRelation(error)) {
-    return { orders: devOrdersForProperty(propertyId), source: 'dev' };
+    if (isDemoMode()) return { orders: devOrdersForProperty(propertyId), source: 'dev' };
+    return { orders: [], source: 'live' };
   }
   throwIfError(error);
 
@@ -162,15 +162,18 @@ export async function fetchVendorsForSession(userId: string): Promise<{
     .order('created_at', { ascending: false });
 
   if (isMissingRelation(error)) {
-    const vendors = listDevVendorsForUser(userId).map((v) => ({
-      id: v.id,
-      name: v.name,
-      trade: v.trade ?? 'כללי',
-      phone: v.phone ?? '—',
-      rating: v.rating ?? 0,
-      source: 'dev' as const,
-    }));
-    return { vendors, source: 'dev' };
+    if (isDemoMode()) {
+      const vendors = listDevVendorsForUser(userId).map((v) => ({
+        id: v.id,
+        name: v.name,
+        trade: v.trade ?? 'כללי',
+        phone: v.phone ?? '—',
+        rating: v.rating ?? 0,
+        source: 'dev' as const,
+      }));
+      return { vendors, source: 'dev' };
+    }
+    return { vendors: [], source: 'live' };
   }
   throwIfError(error);
 
@@ -217,17 +220,7 @@ export async function createTenantServiceRequest(input: {
 
   const live = await probeServiceRequestsTable();
   if (!live) {
-    const fixtures = devTenantFixturesForEmail(input.profileEmail);
-    const fixture = fixtures.find((f) => f.id === input.tenantId);
-    return createDevServiceRequest({
-      userId: input.userId,
-      propertyId: input.propertyId,
-      unitId: input.unitId,
-      tenantId: input.tenantId,
-      notes,
-      orgId: fixture?.org_id ?? 'org-unknown',
-      unitLabel: fixture?.unit_label,
-    });
+    throw new Error('מודול קריאות השירות אינו זמין כרגע.');
   }
 
   const client = requireSupabase();
@@ -271,12 +264,83 @@ export async function fetchServiceRequestsForTenantViewer(input: {
     .order('created_at', { ascending: false });
 
   if (isMissingRelation(error)) {
-    return listDevServiceRequestsForTenantIds(allowedIds);
+    return [];
   }
   throwIfError(error);
 
   const allowed = new Set(allowedIds);
   return filterRowsByTenantIds((data ?? []) as ServiceRequestRow[], allowed, (r) => r.tenant_id);
+}
+
+export async function createVendorForSession(input: {
+  userId: string;
+  name: string;
+  trade?: string;
+  phone?: string;
+}): Promise<VendorRow> {
+  const name = input.name.trim();
+  if (!name) throw new Error('יש להזין שם ספק');
+  if (isDemoMode()) {
+    throw new Error('יצירת ספק אינה זמינה במצב דמו');
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('vendors')
+    .insert({
+      name,
+      trade: input.trade?.trim() || null,
+      phone: input.phone?.trim() || null,
+      created_by: input.userId,
+    })
+    .select('id, name, trade, phone, rating, created_by, created_at')
+    .single();
+  throwIfError(error);
+  return data as VendorRow;
+}
+
+export async function createManagerServiceRequest(input: {
+  userId: string;
+  propertyId: string;
+  notes: string;
+  unitId?: string | null;
+  tenantId?: string | null;
+  vendorId?: string | null;
+}): Promise<ServiceRequestRow> {
+  const notes = input.notes.trim();
+  if (!notes) throw new Error('יש להזין תיאור לקריאה');
+  if (isDemoMode()) throw new Error('פתיחת קריאה חיה אינה זמינה במצב דמו');
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('service_requests')
+    .insert({
+      property_id: input.propertyId,
+      unit_id: input.unitId ?? null,
+      tenant_id: input.tenantId ?? null,
+      vendor_id: input.vendorId ?? null,
+      notes,
+      status: 'open',
+      created_by: input.userId,
+    })
+    .select(
+      'id, property_id, unit_id, tenant_id, status, assignee, vendor_id, notes, cost, created_by, created_at, updated_at',
+    )
+    .single();
+  throwIfError(error);
+  return data as ServiceRequestRow;
+}
+
+export async function updateServiceRequest(input: {
+  id: string;
+  status?: ServiceRequestRow['status'];
+  vendorId?: string | null;
+}): Promise<void> {
+  if (isDemoMode()) throw new Error('עדכון קריאה חיה אינו זמין במצב דמו');
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (input.status) patch.status = input.status;
+  if (input.vendorId !== undefined) patch.vendor_id = input.vendorId;
+  const client = requireSupabase();
+  const { error } = await client.from('service_requests').update(patch).eq('id', input.id);
+  throwIfError(error);
 }
 
 export { findDevServiceRequest, transitionDevServiceRequestStatus } from '../maintenance/opsDevStore';

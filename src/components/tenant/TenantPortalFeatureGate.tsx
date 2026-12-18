@@ -33,7 +33,7 @@ export function TenantPortalFeatureGate() {
         <EmptyState
           icon={Home}
           title="פורטל שוכרים לא פעיל"
-          description="הפעילו VITE_ENABLE_TENANT_PORTAL בסביבת בדיקה או השתמשו במצב דמו."
+          description="הפורטל כבוי בהגדרות המוצר. לא בוצעה הפניה שקטה."
         />
         <p className="mt-6 text-center">
           <Link to="/broker" className="text-primary font-medium hover:underline">

@@ -32,12 +32,12 @@ export type SetPageHeaderOptions = {
 
 /** קבע כותרת עמוד בסרגל העליון (מוחלף בין מסכים). */
 export function useSetPageHeader(title?: string, subtitle?: string, options?: SetPageHeaderOptions) {
-  const { setMeta } = usePageHeaderMeta();
+  const ctx = useContext(PageHeaderContext);
   const showRentVat = options?.showRentVat ?? false;
 
   useEffect(() => {
-    if (!title) return;
-    setMeta({ title, subtitle, showRentVat });
-    return () => setMeta({});
-  }, [title, subtitle, showRentVat, setMeta]);
+    if (!ctx || !title) return;
+    ctx.setMeta({ title, subtitle, showRentVat });
+    return () => ctx.setMeta({});
+  }, [title, subtitle, showRentVat, ctx]);
 }

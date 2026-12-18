@@ -13,19 +13,18 @@ export function canPersistAiLeaseApply(leaseId: string | null | undefined): bool
   return isAiLeasePersistToDatabaseEnabled();
 }
 
-/** Local preview apply is limited to demo catalog leases only. */
+/** Local preview is allowed for matched leases; DB persist stays blocked. */
 export function canPreviewApplyToLease(leaseId: string | null | undefined): boolean {
-  if (!leaseId) return false;
-  return isDemoCatalogLeaseId(leaseId);
+  return Boolean(leaseId);
 }
 
 export function applyBlockedReasonHe(leaseId: string | null | undefined): string | null {
   if (!leaseId) return 'לא נבחר חוזה להתאמה';
-  if (!isDemoCatalogLeaseId(leaseId)) {
-    return 'חוזה שאינו מקטלוג הדמו — יישום חסום עד אישור Production';
-  }
   if (!isAiLeasePersistToDatabaseEnabled()) {
-    return 'שלב פיילוט — תצוגה מקדימה בלבד, ללא כתיבה ל-DB';
+    return 'אישור אנושי נשמר במסך בלבד — החוזים הקיימים לא משתנים בלי אישור נפרד לכתיבה.';
+  }
+  if (!isDemoCatalogLeaseId(leaseId)) {
+    return 'כתיבה לחוזה קיים חסומה עד אישור Production.';
   }
   return null;
 }

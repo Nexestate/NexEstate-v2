@@ -1,5 +1,7 @@
--- OPS tenant functional — service_requests + vendors (HELD — NexEstate ynpdtbgmbunntckqmcaf only when approved).
--- Broker/owner/co-manager via property ownership or share; tenants scope to own rows by profile email match.
+-- OPS — service_requests + vendors.
+-- Target: NexEstate ynpdtbgmbunntckqmcaf only.
+-- Additive. Admin inspect is read-only on these tables; writes require property ownership/share edit.
+-- Rollback after release: disable module; do not drop tickets/vendors created after go-live.
 
 CREATE TABLE IF NOT EXISTS public.vendors (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -36,11 +38,11 @@ RETURNS SETOF uuid
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT t.id
   FROM public.tenants t
-  INNER JOIN public.profiles p ON p.id = auth.uid()
+  INNER JOIN public.profiles p ON p.id = (SELECT auth.uid())
   WHERE t.email IS NOT NULL
     AND p.email IS NOT NULL
     AND lower(trim(t.email)) = lower(trim(p.email));
@@ -51,7 +53,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT public.owns_property(p_property_id)
     OR public.has_property_share(p_property_id, 'view')
@@ -63,11 +65,10 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT public.owns_property(p_property_id)
-    OR public.has_property_share(p_property_id, 'edit')
-    OR public.is_admin();
+    OR public.has_property_share(p_property_id, 'edit');
 $$;
 
 REVOKE ALL ON FUNCTION public.tenant_ids_for_auth_user() FROM PUBLIC;
@@ -88,7 +89,7 @@ DROP POLICY IF EXISTS vendors_delete ON public.vendors;
 CREATE POLICY vendors_select ON public.vendors
   FOR SELECT TO authenticated
   USING (
-    created_by = auth.uid()
+    created_by = (SELECT auth.uid())
     OR public.is_admin()
     OR EXISTS (
       SELECT 1 FROM public.service_requests sr
@@ -99,16 +100,16 @@ CREATE POLICY vendors_select ON public.vendors
 
 CREATE POLICY vendors_insert ON public.vendors
   FOR INSERT TO authenticated
-  WITH CHECK (created_by = auth.uid() OR public.is_admin());
+  WITH CHECK (created_by = (SELECT auth.uid()));
 
 CREATE POLICY vendors_update ON public.vendors
   FOR UPDATE TO authenticated
-  USING (created_by = auth.uid() OR public.is_admin())
-  WITH CHECK (created_by = auth.uid() OR public.is_admin());
+  USING (created_by = (SELECT auth.uid()))
+  WITH CHECK (created_by = (SELECT auth.uid()));
 
 CREATE POLICY vendors_delete ON public.vendors
   FOR DELETE TO authenticated
-  USING (created_by = auth.uid() OR public.is_admin());
+  USING (created_by = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS service_requests_select ON public.service_requests;
 DROP POLICY IF EXISTS service_requests_insert_manager ON public.service_requests;
@@ -125,15 +126,14 @@ CREATE POLICY service_requests_select ON public.service_requests
 CREATE POLICY service_requests_insert_manager ON public.service_requests
   FOR INSERT TO authenticated
   WITH CHECK (
-    created_by = auth.uid()
+    created_by = (SELECT auth.uid())
     AND public.can_edit_property_ops(property_id)
-    AND (tenant_id IS NULL OR public.can_edit_property_ops(property_id))
   );
 
 CREATE POLICY service_requests_insert_tenant ON public.service_requests
   FOR INSERT TO authenticated
   WITH CHECK (
-    created_by = auth.uid()
+    created_by = (SELECT auth.uid())
     AND tenant_id IS NOT NULL
     AND tenant_id IN (SELECT public.tenant_ids_for_auth_user())
   );

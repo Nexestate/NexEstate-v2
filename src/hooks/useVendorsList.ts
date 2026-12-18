@@ -4,14 +4,15 @@ import { useAsyncData } from './useAsyncData';
 
 export function useVendorsList(userId: string | undefined) {
   const fetcher = useCallback(async () => {
-    if (!userId) return { vendors: [], source: 'dev' as const };
+    if (!userId) return { vendors: [], source: 'live' as const };
     return fetchVendorsForSession(userId);
   }, [userId]);
-  const { data, loading, error } = useAsyncData(fetcher, [userId]);
+  const { data, loading, error, reload } = useAsyncData(fetcher, [userId]);
   return {
     vendors: data?.vendors ?? [],
-    source: data?.source ?? 'dev',
+    source: data?.source ?? 'live',
     loading,
     error,
+    reload,
   };
 }
