@@ -1,7 +1,8 @@
 # C1 UAT — Allowlist Runbook (לא לפרוס ללא אישור)
 
 **פרויקט:** `ynpdtbgmbunntckqmcaf` · Edge `admin-reply-inquiry`  
-**מצב נוכחי:** Kill Switch = `support_reply_send_disabled=true` · שליחה כללית כבויה
+**מצב נוכחי:** Kill Switch = `support_reply_send_disabled=true` · שליחה כללית כבויה  
+**SQL:** `supabase/migrations-held/20261230173000_sprint_c1_uat_allowlist_flags.sql` — לא בתיקיית המיגרציות הפעילות.
 
 ## מנגנון
 1. Kill Switch חייב להיות פתוח (`false`) **ורק אז** נבדק Allowlist.
