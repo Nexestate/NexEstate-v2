@@ -7,11 +7,12 @@ export function usePropertyServiceRequests(propertyId: string) {
     () => fetchServiceRequestsForProperty(propertyId),
     [propertyId],
   );
-  const { data, loading, error } = useAsyncData(fetcher, [propertyId]);
+  const { data, loading, error, reload } = useAsyncData(fetcher, [propertyId]);
   return {
     orders: data?.orders ?? [],
-    source: data?.source ?? 'dev',
+    source: data?.source ?? 'live',
     loading,
     error,
+    reload,
   };
 }

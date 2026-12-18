@@ -42,6 +42,7 @@ import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline'
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 function tierBadgeVariant(tier: ReturnType<typeof tierFromConfidence>): 'success' | 'warning' | 'destructive' {
   if (tier === 'high') return 'success';
@@ -193,14 +194,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
       .filter(Boolean) as Array<{ key: AiLeaseExtendedFieldKey; field: NonNullable<typeof fields[AiLeaseExtendedFieldKey]> }>;
   }, [selected?.extraction?.fields]);
 
+  const demo = isDemoMode();
+
   return (
     <div className="flex flex-col gap-6">
       <Card className="border-border/80 bg-card/80">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-lg">העלאת מסמכים (סינתטי)</CardTitle>
+            <CardTitle className="text-lg">{demo ? 'העלאת מסמכים (סינתטי)' : 'העלאת מסמכי חוזה'}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              PDF/DOCX/JSON עם מזהה <code className="text-xs">synthetic-lease-*</code> — ללא ספק AI וללא חוזים אמיתיים.
+              {demo
+                ? 'PDF/DOCX/JSON עם מזהה synthetic-lease-* — ללא ספק AI וללא חוזים אמיתיים.'
+                : 'PDF דיגיטלי, DOCX או סריקה. החילוץ מקומי בעברית ובאנגלית. אין שליחה לספק חיצוני ואין עדכון אוטומטי של החוזים הקיימים.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -221,6 +226,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
           </div>
         </CardHeader>
         <CardContent>
+          {demo ? (
           <div className="mb-4 space-y-2">
             <p className="text-sm font-medium text-foreground">טעינה מהירה לפי שם פיקסציה</p>
             <div className="flex flex-wrap gap-2">
@@ -272,6 +278,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
               </Button>
             </div>
           </div>
+          ) : null}
           <label
             className={cn(
               'flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:bg-primary/10',
@@ -279,12 +286,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
           >
             <FileUp className="mb-2 h-8 w-8 text-primary" />
             <span className="font-medium text-foreground">גררו לכאן או בחרו קבצים מרובים</span>
-            <span className="mt-1 text-xs text-muted-foreground">3 הקבצים הסינתטיים של הפיילוט נתמכים מהשם</span>
+            <span className="mt-1 text-xs text-muted-foreground">
+              {demo ? '3 הקבצים הסינתטיים של הפיילוט נתמכים מהשם' : 'PDF, DOCX, TXT או תמונת סריקה — עד 20MB'}
+            </span>
             <input
               type="file"
               className="hidden"
               multiple
-              accept=".json,.pdf,.docx,.txt,application/json"
+              accept=".json,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,application/json,application/pdf"
               onChange={(e) => {
                 handleFiles(e.target.files);
                 e.target.value = '';
@@ -352,7 +361,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                   <div>
                     <CardTitle className="text-base">{selected.extraction?.document_meta.title}</CardTitle>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Badge variant="primary">סינתטי</Badge>
+                      <Badge variant="primary">{selected.extraction?.synthetic ? 'סינתטי' : 'חילוץ מקומי'}</Badge>
                       <Badge variant="outline">{documentKindLabelHe(selected.documentKind)}</Badge>
                       <Badge variant="outline">{versionRoleLabelHe(selected.versionMeta.document_role)}</Badge>
                       <Badge variant="outline">גרסה {selected.versionMeta.revision}</Badge>
@@ -629,7 +638,7 @@ function DocumentPane({
   return (
     <Card className="flex max-h-[520px] flex-col overflow-hidden">
       <CardHeader>
-        <CardTitle className="text-base">מסמך (סינתטי)</CardTitle>
+        <CardTitle className="text-base">מסמך מקור</CardTitle>
       </CardHeader>
       <CardContent className="flex-1 overflow-y-auto font-mono text-xs leading-relaxed text-muted-foreground">
         {pages.map((block, idx) => {

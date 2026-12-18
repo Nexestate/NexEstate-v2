@@ -6,6 +6,7 @@ export function inferUploadDocumentKind(fileName: string): AiLeaseUploadDocument
   if (lower.endsWith('.json')) return 'json';
   if (lower.endsWith('.docx')) return 'docx';
   if (lower.includes('-scan.') || lower.includes('.scan.') || /scan\.pdf$/i.test(lower)) return 'scan';
+  if (/\.(png|jpe?g|webp)$/i.test(lower)) return 'scan';
   if (lower.endsWith('.pdf') || lower.endsWith('.txt')) return 'pdf';
   return 'pdf';
 }

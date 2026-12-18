@@ -9,7 +9,7 @@ import {
   Shield,
   User,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -33,9 +33,12 @@ import {
 } from '../../lib/notifications/eventFamilies';
 import {
   loadExtendedNotificationPrefs,
-  saveExtendedNotificationPrefs,
   type ExtendedNotificationPrefs,
 } from '../../lib/notifications/preferences';
+import {
+  loadNotificationPreferencesForUser,
+  saveNotificationPreferencesForUser,
+} from '../../lib/services/notificationPreferencesService';
 import { useNotificationsListRefresh } from '../../hooks/useRealtimeNotifications';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
@@ -155,6 +158,16 @@ export function AdminNotificationsPage() {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefs, setPrefs] = useState<ExtendedNotificationPrefs>(() => loadExtendedNotificationPrefs());
   const [prefsSaved, setPrefsSaved] = useState(false);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void loadNotificationPreferencesForUser(user.id)
+      .then(setPrefs)
+      .catch((err: unknown) => {
+        setPrefsError(err instanceof Error ? err.message : 'טעינת העדפות נכשלה');
+      });
+  }, [user?.id]);
 
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
@@ -196,9 +209,15 @@ export function AdminNotificationsPage() {
   };
 
   const handleSavePrefs = () => {
-    saveExtendedNotificationPrefs(prefs);
-    setPrefsSaved(true);
-    window.setTimeout(() => setPrefsSaved(false), 2000);
+    setPrefsError(null);
+    void saveNotificationPreferencesForUser(user?.id, prefs)
+      .then(() => {
+        setPrefsSaved(true);
+        window.setTimeout(() => setPrefsSaved(false), 2000);
+      })
+      .catch((err: unknown) => {
+        setPrefsError(err instanceof Error ? err.message : 'שמירת העדפות נכשלה');
+      });
   };
 
   if (loading) return <PageLoader />;
@@ -249,8 +268,9 @@ export function AdminNotificationsPage() {
             {prefsOpen && (
               <CardContent className="space-y-3 border-t border-border pt-4">
                 <p className="text-sm text-muted-foreground">
-                  נשמר בדפדפן עד להפעלת העדפות שרת (Wave 2). משפיע על התראות Push ובחירת אירועים לתצוגה.
+                  ההעדפות נשמרות בשרת וחלות על התראות פנימיות. מיילים חיצוניים נשארים כבויים.
                 </p>
+                {prefsError ? <p className="text-sm text-destructive">{prefsError}</p> : null}
                 {EXTENDED_PREF_TOGGLES.map(({ key, label, desc }) => (
                   <label
                     key={key}

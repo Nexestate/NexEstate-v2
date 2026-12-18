@@ -4,9 +4,10 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
 import type { ManagedPropertySidebarItem } from '../../lib/services/brokerStatsService';
-import { ROLE_LABELS } from '../../lib/roles';
+import { canAccessAiLeaseImport, ROLE_LABELS } from '../../lib/roles';
 import { cn, getInitials } from '../../lib/utils';
 import { isBrokerGlobalNavActive } from '../../lib/brokerGlobalNav';
+import { isVideoStudioProductEnabled } from '../../lib/productCapabilities';
 import type { NavSection, PermissionLevel } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -97,7 +98,10 @@ export function Sidebar({
                 if (item.adminOnly && user?.role !== 'admin' && user?.role !== 'superadmin') {
                   return null;
                 }
-                if (item.aiLeaseImportOnly && user?.role && !['broker', 'admin', 'superadmin'].includes(user.role)) {
+                if (item.aiLeaseImportOnly && user?.role && !canAccessAiLeaseImport(user.role)) {
+                  return null;
+                }
+                if (item.to === '/broker/video-studio' && !isVideoStudioProductEnabled()) {
                   return null;
                 }
                 const Icon = item.icon;

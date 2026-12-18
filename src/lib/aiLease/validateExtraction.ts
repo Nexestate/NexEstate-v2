@@ -9,7 +9,7 @@ export type AiLeaseValidationResult =
   | { ok: true; data: AiLeaseExtraction }
   | { ok: false; issues: AiLeaseValidationIssue[] };
 
-const FIXTURE_ID_RE = /^synthetic-lease-[a-z0-9-]+$/;
+const FIXTURE_ID_RE = /^(synthetic-lease-[a-z0-9-]+|local-[a-z0-9-]+)$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -172,10 +172,10 @@ export function validateAiLeaseExtraction(input: unknown): AiLeaseValidationResu
     return { ok: false, issues: [{ path: '$', message: 'root must be an object' }] };
   }
   if (typeof input.fixture_id !== 'string' || !FIXTURE_ID_RE.test(input.fixture_id)) {
-    issues.push({ path: 'fixture_id', message: 'invalid synthetic fixture_id' });
+    issues.push({ path: 'fixture_id', message: 'invalid fixture_id' });
   }
-  if (input.synthetic !== true) {
-    issues.push({ path: 'synthetic', message: 'synthetic must be true' });
+  if (input.synthetic !== true && input.synthetic !== false) {
+    issues.push({ path: 'synthetic', message: 'synthetic must be boolean' });
   }
   if (!isRecord(input.document_meta)) {
     issues.push({ path: 'document_meta', message: 'document_meta required' });

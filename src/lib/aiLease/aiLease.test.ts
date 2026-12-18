@@ -20,11 +20,11 @@ describe('synthetic AI lease fixtures', () => {
 });
 
 describe('validateAiLeaseExtraction', () => {
-  it('rejects non-synthetic payloads', () => {
+  it('accepts live (non-synthetic) payloads with a local fixture id', () => {
     const office = loadSyntheticFixture('synthetic-lease-office-tlv-001');
-    const bad = { ...office, synthetic: false };
-    const result = validateAiLeaseExtraction(bad);
-    expect(result.ok).toBe(false);
+    const live = { ...office, fixture_id: 'local-upload-1', synthetic: false };
+    const result = validateAiLeaseExtraction(live);
+    expect(result.ok).toBe(true);
   });
 });
 

@@ -36,7 +36,7 @@ export const BROKER_NAV: NavSection[] = [
     title: 'ניהול נדל"ן',
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
-      { to: '/broker/lease-import', label: 'ייבוא חוזים (DEV)', icon: Sparkles, aiLeaseImportOnly: true },
+      { to: '/broker/lease-import', label: 'ייבוא חוזים', icon: Sparkles, aiLeaseImportOnly: true },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
       { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench },
     ],

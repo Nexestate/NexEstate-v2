@@ -87,7 +87,7 @@ export type AiLeaseExtendedFieldKey =
 
 export type AiLeaseExtraction = {
   fixture_id: string;
-  synthetic: true;
+  synthetic: boolean;
   document_meta: {
     title: string;
     language: 'he' | 'en' | 'he-en';

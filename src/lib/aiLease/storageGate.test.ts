@@ -11,8 +11,12 @@ describe('storageGate', () => {
     expect(buildAiLeaseImportStoragePath('u','q','../x.pdf')).toBe('u/imports/q/__x.pdf');
   });
   afterEach(() => vi.unstubAllEnvs());
-  it('env off by default', async () => {
-    vi.stubEnv('VITE_ENABLE_AI_LEASE_STORAGE','');
+  it('storage upload stays off in demo mode', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_QA_DEMO', 'true');
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    vi.stubEnv('VITE_ENABLE_AI_LEASE_STORAGE', '');
     const { isAiLeaseStorageUploadEnabled } = await import('./storageGate');
     expect(isAiLeaseStorageUploadEnabled()).toBe(false);
   });

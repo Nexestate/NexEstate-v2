@@ -1,18 +1,15 @@
--- WP-D Wave 2 — notification event infrastructure (HELD — do not apply to production).
--- Target when approved: NexEstate Supabase ynpdtbgmbunntckqmcaf only.
--- Reuses `notifications` + Realtime; no parallel notification store.
-
--- ─── Extend notifications (nullable / backward compatible) ─────────────────────
+-- WP-D Wave 2 — notification event infrastructure.
+-- Target: NexEstate ynpdtbgmbunntckqmcaf only.
+-- Additive columns/tables/RPC. Existing notifications RLS policies are preserved.
+-- Rollback after release: stop emitters; do not delete notifications created after go-live.
 
 ALTER TABLE public.notifications
   ADD COLUMN IF NOT EXISTS source text,
   ADD COLUMN IF NOT EXISTS event_type text,
   ADD COLUMN IF NOT EXISTS dedupe_key text,
-  ADD COLUMN IF NOT EXISTS entity_type text,
-  ADD COLUMN IF NOT EXISTS entity_id uuid,
   ADD COLUMN IF NOT EXISTS severity_kind text,
   ADD COLUMN IF NOT EXISTS technical_detail text,
-  ADD COLUMN IF NOT EXISTS agency_profile_id uuid REFERENCES public.agency_public_profiles(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS agency_profile_id uuid;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_user_dedupe
   ON public.notifications (user_id, dedupe_key)
@@ -21,8 +18,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_user_dedupe
 CREATE INDEX IF NOT EXISTS idx_notifications_event_type
   ON public.notifications (event_type)
   WHERE event_type IS NOT NULL;
-
--- ─── Per-user in-app preferences (server SOT; replaces localStorage gradually) ─
 
 CREATE TABLE IF NOT EXISTS public.notification_preferences (
   user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -40,18 +35,23 @@ CREATE TABLE IF NOT EXISTS public.notification_preferences (
 ALTER TABLE public.notification_preferences ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS notification_preferences_select_own ON public.notification_preferences;
+DROP POLICY IF EXISTS notification_preferences_insert_own ON public.notification_preferences;
 DROP POLICY IF EXISTS notification_preferences_update_own ON public.notification_preferences;
 
 CREATE POLICY notification_preferences_select_own
-  ON public.notification_preferences FOR SELECT
-  USING (user_id = auth.uid());
+  ON public.notification_preferences FOR SELECT TO authenticated
+  USING (user_id = (SELECT auth.uid()));
+
+CREATE POLICY notification_preferences_insert_own
+  ON public.notification_preferences FOR INSERT TO authenticated
+  WITH CHECK (user_id = (SELECT auth.uid()));
 
 CREATE POLICY notification_preferences_update_own
-  ON public.notification_preferences FOR UPDATE
-  USING (user_id = auth.uid())
-  WITH CHECK (user_id = auth.uid());
+  ON public.notification_preferences FOR UPDATE TO authenticated
+  USING (user_id = (SELECT auth.uid()))
+  WITH CHECK (user_id = (SELECT auth.uid()));
 
--- ─── Emit audit (append-only; no PII beyond user ids) ───────────────────────
+GRANT SELECT, INSERT, UPDATE ON public.notification_preferences TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.notification_emit_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -74,27 +74,10 @@ ALTER TABLE public.notification_emit_audit ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS notification_emit_audit_admin_read ON public.notification_emit_audit;
 
 CREATE POLICY notification_emit_audit_admin_read
-  ON public.notification_emit_audit FOR SELECT
+  ON public.notification_emit_audit FOR SELECT TO authenticated
   USING (public.is_admin());
 
--- ─── Tighten notifications RLS (users only touch own rows) ───────────────────
-
-DROP POLICY IF EXISTS "Admins full access notifications" ON public.notifications;
-
-DROP POLICY IF EXISTS notifications_select_own ON public.notifications;
-CREATE POLICY notifications_select_own
-  ON public.notifications FOR SELECT
-  USING (user_id = auth.uid());
-
-DROP POLICY IF EXISTS notifications_update_own ON public.notifications;
-CREATE POLICY notifications_update_own
-  ON public.notifications FOR UPDATE
-  USING (user_id = auth.uid())
-  WITH CHECK (user_id = auth.uid());
-
--- INSERT/DELETE only via SECURITY DEFINER emitters (revoke direct client insert).
-
--- ─── Emitter: dedupe + audit + tenant metadata ──────────────────────────────
+GRANT SELECT ON public.notification_emit_audit TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.emit_platform_notification(
   p_recipient_user_id uuid,
@@ -120,21 +103,28 @@ AS $$
 DECLARE
   v_dedupe text;
   v_id uuid;
+  v_type public.notification_type;
 BEGIN
+  BEGIN
+    v_type := p_legacy_type::public.notification_type;
+  EXCEPTION WHEN invalid_text_representation THEN
+    v_type := 'system'::public.notification_type;
+  END;
+
   v_dedupe := COALESCE(
     NULLIF(trim(p_dedupe_key), ''),
     concat_ws(':', p_source, p_event_type, p_entity_type, p_entity_id::text)
   );
 
   INSERT INTO public.notifications (
-    user_id, type, title, message, severity, link, is_read,
+    user_id, type, title, message, body, severity, link, is_read,
     source, event_type, dedupe_key, entity_type, entity_id,
-    severity_kind, technical_detail, agency_profile_id
+    severity_kind, technical_detail, agency_profile_id, channel, metadata
   )
   VALUES (
-    p_recipient_user_id, p_legacy_type, p_title, p_message, p_severity, p_link, false,
+    p_recipient_user_id, v_type, p_title, p_message, p_message, p_severity, p_link, false,
     p_source, p_event_type, v_dedupe, p_entity_type, p_entity_id,
-    p_severity_kind, p_technical_detail, p_agency_profile_id
+    p_severity_kind, p_technical_detail, p_agency_profile_id, 'in_app', '{}'::jsonb
   )
   ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
   RETURNING id INTO v_id;

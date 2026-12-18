@@ -8,9 +8,14 @@ import { resolveSyntheticFixtureId } from './fixtureId';
 import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
 import { createAttachmentStub } from './attachments';
 import { reconcileDiff } from './reconcileDiff';
+import { extractLeaseDocumentLocally } from './extractLeaseDocument';
+import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from './liveMatchCatalog';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
+import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
 import { loadStandInText } from './standInContent';
 import { getAiLeaseProcessingProvider, resolveProcessingProviderIdForFileName } from './processingProvider';
+import { isDemoMode } from '../services/serviceHelpers';
+import { validateAiLeaseExtraction } from './validateExtraction';
 import { createAddendumVersionMeta, createPrimaryVersionMeta } from './versioning';
 import type {
   AiLeaseDocumentVersionMeta,
@@ -145,17 +150,34 @@ export function enqueueUploads(
 
 type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 
-async function parseUploadedFile(file: File): Promise<AiLeaseExtraction> {
+async function parseUploadedFile(file: File): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string }> {
   const fixtureId = resolveSyntheticFixtureId(file.name);
   if (file.name.toLowerCase().endsWith('.json')) {
     const text = await file.text();
     const json: unknown = JSON.parse(text);
-    return parseAiLeaseExtractionJson(json);
+    const extraction = parseAiLeaseExtractionJson(json);
+    return { extraction, documentText: text };
   }
   if (fixtureId) {
-    return loadSyntheticFixture(fixtureId);
+    if (!isDemoMode()) {
+      throw new Error('קובץ סינתטי אינו מעובד בפרודקשן. העלו חוזה PDF או DOCX אמיתי.');
+    }
+    const extraction = loadSyntheticFixture(fixtureId);
+    const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
+    return { extraction, documentText };
   }
-  throw new Error('בפיילוט הסינתטי ניתן להעלות קבצי .json חילוץ או קבצים ששמם מכיל מזהה synthetic-lease-*');
+  const local = await extractLeaseDocumentLocally(file);
+  const extraction = parseLeaseTextToExtraction({
+    fileName: file.name,
+    text: local.text,
+    pageCount: local.pageCount,
+  });
+  const validated = validateAiLeaseExtraction(extraction);
+  if (!validated.ok) {
+    const detail = validated.issues.map((i) => `${i.path}: ${i.message}`).join('; ');
+    throw new Error(`חילוץ לא תקין: ${detail}`);
+  }
+  return { extraction: validated.data, documentText: local.text, methodHe: local.methodHe };
 }
 
 /**
@@ -208,11 +230,16 @@ export async function processQueueItem(
     });
     providerTrace.push(extractTrace.messageHe);
 
-    const extraction = await parseUploadedFile(file);
+    const parsed = await parseUploadedFile(file);
+    if (parsed.methodHe) providerTrace.push(parsed.methodHe);
+    const extraction = parsed.extraction;
     working = { ...working, progress: 55, extraction };
-    const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
+    const documentText = parsed.documentText;
     working = { ...working, progress: 75, documentText };
-    const match = suggestMatchForExtraction(extraction);
+    const catalog = await loadAiLeaseMatchCatalog();
+    const match = extraction.synthetic
+      ? suggestMatchForExtraction(extraction)
+      : suggestMatchFromCatalog(extraction, catalog);
     const reconcile =
       match.existingLease != null ? reconcileDiff(match.existingLease, extraction) : undefined;
     const attachmentStub = createAttachmentStub({

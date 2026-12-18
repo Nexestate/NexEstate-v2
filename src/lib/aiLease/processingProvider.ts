@@ -91,9 +91,34 @@ export const AI_LEASE_MOCK_OCR_PROVIDER: AiLeaseProcessingProvider = {
   },
 };
 
+export const AI_LEASE_LOCAL_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
+  id: 'nexestate-local-extract',
+  displayNameHe: 'חילוץ מקומי (PDF/DOCX/OCR)',
+  supportedKinds: ['pdf', 'docx', 'scan', 'json'],
+  async runIngestStub({ fileName, documentKind }) {
+    await microDelay();
+    return {
+      phase: 'ingest',
+      providerId: 'nexestate-local-extract',
+      documentKind,
+      messageHe: `קליטה מקומית לקובץ ${fileName} (${documentKind})`,
+    };
+  },
+  async runExtractStub({ fileName, fixtureId }) {
+    await microDelay();
+    return {
+      phase: 'extract',
+      providerId: 'nexestate-local-extract',
+      fixtureId,
+      messageHe: `חילוץ מקומי ללא ספק AI: ${fileName}`,
+    };
+  },
+};
+
 export const AI_LEASE_PROCESSING_PROVIDERS = [
   AI_LEASE_STUB_PROCESSING_PROVIDER,
   AI_LEASE_MOCK_OCR_PROVIDER,
+  AI_LEASE_LOCAL_PROCESSING_PROVIDER,
 ] as const;
 
 export function getAiLeaseProcessingProvider(id: string): AiLeaseProcessingProvider {
@@ -104,7 +129,7 @@ export function getAiLeaseProcessingProvider(id: string): AiLeaseProcessingProvi
 export function resolveProcessingProviderIdForFileName(fileName: string): string {
   if (resolveSyntheticFixtureId(fileName)) return AI_LEASE_STUB_PROCESSING_PROVIDER.id;
   if (inferUploadDocumentKind(fileName) === 'json') return AI_LEASE_STUB_PROCESSING_PROVIDER.id;
-  return AI_LEASE_MOCK_OCR_PROVIDER.id;
+  return AI_LEASE_LOCAL_PROCESSING_PROVIDER.id;
 }
 
 export function providerSupportsDocumentKind(

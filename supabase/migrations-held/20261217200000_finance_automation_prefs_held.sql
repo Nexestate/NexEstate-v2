@@ -1,8 +1,7 @@
 -- =============================================================================
--- HELD — DO NOT APPLY to production (ynpdtbgmbunntckqmcaf) without owner approval.
 -- Finance automation user prefs (JSON toggles only). No money/VAT/history writes.
--- Client reads/writes via RLS when table exists; keep in migrations-held until wave sign-off.
--- Move to supabase/migrations/ only after explicit NexEstate owner SQL approval.
+-- Target: NexEstate ynpdtbgmbunntckqmcaf only.
+-- Additive. Rollback after release: disable writes; do not drop rows created by users.
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS public.finance_automation_prefs (
@@ -21,3 +20,5 @@ CREATE POLICY finance_automation_prefs_own ON public.finance_automation_prefs
   FOR ALL TO authenticated
   USING (user_id = (SELECT auth.uid()))
   WITH CHECK (user_id = (SELECT auth.uid()));
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.finance_automation_prefs TO authenticated;

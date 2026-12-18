@@ -41,12 +41,19 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    void loadFinanceAutomationPrefs(user?.id).then((next) => {
-      if (!cancelled) {
-        setPrefs(next);
-        setLoading(false);
-      }
-    });
+    void loadFinanceAutomationPrefs(user?.id)
+      .then((next) => {
+        if (!cancelled) {
+          setPrefs(next);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setDryRunSummary(err instanceof Error ? err.message : 'טעינת העדפות נכשלה');
+          setLoading(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -61,10 +68,15 @@ export function FinanceAutomationsSettingsPage({ basePath }: Props) {
     (id: FinanceAutomationId) => {
       const next = { ...prefs, [id]: !prefs[id] };
       setPrefs(next);
-      void saveFinanceAutomationPrefs(user?.id, next).then(() => {
-        setSavedFlash(true);
-        window.setTimeout(() => setSavedFlash(false), 2000);
-      });
+      void saveFinanceAutomationPrefs(user?.id, next)
+        .then(() => {
+          setSavedFlash(true);
+          window.setTimeout(() => setSavedFlash(false), 2000);
+        })
+        .catch((err: unknown) => {
+          setPrefs(prefs);
+          setDryRunSummary(err instanceof Error ? err.message : 'שמירת העדפות נכשלה');
+        });
     },
     [prefs, user?.id],
   );

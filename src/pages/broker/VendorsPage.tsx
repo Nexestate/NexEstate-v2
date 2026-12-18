@@ -1,22 +1,48 @@
-import { Phone, Star, Wrench } from 'lucide-react';
+import { Phone, Plus, Star, Wrench } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useVendorsList } from '../../hooks/useVendorsList';
+import { createVendorForSession } from '../../lib/services/serviceRequestsService';
 
 export function VendorsPage() {
   const { user } = useAuth();
-  const { vendors, source, loading } = useVendorsList(user?.id);
+  const { vendors, source, loading, error, reload } = useVendorsList(user?.id);
   const isDemoSource = source === 'dev';
+  const [name, setName] = useState('');
+  const [trade, setTrade] = useState('');
+  const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useSetPageHeader(
     'ספקי תחזוקה',
     isDemoSource ? 'רשימת דמו — ללא סנכרון לשרת' : 'ספקים מהמערכת',
   );
+
+  async function handleCreate() {
+    if (!user?.id || !name.trim()) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await createVendorForSession({ userId: user.id, name, trade, phone });
+      setName('');
+      setTrade('');
+      setPhone('');
+      await reload();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'שמירת הספק נכשלה');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="space-y-4" dir="rtl" data-testid="vendors-page">
@@ -24,7 +50,7 @@ export function VendorsPage() {
       <BrokerWorkspaceShell
         scope="global"
         scopeDescription={
-          isDemoSource ? 'ספקים שמורים לדוגמה ב-MVP התחזוקה' : 'ספקים שמורים בחשבון הניהול'
+          isDemoSource ? 'ספקים שמורים לדוגמה במצב דמו' : 'ספקים שמורים בחשבון הניהול'
         }
         loading={loading}
         filters={null}
@@ -38,39 +64,76 @@ export function VendorsPage() {
         }
         kpis={null}
       >
+        {error ? (
+          <p className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            לא ניתן לטעון ספקים. {error}
+          </p>
+        ) : null}
         {isDemoSource ? (
           <p className="rounded-xl border border-dashed border-warning/40 bg-warning/5 px-4 py-3 text-sm text-meta">
-            נתונים מקומיים לצורך עיצוב ו-UAT — אין יצירת ספק ב-DB.
+            מצב דמו — אין יצירת ספק בשרת.
           </p>
         ) : (
-          <p className="rounded-xl border border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-sm text-meta">
-            מקור: טבלת vendors (מיגרציה מוחזקת — יש לפרוס לפני שימוש בפרודקשן).
-          </p>
+          <Card>
+            <CardContent className="grid gap-3 pt-6 sm:grid-cols-4">
+              <input
+                className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                placeholder="שם הספק"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <input
+                className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                placeholder="תחום"
+                value={trade}
+                onChange={(e) => setTrade(e.target.value)}
+              />
+              <input
+                className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                placeholder="טלפון"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+              <Button type="button" disabled={!name.trim() || saving} onClick={() => void handleCreate()}>
+                <Plus className="ms-1 h-4 w-4" />
+                הוספת ספק
+              </Button>
+              {saveError ? <p className="sm:col-span-4 text-sm text-destructive">{saveError}</p> : null}
+            </CardContent>
+          </Card>
         )}
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {vendors.map((vendor) => (
-            <li key={vendor.id}>
-              <Card className="h-full transition-colors hover:border-primary/40">
-                <CardContent className="space-y-3 pt-6">
-                  <div className="flex items-start justify-between gap-2">
-                    <VendorIcon />
-                    <Badge variant="outline">{vendor.trade}</Badge>
-                  </div>
-                  <p className="text-lg font-semibold">{vendor.name}</p>
-                  <p className="flex items-center gap-2 text-sm text-meta">
-                    <Phone className="h-4 w-4" aria-hidden />
-                    {vendor.phone}
-                  </p>
-                  <p className="flex items-center gap-1 text-sm">
-                    <Star className="h-4 w-4 text-warning" aria-hidden />
-                    <span className="tabular-nums font-medium">{vendor.rating.toFixed(1)}</span>
-                    <span className="text-meta">{isDemoSource ? 'דירוג דמו' : 'דירוג'}</span>
-                  </p>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        {vendors.length === 0 && !loading ? (
+          <EmptyState
+            icon={Wrench}
+            title="אין ספקים להצגה"
+            description={isDemoSource ? 'אין נתוני דמו לספקים.' : 'הוסיפו ספק כדי לשייך אותו לקריאות שירות.'}
+          />
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {vendors.map((vendor) => (
+              <li key={vendor.id}>
+                <Card className="h-full transition-colors hover:border-primary/40">
+                  <CardContent className="space-y-3 pt-6">
+                    <div className="flex items-start justify-between gap-2">
+                      <VendorIcon />
+                      <Badge variant="outline">{vendor.trade}</Badge>
+                    </div>
+                    <p className="text-lg font-semibold">{vendor.name}</p>
+                    <p className="flex items-center gap-2 text-sm text-meta">
+                      <Phone className="h-4 w-4" aria-hidden />
+                      {vendor.phone}
+                    </p>
+                    <p className="flex items-center gap-1 text-sm">
+                      <Star className="h-4 w-4 text-warning" aria-hidden />
+                      <span className="tabular-nums font-medium">{vendor.rating.toFixed(1)}</span>
+                      <span className="text-meta">{isDemoSource ? 'דירוג דמו' : 'דירוג'}</span>
+                    </p>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
       </BrokerWorkspaceShell>
     </div>
   );
@@ -78,8 +141,8 @@ export function VendorsPage() {
 
 function VendorIcon() {
   return (
-    <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary">
-      <Wrench className="h-5 w-5" aria-hidden />
-    </span>
+    <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+      <Wrench className="h-5 w-5" />
+    </div>
   );
 }

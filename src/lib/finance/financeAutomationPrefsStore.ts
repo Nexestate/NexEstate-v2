@@ -56,14 +56,16 @@ export function createSupabaseBackedFinanceAutomationPrefsStore(
           .maybeSingle();
 
         if (error) {
-          if (isMissingRelationError(error.message)) return localPrefs;
-          console.warn('[FinanceAutomationPrefsStore.load]', error.message);
-          return localPrefs;
+          if (isMissingRelationError(error.message)) {
+            throw new Error('טבלת העדפות האוטומציה אינה זמינה בשרת.');
+          }
+          throw new Error(error.message);
         }
 
         if (!data?.prefs) return localPrefs;
         return mergeFinanceAutomationPrefs(data.prefs as Record<string, unknown>);
-      } catch {
+      } catch (err) {
+        if (!isDemoMode()) throw err;
         return localPrefs;
       }
     },
@@ -83,11 +85,11 @@ export function createSupabaseBackedFinanceAutomationPrefsStore(
           { onConflict: 'user_id' },
         );
 
-        if (error && !isMissingRelationError(error.message)) {
-          console.warn('[FinanceAutomationPrefsStore.save]', error.message);
+        if (error) {
+          throw new Error(error.message);
         }
-      } catch {
-        /* local mirror already saved */
+      } catch (err) {
+        if (!isDemoMode()) throw err;
       }
     },
   };
