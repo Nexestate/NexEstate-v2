@@ -36,6 +36,6 @@ describe('processingProvider stub', () => {
       fileName: 'scan-only.pdf',
       documentKind: 'scan',
     });
-    expect(scan.messageHe).toContain('mock OCR');
+    expect(scan.messageHe).toContain('קריאת סריקה לדוגמה');
   });
 });

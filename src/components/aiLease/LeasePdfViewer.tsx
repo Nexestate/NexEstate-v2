@@ -1,0 +1,121 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/Button';
+
+type Props = {
+  file: File | null;
+  page: number;
+  pageCount: number;
+  fallbackText?: string | null;
+  onPageChange: (page: number) => void;
+};
+
+export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChange }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function render() {
+      if (!file || !canvasRef.current) {
+        setError(
+          fallbackText
+            ? 'אין קובץ PDF מקורי להצגה. הטקסט שנקרא מהמסמך מוצג למטה.'
+            : 'בחרו חוזה כדי להציג את המסמך.',
+        );
+        return;
+      }
+      if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+        setError('תצוגת המסמך המקורי זמינה לקובצי PDF. לקבצים אחרים השתמשו באזור המתקדם.');
+        return;
+      }
+      const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+      const isPdf = header.length >= 4 && header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46;
+      if (!isPdf) {
+        setError(
+          fallbackText
+            ? 'מסמך הדוגמה אינו קובץ PDF אמיתי. הטקסט שנקרא מוצג למטה.'
+            : 'הקובץ אינו PDF תקין ולכן לא ניתן להציג אותו.',
+        );
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        const pdfjs = await import('pdfjs-dist');
+        const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        const data = new Uint8Array(await file.arrayBuffer());
+        const doc = await pdfjs.getDocument({ data }).promise;
+        const safePage = Math.min(Math.max(1, page), doc.numPages);
+        const pdfPage = await doc.getPage(safePage);
+        const viewport = pdfPage.getViewport({ scale: 1.25 });
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+      } catch {
+        if (!cancelled) {
+          setError(
+            fallbackText
+              ? 'לא ניתן להציג את עמודי ה-PDF. הטקסט שנקרא מהמסמך מוצג למטה.'
+              : 'לא ניתן להציג את המסמך המקורי כרגע.',
+          );
+        }
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }
+    void render();
+    return () => {
+      cancelled = true;
+    };
+  }, [fallbackText, file, page]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">המסמך המקורי</p>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+            עמוד קודם
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            עמוד {page} מתוך {Math.max(pageCount, 1)}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page >= pageCount}
+            onClick={() => onPageChange(page + 1)}
+          >
+            עמוד הבא
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      {busy ? <p className="text-sm text-muted-foreground">טוען את המסמך...</p> : null}
+      {error ? <p className="text-sm text-warning">{error}</p> : null}
+      <div className="overflow-auto rounded-xl border border-border bg-muted/20 p-2">
+        <canvas ref={canvasRef} className="mx-auto max-w-full" />
+        {error && fallbackText ? (
+          <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap p-3 text-base leading-7 text-foreground">
+            {fallbackText}
+          </pre>
+        ) : null}
+      </div>
+    </div>
+  );
+}

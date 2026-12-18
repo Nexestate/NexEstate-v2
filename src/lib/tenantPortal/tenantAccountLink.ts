@@ -4,6 +4,7 @@ export type TenantLinkRow = {
   id: string;
   email?: string | null;
   auth_user_id?: string | null;
+  full_name?: string | null;
 };
 
 /**
@@ -19,17 +20,14 @@ export function tenantIdsForVerifiedAccount(input: {
   if (!input.userId || !email) return [];
   const linked = input.tenants.filter((row) => row.auth_user_id === input.userId).map((row) => row.id);
   if (linked.length > 0) return [...new Set(linked)];
-  return [
-    ...new Set(
-      input.tenants
-        .filter(
-          (row) =>
-            !row.auth_user_id &&
-            normalizeTenantEmail(row.email) === email,
-        )
-        .map((row) => row.id),
-    ),
-  ];
+  const emailMatches = input.tenants.filter(
+    (row) => !row.auth_user_id && normalizeTenantEmail(row.email) === email,
+  );
+  const names = new Set(
+    emailMatches.map((row) => (row.full_name ?? '').trim().toLowerCase()).filter(Boolean),
+  );
+  if (emailMatches.length === 0 || names.size !== 1) return [];
+  return [...new Set(emailMatches.map((row) => row.id))];
 }
 
 export function tenantCanViewHistoricalLeaseDocuments(opts: {

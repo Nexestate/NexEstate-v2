@@ -2,9 +2,27 @@ import type { AiLeaseExtraction, AiLeaseExistingLeaseSnapshot, AiLeaseMatchRefs 
 import type { TenantIdentityStub } from './duplicateTenantDetection';
 import { detectPossibleDuplicateTenants } from './duplicateTenantDetection';
 
-export type AiLeaseCatalogProperty = { id: string; title: string };
-export type AiLeaseCatalogUnit = { id: string; property_id: string; label: string };
-export type AiLeaseCatalogTenant = TenantIdentityStub & { property_id: string };
+export type AiLeaseCatalogProperty = {
+  id: string;
+  title: string;
+  address?: string | null;
+  city?: string | null;
+};
+export type AiLeaseCatalogUnit = {
+  id: string;
+  property_id: string;
+  label: string;
+  unit_number?: string | null;
+  floor?: number | null;
+  area_sqm?: number | null;
+};
+export type AiLeaseCatalogTenant = TenantIdentityStub & {
+  property_id: string;
+  email?: string | null;
+  mobile?: string | null;
+  company_name?: string | null;
+  company_number?: string | null;
+};
 export type AiLeaseCatalogLease = AiLeaseExistingLeaseSnapshot & {
   property_id: string;
   unit_id?: string;
@@ -15,9 +33,9 @@ export type AiLeaseCatalogLease = AiLeaseExistingLeaseSnapshot & {
 /** קטלוג מקומי לפיילוט — מוחלף בנתוני Supabase בשלב עתידי. */
 export const AI_LEASE_DEMO_CATALOG = {
   properties: [
-    { id: 'prop-demo-tlv', title: '[דמו] מגדל הפיקציה — תל אביב' },
-    { id: 'prop-demo-haifa', title: '[דמו] מרכז מסחרי חיפה (סינתטי)' },
-    { id: 'prop-demo-logistics', title: '[דמו] מתחם לוגיסטיקה דרום' },
+    { id: 'prop-demo-tlv', title: 'מגדל לדוגמה — תל אביב' },
+    { id: 'prop-demo-haifa', title: 'מרכז מסחרי לדוגמה — חיפה' },
+    { id: 'prop-demo-logistics', title: 'מתחם לוגיסטיקה לדוגמה — דרום' },
   ] satisfies AiLeaseCatalogProperty[],
   units: [
     { id: 'unit-demo-12', property_id: 'prop-demo-tlv', label: 'קומה 12 — משרד A' },
@@ -28,21 +46,21 @@ export const AI_LEASE_DEMO_CATALOG = {
     {
       id: 'tenant-demo-1',
       property_id: 'prop-demo-tlv',
-      full_name: 'חברת דוגמה בע"מ (פיקטיבי)',
+      full_name: 'חברת דוגמה בע"מ',
       id_number: '999000111',
       phone: '050-000-0000',
     },
     {
       id: 'tenant-demo-2',
       property_id: 'prop-demo-haifa',
-      full_name: 'רשת קמעונאות דמו בע"מ',
+      full_name: 'רשת קמעונאות לדוגמה בע"מ',
       id_number: '888111222',
       phone: '052-111-2222',
     },
     {
       id: 'tenant-demo-3',
       property_id: 'prop-demo-logistics',
-      full_name: 'לוגיסטיקה פיקטיבית בע"מ',
+      full_name: 'לוגיסטיקה לדוגמה בע"מ',
       phone: '03-000-0000',
     },
   ] satisfies AiLeaseCatalogTenant[],
@@ -52,7 +70,7 @@ export const AI_LEASE_DEMO_CATALOG = {
       property_id: 'prop-demo-tlv',
       unit_id: 'unit-demo-12',
       tenant_id: 'tenant-demo-1',
-      label: 'חוזה משרדים פעיל (דמו)',
+      label: 'חוזה משרדים פעיל לדוגמה',
       start_date: '2025-01-01',
       end_date: '2028-02-29',
       monthly_rent: 17000,
@@ -66,7 +84,7 @@ export const AI_LEASE_DEMO_CATALOG = {
       property_id: 'prop-demo-haifa',
       unit_id: 'unit-demo-g1',
       tenant_id: 'tenant-demo-2',
-      label: 'חוזה מסחרי (דמו)',
+      label: 'חוזה מסחרי לדוגמה',
       start_date: '2024-01-01',
       end_date: '2027-06-14',
       monthly_rent: 12000,
@@ -76,7 +94,7 @@ export const AI_LEASE_DEMO_CATALOG = {
       property_id: 'prop-demo-logistics',
       unit_id: 'unit-demo-wh7',
       tenant_id: 'tenant-demo-3',
-      label: 'חוזה מחסן (דמו)',
+      label: 'חוזה מחסן לדוגמה',
       start_date: '2023-01-01',
       end_date: '2025-12-31',
       monthly_rent: 9800,
@@ -95,6 +113,10 @@ export type AiLeaseMatchSuggestion = {
   refs: AiLeaseMatchRefs;
   existingLease: AiLeaseExistingLeaseSnapshot | null;
   duplicateDetection: ReturnType<typeof detectPossibleDuplicateTenants>;
+  reasonHe?: string;
+  createTenantProposed?: boolean;
+  createUnitProposed?: boolean;
+  ambiguous?: boolean;
 };
 
 export function suggestMatchForExtraction(extraction: AiLeaseExtraction): AiLeaseMatchSuggestion {
@@ -140,5 +162,17 @@ export function suggestMatchForExtraction(extraction: AiLeaseExtraction): AiLeas
       }
     : null;
 
-  return { refs, existingLease, duplicateDetection };
+  return {
+    refs,
+    existingLease,
+    duplicateDetection,
+    reasonHe: [
+      tenant ? `שוכר: שם השוכר במסמך תואם לרשומה הקיימת` : 'לא נמצא שוכר תואם',
+      property ? 'נכס: הנכס המשויך לחוזה הדוגמה' : null,
+      unit ? 'יחידה: היחידה המשויכת לחוזה הדוגמה' : 'לא נמצאה יחידה תואמת',
+      lease ? 'חוזה: נמצא חוזה קיים לאותו שוכר ויחידה' : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  };
 }

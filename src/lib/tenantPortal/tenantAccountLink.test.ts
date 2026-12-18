@@ -3,14 +3,16 @@ import { tenantCanViewHistoricalLeaseDocuments, tenantIdsForVerifiedAccount } fr
 
 describe('tenantAccountLink', () => {
   const rows = [
-    { id: 't-a', email: 'shared@example.com', auth_user_id: null },
-    { id: 't-b', email: 'shared@example.com', auth_user_id: null },
-    { id: 't-c', email: 'other@example.com', auth_user_id: 'user-9' },
-    { id: 't-d', email: 'linked@example.com', auth_user_id: 'user-1' },
-    { id: 't-e', email: 'linked@example.com', auth_user_id: null },
+    { id: 't-a', email: 'shared@example.com', auth_user_id: null, full_name: 'דנה כהן' },
+    { id: 't-b', email: 'shared@example.com', auth_user_id: null, full_name: 'דנה כהן' },
+    { id: 't-c', email: 'other@example.com', auth_user_id: 'user-9', full_name: 'אחר' },
+    { id: 't-d', email: 'linked@example.com', auth_user_id: 'user-1', full_name: 'מקושר' },
+    { id: 't-e', email: 'linked@example.com', auth_user_id: null, full_name: 'מקושר' },
+    { id: 't-f', email: 'dup@example.com', auth_user_id: null, full_name: 'אדם אחד' },
+    { id: 't-g', email: 'dup@example.com', auth_user_id: null, full_name: 'אדם אחר' },
   ];
 
-  it('returns every property row for a duplicate confirmed email', () => {
+  it('returns every property row when the confirmed email belongs to one person', () => {
     expect(
       tenantIdsForVerifiedAccount({
         userId: 'user-2',
@@ -18,6 +20,16 @@ describe('tenantAccountLink', () => {
         tenants: rows,
       }),
     ).toEqual(['t-a', 't-b']);
+  });
+
+  it('fails closed when the same email maps to different names', () => {
+    expect(
+      tenantIdsForVerifiedAccount({
+        userId: 'user-4',
+        confirmedEmail: 'dup@example.com',
+        tenants: rows,
+      }),
+    ).toEqual([]);
   });
 
   it('prefers auth_user_id over email after a secure link', () => {

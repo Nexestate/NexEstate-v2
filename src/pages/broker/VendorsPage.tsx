@@ -24,7 +24,7 @@ export function VendorsPage() {
 
   useSetPageHeader(
     'ספקי תחזוקה',
-    isDemoSource ? 'רשימת דמו — ללא סנכרון לשרת' : 'ספקים מהמערכת',
+    isDemoSource ? 'רשימת הדגמה — ללא סנכרון לשרת' : 'ספקים מהמערכת',
   );
 
   async function handleCreate() {
@@ -50,7 +50,7 @@ export function VendorsPage() {
       <BrokerWorkspaceShell
         scope="global"
         scopeDescription={
-          isDemoSource ? 'ספקים שמורים לדוגמה במצב דמו' : 'ספקים שמורים בחשבון הניהול'
+          isDemoSource ? 'ספקים שמורים לדוגמה במצב הדגמה' : 'ספקים שמורים בחשבון הניהול'
         }
         loading={loading}
         filters={null}
@@ -71,7 +71,7 @@ export function VendorsPage() {
         ) : null}
         {isDemoSource ? (
           <p className="rounded-xl border border-dashed border-warning/40 bg-warning/5 px-4 py-3 text-sm text-meta">
-            מצב דמו — אין יצירת ספק בשרת.
+            מצב הדגמה — אין יצירת ספק בשרת.
           </p>
         ) : (
           <Card>
@@ -106,7 +106,7 @@ export function VendorsPage() {
           <EmptyState
             icon={Wrench}
             title="אין ספקים להצגה"
-            description={isDemoSource ? 'אין נתוני דמו לספקים.' : 'הוסיפו ספק כדי לשייך אותו לקריאות שירות.'}
+            description={isDemoSource ? 'אין נתוני הדגמה לספקים.' : 'הוסיפו ספק כדי לשייך אותו לקריאות שירות.'}
           />
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -126,7 +126,7 @@ export function VendorsPage() {
                     <p className="flex items-center gap-1 text-sm">
                       <Star className="h-4 w-4 text-warning" aria-hidden />
                       <span className="tabular-nums font-medium">{vendor.rating.toFixed(1)}</span>
-                      <span className="text-meta">{isDemoSource ? 'דירוג דמו' : 'דירוג'}</span>
+                      <span className="text-meta">{isDemoSource ? 'דירוג להדגמה' : 'דירוג'}</span>
                     </p>
                   </CardContent>
                 </Card>

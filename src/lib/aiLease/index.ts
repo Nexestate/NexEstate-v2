@@ -20,6 +20,7 @@ export { createAttachmentStub } from './attachments';
 export {
   loadSyntheticFixture,
   listSyntheticFixtureIds,
+  syntheticFixtureLabelHe,
   parseAiLeaseExtractionJson,
   SYNTHETIC_AI_LEASE_FIXTURE_IDS,
 } from './loadFixture';
@@ -35,6 +36,7 @@ export {
 export {
   tierFromConfidence,
   confidencePercent,
+  confidenceLabelHe,
   passesMinConfidence,
   AI_LEASE_CONFIDENCE_THRESHOLDS,
   AI_LEASE_DEFAULT_MIN_BULK_APPROVE,

@@ -20,4 +20,8 @@ export const AI_LEASE_EXTENDED_FIELD_LABELS: Record<AiLeaseExtendedFieldKey, str
   extra_payments: 'תשלומים נוספים',
   rent_schedule: 'תקופות מחיר משתנות',
   addenda_notes: 'נספחים ושינויים',
+  arnona: 'ארנונה',
+  rent_per_sqm: 'מחיר למ״ר',
+  payment_terms: 'מועדי תשלום',
+  lease_purpose: 'מטרת השכירות',
 };

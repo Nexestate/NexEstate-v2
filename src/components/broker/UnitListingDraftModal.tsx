@@ -222,7 +222,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
     setDraft(next);
     toast({
       title: toastTitle,
-      description: 'נשמר ב-Supabase — שכ״ד ניהולי ופרטי הבניין לא השתנו.',
+      description: 'המודעה נשמרה. שכ״ד ניהולי ופרטי הבניין לא השתנו.',
       variant: 'success',
     });
     return row.id;

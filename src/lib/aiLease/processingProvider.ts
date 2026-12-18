@@ -43,16 +43,16 @@ async function microDelay(): Promise<void> {
 
 export const AI_LEASE_STUB_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
   id: 'nexestate-synthetic-stub',
-  displayNameHe: 'ספק סינתטי (מקומי)',
+  displayNameHe: 'מסמך דוגמה מקומי',
   supportedKinds: ['pdf', 'docx', 'scan', 'json'],
   async runIngestStub({ fileName, documentKind }) {
     await microDelay();
-    const scanNote = documentKind === 'scan' ? ' — סימולציית OCR' : '';
+    const scanNote = documentKind === 'scan' ? ' — קריאת סריקה לדוגמה' : '';
     return {
       phase: 'ingest',
       providerId: 'nexestate-synthetic-stub',
       documentKind,
-      messageHe: `קליטה מדומה לקובץ ${fileName} (${documentKind})${scanNote}`,
+      messageHe: `נקלט מסמך דוגמה: ${fileName}${scanNote}`,
     };
   },
   async runExtractStub({ fixtureId }) {
@@ -61,23 +61,23 @@ export const AI_LEASE_STUB_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
       phase: 'extract',
       providerId: 'nexestate-synthetic-stub',
       fixtureId,
-      messageHe: fixtureId ? `חילוץ מפיקסציה ${fixtureId}` : 'חילוץ מ-JSON מקומי',
+      messageHe: fixtureId ? 'נקראו פרטים ממסמך הדוגמה' : 'נקראו פרטים מקובץ מקומי',
     };
   },
 };
 
 export const AI_LEASE_MOCK_OCR_PROVIDER: AiLeaseProcessingProvider = {
   id: 'nexestate-mock-ocr',
-  displayNameHe: 'OCR מדומה (ללא API)',
+  displayNameHe: 'קריאת מסמך לדוגמה',
   supportedKinds: ['pdf', 'docx', 'scan', 'json'],
   async runIngestStub({ fileName, documentKind }) {
     await microDelay();
-    const mode = documentKind === 'scan' ? 'mock OCR' : documentKind;
+    const mode = documentKind === 'scan' ? 'קריאת סריקה לדוגמה' : 'קריאת מסמך לדוגמה';
     return {
       phase: 'ingest',
       providerId: 'nexestate-mock-ocr',
       documentKind,
-      messageHe: `קליטה: ${mode} · ${fileName}`,
+      messageHe: `${mode}: ${fileName}`,
     };
   },
   async runExtractStub({ fileName, fixtureId }) {
@@ -86,14 +86,14 @@ export const AI_LEASE_MOCK_OCR_PROVIDER: AiLeaseProcessingProvider = {
       phase: 'extract',
       providerId: 'nexestate-mock-ocr',
       fixtureId,
-      messageHe: fixtureId ? `מיפוי ${fixtureId}` : `ללא פיקסציה: ${fileName}`,
+      messageHe: fixtureId ? 'הותאמו פרטים ממסמך הדוגמה' : `לא נמצאה דוגמה מוכנה: ${fileName}`,
     };
   },
 };
 
 export const AI_LEASE_LOCAL_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
   id: 'nexestate-local-extract',
-  displayNameHe: 'חילוץ מקומי (PDF/DOCX/OCR)',
+  displayNameHe: 'קריאת מסמך במכשיר',
   supportedKinds: ['pdf', 'docx', 'scan', 'json'],
   async runIngestStub({ fileName, documentKind }) {
     await microDelay();
@@ -101,7 +101,7 @@ export const AI_LEASE_LOCAL_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
       phase: 'ingest',
       providerId: 'nexestate-local-extract',
       documentKind,
-      messageHe: `קליטה מקומית לקובץ ${fileName} (${documentKind})`,
+      messageHe: `המסמך נקלט לקריאה במכשיר: ${fileName}`,
     };
   },
   async runExtractStub({ fileName, fixtureId }) {
@@ -110,7 +110,7 @@ export const AI_LEASE_LOCAL_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
       phase: 'extract',
       providerId: 'nexestate-local-extract',
       fixtureId,
-      messageHe: `חילוץ מקומי ללא ספק AI: ${fileName}`,
+      messageHe: `המסמך נקרא במכשיר, בלי שליחה החוצה: ${fileName}`,
     };
   },
 };

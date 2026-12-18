@@ -91,7 +91,7 @@ export async function resolveTenantPortalContext(
     }>;
     const primary = rows[0]!;
     return {
-      tenantIds: rows.map((row) => row.tenant_id),
+      tenantIds: [...new Set(rows.map((row) => row.tenant_id))],
       orgIds: [],
       primaryTenantId: primary.tenant_id,
       tenantName: primary.full_name ?? profileName,
@@ -105,41 +105,8 @@ export async function resolveTenantPortalContext(
     throwIfError(snapshotRpc.error);
   }
 
-  const rpc = await client.rpc('tenant_ids_for_auth_user');
-  if (rpc.error) {
-    if (isMissingRelation(rpc.error) || isMissingRpc(rpc.error)) return null;
-    throwIfError(rpc.error);
-  }
-  const ids = ((rpc.data ?? []) as string[]).filter(Boolean);
-  if (ids.length === 0) {
-    return null;
-  }
-
-  const { data, error } = await client
-    .from('tenants')
-    .select('id, email, full_name, tenant_type, property_id, unit_id')
-    .in('id', ids);
-  if (error && !isMissingRelation(error)) throwIfError(error);
-  const rows = (data ?? []) as Array<{
-    id: string;
-    email?: string | null;
-    full_name?: string;
-    tenant_type?: TenantType;
-    property_id?: string | null;
-    unit_id?: string | null;
-  }>;
-  const scoped = rows.filter((row) => ids.includes(row.id));
-  const primary = scoped[0];
-  return {
-    tenantIds: ids,
-    orgIds: [],
-    primaryTenantId: primary?.id ?? ids[0] ?? null,
-    tenantName: primary?.full_name ?? profileName,
-    propertyId: primary?.property_id ?? null,
-    unitId: primary?.unit_id ?? null,
-    tenantType: primary?.tenant_type,
-    source: 'live',
-  };
+  // Until the verified snapshot RPC is live, do not call the profiles.email matcher.
+  return null;
 }
 
 function fetchDevPortalDocuments(context: TenantPortalContext): TenantPortalDemoDocument[] {
@@ -234,7 +201,7 @@ export async function loadTenantPortalSnapshot(input: {
         documentSource: 'empty',
         context: null,
         unmatched: true,
-        identityMessage,
+        identityMessage: identityMessage ?? tenantPortalIdentityMessageHe('rpc_unavailable'),
       };
     }
     return {

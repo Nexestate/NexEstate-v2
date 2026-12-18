@@ -14,19 +14,19 @@ export function buildFinanceCapabilityRows(): FinanceCapabilityRow[] {
       id: 'ledger',
       labelHe: 'כרטסת פיננסית (חיובים / תקבולים)',
       enabled: isFinanceLedgerEnabled(),
-      envHint: 'VITE_ENABLE_FINANCE_LEDGER',
+      envHint: 'מופעל לפי הגדרות המוצר',
     },
     {
       id: 'lease_payments',
-      labelHe: 'תשלומי שכירות היסטוריים (lease_payments)',
+      labelHe: 'תשלומי שכירות היסטוריים',
       enabled: true,
       envHint: 'מודול קיים — תמיד זמין בדשבורד נכס',
     },
     {
       id: 'payment_edges',
-      labelHe: 'Edge תשלום / חשבוניות',
+      labelHe: 'תשלום וחשבוניות בשרת',
       enabled: false,
-      envHint: 'פריסה ו-Secrets — מחוץ לענף scaffold',
+      envHint: 'כבוי עד אישור הפעלה',
     },
   ];
 }

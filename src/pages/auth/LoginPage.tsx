@@ -50,7 +50,7 @@ export function LoginPage() {
 
     if (authDesc?.includes('redirect_uri_mismatch') || authError === 'redirect_uri_mismatch') {
       setShowGoogleOAuthHint(true);
-      setError('שגיאת Google OAuth: Redirect URI לא תואם');
+      setError('ההתחברות עם Google לא הושלמה. נסו שוב או פנו לתמיכה.');
     } else {
       setError('שגיאה בהתחברות עם Google');
     }
@@ -65,14 +65,8 @@ export function LoginPage() {
       await signInWithGoogle();
       if (isDemoMode) navigate(postLoginPath, { replace: true });
     } catch (err) {
-      const { message, detail } = getAuthErrorDisplay(err);
-      const detailText = detail ?? '';
-      if (
-        message.toLowerCase().includes('redirect_uri') ||
-        detailText.toLowerCase().includes('redirect_uri')
-      ) {
-        setShowGoogleOAuthHint(true);
-      }
+      const { message } = getAuthErrorDisplay(err);
+      setShowGoogleOAuthHint(true);
       setError(message || 'שגיאה בהתחברות עם Google');
     } finally {
       setGoogleLoading(false);
@@ -124,7 +118,7 @@ export function LoginPage() {
       onGoogleClick={handleGoogle}
       demoHint={
         isDemoMode
-          ? 'מצב Demo — התחבר עם כל אימייל וסיסמה. admin@… → אדמין, buyer@… → קונה'
+          ? 'מצב הדגמה — התחברו עם כל אימייל וסיסמה. admin@… → אדמין, buyer@… → קונה'
           : undefined
       }
     >

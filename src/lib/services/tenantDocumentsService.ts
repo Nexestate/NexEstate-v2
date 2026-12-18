@@ -134,10 +134,10 @@ async function persistDocumentFiles(tenantId: string, files: TenantDocumentFile[
 function storageErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg.includes('Bucket not found') || msg.includes('bucket')) {
-    return 'חסר bucket «tenant-documents» ב-Supabase — הריצו את migration 20261017130000_tenant_document_files.sql';
+    return 'אחסון מסמכי השוכר אינו זמין כרגע. פנו לתמיכה.';
   }
   if (msg.includes('row-level security') || msg.includes('policy')) {
-    return 'אין הרשאת storage לשוכר — בדקו RLS על bucket tenant-documents';
+    return 'אין הרשאה לשמור את המסמך. פנו למנהל הנכס.';
   }
   return 'העלאה נכשלה — נסו שוב או פנו לתמיכה';
 }

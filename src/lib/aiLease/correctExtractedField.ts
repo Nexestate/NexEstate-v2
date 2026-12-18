@@ -11,8 +11,14 @@ function parseCorrectedValue(key: FieldKey, raw: string): unknown {
     key === 'management_fee' ||
     key === 'guarantee_amount' ||
     key === 'extra_payments' ||
+    key === 'arnona' ||
+    key === 'rent_per_sqm' ||
     key === 'vat_rate' ||
-    key === 'notice_period_days'
+    key === 'notice_period_days' ||
+    key === 'floor' ||
+    key === 'net_area_sqm' ||
+    key === 'gross_area_sqm' ||
+    key === 'shared_area_sqm'
   ) {
     const n = Number(trimmed.replace(/[,\s₪%]/g, ''));
     if (!Number.isFinite(n)) return null;

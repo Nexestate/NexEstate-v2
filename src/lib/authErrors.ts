@@ -62,7 +62,7 @@ export function getAuthErrorDisplay(err: unknown): AuthErrorDisplay {
     if (msg.includes('rate limit') || err.status === 429) {
       return {
         message:
-          'מגבלת שליחת מיילים ב-Supabase. המתן כשעה, או הגדר SMTP מותאם (Resend) ב-Project Settings → Authentication → SMTP.',
+          'נשלחו יותר מדי מיילים. המתינו כשעה ונסו שוב, או פנו לתמיכה.',
         detail,
       };
     }
@@ -74,7 +74,7 @@ export function getAuthErrorDisplay(err: unknown): AuthErrorDisplay {
     ) {
       return {
         message:
-          'ההרשמה נכשלה בשליחת מייל האימות. הגדר SMTP ב-Supabase (Resend) או כבה זמנית "Confirm email" ב-Authentication → Providers → Email.',
+          'ההרשמה נכשלה בשליחת מייל האימות. נסו שוב מאוחר יותר או פנו לתמיכה.',
         detail,
       };
     }
@@ -82,7 +82,7 @@ export function getAuthErrorDisplay(err: unknown): AuthErrorDisplay {
     if (msg.includes('database error') || msg.includes('unexpected_failure')) {
       return {
         message:
-          'שגיאת מסד נתונים בעת יצירת המשתמש — כנראה ה-trigger של profiles. הרץ fix_signup_trigger.sql ב-SQL Editor.',
+          'לא ניתן ליצור את החשבון כרגע. נסו שוב או פנו לתמיכה.',
         detail,
       };
     }
@@ -106,12 +106,11 @@ export function getAuthErrorDisplay(err: unknown): AuthErrorDisplay {
     }
 
     if (msg.includes('signup') && msg.includes('disabled')) {
-      return { message: 'ההרשמה כבויה בפרויקט Supabase.', detail };
+      return { message: 'ההרשמה סגורה כרגע. פנו לתמיכה.', detail };
     }
 
-    // Show Supabase message when we don't have a specific Hebrew mapping
     return {
-      message: err.message || 'שגיאת Auth מ-Supabase',
+      message: 'הפעולה נכשלה. נסו שוב או פנו לתמיכה.',
       detail: detail !== err.message ? detail : undefined,
     };
   }

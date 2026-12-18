@@ -1,7 +1,12 @@
--- HELD: do not apply to Production without a separate owner approval.
+-- HELD until local RLS tests and a verified backup pass.
 -- Target: Nexestate/NexEstate-v2 · ynpdtbgmbunntckqmcaf only.
--- Links tenant rows to a verified auth user. Confirmed auth email is a compatibility
--- fallback only when auth_user_id is empty. A tenant may belong to several properties.
+-- Identification: auth.uid() plus a verified account link.
+-- Confirmed auth email is a compatibility fallback only when:
+--   1) auth_user_id is empty
+--   2) auth email is confirmed
+--   3) matching unlinked tenant rows share one normalized full_name
+-- Duplicate or mismatched identities return no rows.
+-- This migration does not write auth_user_id and does not bulk-link accounts.
 
 ALTER TABLE public.tenants
   ADD COLUMN IF NOT EXISTS auth_user_id uuid REFERENCES auth.users (id);
@@ -12,24 +17,60 @@ CREATE INDEX IF NOT EXISTS tenants_auth_user_id_idx
 
 CREATE OR REPLACE FUNCTION public.tenant_ids_for_auth_user()
 RETURNS SETOF uuid
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  confirmed_email text;
+  linked_count integer;
+  email_name_count integer;
+BEGIN
+  IF uid IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT lower(trim(u.email))
+    INTO confirmed_email
+  FROM auth.users u
+  WHERE u.id = uid
+    AND u.email_confirmed_at IS NOT NULL
+    AND u.email IS NOT NULL;
+
+  RETURN QUERY
   SELECT t.id
   FROM public.tenants t
-  INNER JOIN auth.users u ON u.id = (SELECT auth.uid())
-  WHERE u.email_confirmed_at IS NOT NULL
-    AND (
-      t.auth_user_id = u.id
-      OR (
-        t.auth_user_id IS NULL
-        AND t.email IS NOT NULL
-        AND u.email IS NOT NULL
-        AND lower(trim(t.email)) = lower(trim(u.email))
-      )
-    );
+  WHERE t.auth_user_id = uid;
+
+  GET DIAGNOSTICS linked_count = ROW_COUNT;
+  IF linked_count > 0 THEN
+    RETURN;
+  END IF;
+
+  IF confirmed_email IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT count(DISTINCT lower(trim(coalesce(t.full_name, ''))))
+    INTO email_name_count
+  FROM public.tenants t
+  WHERE t.auth_user_id IS NULL
+    AND t.email IS NOT NULL
+    AND lower(trim(t.email)) = confirmed_email;
+
+  IF email_name_count <> 1 THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT t.id
+  FROM public.tenants t
+  WHERE t.auth_user_id IS NULL
+    AND t.email IS NOT NULL
+    AND lower(trim(t.email)) = confirmed_email;
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.tenant_portal_snapshot_for_auth_user()
@@ -52,8 +93,8 @@ AS $$
   SELECT
     t.id,
     t.full_name,
-    t.property_id,
-    t.unit_id,
+    COALESCE(l.property_id, u.property_id),
+    COALESCE(l.unit_id, t.unit_id),
     t.tenant_type::text,
     p.title,
     COALESCE(u.unit_name, u.unit_number),
@@ -61,13 +102,15 @@ AS $$
     l.end_date::date
   FROM public.tenants t
   LEFT JOIN public.leases l ON l.tenant_id = t.id
-  LEFT JOIN public.properties p ON p.id = COALESCE(l.property_id, t.property_id)
   LEFT JOIN public.property_units u ON u.id = COALESCE(l.unit_id, t.unit_id)
+  LEFT JOIN public.properties p ON p.id = COALESCE(l.property_id, u.property_id)
   WHERE t.id IN (SELECT public.tenant_ids_for_auth_user());
 $$;
 
 REVOKE ALL ON FUNCTION public.tenant_ids_for_auth_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tenant_ids_for_auth_user() FROM anon;
 REVOKE ALL ON FUNCTION public.tenant_portal_snapshot_for_auth_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tenant_portal_snapshot_for_auth_user() FROM anon;
 GRANT EXECUTE ON FUNCTION public.tenant_ids_for_auth_user() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tenant_portal_snapshot_for_auth_user() TO authenticated;
 

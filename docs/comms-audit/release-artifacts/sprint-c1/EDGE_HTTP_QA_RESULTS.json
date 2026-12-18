@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T14:29:41.243Z",
+  "at": "2026-12-18T07:54:01.916Z",
   "target": {
     "api": "http://127.0.0.1:54421",
     "edge": "http://127.0.0.1:54421/functions/v1/admin-reply-inquiry",
@@ -57,7 +57,7 @@
     {
       "id": "owner_principal_precise",
       "status": "PASS",
-      "detail": "user=039dfe59-dd7b-406a-9348-6130f75c467f prior=d7f7d30a-cf29-4f5c-8d62-f3e02671597f"
+      "detail": "user=990b5962-2363-4f76-a93a-36d07cae95dc prior=d7f7d30a-cf29-4f5c-8d62-f3e02671597f"
     },
     {
       "id": "edge_acl_matrix",

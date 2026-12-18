@@ -42,11 +42,20 @@ export function AiInvoicePage() {
       for (const file of Array.from(list)) {
         try {
           const extracted = await extractLeaseDocumentLocally(file);
+          const extraction = parseInvoiceText(extracted.text);
+          const duplicate = [...items, ...next].find(
+            (row) =>
+              row.extraction?.invoice_number &&
+              extraction.invoice_number &&
+              row.extraction.invoice_number === extraction.invoice_number &&
+              row.extraction.amount === extraction.amount,
+          );
           next.push({
             id: crypto.randomUUID(),
             fileName: file.name,
-            status: 'ready',
-            extraction: parseInvoiceText(extracted.text),
+            status: duplicate ? 'error' : 'ready',
+            extraction,
+            error: duplicate ? 'נמצאה חשבונית עם אותו מספר וסכום. הכפילות לא נשמרה כטיוטה חדשה לאישור.' : undefined,
           });
         } catch (err) {
           next.push({

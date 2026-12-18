@@ -1,6 +1,14 @@
 import { isDemoMode, requireSupabase } from '../services/serviceHelpers';
 import { detectPossibleDuplicateTenants } from './duplicateTenantDetection';
 import {
+  explainMatch,
+  rankLeaseMatches,
+  rankPropertyMatches,
+  rankTenantMatches,
+  rankUnitMatches,
+  uniqueTop,
+} from './matchLeaseRecords';
+import {
   AI_LEASE_DEMO_CATALOG,
   type AiLeaseCatalogLease,
   type AiLeaseCatalogProperty,
@@ -29,9 +37,11 @@ export async function loadAiLeaseMatchCatalog(): Promise<AiLeaseMatchCatalog> {
 
   const client = requireSupabase();
   const [propertiesRes, unitsRes, tenantsRes, leasesRes] = await Promise.all([
-    client.from('properties').select('id, title'),
-    client.from('property_units').select('id, property_id, unit_number, unit_name'),
-    client.from('tenants').select('id, full_name, phone, property_id'),
+    client.from('properties').select('id, title, address, city'),
+    client.from('property_units').select('id, property_id, unit_number, unit_name, floor, area_sqm'),
+    client
+      .from('tenants')
+      .select('id, full_name, phone, email, id_number, company_name, company_number, property_id, unit_id'),
     client
       .from('leases')
       .select(
@@ -47,17 +57,29 @@ export async function loadAiLeaseMatchCatalog(): Promise<AiLeaseMatchCatalog> {
   const properties = (propertiesRes.data ?? []).map((row) => ({
     id: row.id as string,
     title: (row.title as string) || 'נכס',
+    address: (row.address as string | null) ?? null,
+    city: (row.city as string | null) ?? null,
   }));
   const units = (unitsRes.data ?? []).map((row) => ({
     id: row.id as string,
     property_id: row.property_id as string,
     label: ((row.unit_name as string | null) || (row.unit_number as string | null) || 'יחידה').toString(),
+    unit_number: (row.unit_number as string | null) ?? null,
+    floor: (row.floor as number | null) ?? null,
+    area_sqm: (row.area_sqm as number | null) ?? null,
   }));
   const tenants = (tenantsRes.data ?? []).map((row) => ({
     id: row.id as string,
-    property_id: (row.property_id as string | null) ?? '',
+    property_id:
+      (row.property_id as string | null) ||
+      units.find((u) => u.id === (row.unit_id as string | null))?.property_id ||
+      '',
     full_name: (row.full_name as string) || 'שוכר',
     phone: (row.phone as string | null) ?? null,
+    email: (row.email as string | null) ?? null,
+    id_number: (row.id_number as string | null) ?? null,
+    company_name: (row.company_name as string | null) ?? null,
+    company_number: (row.company_number as string | null) ?? null,
   }));
   const leases = (leasesRes.data ?? []).map((row) => {
     const tenant = tenants.find((t) => t.id === row.tenant_id);
@@ -80,35 +102,32 @@ export async function loadAiLeaseMatchCatalog(): Promise<AiLeaseMatchCatalog> {
   return { properties, units, tenants, leases };
 }
 
-function normalizeName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
 export function suggestMatchFromCatalog(
   extraction: AiLeaseExtraction,
   catalog: AiLeaseMatchCatalog,
 ): AiLeaseMatchSuggestion {
-  const hint = normalizeName(extraction.tenant_hint.display_name);
-  const tenant =
-    catalog.tenants.find((t) => normalizeName(t.full_name) === hint) ??
-    catalog.tenants.find((t) => hint.length > 2 && normalizeName(t.full_name).includes(hint));
-  const lease =
-    (tenant ? catalog.leases.find((l) => l.tenant_id === tenant.id) : undefined) ??
-    catalog.leases.find((l) => {
-      const start = extraction.fields.start_date?.value;
-      const rent = extraction.fields.monthly_rent?.value;
-      return Boolean(start && rent != null && l.start_date === start && l.monthly_rent === rent);
-    }) ??
-    null;
-  const matchedTenant =
-    tenant ?? (lease?.tenant_id ? catalog.tenants.find((t) => t.id === lease.tenant_id) : undefined);
-  const unit = lease?.unit_id ? catalog.units.find((u) => u.id === lease.unit_id) : undefined;
-  const property = lease?.property_id
-    ? catalog.properties.find((p) => p.id === lease.property_id)
-    : matchedTenant?.property_id
-      ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
-      : undefined;
+  const tenantRanked = rankTenantMatches(extraction, catalog.tenants);
+  const tenantHit = uniqueTop(tenantRanked);
+  const propertyHit = uniqueTop(rankPropertyMatches(extraction, catalog.properties));
+  const unitHit = uniqueTop(
+    rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantHit?.row.property_id),
+  );
+  const leaseHit = uniqueTop(
+    rankLeaseMatches(extraction, catalog.leases, tenantHit?.row.id, unitHit?.row.id),
+  );
 
+  const matchedTenant = tenantHit?.row;
+  const unit = unitHit?.row ?? (leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined);
+  const property =
+    (leaseHit?.row.property_id
+      ? catalog.properties.find((p) => p.id === leaseHit.row.property_id)
+      : undefined) ??
+    propertyHit?.row ??
+    (matchedTenant?.property_id
+      ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
+      : undefined);
+
+  const ambiguous = tenantRanked.length > 1 && !tenantHit;
   const refs: AiLeaseMatchRefs = {
     property_id: property?.id ?? null,
     property_label: property?.title ?? null,
@@ -116,20 +135,20 @@ export function suggestMatchFromCatalog(
     unit_label: unit?.label ?? null,
     tenant_id: matchedTenant?.id ?? null,
     tenant_label: matchedTenant?.full_name ?? null,
-    lease_id: lease?.id ?? null,
-    lease_label: lease?.label ?? null,
+    lease_id: leaseHit?.row.id ?? null,
+    lease_label: leaseHit?.row.label ?? null,
   };
 
-  const existingLease: AiLeaseExistingLeaseSnapshot | null = lease
+  const existingLease: AiLeaseExistingLeaseSnapshot | null = leaseHit
     ? {
-        id: lease.id,
-        start_date: lease.start_date,
-        end_date: lease.end_date,
-        monthly_rent: lease.monthly_rent,
-        deposit: lease.deposit,
-        include_vat: lease.include_vat,
-        vat_rate: lease.vat_rate,
-        monthly_rent_includes_vat: lease.monthly_rent_includes_vat,
+        id: leaseHit.row.id,
+        start_date: leaseHit.row.start_date,
+        end_date: leaseHit.row.end_date,
+        monthly_rent: leaseHit.row.monthly_rent,
+        deposit: leaseHit.row.deposit,
+        include_vat: leaseHit.row.include_vat,
+        vat_rate: leaseHit.row.vat_rate,
+        monthly_rent_includes_vat: leaseHit.row.monthly_rent_includes_vat,
       }
     : null;
 
@@ -137,5 +156,9 @@ export function suggestMatchFromCatalog(
     refs,
     existingLease,
     duplicateDetection: detectPossibleDuplicateTenants(catalog.tenants, extraction.tenant_hint),
+    reasonHe: explainMatch(catalog, extraction),
+    createTenantProposed: !matchedTenant && !ambiguous && extraction.tenant_hint.display_name !== 'לא זוהה שם שוכר',
+    createUnitProposed: !unit,
+    ambiguous,
   };
 }

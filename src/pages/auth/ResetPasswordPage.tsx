@@ -40,7 +40,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <AuthShell showGoogle={false} demoHint={isDemoMode ? 'מצב Demo — עדכון סיסמה מדומה' : undefined}>
+    <AuthShell showGoogle={false} demoHint={isDemoMode ? 'מצב הדגמה — עדכון סיסמה מקומי בלבד' : undefined}>
       <div className="rounded-2xl border border-border bg-card/80 p-6 shadow-xl backdrop-blur-sm">
         <h2 className="mb-6 text-center text-xl font-bold">איפוס סיסמה</h2>
         <form onSubmit={handleSubmit} className="space-y-4">

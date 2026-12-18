@@ -5,6 +5,7 @@ import {
   loadAiLeaseQueueFile,
   saveAiLeaseQueueFile,
 } from '../lib/aiLease/localQueueFileStore';
+import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
 import type { AiLeaseQueueItem } from '../lib/aiLease/mockProcessingPipeline';
 import {
   enqueueSyntheticFixturesByName,
@@ -25,9 +26,11 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const uid = userId || 'anon';
   const [items, setItems] = useState<InternalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const processingRef = useRef(false);
   const itemsRef = useRef<InternalItem[]>([]);
   const restoredRef = useRef(false);
+  const [fileEpoch, setFileEpoch] = useState(0);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -40,6 +43,24 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     if (restored.length === 0) return;
     setItems(restored);
     setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
+    void (async () => {
+      for (const row of restored) {
+        const local = await loadAiLeaseQueueFile(row.id).catch(() => null);
+        if (local) {
+          memoryFiles.set(row.id, local);
+          continue;
+        }
+        if (row.storagePath) {
+          const blob = await downloadAiLeaseStorageFile(row.storagePath);
+          if (blob) {
+            const file = new File([blob], row.uploadFileName, { type: blob.type });
+            memoryFiles.set(row.id, file);
+            await saveAiLeaseQueueFile(row.id, file).catch(() => undefined);
+          }
+        }
+      }
+      setFileEpoch((n) => n + 1);
+    })();
   }, [uid]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
@@ -143,9 +164,18 @@ export function useAiLeaseImportQueue(userId?: string | null) {
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
 
+  useEffect(() => {
+    if (!selected) {
+      setSelectedFile(null);
+      return;
+    }
+    void resolveFile(selected).then(setSelectedFile);
+  }, [fileEpoch, resolveFile, selected]);
+
   return {
     items,
     selected,
+    selectedFile,
     selectedId,
     setSelectedId,
     addFiles,

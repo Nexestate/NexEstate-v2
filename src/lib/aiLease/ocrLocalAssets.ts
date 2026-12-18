@@ -26,7 +26,7 @@ export function assertSameOriginAssetUrl(url: string, origin = typeof location !
   if (!origin) return;
   const resolved = new URL(url, origin);
   if (resolved.origin !== origin) {
-    throw new Error('נכסי OCR חייבים להיטען מאותו מקור. אין שימוש ב-CDN חיצוני.');
+    throw new Error('קריאת המסמך נכשלה כי קובצי הקריאה אינם מהמקור המקומי.');
   }
 }
 
@@ -39,12 +39,12 @@ export async function verifyLocalOcrAssets(
     assertSameOriginAssetUrl(url, origin || 'http://local.test');
     const res = await fetchImpl(url);
     if (!res.ok) {
-      throw new Error(`קובץ OCR מקומי חסר או פגום: ${path}`);
+      throw new Error('קריאת המסמך נכשלה כי קובץ קריאה מקומי חסר או פגום.');
     }
     const buf = await res.arrayBuffer();
     const actual = await sha256Hex(buf);
     if (actual !== expected.toLowerCase()) {
-      throw new Error(`שלמות קובץ OCR נכשלה: ${path}`);
+      throw new Error('קריאת המסמך נכשלה כי שלמות קובץ הקריאה לא אומתה.');
     }
   }
 }
