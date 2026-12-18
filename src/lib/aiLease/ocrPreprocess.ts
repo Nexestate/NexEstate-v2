@@ -71,8 +71,7 @@ export function deskewCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   const baseline = rowVarianceScore(source);
   let best = source;
   let bestScore = baseline;
-  for (let angle = -8; angle <= 8; angle += 1) {
-    if (angle === 0) continue;
+  for (const angle of [-4, -2, 2, 4]) {
     const rotated = rotateCanvas(source, angle);
     const score = rowVarianceScore(rotated);
     if (score > bestScore * 1.04) {

@@ -1,9 +1,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { rawTessdataGzipPlugin } from './vite.rawTessdata.mjs';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), rawTessdataGzipPlugin()],
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/lib/**/*.test.mjs'],
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'e2e-localdb/**'],

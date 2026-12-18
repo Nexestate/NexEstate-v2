@@ -9,6 +9,7 @@ import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture'
 import { createAttachmentStub } from './attachments';
 import { reconcileDiff } from './reconcileDiff';
 import { extractLeaseDocumentLocally } from './extractLeaseDocument';
+import { stageLabelHe, type LeaseExtractProgress } from './extractProgress';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from './liveMatchCatalog';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
@@ -49,6 +50,15 @@ export type AiLeaseQueueItem = {
   storageMessageHe?: string;
   attachmentStub?: import('./types').AiLeaseAttachmentStub;
   fileFingerprint?: string;
+  pageCount?: number | null;
+  fileSize?: number;
+  stageHe?: string;
+  currentPage?: number | null;
+  progressPercent?: number | null;
+  startedAt?: number;
+  lastProgressAt?: number;
+  stalled?: boolean;
+  extractTimingsMs?: Record<string, number>;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';
@@ -152,6 +162,7 @@ export function enqueueUploads(
       documentKind: inferUploadDocumentKind(file.name),
       processingProviderId: resolveProcessingProviderIdForFileName(file.name),
       fileFingerprint: fingerprint,
+      fileSize: file.size,
       _file: file,
     } as AiLeaseQueueItem & { _file: File; fileFingerprint: string };
 
@@ -166,7 +177,10 @@ export function enqueueUploads(
 
 type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 
-async function parseUploadedFile(file: File): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string }> {
+async function parseUploadedFile(
+  file: File,
+  options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void },
+): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string; timingsMs?: Record<string, number> }> {
   const fixtureId = resolveSyntheticFixtureId(file.name);
   if (file.name.toLowerCase().endsWith('.json')) {
     const text = await file.text();
@@ -182,7 +196,7 @@ async function parseUploadedFile(file: File): Promise<{ extraction: AiLeaseExtra
     const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
     return { extraction, documentText };
   }
-  const local = await extractLeaseDocumentLocally(file);
+  const local = await extractLeaseDocumentLocally(file, options);
   const extraction = parseLeaseTextToExtraction({
     fileName: file.name,
     text: local.text,
@@ -193,7 +207,12 @@ async function parseUploadedFile(file: File): Promise<{ extraction: AiLeaseExtra
     const detail = validated.issues.map((i) => `${i.path}: ${i.message}`).join('; ');
     throw new Error(`חילוץ לא תקין: ${detail}`);
   }
-  return { extraction: validated.data, documentText: local.text, methodHe: local.methodHe };
+  return {
+    extraction: validated.data,
+    documentText: local.text,
+    methodHe: local.methodHe,
+    timingsMs: local.timingsMs,
+  };
 }
 
 /**
@@ -201,7 +220,11 @@ async function parseUploadedFile(file: File): Promise<{ extraction: AiLeaseExtra
  */
 export async function processQueueItem(
   item: AiLeaseQueueItem,
-  options?: { userId?: string | null },
+  options?: {
+    userId?: string | null;
+    signal?: AbortSignal;
+    onProgress?: (patch: Partial<AiLeaseQueueItem>) => void;
+  },
 ): Promise<AiLeaseQueueItem> {
   const internal = item as InternalQueueItem;
   if (item.status === 'duplicate_blocked' || item.status === 'ready' || item.status === 'error') {
@@ -219,30 +242,48 @@ export async function processQueueItem(
 
   const provider = getAiLeaseProcessingProvider(item.processingProviderId);
   const fixtureHint = resolveSyntheticFixtureId(file.name);
-  let working: InternalQueueItem = { ...item, status: 'processing', progress: 15 };
+  const startedAt = Date.now();
+  let working: InternalQueueItem = {
+    ...item,
+    status: 'processing',
+    progress: 8,
+    progressPercent: 8,
+    stageHe: stageLabelHe('upload'),
+    startedAt,
+    lastProgressAt: startedAt,
+    stalled: false,
+    fileSize: file.size,
+  };
   const providerTrace: string[] = [];
-  await delay(400);
+  const publish = (patch: Partial<AiLeaseQueueItem>) => {
+    working = { ...working, ...patch, lastProgressAt: Date.now(), stalled: false };
+    options?.onProgress?.(working);
+  };
+  publish({});
 
   try {
+    if (options?.signal?.aborted) throw new DOMException('הקריאה בוטלה.', 'AbortError');
     const ingest = await provider.runIngestStub({
       fileName: file.name,
       documentKind: item.documentKind,
     });
     providerTrace.push(ingest.messageHe);
-    working = { ...working, progress: 35, providerTrace: [...providerTrace] };
+    publish({ progress: 18, progressPercent: 18, stageHe: stageLabelHe('upload'), providerTrace: [...providerTrace] });
     const storage = await maybeUploadAiLeaseImportFile({
       userId: options?.userId,
       queueItemId: item.id,
       file,
     });
     providerTrace.push(storage.messageHe);
-    working = {
-      ...working,
+    publish({
       storagePath: storage.path ?? undefined,
       storageStatus: storage.status,
       storageMessageHe: storage.messageHe,
       providerTrace: [...providerTrace],
-    };
+      progress: 28,
+      progressPercent: storage.status === 'saved' ? 28 : null,
+      stageHe: storage.status === 'saved' ? 'הקובץ נשמר באחסון פרטי' : storage.messageHe,
+    });
     const extractTrace = await provider.runExtractStub({
       fileName: file.name,
       documentKind: item.documentKind,
@@ -250,12 +291,32 @@ export async function processQueueItem(
     });
     providerTrace.push(extractTrace.messageHe);
 
-    const parsed = await parseUploadedFile(file);
+    const parsed = await parseUploadedFile(file, {
+      signal: options?.signal,
+      onProgress: (progress) => {
+        publish({
+          progress: progress.percent ?? working.progress,
+          progressPercent: progress.percent,
+          stageHe: progress.page
+            ? `${progress.stageHe} ${progress.page}${progress.pageCount ? ` מתוך ${progress.pageCount}` : ''}`
+            : progress.stageHe,
+          currentPage: progress.page,
+          pageCount: progress.pageCount ?? working.pageCount,
+        });
+      },
+    });
     if (parsed.methodHe) providerTrace.push(parsed.methodHe);
     const extraction = parsed.extraction;
-    working = { ...working, progress: 55, extraction };
+    publish({
+      progress: 88,
+      progressPercent: 88,
+      extraction,
+      extractTimingsMs: parsed.timingsMs,
+      pageCount: parsed.extraction.document_meta.page_count,
+      stageHe: 'מחלץ פרטי שכירות מהמסמך',
+    });
     const documentText = parsed.documentText;
-    working = { ...working, progress: 75, documentText };
+    publish({ progress: 92, progressPercent: 92, documentText, stageHe: stageLabelHe('match') });
     const catalog = await loadAiLeaseMatchCatalog();
     const match = extraction.synthetic
       ? suggestMatchForExtraction(extraction)
@@ -272,6 +333,9 @@ export async function processQueueItem(
       ...stripInternal(working),
       status: 'ready',
       progress: 100,
+      progressPercent: 100,
+      stageHe: 'הקריאה הסתיימה',
+      currentPage: readyPageCount(working),
       match,
       reconcile,
       providerTrace: [...providerTrace],
@@ -299,23 +363,30 @@ export async function processQueueItem(
     }
     return ready;
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'שגיאה לא צפויה בעיבוד';
+    const aborted = err instanceof DOMException && err.name === 'AbortError';
+    const message = aborted
+      ? 'הקריאה בוטלה. הקובץ נשמר ואפשר לנסות שוב.'
+      : err instanceof Error
+        ? err.message
+        : 'שגיאה לא צפויה בעיבוד';
     return {
       ...stripInternal(working),
-      status: 'error',
-      progress: 100,
-      errorMessage: message,
+      status: aborted ? 'queued' : 'error',
+      progress: aborted ? 0 : working.progress,
+      progressPercent: aborted ? null : working.progressPercent,
+      errorMessage: aborted ? undefined : message,
+      stageHe: aborted ? 'הקריאה בוטלה' : 'הקריאה נעצרה',
     };
   }
+}
+
+function readyPageCount(item: AiLeaseQueueItem): number | null {
+  return item.pageCount ?? item.extraction?.document_meta.page_count ?? null;
 }
 
 function stripInternal(item: InternalQueueItem): AiLeaseQueueItem {
   const { _file: _ignored, ...rest } = item;
   return rest;
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function queueStatusLabelHe(status: AiLeaseQueueStatus): string {

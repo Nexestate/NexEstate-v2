@@ -321,6 +321,14 @@ export function App() {
             }
           />
           <Route
+            path="lease-import/bulk"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyAiLeaseImportPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="invoices"
             element={
               <Suspense fallback={<PageLoader />}>

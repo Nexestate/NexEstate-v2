@@ -6,6 +6,7 @@ import {
   saveAiLeaseQueueFile,
 } from '../lib/aiLease/localQueueFileStore';
 import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
+import { inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
 import type { AiLeaseQueueItem } from '../lib/aiLease/mockProcessingPipeline';
 import {
   enqueueSyntheticFixturesByName,
@@ -28,6 +29,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const processingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const itemsRef = useRef<InternalItem[]>([]);
   const restoredRef = useRef(false);
   const [fileEpoch, setFileEpoch] = useState(0);
@@ -87,20 +89,23 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     (files: FileList | File[]) => {
       const list = Array.from(files);
       if (list.length === 0) return;
-      setItems((prev) => {
-        const { items: next, newIds } = enqueueUploads(prev, list);
-        for (const id of newIds) {
-          const row = next.find((i) => i.id === id) as InternalItem | undefined;
-          if (row?._file) void persistFile(id, row._file);
+      const { items: next, newIds } = enqueueUploads(itemsRef.current, list);
+      for (const id of newIds) {
+        const row = next.find((i) => i.id === id) as InternalItem | undefined;
+        if (row?._file) {
+          row.fileSize = row._file.size;
+          void persistFile(id, row._file);
+          void inspectLeasePdfPageCount(row._file).then((pageCount) => {
+            if (pageCount == null) return;
+            setItems((cur) => cur.map((item) => (item.id === id ? { ...item, pageCount } : item)));
+          });
         }
-        if (newIds.length > 0) {
-          setSelectedId((cur) => cur ?? newIds.find((id) => {
-            const row = next.find((i) => i.id === id);
-            return row && row.status !== 'duplicate_blocked';
-          }) ?? newIds[0]);
-        }
-        return next as InternalItem[];
-      });
+      }
+      itemsRef.current = next as InternalItem[];
+      setItems(next as InternalItem[]);
+      const pick =
+        newIds.find((id) => next.find((row) => row.id === id)?.status !== 'duplicate_blocked') ?? newIds[0] ?? null;
+      if (pick) setSelectedId((cur) => cur ?? pick);
     },
     [persistFile],
   );
@@ -108,29 +113,67 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const runProcessing = useCallback(async () => {
     if (processingRef.current) return;
     processingRef.current = true;
+    const abort = new AbortController();
+    abortRef.current = abort;
     try {
       const snapshot = itemsRef.current.filter((row) => row.status === 'queued');
       for (const item of snapshot) {
+        if (abort.signal.aborted) break;
         if (item.status !== 'queued') continue;
         const file = await resolveFile(item);
-        const hydrated = file ? { ...item, _file: file } : item;
+        const hydrated = file ? { ...item, _file: file, fileSize: file.size } : item;
         setItems((prev) =>
-          prev.map((row) => (row.id === item.id ? { ...hydrated, status: 'processing', progress: 5 } : row)),
+          prev.map((row) =>
+            row.id === item.id
+              ? { ...hydrated, status: 'processing', progress: 5, startedAt: Date.now(), lastProgressAt: Date.now() }
+              : row,
+          ),
         );
-        const done = await processQueueItem(hydrated, { userId });
-        memoryFiles.delete(item.id);
+        const done = await processQueueItem(hydrated, {
+          userId,
+          signal: abort.signal,
+          onProgress: (patch) => {
+            setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, ...patch, _file: file ?? undefined } : row)));
+          },
+        });
         setItems((prev) => prev.map((row) => (row.id === item.id ? { ...done, _file: undefined } : row)));
       }
     } finally {
       processingRef.current = false;
+      abortRef.current = null;
     }
   }, [resolveFile, userId]);
+
+  const cancelProcessing = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  const retryItem = useCallback((id: string) => {
+    setItems((prev) => {
+      const next = prev.map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              status: 'queued' as const,
+              progress: 0,
+              progressPercent: null,
+              errorMessage: undefined,
+              stalled: false,
+              stageHe: 'מוכן לקריאה חוזרת',
+            }
+          : row,
+      );
+      itemsRef.current = next;
+      return next;
+    });
+  }, []);
 
   const updateItem = useCallback((id: string, patch: Partial<AiLeaseQueueItem>) => {
     setItems((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
   }, []);
 
   const clearQueue = useCallback(() => {
+    abortRef.current?.abort();
     for (const item of items) {
       memoryFiles.delete(item.id);
       void deleteAiLeaseQueueFile(item.id);
@@ -144,33 +187,36 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const loadFixturesByName = useCallback(
     (specs: SyntheticFixtureEnqueueSpec[]) => {
       if (specs.length === 0) return;
-      setItems((prev) => {
-        const { items: next, newIds } = enqueueSyntheticFixturesByName(prev, specs);
-        for (const id of newIds) {
-          const row = next.find((i) => i.id === id) as InternalItem | undefined;
-          if (row?._file) void persistFile(id, row._file);
-        }
-        if (newIds.length > 0) {
-          setSelectedId((cur) => cur ?? newIds.find((id) => {
-            const row = next.find((i) => i.id === id);
-            return row && row.status !== 'duplicate_blocked';
-          }) ?? newIds[0]);
-        }
-        return next as InternalItem[];
-      });
+      const { items: next, newIds } = enqueueSyntheticFixturesByName(itemsRef.current, specs);
+      for (const id of newIds) {
+        const row = next.find((i) => i.id === id) as InternalItem | undefined;
+        if (row?._file) void persistFile(id, row._file);
+      }
+      itemsRef.current = next as InternalItem[];
+      setItems(next as InternalItem[]);
+      const pick =
+        newIds.find((id) => next.find((row) => row.id === id)?.status !== 'duplicate_blocked') ?? newIds[0] ?? null;
+      if (pick) setSelectedId((cur) => cur ?? pick);
     },
     [persistFile],
   );
 
-  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const selected =
+    items.find((i) => i.id === selectedId) ??
+    items.find((i) => i.status !== 'duplicate_blocked') ??
+    items[0] ??
+    null;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
 
   useEffect(() => {
-    if (!selected) {
+    const current = selectedRef.current;
+    if (!current) {
       setSelectedFile(null);
       return;
     }
-    void resolveFile(selected).then(setSelectedFile);
-  }, [fileEpoch, resolveFile, selected]);
+    void resolveFile(current).then(setSelectedFile);
+  }, [fileEpoch, resolveFile, selected?.id]);
 
   return {
     items,
@@ -181,6 +227,8 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     addFiles,
     loadFixturesByName,
     runProcessing,
+    cancelProcessing,
+    retryItem,
     updateItem,
     clearQueue,
   };

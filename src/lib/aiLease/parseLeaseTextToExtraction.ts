@@ -284,18 +284,28 @@ function cleanPartyName(value: string): string {
 function extractTenantHint(text: string): AiLeaseTenantHint {
   const tenantHit = firstMatch(text, [
     /(?:שם\s*השוכר|Tenant(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
-    /(?:השוכר)\s*[:：\-]\s*([^\n]{2,80})/i,
+    /לבין\s*[:：\-]?\s*([^\n]{2,90})/i,
     /(?:השוכר)\s*(?:הינו|הוא|הינה|היא)\s+([^\n]{2,80})/i,
+    /(?:^|\n)\s*(?:השוכר)\s*[:：\-]\s*([^\n]{2,80})/i,
     /בין\s+[^\n]{2,80}\s+(?:לבין|and)\s+([^\n,]{2,60})/i,
-    /בין\s+([^\n,]{2,60})\s+(?:לבין|and)/i,
   ]);
   const companyHit = firstMatch(text, [
     /(?:שם\s*החברה|company(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
   ]);
-  const idHit = firstMatch(text, [/(?:ת\.?\s*ז\.?|מספר\s*זהות|ID(?:\s*number)?)\s*[:：\-]?\s*(\d{8,9})/i]);
-  const hpHit = firstMatch(text, [/(?:ח\.?\s*פ\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/i]);
+  const idHits = allMatches(text, /(?:ת\.?\s*ז\.?|מספר\s*זהות|ID(?:\s*number)?)\s*[:：\-]?\s*(\d{8,9})/gi);
+  const idHit = idHits.find((hit) => {
+    const window = text.slice(Math.max(0, hit.index - 48), hit.index + 24);
+    return !/(?:ערב|guarantor)/i.test(window);
+  });
+  const tenantHpHit = firstMatch(text, [
+    /לבין[^\n]{0,90}?(?:ח\.?\s*פ\.?|company\s*(?:no|number))\s*[:：\-]?\s*(\d{8,9})/i,
+    /(?:^|\n)\s*(?:השוכר)[^\n]{0,90}?(?:ח\.?\s*פ\.?)\s*[:：\-]?\s*(\d{8,9})/i,
+  ]);
+  const hpHit =
+    tenantHpHit ??
+    firstMatch(text, [/(?:ח\.?\s*פ\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/i]);
   const phoneHit = firstMatch(text, [
-    /(?:טלפון|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
+    /(?:טלפון(?:\s*השוכר)?|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
     /(0\d{1,2}[-\s]?\d{7})/,
   ]);
   const emailHit = firstMatch(text, [/(?:דוא["״']ל|email|e-mail)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i, /([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i]);
@@ -303,7 +313,7 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
   const display = tenantHit ? cleanPartyName(tenantHit.value) : 'לא זוהה שם שוכר';
   const company =
     companyHit?.value ||
-    ( /בע["״']מ|ltd|llc/i.test(display) ? display : undefined);
+    ( /בע["״'׳]?מ|בעיימ|ltd|llc/i.test(display) ? display : undefined);
   return {
     display_name: display || 'לא זוהה שם שוכר',
     company_name: company ? cleanPartyName(company) : undefined,
@@ -325,10 +335,15 @@ export function parseLeaseTextToExtraction(input: {
 
   const includeVat = boolFromLeaseText(
     text,
-    [/(כולל\s*מע["״']מ|plus\s*VAT|\+\s*VAT|VAT\s*included)/i],
-    [/(לא\s*כולל\s*מע["״']מ|לפני\s*מע["״']מ|excluding\s*VAT|plus\s*VAT\s*extra)/i],
+    [
+      /(כולל\s*מע["״'׳]?י{0,2}מ|חייבת\s*במע["״'׳]?י{0,2}מ|plus\s*VAT|\+\s*VAT|VAT\s*included)/i,
+    ],
+    [/(לא\s*כולל\s*מע["״'׳]?י{0,2}מ|לפני\s*מע["״'׳]?י{0,2}מ|excluding\s*VAT|plus\s*VAT\s*extra)/i],
   );
-  const vatRateHit = firstMatch(text, [/(?:מע["״']מ|VAT)\s*[:：\-]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i]);
+  const vatRateHit = firstMatch(text, [
+    /(?:מע["״'׳]?י{0,2}מ|VAT)\s*[:：\-]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i,
+    /(?:מע["״'׳]?י{0,2}מ|VAT)[^\n]{0,28}בשיעור\s*(\d{1,2}(?:\.\d+)?)\s*%/i,
+  ]);
   const vatRateNum = vatRateHit ? Number(vatRateHit.value) : null;
   const vatRate =
     vatRateNum != null && Number.isFinite(vatRateNum)
@@ -353,7 +368,8 @@ export function parseLeaseTextToExtraction(input: {
       new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until)\s*${DATE_TOKEN}`, 'i'),
     ]),
     signature_date: dateField(text, [
-      new RegExp(String.raw`(?:תאריך\s*חתימה|נחתם\s*ב(?:יום)?|signed\s*on)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+      new RegExp(String.raw`תאריך\s*חתימה\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+      new RegExp(String.raw`(?:נחתם\s*ב(?:יום)?|signed\s*on)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
       new RegExp(String.raw`(?:נחתם|נערך)\s+(?:ביום|ב-)\s*${DATE_TOKEN}`, 'i'),
     ]),
     monthly_rent: moneyField(

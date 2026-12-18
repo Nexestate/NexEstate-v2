@@ -56,7 +56,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     const journeys: Array<{ href: string; content: string | RegExp }> = [
       { href: '/broker/properties', content: 'מציג נתונים מכל הנכסים המורשים בחשבון' },
       { href: '/broker/notifications', content: 'סמן הכל כנקרא' },
-      { href: '/broker/lease-import', content: 'ייבוא חוזים' },
+      { href: '/broker/lease-import', content: 'ייבוא חוזה' },
       { href: '/broker/invoices', content: 'חשבוניות' },
       { href: '/broker/assistant', content: 'עוזר תפעולי' },
       { href: '/broker/reports', content: 'דוחות וניתוח' },

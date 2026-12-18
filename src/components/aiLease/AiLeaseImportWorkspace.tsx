@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   Check,
-  FileStack,
   FileUp,
   GitBranch,
   Loader2,
@@ -9,7 +8,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
@@ -46,12 +45,12 @@ import {
   type IsolatedApplyRecord,
 } from '../../lib/aiLease/isolatedApplyStore';
 import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
-import { loadAiLeaseMatchCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
+import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
-
+import { parseLeaseTextToExtraction } from '../../lib/aiLease/parseLeaseTextToExtraction';
 const STEPS = [
   { id: 1, label: 'העלאת חוזים' },
   { id: 2, label: 'זיהוי שוכר, נכס ויחידה' },
@@ -62,9 +61,24 @@ const STEPS = [
 type Props = {
   userId?: string | null;
   onApplyPreview?: (message: string) => void;
+  mode?: 'single' | 'bulk';
 };
 
-export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
+function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes < 0) return 'גודל לא ידוע';
+  if (bytes < 1024) return `${bytes} בתים`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ק״ב`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} מ״ב`;
+}
+
+function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single' }: Props) {
   const {
     items,
     selected,
@@ -74,6 +88,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
     addFiles,
     loadFixturesByName,
     runProcessing,
+    cancelProcessing,
+    retryItem,
     updateItem,
     clearQueue,
   } = useAiLeaseImportQueue(userId);
@@ -94,6 +110,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
     return n >= 1 && n <= 4 ? n : 1;
   });
   const [showRawText, setShowRawText] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const autoStartedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -147,11 +165,53 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
     setProcessing(true);
     try {
       await runProcessing();
-      setStep(2);
     } finally {
       setProcessing(false);
     }
   }, [runProcessing]);
+
+  const continueManually = useCallback(() => {
+    if (!selected) return;
+    cancelProcessing();
+    const extraction = parseLeaseTextToExtraction({
+      fileName: selected.uploadFileName,
+      text: selected.documentText ?? '',
+      pageCount: selected.pageCount ?? 1,
+    });
+    const match = catalog ? suggestMatchFromCatalog(extraction, catalog) : selected.match;
+    updateItem(selected.id, {
+      status: 'ready',
+      extraction,
+      match,
+      documentText: selected.documentText ?? '',
+      progress: 100,
+      progressPercent: 100,
+      errorMessage: undefined,
+      stalled: false,
+      stageHe: 'המשך ידני — יש לבדוק ולמלא רק פרטים שמופיעים במסמך',
+    });
+    setStep(2);
+  }, [cancelProcessing, catalog, selected, updateItem]);
+
+  useEffect(() => {
+    if (!processing) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [processing]);
+
+  useEffect(() => {
+    if (selected?.status === 'ready') setStep((cur) => Math.max(cur, 2));
+  }, [selected?.status]);
+
+  useEffect(() => {
+    if (mode !== 'single') return;
+    if (!selected || selected.status !== 'queued') return;
+    if (selected.stageHe === 'הקריאה בוטלה') return;
+    if (processing) return;
+    if (autoStartedRef.current === selected.id) return;
+    autoStartedRef.current = selected.id;
+    void startProcessing();
+  }, [mode, processing, selected, startProcessing]);
 
   const effectiveMatch: AiLeaseMatchRefs | null = useMemo(() => {
     if (!selected?.match) return null;
@@ -296,10 +356,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
       .filter(Boolean) as Array<{ key: AiLeaseExtendedFieldKey; field: NonNullable<(typeof fields)[AiLeaseExtendedFieldKey]> }>;
   }, [selected?.extraction?.fields]);
 
-  const pageCount = selected?.extraction?.document_meta.page_count ?? 1;
+  const pageCount = selected?.extraction?.document_meta.page_count ?? selected?.pageCount ?? 1;
+  const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
+  const stalled =
+    selected?.status === 'processing' &&
+    Boolean(selected.lastProgressAt && now - selected.lastProgressAt > 40_000);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <ol className="grid gap-2 sm:grid-cols-4">
         {STEPS.map((row) => (
           <li key={row.id}>
@@ -317,116 +381,153 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
         ))}
       </ol>
 
-      <Card className="border-border/80 bg-card/80">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-lg">{demo ? 'העלאת מסמכים לדוגמה' : 'העלאת חוזים'}</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {demo
-                ? 'במצב הדגמה מוצגים מסמכי דוגמה בלבד. אין עדכון של חוזים אמיתיים.'
-                : 'העלו PDF, Word או סריקה. המערכת קוראת את המסמך במחשב, מציעה שיוך לשוכר וליחידה, ושומרת את הקובץ המקורי באחסון פרטי.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
-              {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
-              המשך לקריאת המסמך
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
-              <RefreshCw className="ms-1 h-4 w-4" />
-              ניקוי רשימה
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {demo ? (
-            <div className="mb-4 space-y-2">
-              <p className="text-sm font-medium text-foreground">טעינת מסמכי דוגמה</p>
-              <div className="flex flex-wrap gap-2">
-                {listSyntheticFixtureIds().map((fixtureId) => (
-                  <Button
-                    key={fixtureId}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => loadFixturesByName([{ fixtureId, documentKind: 'pdf' }])}
-                  >
-                    {syntheticFixtureLabelHe(fixtureId)}
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    loadFixturesByName(
-                      listSyntheticFixtureIds().map((fixtureId) => ({ fixtureId, documentKind: 'pdf' as const })),
-                    )
-                  }
-                >
-                  <FileStack className="ms-1 h-4 w-4" />
-                  טען את כל הדוגמאות
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          <label
-            className="flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:bg-primary/10"
-            onDragOver={(e) => {
-              e.preventDefault();
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              addFiles(e.dataTransfer.files);
-            }}
-          >
-            <FileUp className="mb-2 h-8 w-8 text-primary" />
-            <span className="font-medium text-foreground">גררו לכאן או בחרו קבצים</span>
-            <span className="mt-1 text-xs text-muted-foreground">PDF, Word, טקסט או תמונת סריקה — עד 20MB</span>
+      {mode === 'bulk' ? (
+        <p className="text-sm text-muted-foreground">
+          ייבוא מרוכז.{' '}
+          <a className="text-primary underline" href="/broker/lease-import">
+            חזרה לייבוא חוזה אחד
+          </a>
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          ייבוא חוזה אחד.{' '}
+          <a className="text-primary underline" href="/broker/lease-import/bulk">
+            ייבוא מרוכז של כמה חוזים
+          </a>
+        </p>
+      )}
+
+      {!selected ? (
+        <div
+          className="flex min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center"
+          onDragOver={(e) => {
+            e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const files = mode === 'single' ? Array.from(e.dataTransfer.files).slice(0, 1) : e.dataTransfer.files;
+            addFiles(files);
+          }}
+        >
+          <FileUp className="mb-2 h-8 w-8 text-primary" />
+          <span className="font-medium text-foreground">{mode === 'single' ? 'העלו חוזה אחד' : 'גררו לכאן או בחרו קבצים'}</span>
+          <span className="mt-1 text-xs text-muted-foreground">PDF, Word, טקסט או תמונת סריקה — עד 20MB</span>
+          <label className="mt-3">
+            <span className="sr-only">בחירת קובץ</span>
             <input
               type="file"
               className="hidden"
-              multiple
+              multiple={mode === 'bulk'}
               accept=".json,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,application/json,application/pdf"
               onChange={(e) => {
-                addFiles(e.target.files ?? []);
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                addFiles(mode === 'single' ? files.slice(0, 1) : files);
                 e.target.value = '';
               }}
             />
+            <span className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
+              בחירת קובץ
+            </span>
           </label>
-        </CardContent>
-      </Card>
+          {demo && mode === 'bulk' ? (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {listSyntheticFixtureIds().map((fixtureId) => (
+                <Button
+                  key={fixtureId}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadFixturesByName([{ fixtureId, documentKind: 'pdf' }])}
+                >
+                  {syntheticFixtureLabelHe(fixtureId)}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,300px)_1fr]">
-        <Card className="h-fit border-border/80">
-          <CardHeader>
-            <CardTitle className="text-base">חוזים שהועלו ({items.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">עדיין לא הועלו חוזים.</p>
-            ) : (
-              items.map((item) => (
-                <QueueRow key={item.id} item={item} active={item.id === selectedId} onSelect={() => setSelectedId(item.id)} />
-              ))
-            )}
-          </CardContent>
-        </Card>
+      {mode === 'bulk' && items.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {items.map((item) => (
+            <QueueRow key={item.id} item={item} active={item.id === selectedId} onSelect={() => setSelectedId(item.id)} />
+          ))}
+        </div>
+      ) : null}
 
-        <div className="flex flex-col gap-4">
-          {!selected ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">בחרו חוזה מהרשימה לאחר ההעלאה.</CardContent>
-            </Card>
-          ) : selected.status !== 'ready' ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                {selected.status === 'duplicate_blocked'
-                  ? 'הקובץ כבר הועלה. בחרו את העותק המקורי.'
-                  : selected.errorMessage || 'לחצו על המשך כדי לקרוא את המסמך.'}
-              </CardContent>
-            </Card>
-          ) : (
+      {selected ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="font-medium text-foreground">{selected.uploadFileName}</p>
+              <p className="text-sm text-muted-foreground">
+                {formatFileSize(selected.fileSize)} · {selected.pageCount ? `${selected.pageCount} עמודים` : 'סופר עמודים…'}
+              </p>
+            </div>
+            {selected.storageMessageHe ? (
+              <p className={selected.storageStatus === 'saved' ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>
+                {selected.storageMessageHe}
+              </p>
+            ) : null}
+          </div>
+          {step < 3 ? (
+            <LeasePdfViewer
+              file={selectedFile}
+              page={highlightPage}
+              pageCount={pageCount}
+              fallbackText={selected.documentText}
+              onPageChange={setHighlightPage}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {selected && selected.status !== 'ready' ? (
+        <div className="space-y-3">
+          {selected.status === 'processing' ? (
+            <div className="space-y-2" role="status">
+              <p className="text-sm font-medium text-foreground">{selected.stageHe || 'קורא את המסמך'}</p>
+              <p className="text-sm text-muted-foreground">
+                {selected.currentPage && selected.pageCount
+                  ? `עמוד ${selected.currentPage} מתוך ${selected.pageCount}`
+                  : selected.pageCount
+                    ? `${selected.pageCount} עמודים`
+                    : 'מזהה את מבנה המסמך'}
+                {' · '}
+                זמן שחלף {formatElapsed(elapsedMs)}
+              </p>
+              {selected.progressPercent != null ? (
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full bg-primary transition-all" style={{ width: `${selected.progressPercent}%` }} />
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">ההתקדמות מוצגת לפי שלב העיבוד, בלי אחוז מדומה.</p>
+              )}
+              {selected.progressPercent != null ? (
+                <p className="text-xs text-muted-foreground">{selected.progressPercent}%</p>
+              ) : null}
+            </div>
+          ) : null}
+          {selected.status === 'error' || stalled ? (
+            <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {stalled
+                ? 'הקריאה נמשכת יותר מהצפוי. הקובץ נשמר. אפשר לבטל, לנסות שוב או להמשיך ידנית.'
+                : selected.errorMessage}
+            </div>
+          ) : null}
+          {selected.status === 'queued' && selected.stageHe === 'הקריאה בוטלה' ? (
+            <div className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-foreground">
+              הקריאה בוטלה. הקובץ נשמר. אפשר לנסות שוב או להמשיך ידנית.
+            </div>
+          ) : null}
+          {selected.status === 'duplicate_blocked' ? (
+            <p className="text-sm text-muted-foreground">הקובץ כבר הועלה. בחרו את העותק המקורי.</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-4">
+          {!selected ? null : selected.status !== 'ready' ? null : (
             <>
               {selected.storageMessageHe ? (
                 <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-success/40'}>
@@ -446,7 +547,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                 </Card>
               ) : null}
 
-              {selected.status === 'ready' && (
+              {selected.status === 'ready' && step === 2 && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">זיהוי שוכר, נכס ויחידה</CardTitle>
@@ -456,6 +557,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <PartySummary extraction={selected.extraction} />
+                    <ExtractedTermsSummary extraction={selected.extraction} />
                     <MatchPanel
                       catalog={catalog}
                       match={effectiveMatch}
@@ -664,9 +766,79 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
               </div>
             </>
           )}
-        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+        {mode === 'bulk' ? (
+          <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
+            {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
+            התחלת קריאת החוזים
+          </Button>
+        ) : null}
+        {processing ? (
+          <Button type="button" variant="outline" onClick={cancelProcessing}>
+            ביטול קריאה
+          </Button>
+        ) : null}
+        {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
+          <>
+            <Button
+              type="button"
+              onClick={() => {
+                cancelProcessing();
+                autoStartedRef.current = null;
+                retryItem(selected.id);
+              }}
+            >
+              ניסיון חוזר
+            </Button>
+            <Button type="button" variant="outline" onClick={continueManually}>
+              המשך ידני
+            </Button>
+          </>
+        ) : null}
+        {selected ? (
+          <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
+            <RefreshCw className="ms-1 h-4 w-4" />
+            העלאת חוזה אחר
+          </Button>
+        ) : null}
+        {selected?.status === 'ready' ? (
+          <Button type="button" onClick={() => setStep((cur) => Math.min(4, cur + 1))} disabled={step >= 4}>
+            המשך לאישור
+          </Button>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+function extractedDisplay(value: unknown): string {
+  if (value == null || value === '') return 'לא זוהה במסמך';
+  return String(value);
+}
+
+function ExtractedTermsSummary({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
+  if (!extraction) return null;
+  const vat = extraction.fields.vat_rate?.value;
+  const rows: Array<[string, string]> = [
+    ['תחילה', extractedDisplay(extraction.fields.start_date?.value)],
+    ['סיום', extractedDisplay(extraction.fields.end_date?.value)],
+    ['שכ״ד', extractedDisplay(extraction.fields.monthly_rent?.value)],
+    ['פיקדון', extractedDisplay(extraction.fields.deposit?.value)],
+    ['מע״מ', vat == null ? 'לא זוהה במסמך' : `${Math.round(vat * 100)}%`],
+    ['כתובת', extractedDisplay(extraction.fields.property_address?.value)],
+    ['יחידה', extractedDisplay(extraction.fields.unit_number?.value)],
+  ];
+  return (
+    <dl className="grid gap-2 text-sm sm:grid-cols-2">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

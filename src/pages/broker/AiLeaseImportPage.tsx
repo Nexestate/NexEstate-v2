@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AiLeaseImportWorkspace } from '../../components/aiLease/AiLeaseImportWorkspace';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { Badge } from '../../components/ui/Badge';
@@ -13,8 +13,9 @@ import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 export function AiLeaseImportPage() {
   const demo = isDemoMode();
+  const bulk = useLocation().pathname.endsWith('/bulk');
   useSetPageHeader(
-    'ייבוא חוזים',
+    bulk ? 'ייבוא מרוכז' : 'ייבוא חוזה',
     demo
       ? 'מצב הדגמה — מסמכי דוגמה בלבד, בלי עדכון חוזים אמיתיים'
       : 'העלאה, קריאת המסמך, התאמה לשוכר וליחידה ואישור אנושי',
@@ -70,7 +71,7 @@ export function AiLeaseImportPage() {
       }
       breadcrumbs={[
         { label: 'לוח בקרה', to: '/broker' },
-        { label: 'ייבוא חוזים' },
+        { label: bulk ? 'ייבוא מרוכז' : 'ייבוא חוזה' },
       ]}
       actions={
         <Badge variant="warning" className="gap-1">
@@ -89,11 +90,11 @@ export function AiLeaseImportPage() {
       ) : null}
       <p className="mb-4 text-sm text-muted-foreground">
         {isAiLeaseStorageUploadEnabled()
-          ? 'המסמך המקורי נשמר באחסון פרטי לפי החשבון שלכם.'
+          ? 'לאחר העלאה מוצלחת המסמך המקורי נשמר באחסון פרטי לפי החשבון שלכם.'
           : 'במצב זה הקובץ נשמר במכשיר בלבד.'}
         {demo ? ' מצב הדגמה מציג מסמכי דוגמה בלבד.' : ' אין עדכון אוטומטי של חוזים קיימים.'}
       </p>
-      <AiLeaseImportWorkspace userId={user.id} onApplyPreview={setApplyPreview} />
+      <AiLeaseImportWorkspace userId={user.id} onApplyPreview={setApplyPreview} mode={bulk ? 'bulk' : 'single'} />
     </BrokerWorkspaceShell>
   );
 }
