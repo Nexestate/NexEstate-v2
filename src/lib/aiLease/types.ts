@@ -3,6 +3,9 @@ export type AiLeaseFieldProvenance = {
   source_page: number;
   confidence: number;
   source_snippet?: string;
+  original_value?: unknown;
+  approved_value?: unknown;
+  value_kind?: 'extracted' | 'inferred' | 'corrected';
 };
 
 export type AiLeaseScalarField<T> = AiLeaseFieldProvenance & {
@@ -55,6 +58,17 @@ export type AiLeaseExtractionFields = {
   landlord_name?: AiLeaseScalarField<string | null>;
   guarantor_name?: AiLeaseScalarField<string | null>;
   signatory_name?: AiLeaseScalarField<string | null>;
+  handover_date?: AiLeaseScalarField<string | null>;
+  rent_area_sqm?: AiLeaseScalarField<number | null>;
+  parking_notes?: AiLeaseScalarField<string | null>;
+  storage_notes?: AiLeaseScalarField<string | null>;
+  insurance_notes?: AiLeaseScalarField<string | null>;
+  insurance_expiry?: AiLeaseScalarField<string | null>;
+  guarantee_expiry?: AiLeaseScalarField<string | null>;
+  promissory_note?: AiLeaseMoneyField;
+  late_interest?: AiLeaseScalarField<string | null>;
+  utilities_notes?: AiLeaseScalarField<string | null>;
+  landlord_company_number?: AiLeaseScalarField<string | null>;
 };
 
 export type AiLeaseDocumentVersionMeta = {
@@ -109,7 +123,11 @@ export type AiLeaseExtendedFieldKey =
   | 'arnona'
   | 'rent_per_sqm'
   | 'payment_terms'
-  | 'lease_purpose';
+  | 'lease_purpose'
+  | 'insurance_notes'
+  | 'parking_notes'
+  | 'late_interest'
+  | 'utilities_notes';
 
 export type AiLeaseTenantHint = {
   display_name: string;
@@ -119,8 +137,10 @@ export type AiLeaseTenantHint = {
   company_number?: string;
   id_number?: string;
   phone?: string;
+  extra_phone?: string;
   email?: string;
   address?: string;
+  contact_name?: string;
 };
 
 export type AiLeaseExtraction = {

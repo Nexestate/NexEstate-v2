@@ -64,7 +64,7 @@ export function buildIsolatedTenantCard(extraction: AiLeaseExtraction): Isolated
     company_name: hint.company_name ?? null,
     company_number: hint.company_number ?? null,
     id_number: hint.id_number ?? hint.fake_id_number ?? null,
-    phone: hint.phone ?? hint.fake_phone ?? null,
+    phone: hint.phone ?? hint.fake_phone ?? hint.extra_phone ?? null,
     email: hint.email ?? null,
     address: hint.address ?? null,
     landlord_name: extraction.fields.landlord_name?.value ?? null,
@@ -91,6 +91,10 @@ export function buildIsolatedLeasePayload(extraction: AiLeaseExtraction, tenantL
     indexation: extraction.fields.indexation?.value ?? null,
     rent_schedule: extraction.fields.rent_schedule?.value ?? null,
     addenda_notes: extraction.fields.addenda_notes?.value ?? null,
+    insurance_notes: extraction.fields.insurance_notes?.value ?? null,
+    guarantee_expiry: extraction.fields.guarantee_expiry?.value ?? null,
+    parking_notes: extraction.fields.parking_notes?.value ?? null,
+    handover_date: extraction.fields.handover_date?.value ?? null,
     source: 'isolated-lease-import',
   };
 }

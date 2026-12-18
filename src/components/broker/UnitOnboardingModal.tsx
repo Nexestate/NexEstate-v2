@@ -27,6 +27,7 @@ import { currentStandardVatRateIl } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -456,24 +457,19 @@ export function UnitOnboardingModal({
           {occupancy === 'existing_tenant' && (
             <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">שוכר מהנכס</label>
-                <select
-                  className={SELECT_CLASS}
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
+                <SearchableSelect
+                  label="שוכר מהנכס"
+                  value={tenantId || null}
                   disabled={tenants.length === 0}
-                >
-                  {tenants.length === 0 ? (
-                    <option value="">אין שוכרים רשומים — בחרו «שוכר חדש»</option>
-                  ) : (
-                    tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.full_name}
-                        {t.unit_number ? ` · יח׳ ${t.unit_number}` : ''}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  placeholder={tenants.length === 0 ? 'אין שוכרים רשומים — בחרו «שוכר חדש»' : 'חפשו שוכר לפי שם, טלפון או ח.פ.'}
+                  options={tenants.map((t) => ({
+                    id: t.id,
+                    title: t.full_name,
+                    subtitle: [t.unit_number ? `יח׳ ${t.unit_number}` : null, t.phone, t.company_number].filter(Boolean).join(' · '),
+                    keywords: [t.phone, t.email, t.company_number, t.id_number, t.company_name],
+                  }))}
+                  onChange={(id) => setTenantId(id ?? '')}
+                />
                 {errors.tenant_id && <p className="text-xs text-destructive">{errors.tenant_id}</p>}
               </div>
               <LeaseFields

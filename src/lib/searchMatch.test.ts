@@ -22,4 +22,8 @@ describe('searchRecords', () => {
     expect(searchRecords(records, 'north star')[0]?.id).toBe('3');
     expect(searchRecords(records, 'דני').map((row) => row.id)).toContain('2');
   });
+
+  it('tolerates a small spelling error', () => {
+    expect(searchRecords(records, 'אמרתק')[0]?.id).toBe('1');
+  });
 });

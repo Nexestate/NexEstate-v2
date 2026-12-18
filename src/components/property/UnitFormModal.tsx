@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { validatePositiveNumber, validateRequired } from '../../lib/validation';
 import { duplicateNameKeys, tenantPickerLabel } from '../../lib/tenantPicker';
 import { UNIT_STATUS_LABELS, type UnitStatus } from '../../types/domain';
+import { SearchableSelect } from '../ui/SearchableSelect';
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
@@ -165,25 +166,25 @@ export function UnitFormModal({
             {tenants.length === 0 ? (
               <p className="text-sm text-muted-foreground">אין שוכרים ברשימה — הוסיפו שוכר דרך «הוסף שוכר».</p>
             ) : (
-              <select
-                className={SELECT_CLASS}
-                value={form.tenant_id}
-                onChange={(e) => {
-                  const tenant_id = e.target.value;
+              <SearchableSelect
+                label="שוכר"
+                value={form.tenant_id || null}
+                placeholder="חפשו שוכר או השאירו ריק לפנוי"
+                options={tenants.map((t) => ({
+                  id: t.id,
+                  title: tenantPickerLabel(t, duplicateNames),
+                  subtitle: [t.phone, t.company_name].filter(Boolean).join(' · '),
+                  keywords: [t.phone, t.company_name, t.full_name, t.unit_number, t.id_number],
+                }))}
+                onChange={(id) => {
+                  const tenant_id = id ?? '';
                   setForm((f) => ({
                     ...f,
                     tenant_id,
                     unit_status: tenant_id ? 'occupied' : f.unit_status,
                   }));
                 }}
-              >
-                <option value="">ללא שוכר (פנוי)</option>
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {tenantPickerLabel(t, duplicateNames)}
-                  </option>
-                ))}
-              </select>
+              />
             )}
             {errors.tenant_id && <p className="text-sm text-destructive">{errors.tenant_id}</p>}
             <p className="text-xs text-muted-foreground">

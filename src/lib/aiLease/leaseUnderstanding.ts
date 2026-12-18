@@ -161,6 +161,21 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   next.addenda_notes = fillText(next.addenda_notes, text, [
     /(?:נספח|תשריט|מסמך\s*נלווה)\s*[:：\-]?\s*([^\n]{3,160})/i,
   ]) as AiLeaseExtractionFields['addenda_notes'];
+  next.parking_notes = fillText(next.parking_notes, text, [/(?:כולל\s*)?(?:חני(?:ה|ות))\s+([^\n]{2,80})/i]) as AiLeaseExtractionFields['parking_notes'];
+  next.insurance_notes = fillText(next.insurance_notes, text, [/(יבוטח[^\n]{0,80}|פוליסת\s*ביטוח[^\n]{0,80}|ביטוח\s*צד\s*שלישי[^\n]{0,80})/i]) as AiLeaseExtractionFields['insurance_notes'];
+  next.handover_date = fillDate(next.handover_date, text, [
+    new RegExp(String.raw`(?:הנכס\s*יימסר|מסירה\s*ביום)\s*${DATE_TOKEN}`, 'i'),
+  ]);
+  next.guarantee_expiry = fillDate(next.guarantee_expiry, text, [
+    new RegExp(String.raw`(?:הערבות\s*(?:תהיה\s*)?בתוקף\s*עד(?:\s*יום)?)\s*${DATE_TOKEN}`, 'i'),
+    new RegExp(String.raw`(?:ערבות[^\n]{0,80}בתוקף\s*עד(?:\s*יום)?)\s*${DATE_TOKEN}`, 'i'),
+  ]);
+  next.late_interest = fillText(next.late_interest, text, [
+    /(?:במקרה\s*של\s*פיגור|ריבית\s*פיגורים)\s*([^\n]{2,100})/i,
+  ]) as AiLeaseExtractionFields['late_interest'];
+  next.utilities_notes = fillText(next.utilities_notes, text, [
+    /(?:השוכר\s*יישא)\s+([^\n]{2,100})/i,
+  ]) as AiLeaseExtractionFields['utilities_notes'];
 
   if (next.floor?.value == null) {
     const hit = firstHit(text, /(?:בקומה|קומה)\s*[:：\-]?\s*(-?\d{1,3})/i);

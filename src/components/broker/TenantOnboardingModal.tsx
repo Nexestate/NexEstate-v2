@@ -23,6 +23,7 @@ import { Button } from '../ui/Button';
 import { FileInputButton } from '../ui/FileInputButton';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -346,27 +347,19 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground">יחידה וחוזה</h3>
           <div className="space-y-1.5">
-            <label htmlFor="tenant-onboarding-unit" className="text-sm font-medium">
-              יחידה בנכס
-            </label>
-            <select
-              id="tenant-onboarding-unit"
-              className={SELECT_CLASS}
-              value={unitId}
-              onChange={(e) => setUnitId(e.target.value)}
+            <SearchableSelect
+              label="יחידה בנכס"
+              value={unitId || null}
               disabled={!propertyId || units.length === 0}
-            >
-              {units.length === 0 ?
-                <option value="">אין יחידות — הוסיפו יחידה קודם</option>
-              : units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.unit_number}
-                    {u.unit_name ? ` · ${u.unit_name}` : ''}
-                    {u.unit_status === 'occupied' ? ' (תפוס)' : ''}
-                  </option>
-                ))
-              }
-            </select>
+              placeholder={units.length === 0 ? 'אין יחידות — הוסיפו יחידה קודם' : 'חפשו יחידה לפי מספר או שם'}
+              options={units.map((u) => ({
+                id: u.id,
+                title: `יח׳ ${u.unit_number}${u.unit_name ? ` · ${u.unit_name}` : ''}`,
+                subtitle: u.unit_status === 'occupied' ? 'תפוס' : 'פנוי',
+                keywords: [u.unit_number, u.unit_name],
+              }))}
+              onChange={(id) => setUnitId(id ?? '')}
+            />
             {errors.unit_id && <p className="text-sm text-destructive">{errors.unit_id}</p>}
           </div>
 

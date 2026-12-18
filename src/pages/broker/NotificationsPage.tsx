@@ -28,6 +28,10 @@ import type { AppNotification, Lease } from '../../types/domain';
 import { cn } from '../../lib/utils';
 import { fetchLeases } from '../../lib/services';
 import { buildLeaseAlerts } from '../../lib/leaseAlerts';
+import { loadLeaseAlertPrefs, markLeaseAlertDone, snoozeLeaseAlert, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
+import { fetchPayments } from '../../lib/services';
+import { businessTodayYmd } from '../../lib/datetimeIl';
+import type { Payment } from '../../types/domain';
 
 const TYPE_ICONS: Record<string, typeof Building2> = {
   lease: Building2,
@@ -57,6 +61,8 @@ export function NotificationsPage() {
   const { user } = useAuth();
   const [filter, setFilter] = useState('all');
   const [leases, setLeases] = useState<Lease[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [alertPrefs, setAlertPrefs] = useState(() => loadLeaseAlertPrefs(user?.id ?? ''));
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
     [user?.id],
@@ -65,9 +71,14 @@ export function NotificationsPage() {
   useEffect(() => {
     if (!user?.id) return;
     void fetchLeases(user.id).then(setLeases).catch(() => setLeases([]));
+    void fetchPayments().then(setPayments).catch(() => setPayments([]));
+    setAlertPrefs(loadLeaseAlertPrefs(user.id));
   }, [user?.id]);
 
-  const leaseAlerts = buildLeaseAlerts({ leases, horizonDays: 60 });
+  const today = businessTodayYmd();
+  const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: 60 }).filter((alert) =>
+    visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs),
+  );
 
   if (loading) return <PageLoader />;
   if (error) {
@@ -141,9 +152,28 @@ export function NotificationsPage() {
             <p className="font-medium">התראות חוזה מחושבות</p>
             <p className="text-sm text-muted-foreground">נגזרות ממועדי החוזה. אין חידוש, חיוב או שליחה אוטומטית.</p>
             {leaseAlerts.slice(0, 8).map((alert) => (
-              <div key={alert.id} className="rounded-xl border border-border px-3 py-2">
-                <p className="text-sm font-medium">{alert.title}</p>
-                <p className="text-xs text-muted-foreground">{alert.detail}</p>
+              <div key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">{alert.title}</p>
+                  <p className="text-xs text-muted-foreground">{alert.detail}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => user?.id && setAlertPrefs(snoozeLeaseAlert(user.id, alert.id, alert.dueDate))}
+                  >
+                    דחייה למועד
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => user?.id && setAlertPrefs(markLeaseAlertDone(user.id, alert.id))}
+                  >
+                    בוצע
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>

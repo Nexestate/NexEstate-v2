@@ -9,6 +9,7 @@ import { daysUntilDate, overduePayments, pendingPayments } from '../../lib/broke
 import { fetchLeases, fetchPayments, fetchTasks } from '../../lib/services';
 import { businessTodayYmd, formatBusinessDate } from '../../lib/datetimeIl';
 import { buildLeaseAlerts } from '../../lib/leaseAlerts';
+import { loadLeaseAlertPrefs, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
 import type { Lease, Payment, Task } from '../../types/domain';
 
 type ActionItem = {
@@ -34,6 +35,8 @@ export function BrokerActionsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const today = businessTodayYmd();
+  const alertPrefs = loadLeaseAlertPrefs(user?.id ?? '');
 
   useEffect(() => {
     if (!user?.id) return;
@@ -53,7 +56,8 @@ export function BrokerActionsPage() {
 
   const items = useMemo(() => {
     const next: ActionItem[] = [];
-    for (const alert of buildLeaseAlerts({ leases, horizonDays: 31 })) {
+    for (const alert of buildLeaseAlerts({ leases, payments, horizonDays: 31 })) {
+      if (!visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs)) continue;
       const bucket = bucketForDays(alert.daysUntil);
       if (!bucket) continue;
       next.push({
@@ -95,7 +99,7 @@ export function BrokerActionsPage() {
       });
     }
     return next;
-  }, [leases, payments, tasks]);
+  }, [alertPrefs, leases, payments, tasks, today]);
 
   const groups: Array<{ id: ActionItem['bucket']; title: string }> = [
     { id: 'today', title: 'היום' },

@@ -113,6 +113,19 @@ export function buildLeaseAlerts(input: {
         dueDate: payment.due_date ?? today,
         daysUntil: payment.due_date ? daysBetween(today, payment.due_date) : -1,
       });
+    } else if (payment.status === 'pending' && payment.due_date) {
+      const dueDays = daysBetween(today, payment.due_date);
+      if (dueDays <= horizon) {
+        items.push({
+          id: `rent-due-${payment.id}`,
+          kind: 'rent_due',
+          leaseId: payment.lease_id ?? payment.id,
+          title: 'מועד תשלום שכירות',
+          detail: `${payment.amount.toLocaleString('he-IL')} ₪ · ${payment.due_date}`,
+          dueDate: payment.due_date,
+          daysUntil: dueDays,
+        });
+      }
     }
   }
 

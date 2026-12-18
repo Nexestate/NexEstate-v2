@@ -18,7 +18,9 @@ function parseCorrectedValue(key: FieldKey, raw: string): unknown {
     key === 'floor' ||
     key === 'net_area_sqm' ||
     key === 'gross_area_sqm' ||
-    key === 'shared_area_sqm'
+    key === 'shared_area_sqm' ||
+    key === 'rent_area_sqm' ||
+    key === 'promissory_note'
   ) {
     const n = Number(trimmed.replace(/[,\s₪%]/g, ''));
     if (!Number.isFinite(n)) return null;
@@ -44,6 +46,9 @@ export function correctExtractedField(
   const value = parseCorrectedValue(key, raw);
   const nextField = {
     ...(current ?? { source_page: 1, confidence: 1 }),
+    original_value: current && 'original_value' in current ? current.original_value : current && 'value' in current ? current.value : null,
+    approved_value: value,
+    value_kind: 'corrected' as const,
     value,
     confidence: 1,
     source_snippet: 'תיקון ידני',

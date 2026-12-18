@@ -117,6 +117,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   });
   const [showRawText, setShowRawText] = useState(false);
   const [showMissingFields, setShowMissingFields] = useState(false);
+  const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
 
@@ -124,6 +125,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     if (!userId) return;
     localStorage.setItem(`nexestate-ai-lease-step:${userId}`, String(step));
   }, [step, userId]);
+
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   useEffect(() => {
     void loadAiLeaseMatchCatalog()
@@ -291,6 +297,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           payload: {
             tenant_id: existing.id,
             proposedUpdates: compareTenantContacts(existing, selected.extraction).filter((row) => row.status === 'proposed'),
+            approvedFields: approvedContacts,
             autoOverwrite: false,
             source: 'lease-import',
           },
@@ -330,7 +337,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     onApplyPreview?.(
       'האישור נשמר בסביבה מבודדת. 29 החוזים הקיימים לא השתנו, ולא נוצרו רשומות עסקיות אמיתיות.',
     );
-  }, [catalog, decisions, effectiveMatch, onApplyPreview, selected, userId]);
+  }, [approvedContacts, catalog, decisions, effectiveMatch, onApplyPreview, selected, userId]);
 
   const restoreIsolated = useCallback(() => {
     const leaseId = selected?.match?.refs.lease_id;
@@ -651,6 +658,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['landlord_name', 'משכיר'],
                                 ['signatory_name', 'מורשה חתימה'],
                                 ['guarantor_name', 'ערב'],
+                                ['landlord_company_number', 'ח.פ. משכיר'],
                               ],
                             },
                             {
@@ -661,7 +669,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['floor', 'קומה'],
                                 ['net_area_sqm', 'שטח נטו'],
                                 ['gross_area_sqm', 'שטח ברוטו'],
+                                ['shared_area_sqm', 'שטחים משותפים'],
+                                ['rent_area_sqm', 'שטח לחישוב שכירות'],
                                 ['lease_purpose', 'מטרת השכירות'],
+                                ['parking_notes', 'חניות'],
+                                ['storage_notes', 'מחסן'],
                               ],
                             },
                             {
@@ -670,6 +682,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['start_date', 'תאריך תחילה'],
                                 ['end_date', 'תאריך סיום'],
                                 ['signature_date', 'תאריך חתימה'],
+                                ['handover_date', 'מועד מסירה'],
                                 ['notice_period_days', 'הודעה מוקדמת'],
                                 ['renewal_options', 'אופציית הארכה'],
                               ],
@@ -684,11 +697,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['arnona', 'ארנונה'],
                                 ['rent_per_sqm', 'מחיר למ״ר'],
                                 ['payment_terms', 'מועדי תשלום'],
+                                ['late_interest', 'ריבית פיגורים'],
+                                ['utilities_notes', 'חשמל, מים והוצאות'],
                               ],
                             },
                             {
                               title: 'ערבויות וביטוח',
-                              keys: [['guarantee_amount', 'ערבות']],
+                              keys: [
+                                ['guarantee_amount', 'ערבות'],
+                                ['guarantee_expiry', 'תוקף ערבות'],
+                                ['promissory_note', 'שטר חוב'],
+                                ['insurance_notes', 'ביטוח'],
+                                ['insurance_expiry', 'תוקף ביטוח'],
+                              ],
                             },
                             {
                               title: 'תנאים מיוחדים',
@@ -743,6 +764,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                       ) : (
                                         <span className="text-xs text-muted-foreground">מהמסמך בלבד</span>
                                       )}
+                                      {field && 'original_value' in field && field.original_value != null ? (
+                                        <span className="text-xs text-muted-foreground">
+                                          ערך מקורי: {String(field.original_value)} · ערך מאושר/מתוקן: {current || 'ריק'}
+                                        </span>
+                                      ) : null}
                                       {field && 'source_snippet' in field && field.source_snippet ? (
                                         <button
                                           type="button"
@@ -853,6 +879,37 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           : 'כרטיס חדש יוכן לאישור'}
                       </li>
                     </ul>
+                    {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
+                      <div className="space-y-2 rounded-xl border border-border p-3">
+                        <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
+                        <p className="text-xs text-muted-foreground">אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.</p>
+                        {compareTenantContacts(
+                          catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
+                            id: '',
+                            property_id: '',
+                            full_name: '',
+                          },
+                          selected.extraction,
+                        )
+                          .filter((row) => row.status === 'proposed')
+                          .map((row) => (
+                            <label key={row.field} className="flex items-start gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={approvedContacts.includes(row.field)}
+                                onChange={(e) =>
+                                  setApprovedContacts((cur) =>
+                                    e.target.checked ? [...cur, row.field] : cur.filter((field) => field !== row.field),
+                                  )
+                                }
+                              />
+                              <span>
+                                {row.field}: במערכת {row.existing ?? 'ריק'} · מהמסמך {row.extracted ?? 'ריק'}
+                              </span>
+                            </label>
+                          ))}
+                      </div>
+                    ) : null}
                     <VersionMetaPanel meta={selected.versionMeta} items={items} />
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" variant="outline" onClick={previewApply} disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}>
@@ -979,7 +1036,11 @@ function PartySummary({ extraction }: { extraction?: AiLeaseQueueItem['extractio
       </div>
       <div>
         <dt className="text-muted-foreground">טלפון ודוא״ל</dt>
-        <dd>{[hint.phone || hint.fake_phone, hint.email].filter(Boolean).join(' · ') || 'לא זוהה'}</dd>
+        <dd>
+          {[hint.phone || hint.fake_phone, hint.extra_phone, hint.email, hint.contact_name, hint.address]
+            .filter(Boolean)
+            .join(' · ') || 'לא זוהה'}
+        </dd>
       </div>
       <div>
         <dt className="text-muted-foreground">משכיר / מורשה חתימה / ערב</dt>

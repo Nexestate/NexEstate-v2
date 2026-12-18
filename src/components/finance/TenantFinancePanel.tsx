@@ -32,6 +32,7 @@ import type { Lease } from '../../types/domain';
 import { Badge } from '../ui/Badge';
 import { MoneyInput } from '../ui/MoneyInput';
 import { Button } from '../ui/Button';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { DetailSection } from '../ui/DetailPanel';
 import { AddChargeModal } from './AddChargeModal';
 import { RecordReceiptModal } from './RecordReceiptModal';
@@ -349,14 +350,13 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           ))}
         </select>
         {propertyOptions.length > 1 ? (
-          <select className={FINANCE_FIELD_CLASS} value={propertyFilter} onChange={(e) => setPropertyFilter(e.target.value)} aria-label="נכס">
-            <option value="">כל הנכסים</option>
-            {propertyOptions.map(([id, title]) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </select>
+          <SearchableSelect
+            label="נכס"
+            value={propertyFilter || null}
+            placeholder="כל הנכסים"
+            options={propertyOptions.map(([id, title]) => ({ id, title }))}
+            onChange={(id) => setPropertyFilter(id ?? '')}
+          />
         ) : null}
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
@@ -366,18 +366,18 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         <DetailSection title="הפקת חיובי שכירות מהחוזה">
           <div className="grid gap-2 sm:grid-cols-4">
             {leases.length > 1 ? (
-              <select
-                aria-label="חוזה"
-                className={FINANCE_FIELD_CLASS}
+              <SearchableSelect
+                label="חוזה"
                 value={lease.id}
-                onChange={(e) => setLeaseId(e.target.value)}
-              >
-                {leases.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {fmtDate(l.start_date)} – {fmtDate(l.end_date)}
-                  </option>
-                ))}
-              </select>
+                options={leases.map((l) => ({
+                  id: l.id,
+                  title: `${fmtDate(l.start_date)} – ${fmtDate(l.end_date)}`,
+                  subtitle: l.property_title,
+                }))}
+                onChange={(id) => {
+                  if (id) setLeaseId(id);
+                }}
+              />
             ) : null}
             <input
               aria-label="מתאריך"

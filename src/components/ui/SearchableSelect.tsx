@@ -13,6 +13,7 @@ type Props = {
   createLabel?: string;
   onChange: (id: string | null, option?: SearchableRecord | null) => void;
   onCreate?: () => void;
+  disabled?: boolean;
 };
 
 export function SearchableSelect({
@@ -24,6 +25,7 @@ export function SearchableSelect({
   createLabel,
   onChange,
   onCreate,
+  disabled = false,
 }: Props) {
   const listId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +71,10 @@ export function SearchableSelect({
         className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
         placeholder={placeholder}
         value={query}
-        onFocus={() => setOpen(true)}
+        disabled={disabled}
+        onFocus={() => {
+          if (!disabled) setOpen(true);
+        }}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
