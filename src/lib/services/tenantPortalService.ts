@@ -9,7 +9,12 @@ import {
 } from '../tenantPortal/demoPortalData';
 import { devTenantFixturesForEmail, listDevPortalDocumentsForTenants } from '../maintenance/opsDevStore';
 import { requirementsForTenantType } from '../propertyWorkspace';
-import { filterPortalDocumentsByTenantScope, tenantIdsForProfileEmail } from '../tenantPortal/tenantIsolation';
+import { filterPortalDocumentsByTenantScope } from '../tenantPortal/tenantIsolation';
+import {
+  evaluateTenantPortalIdentity,
+  leasePortalStatus,
+  tenantPortalIdentityMessageHe,
+} from '../tenantPortal/tenantIdentity';
 import type { TenantType } from '../../types/domain';
 import { fetchTenantDocumentFiles } from './tenantDocumentsService';
 import { isDemoMode, isMissingRelation, requireSupabase, throwIfError } from './serviceHelpers';
@@ -35,6 +40,7 @@ export type TenantPortalSnapshot = {
   documentSource: 'live' | 'demo' | 'empty';
   context: TenantPortalContext | null;
   unmatched: boolean;
+  identityMessage?: string | null;
 };
 
 function resolveDevTenantPortalContext(
@@ -63,7 +69,30 @@ export async function resolveTenantPortalContext(
     return resolveDevTenantPortalContext(profileEmail, profileName);
   }
   const client = requireSupabase();
-  const { data, error } = await client.from('tenants').select('id, email, full_name, tenant_type, property_id, unit_id');
+  const { data: authData, error: authError } = await client.auth.getUser();
+  if (authError || !authData.user) return null;
+  const identity = evaluateTenantPortalIdentity({
+    sessionUserId: authData.user.id,
+    sessionEmail: authData.user.email,
+    emailConfirmedAt: authData.user.email_confirmed_at,
+    profileEmail,
+  });
+  if (!identity.ok) return null;
+
+  const rpc = await client.rpc('tenant_ids_for_auth_user');
+  if (rpc.error) {
+    if (isMissingRelation(rpc.error)) return null;
+    throwIfError(rpc.error);
+  }
+  const ids = ((rpc.data ?? []) as string[]).filter(Boolean);
+  if (ids.length === 0) {
+    return null;
+  }
+
+  const { data, error } = await client
+    .from('tenants')
+    .select('id, email, full_name, tenant_type, property_id, unit_id')
+    .in('id', ids);
   if (error && !isMissingRelation(error)) throwIfError(error);
   const rows = (data ?? []) as Array<{
     id: string;
@@ -73,19 +102,17 @@ export async function resolveTenantPortalContext(
     property_id?: string | null;
     unit_id?: string | null;
   }>;
-  const ids = tenantIdsForProfileEmail(profileEmail, rows);
-  if (ids.length === 0) {
-    return null;
-  }
-  const primary = rows.find((t) => t.id === ids[0]);
+  const scoped = rows.filter((row) => ids.includes(row.id));
+  if (scoped.length === 0) return null;
+  const primary = scoped[0]!;
   return {
-    tenantIds: ids,
+    tenantIds: scoped.map((row) => row.id),
     orgIds: [],
-    primaryTenantId: ids[0] ?? null,
-    tenantName: primary?.full_name ?? profileName,
-    propertyId: primary?.property_id ?? null,
-    unitId: primary?.unit_id ?? null,
-    tenantType: primary?.tenant_type,
+    primaryTenantId: primary.id,
+    tenantName: primary.full_name ?? profileName,
+    propertyId: primary.property_id ?? null,
+    unitId: primary.unit_id ?? null,
+    tenantType: primary.tenant_type,
     source: 'live',
   };
 }
@@ -155,7 +182,19 @@ export async function loadTenantPortalSnapshot(input: {
   profileName: string;
 }): Promise<TenantPortalSnapshot> {
   const demoInbox = buildTenantPortalInbox();
-  const context = await resolveTenantPortalContext(input.profileEmail, input.profileName);
+  let identityMessage: string | null = null;
+  if (!isDemoMode()) {
+    const client = requireSupabase();
+    const { data: authData } = await client.auth.getUser();
+    const identity = evaluateTenantPortalIdentity({
+      sessionUserId: authData.user?.id,
+      sessionEmail: authData.user?.email,
+      emailConfirmedAt: authData.user?.email_confirmed_at,
+      profileEmail: input.profileEmail,
+    });
+    if (!identity.ok) identityMessage = tenantPortalIdentityMessageHe(identity.reason);
+  }
+  const context = identityMessage ? null : await resolveTenantPortalContext(input.profileEmail, input.profileName);
 
   if (!context) {
     if (!isDemoMode()) {
@@ -169,6 +208,7 @@ export async function loadTenantPortalSnapshot(input: {
         documentSource: 'empty',
         context: null,
         unmatched: true,
+        identityMessage,
       };
     }
     return {
@@ -189,8 +229,14 @@ export async function loadTenantPortalSnapshot(input: {
   const liveDocs =
     context.source === 'dev'
       ? fetchDevPortalDocuments(context)
-      : context.primaryTenantId != null
-        ? await fetchLivePortalDocuments(context.primaryTenantId, context.tenantType)
+      : context.tenantIds.length > 0
+        ? (
+            await Promise.all(
+              context.tenantIds.map((id) => fetchLivePortalDocuments(id, context.tenantType)),
+            )
+          )
+            .flat()
+            .filter((row): row is TenantPortalDemoDocument => row != null)
         : null;
 
   let lease: TenantPortalDemoLease | null = isDemoMode() ? TENANT_PORTAL_DEMO_LEASE : null;
@@ -205,12 +251,12 @@ export async function loadTenantPortalSnapshot(input: {
         status: 'active',
       };
     }
-  } else if (context.propertyId && !isDemoMode()) {
+  } else if (context.tenantIds.length > 0 && !isDemoMode()) {
     const client = requireSupabase();
     const { data: leaseRow } = await client
       .from('leases')
-      .select('monthly_rent, end_date, property_id, properties(title), property_units(unit_number, unit_name)')
-      .eq('tenant_id', context.primaryTenantId!)
+      .select('monthly_rent, end_date, property_id, tenant_id, properties(title), property_units(unit_number, unit_name)')
+      .in('tenant_id', context.tenantIds)
       .order('end_date', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -226,7 +272,7 @@ export async function loadTenantPortalSnapshot(input: {
         unitLabel: lr.property_units?.unit_name ?? lr.property_units?.unit_number ?? '—',
         monthlyRent: lr.monthly_rent ?? 0,
         endsAt: lr.end_date ?? new Date().toISOString(),
-        status: 'active',
+        status: leasePortalStatus(lr.end_date),
       };
     }
   }
@@ -242,5 +288,6 @@ export async function loadTenantPortalSnapshot(input: {
     documentSource: liveDocs && liveDocs.length > 0 ? 'live' : useDemoFallback ? 'demo' : 'empty',
     context,
     unmatched: false,
+    identityMessage: null,
   };
 }

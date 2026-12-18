@@ -246,8 +246,12 @@ export async function fetchServiceRequestsForTenantViewer(input: {
   profileEmail: string | null | undefined;
   viewerUserId: string;
   tenantRows: ReadonlyArray<{ id: string; email?: string | null }>;
+  allowedTenantIds?: string[];
 }): Promise<ServiceRequestRow[]> {
-  const allowedIds = tenantIdsForProfileEmail(input.profileEmail, input.tenantRows);
+  const allowedIds =
+    input.allowedTenantIds && input.allowedTenantIds.length > 0
+      ? input.allowedTenantIds
+      : tenantIdsForProfileEmail(input.profileEmail, input.tenantRows);
   if (allowedIds.length === 0) return [];
 
   if (isDemoMode()) {

@@ -44,6 +44,7 @@ import {
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
 import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
+import { projectCashflowForecast, projectOccupancyForecast } from '../../lib/reports/occupancyCashflowForecast';
 
 export function ReportsPage() {
   useSetPageHeader('דוחות וניתוח', undefined, { showRentVat: true });
@@ -293,6 +294,14 @@ export function ReportsPage() {
     () => projectLeaseIncomeForecast(scopedLeases, { monthsAhead: 6 }),
     [scopedLeases],
   );
+  const occupancyForecast = useMemo(
+    () => projectOccupancyForecast(scopedLeases, { monthsAhead: 6 }),
+    [scopedLeases],
+  );
+  const cashflowForecast = useMemo(
+    () => projectCashflowForecast(scopedLeases, scopedPayments, { monthsAhead: 6 }),
+    [scopedLeases, scopedPayments],
+  );
 
   return (
     <div className="space-y-4">
@@ -320,6 +329,49 @@ export function ReportsPage() {
             </ul>
           </CardContent>
         </Card>
+      ) : null}
+      {!loading && occupancyForecast.length > 0 ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">תחזית תפוסה (6 חודשים)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-3 text-xs text-muted-foreground">
+                לפי תאריכי חוזים פעילים בלבד. אין שינוי אוטומטי של סטטוס יחידות.
+              </p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {occupancyForecast.map((point) => (
+                  <li key={point.monthKey} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
+                    <p className="font-medium">{point.labelHe}</p>
+                    <p>{point.remainingActive} חוזים פעילים · {point.endingLeases} מסתיימים</p>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">תחזית תזרים (6 חודשים)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-3 text-xs text-muted-foreground">
+                הכנסה חוזית צפויה מול חוב ידוע בחודש הנוכחי. ללא חיוב אוטומטי.
+              </p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {cashflowForecast.map((point) => (
+                  <li key={point.monthKey} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
+                    <p className="font-medium">{point.labelHe}</p>
+                    <p>צפוי {formatCurrency(point.projectedIn)}</p>
+                    {point.knownOverdue > 0 ? (
+                      <p className="text-destructive">באיחור {formatCurrency(point.knownOverdue)}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
       {!propertyFilter ? (
         <GlobalPortfolioBanner moduleLabel="דוחות וניתוחים" globalPath="/broker/reports" />

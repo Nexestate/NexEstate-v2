@@ -17,4 +17,7 @@ export const AI_LEASE_EXTENDED_FIELD_LABELS: Record<AiLeaseExtendedFieldKey, str
   special_terms: 'תנאים מיוחדים',
   management_fee: 'דמי ניהול',
   guarantee_amount: 'ערבות / בטוחה',
+  extra_payments: 'תשלומים נוספים',
+  rent_schedule: 'תקופות מחיר משתנות',
+  addenda_notes: 'נספחים ושינויים',
 };

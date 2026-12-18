@@ -36,4 +36,43 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.monthly_rent?.value).toBe(12000);
     expect(extracted.fields.start_date?.value).toBe('2026-01-15');
   });
+
+  it('extracts VAT, indexation, renewal, fees, guarantee and notice', () => {
+    const text = `
+--- עמוד 1 ---
+השוכר: נועה לוי
+תחילת השכירות: 01/01/2026
+סיום השכירות: 31/12/2026
+דמי שכירות: 9000
+לא כולל מע״מ
+מע״מ: 18%
+הצמדה למדד המחירים כל 12 חודשים
+אופציית הארכה: 12 חודשים נוספים
+הודעה מוקדמת: 60 ימים
+דמי ניהול: 450
+ערבות בנקאית: 18000
+פיקדון: 18000
+תשלומים נוספים: 300
+--- עמוד 2 ---
+נספח: עדכון חניה
+שכ״ד לתקופה 2027: 9500
+שכ״ד לתקופה 2028: 10000
+`;
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'lease-full.pdf',
+      text,
+      pageCount: 2,
+    });
+    expect(extracted.fields.include_vat?.value).toBe(false);
+    expect(extracted.fields.vat_rate?.value).toBe(0.18);
+    expect(extracted.fields.indexation?.value?.type).toBe('cpi');
+    expect(extracted.fields.renewal_options?.value).toContain('12');
+    expect(extracted.fields.notice_period_days?.value).toBe(60);
+    expect(extracted.fields.management_fee?.value).toBe(450);
+    expect(extracted.fields.guarantee_amount?.value).toBe(18000);
+    expect(extracted.fields.extra_payments?.value).toBe(300);
+    expect(extracted.fields.addenda_notes?.value).toContain('חניה');
+    expect(extracted.fields.addenda_notes?.source_page).toBe(2);
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
 });

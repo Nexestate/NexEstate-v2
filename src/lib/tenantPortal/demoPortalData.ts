@@ -5,7 +5,7 @@ export type TenantPortalDemoLease = {
   unitLabel: string;
   monthlyRent: number;
   endsAt: string;
-  status: 'active' | 'ending_soon';
+  status: 'active' | 'ending_soon' | 'ended';
 };
 
 export type TenantPortalDemoMessage = {
