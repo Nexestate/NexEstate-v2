@@ -28,6 +28,7 @@ export function SearchableSelect({
   disabled = false,
 }: Props) {
   const listId = useId();
+  const inputId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const selected = options.find((row) => row.id === value) ?? null;
   const [query, setQuery] = useState(selected?.title ?? '');
@@ -62,9 +63,13 @@ export function SearchableSelect({
 
   return (
     <div ref={rootRef} className="relative flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <label htmlFor={inputId} className="text-xs text-muted-foreground">
+        {label}
+      </label>
       <input
+        id={inputId}
         role="combobox"
+        aria-label={label}
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"

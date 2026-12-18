@@ -1,5 +1,6 @@
 import { normalizeLeaseText } from './leaseTextNormalize';
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
+import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
@@ -526,6 +527,14 @@ export function parseLeaseTextToExtraction(input: {
     ]),
   };
   const filled = fillMissingLeaseFields(text, fields);
+  if (filled.unit_number?.value != null) {
+    const cleanUnit = sanitizeExtractedUnitNumber(String(filled.unit_number.value));
+    if (!cleanUnit) {
+      delete filled.unit_number;
+    } else if (cleanUnit !== filled.unit_number.value) {
+      filled.unit_number = { ...filled.unit_number, value: cleanUnit };
+    }
+  }
 
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';
 

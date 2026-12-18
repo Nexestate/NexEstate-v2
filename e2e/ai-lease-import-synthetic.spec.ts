@@ -9,14 +9,17 @@ test.describe('AI lease import (synthetic DEV)', () => {
   test('broker can process synthetic fixture through mock OCR queue', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/broker/lease-import');
-    await expect(page.getByRole('heading', { name: 'העלאת מסמכים (סינתטי)' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ייבוא חוזה' })).toBeVisible();
+    await expect(page.getByText('העלו חוזה אחד')).toBeVisible();
 
-    await page.getByRole('button', { name: 'טען את שלושת הפיילוט' }).click();
-    await expect(page.getByText('בתור').first()).toBeVisible({ timeout: 5000 });
-    await expect(page.getByRole('button', { name: 'הפעלת תור עיבוד' })).toBeEnabled({ timeout: 5000 });
-    await page.getByRole('button', { name: 'הפעלת תור עיבוד' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'synthetic-lease-office-tlv-001.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+    });
 
-    await expect(page.getByText('מוכן לבדיקה').first()).toBeVisible({ timeout: 30000 });
-    await expect(page.getByText('סינתטי').first()).toBeVisible();
+    await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('סיכום איכות קריאה')).toBeVisible();
   });
 });

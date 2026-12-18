@@ -1,4 +1,5 @@
 import type { AiLeaseExtractionFields, AiLeaseTenantHint } from './types';
+import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 
 const DATE_TOKEN = String.raw`(\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2})`;
 
@@ -133,6 +134,11 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   next.unit_number = fillText(next.unit_number, text, [
     /(?:יחידה|משרד|דירה|חנות)\s+(?:מס['']?\s*)?([A-Za-z0-9\-\/]{1,12})/i,
   ]) as AiLeaseExtractionFields['unit_number'];
+  if (next.unit_number?.value != null) {
+    const cleanUnit = sanitizeExtractedUnitNumber(String(next.unit_number.value));
+    if (!cleanUnit) delete next.unit_number;
+    else if (cleanUnit !== next.unit_number.value) next.unit_number = { ...next.unit_number, value: cleanUnit };
+  }
   next.lease_purpose = fillText(next.lease_purpose, text, [
     /(?:ישמש|מיועד|למטרת)\s+(?:ל)?([^\n.]{3,60})/i,
   ]) as AiLeaseExtractionFields['lease_purpose'];

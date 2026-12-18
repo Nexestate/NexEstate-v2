@@ -262,6 +262,16 @@ describe('parseLeaseTextToExtraction', () => {
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
 
+  it('does not treat OCR noise AS as a unit number', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'scan.pdf',
+      text: 'השוכר: דני כהן\nיחידה: AS\nדמי שכירות: 5000',
+      pageCount: 1,
+    });
+    expect(extracted.fields.unit_number?.value).toBeUndefined();
+    expect(extracted.fields.monthly_rent?.value).toBe(5000);
+  });
+
   it('reads a noisy 6-page commercial OCR scan across field groups without using guarantor ID as phone', () => {
     const extracted = parseLeaseTextToExtraction({
       fileName: 'commercial-scan.pdf',

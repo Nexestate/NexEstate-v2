@@ -57,6 +57,11 @@ import {
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
 import { parseLeaseTextToExtraction } from '../../lib/aiLease/parseLeaseTextToExtraction';
+import {
+  assessExtractionQuality,
+  extractionGroupLabelHe,
+} from '../../lib/aiLease/extractionQuality';
+import { classifyLeaseDocumentText, leaseDocumentClassificationLabelHe } from '../../lib/aiLease/classifyLeaseDocument';
 const STEPS = [
   { id: 1, label: 'העלאת חוזים' },
   { id: 2, label: 'זיהוי שוכר, נכס ויחידה' },
@@ -385,6 +390,25 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   }, [selected?.extraction?.fields]);
 
   const pageCount = selected?.extraction?.document_meta.page_count ?? selected?.pageCount ?? 1;
+
+  const qualityReport = useMemo(() => {
+    if (!selected) return null;
+    return assessExtractionQuality({
+      extraction: selected.extraction,
+      pageCount: selected.pageCount ?? pageCount,
+      queueStatus: selected.status,
+      stageHe: selected.stageHe,
+      storageStatus: selected.storageStatus,
+      errorMessage: selected.errorMessage,
+    });
+  }, [pageCount, selected]);
+
+  const documentClassificationHe = useMemo(() => {
+    if (!selected) return null;
+    return leaseDocumentClassificationLabelHe(
+      classifyLeaseDocumentText(selected.documentText ?? '', selected.uploadFileName),
+    );
+  }, [selected]);
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
   const stalled =
     selected?.status === 'processing' &&
@@ -569,6 +593,47 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
+              {qualityReport && selected.status === 'ready' ? (
+                <Card className="border-border">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">סיכום איכות קריאה</CardTitle>
+                    <p className="text-sm font-medium text-foreground">{qualityReport.titleHe}</p>
+                    <p className="text-sm text-muted-foreground">{qualityReport.messageHe}</p>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm text-muted-foreground">
+                    <p>
+                      עמודים שנקראו: {qualityReport.pagesRead || '—'}
+                      {documentClassificationHe ? ` · סוג מסמך (הצעה): ${documentClassificationHe}` : ''}
+                    </p>
+                    {qualityReport.detectedGroups.length > 0 ? (
+                      <p>זוהו: {qualityReport.detectedGroups.map(extractionGroupLabelHe).join(' · ')}</p>
+                    ) : null}
+                    {qualityReport.missingGroups.length > 0 ? (
+                      <p>חסרות: {qualityReport.missingGroups.map(extractionGroupLabelHe).join(' · ')}</p>
+                    ) : null}
+                    <p>
+                      מצב שמירת המסמך:{' '}
+                      {selected.storageStatus === 'saved'
+                        ? 'נשמר באחסון הפרטי'
+                        : selected.storageStatus === 'failed'
+                          ? 'שמירת המסמך נכשלה'
+                          : selected.storageStatus === 'local_only'
+                            ? 'נשמר במכשיר בלבד'
+                            : 'טרם נשמר'}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {qualityReport && selected.status !== 'ready' && selected.status !== 'duplicate_blocked' ? (
+                <Card className="border-warning/40 bg-warning/5">
+                  <CardContent className="py-3 text-sm">
+                    <p className="font-medium text-foreground">{qualityReport.titleHe}</p>
+                    <p className="text-muted-foreground">{qualityReport.messageHe}</p>
+                  </CardContent>
+                </Card>
+              ) : null}
+
               {selected.match?.duplicateDetection.possibleDuplicateTenantIds.length ? (
                 <Card className="border-warning/50 bg-warning/5">
                   <CardContent className="flex items-start gap-3 py-4">
@@ -600,7 +665,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       createUnitProposed={selected.match?.createUnitProposed}
                       tenantCandidates={selected.match?.tenantCandidates}
                       onChange={setMatchDraft}
-                      onSave={saveMatchOverrides}
                     />
                   </CardContent>
                 </Card>
@@ -915,9 +979,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       <Button type="button" variant="outline" onClick={previewApply} disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}>
                         תצוגת השינויים
                       </Button>
-                      <Button type="button" onClick={applyIsolated}>
+                      <Button type="button" onClick={applyIsolated} disabled={selected.storageStatus === 'failed'}>
                         שמירת חוזה בסביבה מבודדת
                       </Button>
+                      {selected.storageStatus === 'failed' ? (
+                        <p className="text-sm text-destructive">
+                          לא ניתן לסמן ייבוא כהצלחה — שמירת המסמך המקורי נכשלה. אפשר להמשיך בטיוטה לאחר תיקון השמירה.
+                        </p>
+                      ) : null}
                       <Button type="button" variant="outline" onClick={restoreIsolated} disabled={!isolated || isolated.versions.length < 2}>
                         שחזור גרסה
                       </Button>
@@ -931,59 +1000,64 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              <div className="flex justify-start gap-2">
-                {step > 2 ? (
-                  <Button type="button" variant="outline" onClick={() => setStep((cur) => Math.max(2, cur - 1))}>
-                    חזרה
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  onClick={() => setStep((cur) => Math.min(4, cur + 1))}
-                  disabled={selected.status !== 'ready' || step >= 4 || step === 2}
-                >
-                  המשך
-                </Button>
-              </div>
             </>
           )}
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        {mode === 'bulk' ? (
-          <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
-            {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
-            התחלת קריאת החוזים
-          </Button>
-        ) : null}
-        {processing ? (
-          <Button type="button" variant="outline" onClick={cancelProcessing}>
-            ביטול קריאה
-          </Button>
-        ) : null}
-        {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
-          <>
-            <Button
-              type="button"
-              onClick={() => {
-                cancelProcessing();
-                autoStartedRef.current = null;
-                retryItem(selected.id);
-              }}
-            >
-              ניסיון חוזר
+      <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {selected?.status === 'ready' && step > 2 ? (
+              <Button type="button" variant="outline" onClick={() => setStep((cur) => Math.max(2, cur - 1))}>
+                חזרה
+              </Button>
+            ) : null}
+            {mode === 'bulk' && (!selected || selected.status !== 'ready') ? (
+              <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
+                {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
+                התחלת קריאת החוזים
+              </Button>
+            ) : null}
+            {processing ? (
+              <Button type="button" variant="outline" onClick={cancelProcessing}>
+                ביטול קריאה
+              </Button>
+            ) : null}
+            {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
+              <>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    cancelProcessing();
+                    autoStartedRef.current = null;
+                    retryItem(selected.id);
+                  }}
+                >
+                  ניסיון חוזר
+                </Button>
+                <Button type="button" variant="outline" onClick={continueManually}>
+                  המשך ידני
+                </Button>
+              </>
+            ) : null}
+            {selected && (selected.status === 'ready' || selected.status === 'error') ? (
+              <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
+                <RefreshCw className="ms-1 h-4 w-4" />
+                העלאת חוזה אחר
+              </Button>
+            ) : null}
+          </div>
+          {selected?.status === 'ready' && step === 2 ? (
+            <Button type="button" onClick={saveMatchOverrides}>
+              המשך לבדיקת הנתונים
             </Button>
-            <Button type="button" variant="outline" onClick={continueManually}>
-              המשך ידני
+          ) : null}
+          {selected?.status === 'ready' && step === 3 ? (
+            <Button type="button" onClick={() => setStep(4)} disabled={pendingCount > 0}>
+              המשך לאישור
             </Button>
-          </>
-        ) : null}
-        {selected ? (
-          <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
-            <RefreshCw className="ms-1 h-4 w-4" />
-            העלאת חוזה אחר
-          </Button>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -1107,7 +1181,6 @@ function MatchPanel({
   createUnitProposed,
   tenantCandidates,
   onChange,
-  onSave,
 }: {
   catalog: AiLeaseMatchCatalog | null;
   match: AiLeaseMatchRefs | null;
@@ -1116,7 +1189,6 @@ function MatchPanel({
   createUnitProposed?: boolean;
   tenantCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   onChange: (d: Partial<AiLeaseMatchRefs>) => void;
-  onSave: () => void;
 }) {
   if (!match) return null;
   const properties = catalog?.properties ?? [];
@@ -1217,9 +1289,6 @@ function MatchPanel({
         placeholder="חפשו חוזה קיים או השאירו ריק לחוזה חדש"
         onChange={(id) => onChange({ ...draft, lease_id: id })}
       />
-      <Button type="button" className="self-start" onClick={onSave}>
-        המשך לבדיקת הנתונים
-      </Button>
     </div>
   );
 }

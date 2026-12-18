@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { seedDemoSession } from './helpers';
+import { openMobileNav, seedDemoSession } from './helpers';
 
 test('broker can pin and reorder nav items and keep them after reload', async ({ page }) => {
   await seedDemoSession(page);
+  await openMobileNav(page);
   const pin = page.getByRole('button', { name: 'נעיצה: ייבוא חוזה' });
   await pin.click({ force: true });
   const nav = page.getByRole('navigation', { name: 'ניווט ראשי' });
