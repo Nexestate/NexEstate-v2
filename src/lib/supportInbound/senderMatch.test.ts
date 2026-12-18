@@ -28,13 +28,13 @@ describe('senderMatch', () => {
     ).toEqual({ ok: false, reason: 'missing_from' });
   });
 
-  it('skips sender check when outbound context missing', () => {
+  it('fail-closes when outbound context is missing', () => {
     expect(
       validateInboundSender({
         from: 'visitor@example.com',
         thread: { kind: 'outbound_reply', replyId: REPLY_ID, via: 'plus_tag' },
       }),
-    ).toEqual({ ok: 'skipped', reason: 'no_context' });
+    ).toEqual({ ok: false, reason: 'sender_context_missing' });
   });
 
   it('accepts inquiry sender when email matches', () => {

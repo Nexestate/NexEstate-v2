@@ -10,6 +10,7 @@
  *        RESEND_WEBHOOK_SIGNING_SECRET=whsec_...
  *        # Default: ingest blocked (kill-switch). For full pipeline path add:
  *        SUPPORT_INBOUND_INGEST_DISABLED=false
+ *        # DB flag support_inbound_ingest_disabled must also be explicit false or ingest stays off
  *
  * Environment (this script):
  *   C2_INBOUND_EDGE_URL — default http://127.0.0.1:54321/functions/v1/support-inbound-email
@@ -17,7 +18,7 @@
  *   C2_INBOUND_INGEST_TEST=1 — expect quarantine/accept paths after kill-switch is off in serve env
  *
  * Behavior (matches `ingressPipeline` — signature before kill-switch / JSON):
- *   - OPTIONS preflight
+ *   - OPTIONS is not required (webhook has no CORS)
  *   - unsigned POST → 401 `webhook_signature_invalid`
  *   - invalid signature → 401 (never reaches kill-switch)
  *   - Valid signature + default kill-switch → 200 `ingest_disabled_kill_switch`
@@ -68,7 +69,9 @@ async function main() {
   try {
     const opt = await fetch(EDGE, { method: 'OPTIONS' });
     reachable = true;
-    if (opt.status >= 400) {
+    if (opt.status === 405) {
+      console.log('PASS OPTIONS not offered (no CORS webhook preflight) — status', opt.status);
+    } else if (opt.status >= 400) {
       console.log('WARN OPTIONS status', opt.status);
     } else {
       console.log('PASS OPTIONS preflight — status', opt.status);
@@ -87,8 +90,8 @@ async function main() {
     {},
     401,
     (json) => {
-      if (json.error !== 'webhook_signature_invalid') {
-        throw new Error(`expected webhook_signature_invalid, got ${json.error}`);
+      if (json.outcome !== 'webhook_signature_invalid') {
+        throw new Error(`expected webhook_signature_invalid, got ${json.outcome ?? json.error}`);
       }
     },
   );
@@ -109,7 +112,7 @@ async function main() {
     headers,
     401,
     (json) => {
-      if (json.error !== 'webhook_signature_invalid') {
+      if (json.outcome !== 'webhook_signature_invalid') {
         throw new Error('tampered body must fail signature stage');
       }
     },

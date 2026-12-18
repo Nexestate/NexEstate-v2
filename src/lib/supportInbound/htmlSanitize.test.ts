@@ -7,8 +7,9 @@ describe('htmlSanitize', () => {
       html: '<p>hi</p><script>alert(1)</script><a href="#" onclick="alert(1)">x</a>',
     });
     expect(body.stripped).toBe(true);
-    expect(body.bodyHtml).not.toMatch(/script/i);
-    expect(body.bodyHtml).not.toMatch(/onclick/i);
+    expect(body.bodyHtml).toBeNull();
+    expect(body.bodyText).not.toMatch(/script|onclick|alert/i);
+    expect(body.bodyText).toMatch(/hi/);
   });
 
   it('removes iframe/style and javascript: URLs', () => {
@@ -19,13 +20,13 @@ describe('htmlSanitize', () => {
     expect(safeHtml).not.toMatch(/iframe|style|javascript:/i);
   });
 
-  it('preserves plain text while stripping dangerous html', () => {
+  it('prefers explicit plain text while stripping dangerous html', () => {
     const body = sanitizeInboundBody({
       text: ' plain fallback ',
-      html: '<script>x</script>',
+      html: '<script>x</script><p>html copy</p>',
     });
     expect(body.bodyText).toBe('plain fallback');
     expect(body.stripped).toBe(true);
-    expect(body.bodyHtml).not.toMatch(/script/i);
+    expect(body.bodyHtml).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { sanitizeInboundBody, type SanitizedInboundBody } from './htmlSanitize';
 import { parseInboundAttachments, type AttachmentParseResult, type RawInboundAttachment } from './attachments';
 import { buildSupportInboundAuditRecord, type SupportInboundAuditRecord } from './auditHooks';
 import { planInboundNotification, type PlannedInboundNotification } from './notificationHook';
+import { mapInboundTicket, type InboundTicketMapping, type ResolvedInquiryContext, type ResolvedReplyContext, type ResolvedTicketContext } from './ticketMapping';
 
 export type ResendInboundPayload = {
   type?: string;
@@ -41,11 +42,13 @@ export type ProcessInboundEmailResult =
       thread: InboundThreadMatch;
       sender: SenderValidationResult;
       routing: InboundRoutingOutcome;
+      ticketMap: InboundTicketMapping;
       body: SanitizedInboundBody;
       attachments: AttachmentParseResult;
       audit: SupportInboundAuditRecord;
       notification: PlannedInboundNotification;
-      scaffold: true;
+      fromEmail: string | null;
+      subject: string | null;
     };
 
 function normalizeToList(value: string[] | string | undefined): string[] {
@@ -58,6 +61,12 @@ export function processInboundEmailScaffold(input: {
   payload: ResendInboundPayload;
   senderContext?: InboundSenderContext;
   ownedFromDomains?: string[];
+  resolved?: {
+    reply?: ResolvedReplyContext | null;
+    inquiry?: ResolvedInquiryContext | null;
+    ticket?: ResolvedTicketContext | null;
+    thread?: InboundThreadMatch;
+  };
 }): ProcessInboundEmailResult {
   const data = input.payload.data ?? {};
   const emailHeaders = data.headers ?? {};
@@ -73,12 +82,14 @@ export function processInboundEmailScaffold(input: {
     return { ok: false, stage: 'loop', loop };
   }
 
-  const thread = matchInboundThread({
-    toAddresses: normalizeToList(data.to),
-    inReplyTo: data.in_reply_to ?? emailHeaders['in-reply-to'] ?? null,
-    references: data.references ?? emailHeaders.references ?? null,
-    providerMessageIdToReplyId: input.senderContext?.providerMessageIdToReplyId,
-  });
+  const thread =
+    input.resolved?.thread ??
+    matchInboundThread({
+      toAddresses: normalizeToList(data.to),
+      inReplyTo: data.in_reply_to ?? emailHeaders['in-reply-to'] ?? null,
+      references: data.references ?? emailHeaders.references ?? null,
+      providerMessageIdToReplyId: input.senderContext?.providerMessageIdToReplyId,
+    });
 
   const sender = validateInboundSender({
     from: data.from,
@@ -87,25 +98,47 @@ export function processInboundEmailScaffold(input: {
     inquiryContactEmail: input.senderContext?.inquiryContactEmail,
   });
 
-  const routing = resolveInboundRouting({ thread, sender });
+  const ticketMap = mapInboundTicket({
+    thread,
+    reply: input.resolved?.reply,
+    inquiry: input.resolved?.inquiry,
+    ticket: input.resolved?.ticket,
+  });
+
+  const routing = resolveInboundRouting({
+    thread,
+    sender,
+    ticketMap: thread.kind === 'unmatched' ? null : ticketMap,
+  });
+
   const body = sanitizeInboundBody({ text: data.text, html: data.html });
   const attachments = parseInboundAttachments(data.attachments);
 
+  const mapped = ticketMap.mapped ? ticketMap : { inquiryId: null, replyId: null, ticketId: null };
+
   const audit = buildSupportInboundAuditRecord({
-    event: routing.route === 'quarantine' ? 'inbound_quarantined' : 'inbound_accepted_stub',
+    event: routing.route === 'quarantine' ? 'inbound_quarantined' : 'inbound_accepted',
     eventId: input.eventId,
     providerEmailId: data.email_id ?? null,
     thread,
     routing,
     detail: {
       type: input.payload.type ?? null,
-      subject: data.subject ?? null,
       attachmentCount: attachments.attachments.length,
       bodyStripped: body.stripped,
+      inquiryId: mapped.inquiryId,
+      replyId: mapped.replyId,
+      ticketId: mapped.ticketId,
     },
   });
 
-  const notification = planInboundNotification({ routing, scaffoldMode: true });
+  const notification = planInboundNotification({
+    routing,
+    eventId: input.eventId,
+    inquiryId: mapped.inquiryId,
+    replyId: mapped.replyId,
+    ticketId: mapped.ticketId,
+  });
 
   return {
     ok: true,
@@ -114,10 +147,12 @@ export function processInboundEmailScaffold(input: {
     thread,
     sender,
     routing,
+    ticketMap,
     body,
     attachments,
     audit,
     notification,
-    scaffold: true,
+    fromEmail: data.from ?? null,
+    subject: data.subject ?? null,
   };
 }

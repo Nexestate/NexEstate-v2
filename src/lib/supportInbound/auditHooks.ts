@@ -1,12 +1,15 @@
 import type { InboundRoutingOutcome } from './unmatchedHandling';
 import type { InboundThreadMatch } from './threadMatching';
+import { redactInboundPii } from './piiRedact';
 
 export type SupportInboundAuditEvent =
   | 'inbound_signature_rejected'
   | 'inbound_duplicate_event'
   | 'inbound_loop_dropped'
   | 'inbound_quarantined'
-  | 'inbound_accepted_stub';
+  | 'inbound_accepted'
+  | 'inbound_persist_failed'
+  | 'inbound_store_unavailable';
 
 export type SupportInboundAuditRecord = {
   event: SupportInboundAuditEvent;
@@ -34,11 +37,11 @@ export function buildSupportInboundAuditRecord(input: {
     providerEmailId: input.providerEmailId ?? null,
     thread: input.thread ?? null,
     routing: input.routing ?? null,
-    detail: input.detail ?? {},
+    detail: (redactInboundPii(input.detail ?? {}) as Record<string, unknown>) ?? {},
   };
 }
 
-/** Future: persist via service_role RPC / admin_action_audit — scaffold returns JSON only. */
+/** Persist-ready JSON with PII redacted (no subject/body/email). */
 export function serializeAuditRecordForQueue(record: SupportInboundAuditRecord): string {
-  return JSON.stringify(record);
+  return JSON.stringify(redactInboundPii(record));
 }

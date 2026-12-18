@@ -4,11 +4,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 export const C2_INGRESS_STAGE_ORDER = [
+  'body_size',
   'verify_signature',
   'kill_switch',
   'replay_guard',
   'parse_json',
-  'process_scaffold',
+  'durable_claim',
+  'process_persist',
 ];
 
 /**

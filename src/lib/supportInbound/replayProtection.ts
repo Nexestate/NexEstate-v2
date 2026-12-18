@@ -1,4 +1,12 @@
-/** In-memory replay guard for dev Edge stubs; production uses support_inbound_messages.idempotency_key. */
+/**
+ * Stale-event check + in-memory replay store for unit tests only.
+ * Production Edge uses durable support_inbound_messages (see durableStore.ts).
+ *
+ * Stale policy:
+ * - Svix signature already rejects timestamp skew beyond ±300s (401).
+ * - Events whose signed timestamp is older than 24h return 200 `stale_event`
+ *   so the provider does not retry forever; they are not processed.
+ */
 
 export type ReplayStore = {
   has(key: string): boolean;
@@ -26,6 +34,16 @@ export type ReplayCheckResult =
   | { ok: true }
   | { ok: false; reason: 'duplicate_event' | 'stale_event' };
 
+export function isStaleProviderEvent(input: {
+  timestampSec: number;
+  nowSec?: number;
+  maxAgeSec?: number;
+}): boolean {
+  const nowSec = input.nowSec ?? Math.floor(Date.now() / 1000);
+  const maxAge = input.maxAgeSec ?? 86_400;
+  return nowSec - input.timestampSec > maxAge;
+}
+
 export function checkProviderEventReplay(input: {
   eventId: string;
   timestampSec: number;
@@ -33,9 +51,7 @@ export function checkProviderEventReplay(input: {
   maxAgeSec?: number;
   store?: ReplayStore;
 }): ReplayCheckResult {
-  const nowSec = input.nowSec ?? Math.floor(Date.now() / 1000);
-  const maxAge = input.maxAgeSec ?? 86_400;
-  if (nowSec - input.timestampSec > maxAge) {
+  if (isStaleProviderEvent(input)) {
     return { ok: false, reason: 'stale_event' };
   }
 

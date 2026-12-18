@@ -3,8 +3,8 @@ import { parseEmailAddress } from './threadMatching';
 
 export type SenderValidationResult =
   | { ok: true }
-  | { ok: false; reason: 'missing_from' | 'sender_mismatch' }
-  | { ok: 'skipped'; reason: 'no_context' | 'unmatched_thread' };
+  | { ok: false; reason: 'missing_from' | 'sender_mismatch' | 'sender_context_missing' }
+  | { ok: 'skipped'; reason: 'unmatched_thread' };
 
 export function normalizeEmailAddress(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -31,13 +31,13 @@ export function validateInboundSender(input: {
 
   if (input.thread.kind === 'outbound_reply') {
     const expected = normalizeEmailAddress(input.outboundRecipientEmail);
-    if (!expected) return { ok: 'skipped', reason: 'no_context' };
+    if (!expected) return { ok: false, reason: 'sender_context_missing' };
     if (fromNorm !== expected) return { ok: false, reason: 'sender_mismatch' };
     return { ok: true };
   }
 
   const expectedInquiry = normalizeEmailAddress(input.inquiryContactEmail);
-  if (!expectedInquiry) return { ok: 'skipped', reason: 'no_context' };
+  if (!expectedInquiry) return { ok: false, reason: 'sender_context_missing' };
   if (fromNorm !== expectedInquiry) return { ok: false, reason: 'sender_mismatch' };
   return { ok: true };
 }

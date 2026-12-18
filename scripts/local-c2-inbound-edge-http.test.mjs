@@ -11,10 +11,12 @@ const fail = (l, d = '') => {
   failed += 1;
 };
 
-if (C2_INGRESS_STAGE_ORDER[0] !== 'verify_signature') {
-  fail('signature-first stage order');
+const sigIdx = C2_INGRESS_STAGE_ORDER.indexOf('verify_signature');
+const parseIdx = C2_INGRESS_STAGE_ORDER.indexOf('parse_json');
+if (sigIdx < 0 || parseIdx < 0 || sigIdx > parseIdx) {
+  fail('signature-before-parse stage order');
 } else {
-  pass('signature-first stage order');
+  pass('signature-before-parse stage order');
 }
 
 const secretBytes = Buffer.from('aGVsbG8=', 'base64');
