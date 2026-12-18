@@ -12,6 +12,7 @@ import { FinancePanelError } from './FinancePanelError';
 import { chargesToCsv, downloadCsv, receiptsToCsv } from '../../lib/finance/exportLedgerCsv';
 import { fetchPropertyLedger, type FinanceCharge, type FinanceReceipt } from '../../lib/services/financeLedgerService';
 import { Button } from '../ui/Button';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import { Badge } from '../ui/Badge';
 import { DetailSection } from '../ui/DetailPanel';
@@ -20,7 +21,7 @@ import { PropertyMetersSection } from './PropertyMetersSection';
 
 type Props = { propertyId: string };
 
-const fmt = (d: string) => new Date(d).toLocaleDateString('he-IL');
+const fmt = (d: string) => formatBusinessDate(d);
 
 export function PropertyFinancePanel({ propertyId }: Props) {
   const [loading, setLoading] = useState(true);

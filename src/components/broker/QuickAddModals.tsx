@@ -24,7 +24,7 @@ import {
 import { CLIENT_TYPE_LABELS, LEAD_STATUS_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../types/domain';
 import type { ClientType, LeadStatus, TaskPriority, TaskStatus } from '../../types/domain';
 import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
-import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
+import { currentStandardVatRateIl } from '../../lib/rentVat';
 import {
   validateEmail,
   validateName,
@@ -979,7 +979,7 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
         start_date: startDate,
         end_date: endDate,
         include_vat: includeVat,
-        vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+        vat_rate: includeVat ? Number(vatRate) || currentStandardVatRateIl() : undefined,
         amount_includes_vat: amountIncludesVat,
       });
       setTenantName('');

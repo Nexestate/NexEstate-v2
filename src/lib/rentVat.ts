@@ -1,9 +1,15 @@
 import type { Lease, PropertyUnit, Tenant } from '../types/domain';
+import { israelStandardVatRatePercentNow } from './vatRates';
 
 export const RENT_VAT_STORAGE_KEY = 'nexestate.rentIncludesVat';
 
-/** Standard Israeli VAT rate from 2025-01-01 (new leases default when VAT applies). */
-export const STANDARD_VAT_RATE_IL = 18;
+/** Current standard Israeli VAT rate for new transactions (dated schedule). */
+export function currentStandardVatRateIl(now?: Date): number {
+  return israelStandardVatRatePercentNow(now);
+}
+
+/** Snapshot at module load; prefer currentStandardVatRateIl() for new records. */
+export const STANDARD_VAT_RATE_IL = currentStandardVatRateIl();
 
 /** How `monthly_rent` is stored for VAT-enabled contracts. */
 export type RentAmountBasis = 'net' | 'gross' | 'uncertain';
@@ -65,7 +71,7 @@ export function inferRentAmountBasis(
 
   if (unitMonthlyRent != null && unitMonthlyRent > 0) {
     if (Math.abs(monthlyRent - unitMonthlyRent) < 0.02) return 'gross';
-    const rate = source.vat_rate ?? STANDARD_VAT_RATE_IL;
+    const rate = source.vat_rate ?? currentStandardVatRateIl();
     if (typeof rate === 'number' && rate > 0) {
       const impliedGross = grossFromNet(monthlyRent, rate);
       if (Math.abs(impliedGross - unitMonthlyRent) < 0.05) return 'net';
@@ -81,14 +87,14 @@ export function inferRentAmountBasis(
 
 export function resolveRentVatTerms(source?: RentVatSource | null): RentVatTerms {
   if (!source || source.include_vat !== true) {
-    return { includeVat: false, vatRate: STANDARD_VAT_RATE_IL, rentBasis: 'gross' };
+    return { includeVat: false, vatRate: currentStandardVatRateIl(), rentBasis: 'gross' };
   }
   if (typeof source.vat_rate === 'number' && source.vat_rate > 0) {
     return { includeVat: true, vatRate: source.vat_rate };
   }
   return {
     includeVat: true,
-    vatRate: STANDARD_VAT_RATE_IL,
+    vatRate: currentStandardVatRateIl(),
     vatRateUndetermined: true,
   };
 }
@@ -171,7 +177,7 @@ export function leaseRentTerms(lease: Pick<Lease, 'include_vat' | 'vat_rate'>): 
 export function unitRentTermsWithoutLease(): RentVatTerms {
   return {
     includeVat: false,
-    vatRate: STANDARD_VAT_RATE_IL,
+    vatRate: currentStandardVatRateIl(),
     withoutLeaseContext: true,
     rentBasis: 'gross',
   };

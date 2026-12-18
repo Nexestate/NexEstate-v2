@@ -16,6 +16,7 @@ import {
 } from '../../lib/leaseRenewalWrite';
 import { createRenewalLease } from '../../lib/services';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import type { Lease } from '../../types/domain';
 import { Button } from '../ui/Button';
@@ -124,7 +125,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           </p>
           <p className="text-meta mt-2 flex items-center gap-1.5 text-sm">
             <CalendarClock className="h-4 w-4 text-warning" />
-            סיום נוכחי: {new Date(lease.end_date).toLocaleDateString('he-IL')}
+            סיום נוכחי: {formatBusinessDate(lease.end_date)}
             {days < 0 ? ` (פג לפני ${Math.abs(days)} ימים)` : days <= 90 ? ` (עוד ${days} ימים)` : ''}
           </p>
         </div>

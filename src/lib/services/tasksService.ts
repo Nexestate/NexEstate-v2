@@ -28,6 +28,7 @@ function mapTaskRow(row: Record<string, unknown>): Task {
     created_at: row.created_at as string,
     property_id: (row.property_id as string | null) ?? undefined,
     property_title: (row.property_title as string | null) ?? undefined,
+    description: (row.description as string | null) ?? undefined,
   };
 }
 

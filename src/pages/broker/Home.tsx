@@ -11,7 +11,7 @@ import {
   Plus,
   UserPlus,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AttentionStrip } from '../../components/dashboard/AttentionStrip';
 import { BrokerDashboardHero } from '../../components/dashboard/BrokerDashboardHero';
@@ -67,6 +67,13 @@ import {
   fetchTasks,
 } from '../../lib/services';
 import { fetchSharedWithUser } from '../../lib/services/sharedPropertiesService';
+import { formatBusinessDate } from '../../lib/datetimeIl';
+import {
+  readDashboardWidgets,
+  writeDashboardWidgets,
+  type DashboardWidgets,
+} from '../../lib/dashboardPreferences';
+import { loadRemoteDashboardWidgets, saveRemoteDashboardWidgets } from '../../lib/dashboardPreferencesRemote';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import type { Payment, PropertyWithUnits } from '../../types/domain';
 import type { SigningLink, Task } from '../../types/domain';
@@ -85,6 +92,8 @@ export function BrokerHome() {
   const { openQuickAdd } = useQuickAdd();
   const { showIncludingVat, modeLabel, formatPropertyIncome } = useRentDisplay();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [widgets, setWidgets] = useState<DashboardWidgets>(() => readDashboardWidgets(user?.id));
+  const widgetsDirty = useRef(false);
   const portfolioPropertyId = searchParams.get('property') ?? '';
   const [stats, setStats] = useState({
     properties: 0,
@@ -106,6 +115,21 @@ export function BrokerHome() {
   const [loading, setLoading] = useState(true);
 
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
+
+  useEffect(() => {
+    widgetsDirty.current = false;
+    setWidgets(readDashboardWidgets(user?.id));
+    if (!user?.id) return;
+    let cancelled = false;
+    void loadRemoteDashboardWidgets().then((remote) => {
+      if (cancelled || widgetsDirty.current || !remote) return;
+      setWidgets(remote);
+      writeDashboardWidgets(user.id, remote);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -425,6 +449,33 @@ export function BrokerHome() {
         }))}
       />
 
+      <div className="flex flex-wrap gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+        <span className="text-muted-foreground">רכיבי דשבורד:</span>
+        {(
+          [
+            ['chart', 'גרף הכנסות'],
+            ['tasks', 'משימות'],
+            ['signing', 'חתימות'],
+            ['properties', 'נכסים'],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="inline-flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={widgets[key]}
+              onChange={() => {
+                const next = { ...widgets, [key]: !widgets[key] };
+                widgetsDirty.current = true;
+                setWidgets(next);
+                writeDashboardWidgets(user?.id, next);
+                void saveRemoteDashboardWidgets(next);
+              }}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+
       <nav aria-label="מרכזי עבודה" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm">
         <span className="text-muted-foreground">מרכזי עבודה:</span>
         <Link to="/broker/properties" className="font-medium text-primary hover:underline">
@@ -515,6 +566,7 @@ export function BrokerHome() {
       </StatCardGrid>
 
       <div className="grid gap-6 xl:grid-cols-3">
+        {widgets.chart ? (
         <Card className="xl:col-span-1">
           <CardHeader>
             <CardTitle>הכנסה לפי נכס</CardTitle>
@@ -525,6 +577,7 @@ export function BrokerHome() {
             </Suspense>
           </CardContent>
         </Card>
+        ) : null}
 
         <Card className="xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between">
@@ -615,6 +668,7 @@ export function BrokerHome() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {widgets.tasks ? (
         <Card className="elevation-card">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>משימות קרובות</CardTitle>
@@ -640,7 +694,7 @@ export function BrokerHome() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{task.title}</p>
                       {task.due_date && (
-                        <p className="text-meta">{new Date(task.due_date).toLocaleDateString('he-IL')}</p>
+                        <p className="text-meta">{formatBusinessDate(task.due_date)}</p>
                       )}
                     </div>
                     <Badge
@@ -657,7 +711,9 @@ export function BrokerHome() {
             )}
           </CardContent>
         </Card>
+        ) : null}
 
+        {widgets.signing ? (
         <Card className="elevation-card">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>קישורי חתימה אחרונים</CardTitle>
@@ -698,8 +754,10 @@ export function BrokerHome() {
             )}
           </CardContent>
         </Card>
+        ) : null}
       </div>
 
+      {widgets.properties ? (
       <PageSection variant="plain">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-section-title">נכסים מנוהלים</h2>
@@ -731,6 +789,7 @@ export function BrokerHome() {
           </div>
         )}
       </PageSection>
+      ) : null}
 
     </div>
   );

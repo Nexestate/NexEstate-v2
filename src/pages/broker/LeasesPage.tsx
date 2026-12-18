@@ -17,6 +17,7 @@ import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { filterLeasesByListFilter } from '../../lib/listFilterEngine';
 import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceFilterParams';
@@ -31,7 +32,7 @@ import type { Lease } from '../../types/domain';
 type LeaseFilter = LeaseListFilter;
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('he-IL');
+  return formatBusinessDate(date);
 }
 
 function renewalBadge(lease: Lease) {

@@ -45,6 +45,7 @@ import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
 import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
 import { projectCashflowForecast, projectOccupancyForecast } from '../../lib/reports/occupancyCashflowForecast';
+import { propertyProfitabilityRows } from '../../lib/reports/propertyProfitability';
 
 export function ReportsPage() {
   useSetPageHeader('דוחות וניתוח', undefined, { showRentVat: true });
@@ -111,6 +112,11 @@ export function ReportsPage() {
   const incomeBuckets = useMemo(
     () => incomeByProperty(scopedLeases, scopedProperties, showIncludingVat),
     [scopedLeases, scopedProperties, showIncludingVat],
+  );
+
+  const profitability = useMemo(
+    () => propertyProfitabilityRows(scopedProperties, scopedLeases, scopedPayments, showIncludingVat),
+    [scopedProperties, scopedLeases, scopedPayments, showIncludingVat],
   );
 
   const occupancyPercent = useMemo(() => {
@@ -324,6 +330,33 @@ export function ReportsPage() {
                   <p className="font-medium">{point.labelHe}</p>
                   <p className="tabular-nums text-foreground">{formatCurrency(point.projectedIncome)}</p>
                   <p className="text-xs text-muted-foreground">{point.activeLeaseCount} חוזים</p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+      {!loading && profitability.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">תקציב מול ביצוע לפי נכס</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-3 text-xs text-muted-foreground">
+              הכנסה חוזית צפויה מול תקבולים בפועל, פער גבייה וחוב פתוח. ללא שינוי נתונים פיננסיים.
+            </p>
+            <ul className="space-y-2">
+              {profitability.map((row) => (
+                <li key={row.id} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
+                  <p className="font-medium">{row.title}</p>
+                  <p>
+                    צפוי {formatCurrency(row.expectedMonthly)} · התקבל {formatCurrency(row.collected)} · גבייה{' '}
+                    {row.collectionPercent}% · תפוסה {row.occupancyPercent}%
+                  </p>
+                  <p className={row.variance < 0 ? 'text-destructive' : 'text-success'}>
+                    פער {formatCurrency(row.variance)}
+                  </p>
+                  {row.overdue > 0 ? <p className="text-destructive">באיחור {formatCurrency(row.overdue)}</p> : null}
                 </li>
               ))}
             </ul>

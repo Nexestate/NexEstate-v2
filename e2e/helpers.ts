@@ -21,7 +21,7 @@ export async function seedDemoSession(page: Page) {
   await page.goto('/login');
   const dismiss = page.getByRole('button', { name: 'הבנתי' });
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
-  await expect(page.getByText('מצב Demo')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/מצב הדגמה|מצב Demo/)).toBeVisible({ timeout: 15_000 });
   await page.evaluate((profile) => {
     localStorage.setItem('nexestate-demo-user', JSON.stringify(profile));
   }, DEMO_PROFILE);

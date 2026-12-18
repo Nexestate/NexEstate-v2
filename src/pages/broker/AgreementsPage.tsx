@@ -18,6 +18,7 @@ import { useSigningLinks } from '../../hooks/useSigningLinks';
 import type { SigningLink } from '../../types/domain';
 import { presentSigningLink } from '../../lib/signingLinkPresentation';
 import { AGREEMENT_TYPE_LABELS } from '../../lib/constants';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
@@ -167,7 +168,7 @@ export function AgreementsPage() {
                 <div className="min-w-0">
                   <p className="font-medium">{d.client_name || 'טיוטה ללא שם'}</p>
                   <p className="text-muted-foreground text-xs">
-                    נשמר {d.created_at ? new Date(d.created_at).toLocaleDateString('he-IL') : '—'}
+                    נשמר {d.created_at ? formatBusinessDate(d.created_at) : '—'}
                     {d.deal_type ? ` · ${d.deal_type}` : ''}
                   </p>
                 </div>
@@ -276,7 +277,7 @@ export function AgreementsPage() {
                         ) : null}
                         {link.signed_at ? (
                           <p className="text-xs text-muted-foreground">
-                            חתום: {new Date(link.signed_at).toLocaleDateString('he-IL')}
+                            חתום: {formatBusinessDate(link.signed_at)}
                           </p>
                         ) : null}
                       </div>

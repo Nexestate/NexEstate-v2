@@ -1,3 +1,5 @@
+import { currentBusinessClockLabel } from '../datetimeIl';
+
 export type AssistantFacts = {
   activeLeases: number;
   overduePayments: number;
@@ -18,6 +20,12 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
   const q = question.trim().toLowerCase();
   if (!q) {
     return { answerHe: 'כתבו שאלה על החוזים, התשלומים או המשימות שלכם.', usedFacts: [] };
+  }
+  if (/תאריך|שעה|עכשיו|היום|timezone|asia\/jerusalem/.test(q)) {
+    return {
+      answerHe: `השעה העסקית כעת היא ${currentBusinessClockLabel()} לפי אזור הזמן Asia/Jerusalem.`,
+      usedFacts: [],
+    };
   }
   if (/חוז(ים|ה).*פעיל|active lease/.test(q) || /כמה חוזים/.test(q)) {
     return {
@@ -77,7 +85,7 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
   }
   return {
     answerHe:
-      'אפשר לשאול על חוזים פעילים, תשלומים באיחור, משימות, חוזים שמסתיימים, ייבוא חוזה, חשבוניות או דוחות. אין כאן פעולה עסקית אוטומטית.',
+      'אפשר לשאול על התאריך והשעה, חוזים פעילים, תשלומים באיחור, משימות, חוזים שמסתיימים, ייבוא חוזה, חשבוניות או דוחות. אין כאן פעולה עסקית אוטומטית.',
     usedFacts: [],
   };
 }

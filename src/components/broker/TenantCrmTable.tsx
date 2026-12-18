@@ -6,6 +6,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import {
   TENANT_LIFECYCLE_LABELS,
   type TenantListRow,
@@ -24,7 +25,7 @@ const LIFECYCLE_VARIANT: Record<string, 'success' | 'warning' | 'outline' | 'des
 };
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('he-IL');
+  return formatBusinessDate(date);
 }
 
 function tenantDisplayName(t: Tenant): string {

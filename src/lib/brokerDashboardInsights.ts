@@ -1,15 +1,12 @@
+import { businessTodayYmd, diffCalendarDays } from './datetimeIl';
 import { leaseRentDisplayRow } from './leaseRentDisplay';
 import { sumDisplayRent } from './rentVat';
 import type { Lease, Payment, PropertyWithUnits } from '../types/domain';
 
-const MS_DAY = 86_400_000;
-
 export function daysUntilDate(iso: string): number {
-  const end = Date.parse(iso);
-  if (!Number.isFinite(end)) return Number.POSITIVE_INFINITY;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((end - today.getTime()) / MS_DAY);
+  const endYmd = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(endYmd)) return Number.POSITIVE_INFINITY;
+  return diffCalendarDays(businessTodayYmd(), endYmd);
 }
 
 export function activeLeases(leases: Lease[]): Lease[] {

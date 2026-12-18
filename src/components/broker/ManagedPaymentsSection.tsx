@@ -11,6 +11,7 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchAccessiblePropertyIds, fetchPayments } from '../../lib/services';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type PaymentMethod } from '../../types/domain';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
@@ -253,7 +254,7 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
                   <TableCell className="text-muted-foreground text-sm">
                     {p.payment_method ? PAYMENT_METHOD_LABELS[p.payment_method as PaymentMethod] : '—'}
                   </TableCell>
-                  <TableCell className="text-sm">{new Date(p.due_date).toLocaleDateString('he-IL')}</TableCell>
+                  <TableCell className="text-sm">{formatBusinessDate(p.due_date)}</TableCell>
                   <TableCell>
                     <Badge variant={STATUS_VARIANT[p.status]}>{PAYMENT_STATUS_LABELS[p.status]}</Badge>
                   </TableCell>

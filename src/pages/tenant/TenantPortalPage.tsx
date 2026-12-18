@@ -15,9 +15,10 @@ import {
   isServiceRequestsModuleAvailable,
 } from '../../lib/services/serviceRequestsService';
 import { loadTenantPortalSnapshot, type TenantPortalSnapshot } from '../../lib/services/tenantPortalService';
+import { formatBusinessDateTime } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleString('he-IL');
+const fmtDate = (iso: string) => formatBusinessDateTime(iso);
 
 function serviceRequestStatusHe(status: string): string {
   if (status === 'open') return 'פתוחה';

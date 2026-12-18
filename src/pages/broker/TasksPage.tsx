@@ -16,6 +16,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { Button } from '../../components/ui/Button';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { fetchTasks } from '../../lib/services';
 import type { Task, TaskStatus } from '../../types/domain';
 import {
@@ -143,7 +144,7 @@ export function TasksPage() {
                   </Badge>
                 </TableCell>
                 <TableCell>{TASK_STATUS_LABELS[task.status]}</TableCell>
-                <TableCell>{task.due_date ? new Date(task.due_date).toLocaleDateString('he-IL') : '—'}</TableCell>
+                <TableCell>{task.due_date ? formatBusinessDate(task.due_date) : '—'}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -249,7 +250,7 @@ function TaskCard({ task }: { task: Task }) {
         {task.due_date && (
           <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
             <Calendar className="h-3 w-3" />
-            {new Date(task.due_date).toLocaleDateString('he-IL')}
+            {formatBusinessDate(task.due_date)}
           </span>
         )}
       </div>

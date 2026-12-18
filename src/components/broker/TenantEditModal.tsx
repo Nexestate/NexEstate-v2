@@ -28,7 +28,7 @@ import {
   validatePositiveNumber,
 } from '../../lib/validation';
 import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
-import { inferRentAmountBasis, STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
+import { currentStandardVatRateIl, inferRentAmountBasis } from '../../lib/rentVat';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
@@ -294,10 +294,10 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
           end_date: row.endDate,
           monthly_rent: Number(row.monthlyRent),
           ...(keepUnknownBasis
-            ? { vat_rate: Number(row.vatRate) || STANDARD_VAT_RATE_IL }
+            ? { vat_rate: Number(row.vatRate) || currentStandardVatRateIl() }
             : {
                 include_vat: row.includeVat,
-                vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : null,
+                vat_rate: row.includeVat ? Number(row.vatRate) || currentStandardVatRateIl() : null,
                 amount_includes_vat: row.amountIncludesVat,
               }),
           deposit: row.deposit ? Number(row.deposit) : undefined,
@@ -316,7 +316,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             end_date: row.endDate,
             monthly_rent: Number(row.monthlyRent),
             include_vat: row.includeVat,
-            vat_rate: row.includeVat ? Number(row.vatRate) || STANDARD_VAT_RATE_IL : undefined,
+            vat_rate: row.includeVat ? Number(row.vatRate) || currentStandardVatRateIl() : undefined,
             amount_includes_vat: row.amountIncludesVat,
             deposit: row.deposit ? Number(row.deposit) : undefined,
             payment_method: row.paymentMethod,

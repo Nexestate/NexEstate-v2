@@ -2,6 +2,7 @@ import { CreditCard, MessageCircle, NotebookPen, Pencil, Phone, Send, Share2 } f
 import { useMemo, useState } from 'react';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { enrichLeasesWithUnitMonthlyRent, leaseRentDisplayAmount } from '../../lib/leaseRentDisplay';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, Tenant } from '../../types/domain';
 import {
@@ -31,7 +32,7 @@ import { KpiSection } from '../dashboard/KpiSection';
 import { StatCard } from '../dashboard/StatCard';
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('he-IL');
+  return formatBusinessDate(date);
 }
 
 function tenantPrimaryName(t: Tenant): string {

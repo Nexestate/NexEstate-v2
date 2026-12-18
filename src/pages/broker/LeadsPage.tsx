@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import type { Client, Lead, LeadStatus } from '../../types/domain';
 import {
@@ -28,7 +29,7 @@ import {
 const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'qualified', 'won', 'lost'];
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('he-IL');
+  return formatBusinessDate(iso);
 }
 
 export function LeadsPage() {
