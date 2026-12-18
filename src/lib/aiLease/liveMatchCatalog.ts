@@ -2,6 +2,7 @@ import { isDemoMode, requireSupabase } from '../services/serviceHelpers';
 import { detectPossibleDuplicateTenants } from './duplicateTenantDetection';
 import {
   explainMatch,
+  identifierTenantHit,
   rankLeaseMatches,
   rankPropertyMatches,
   rankTenantMatches,
@@ -108,15 +109,16 @@ export function suggestMatchFromCatalog(
 ): AiLeaseMatchSuggestion {
   const tenantRanked = rankTenantMatches(extraction, catalog.tenants);
   const tenantHit = uniqueTop(tenantRanked);
+  const tenantAuto = identifierTenantHit(tenantRanked);
   const propertyHit = uniqueTop(rankPropertyMatches(extraction, catalog.properties));
   const unitHit = uniqueTop(
-    rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantHit?.row.property_id),
+    rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantAuto?.row.property_id ?? tenantHit?.row.property_id),
   );
   const leaseHit = uniqueTop(
-    rankLeaseMatches(extraction, catalog.leases, tenantHit?.row.id, unitHit?.row.id),
+    rankLeaseMatches(extraction, catalog.leases, tenantAuto?.row.id, unitHit?.row.id),
   );
 
-  const matchedTenant = tenantHit?.row;
+  const matchedTenant = tenantAuto?.row;
   const unit = unitHit?.row ?? (leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined);
   const property =
     (leaseHit?.row.property_id
@@ -127,7 +129,7 @@ export function suggestMatchFromCatalog(
       ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
       : undefined);
 
-  const ambiguous = tenantRanked.length > 1 && !tenantHit;
+  const ambiguous = tenantRanked.length > 1 && !tenantAuto;
   const refs: AiLeaseMatchRefs = {
     property_id: property?.id ?? null,
     property_label: property?.title ?? null,
@@ -157,7 +159,17 @@ export function suggestMatchFromCatalog(
     existingLease,
     duplicateDetection: detectPossibleDuplicateTenants(catalog.tenants, extraction.tenant_hint),
     reasonHe: explainMatch(catalog, extraction),
-    createTenantProposed: !matchedTenant && !ambiguous && extraction.tenant_hint.display_name !== 'לא זוהה שם שוכר',
+    createTenantProposed:
+      !matchedTenant &&
+      !ambiguous &&
+      tenantRanked.length === 0 &&
+      extraction.tenant_hint.display_name !== 'לא זוהה שם שוכר',
+    tenantCandidates: tenantRanked.slice(0, 5).map((row) => ({
+      id: row.row.id,
+      label: row.row.full_name,
+      reasonHe: row.reasons.map((r) => r.reasonHe).join(', '),
+      score: row.score,
+    })),
     createUnitProposed: !unit,
     ambiguous,
   };

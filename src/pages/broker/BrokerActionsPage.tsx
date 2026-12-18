@@ -5,14 +5,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { CalendarClock } from 'lucide-react';
-import {
-  daysUntilDate,
-  leasesEndingWithin,
-  overduePayments,
-  pendingPayments,
-} from '../../lib/brokerDashboardInsights';
+import { daysUntilDate, overduePayments, pendingPayments } from '../../lib/brokerDashboardInsights';
 import { fetchLeases, fetchPayments, fetchTasks } from '../../lib/services';
 import { businessTodayYmd, formatBusinessDate } from '../../lib/datetimeIl';
+import { buildLeaseAlerts } from '../../lib/leaseAlerts';
 import type { Lease, Payment, Task } from '../../types/domain';
 
 type ActionItem = {
@@ -57,15 +53,14 @@ export function BrokerActionsPage() {
 
   const items = useMemo(() => {
     const next: ActionItem[] = [];
-    for (const lease of leasesEndingWithin(leases, 31)) {
-      const days = daysUntilDate(lease.end_date);
-      const bucket = bucketForDays(days);
+    for (const alert of buildLeaseAlerts({ leases, horizonDays: 31 })) {
+      const bucket = bucketForDays(alert.daysUntil);
       if (!bucket) continue;
       next.push({
-        id: `lease-${lease.id}`,
-        title: `סיום חוזה · ${lease.property_title ?? 'נכס'}`,
-        detail: `${lease.tenant_name ?? 'שוכר'} · ${formatBusinessDate(lease.end_date)}`,
-        to: `/broker/leases?lease=${lease.id}`,
+        id: alert.id,
+        title: alert.title,
+        detail: alert.detail,
+        to: `/broker/leases?lease=${alert.leaseId}`,
         bucket,
       });
     }
@@ -115,9 +110,9 @@ export function BrokerActionsPage() {
 
   const monthPrefix = businessTodayYmd().slice(0, 7);
   const calendarRows = items.filter((item) => {
-    if (item.id.startsWith('lease-')) {
-      const lease = leases.find((row) => `lease-${row.id}` === item.id);
-      return Boolean(lease?.end_date?.startsWith(monthPrefix));
+    if (item.id.includes('lease') || item.id.startsWith('notice-') || item.id.startsWith('renewal-') || item.id.startsWith('deposit-')) {
+      const alert = buildLeaseAlerts({ leases, payments, horizonDays: 90 }).find((row) => row.id === item.id);
+      return Boolean(alert?.dueDate?.startsWith(monthPrefix));
     }
     if (item.id.startsWith('task-')) {
       const task = tasks.find((row) => `task-${row.id}` === item.id);

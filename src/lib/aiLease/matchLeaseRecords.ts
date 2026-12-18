@@ -6,6 +6,7 @@ import type {
 } from './mockMatchCatalog';
 import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 import type { AiLeaseExtraction } from './types';
+import { normalizePartyName, significantNameTokens } from './leaseTextNormalize';
 
 export type MatchReason = {
   entity: 'tenant' | 'property' | 'unit' | 'lease';
@@ -15,24 +16,53 @@ export type MatchReason = {
 
 export type RankedMatch<T> = { row: T; score: number; reasons: MatchReason[] };
 
-function norm(value: string | null | undefined): string {
-  return (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
 function digits(value: string | null | undefined): string {
   return (value ?? '').replace(/\D/g, '');
+}
+
+function tokenOverlap(a: string, b: string): string[] {
+  const left = new Set(significantNameTokens(a));
+  return significantNameTokens(b).filter((token) => left.has(token) || normalizePartyName(a).includes(token));
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a) return b.length;
+  if (!b) return a.length;
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = i - 1;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = row[j]!;
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      row[j] = Math.min((row[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return row[b.length] ?? 0;
+}
+
+function nearName(a: string, b: string): boolean {
+  const left = normalizePartyName(a);
+  const right = normalizePartyName(b);
+  if (!left || !right) return false;
+  if (left.includes(right) || right.includes(left)) return true;
+  const dist = levenshtein(left, right);
+  return dist <= Math.max(1, Math.floor(Math.min(left.length, right.length) * 0.2));
 }
 
 export function rankTenantMatches(
   extraction: AiLeaseExtraction,
   tenants: AiLeaseCatalogTenant[],
 ): RankedMatch<AiLeaseCatalogTenant>[] {
-  const name = norm(extraction.tenant_hint.display_name);
-  const company = norm(extraction.tenant_hint.company_name);
+  const name = extraction.tenant_hint.display_name;
+  const company = extraction.tenant_hint.company_name;
   const idNumber = digits(extraction.tenant_hint.id_number || extraction.tenant_hint.fake_id_number);
   const phone = digits(extraction.tenant_hint.phone || extraction.tenant_hint.fake_phone);
-  const email = norm(extraction.tenant_hint.email);
+  const email = (extraction.tenant_hint.email ?? '').trim().toLowerCase();
   const companyNumber = digits(extraction.tenant_hint.company_number);
+  const nameUnknown = !name || name === 'לא זוהה שם שוכר';
 
   return tenants
     .map((tenant) => {
@@ -50,17 +80,37 @@ export function rankTenantMatches(
         score += 30;
         reasons.push({ entity: 'tenant', score: 30, reasonHe: 'טלפון תואם' });
       }
-      if (email && norm(tenant.email) === email) {
+      if (email && (tenant.email ?? '').trim().toLowerCase() === email) {
         score += 30;
         reasons.push({ entity: 'tenant', score: 30, reasonHe: 'דוא״ל תואם' });
       }
-      if (name && name !== 'לא זוהה שם שוכר' && norm(tenant.full_name) === name) {
+      if (!nameUnknown && normalizePartyName(tenant.full_name) === normalizePartyName(name)) {
         score += 20;
         reasons.push({ entity: 'tenant', score: 20, reasonHe: 'שם שוכר תואם' });
+      } else if (!nameUnknown) {
+        const overlap = tokenOverlap(name, tenant.full_name);
+        if (overlap.length > 0) {
+          const add = Math.min(18, overlap.length * 12);
+          score += add;
+          reasons.push({
+            entity: 'tenant',
+            score: add,
+            reasonHe: `שם חלקי: ${overlap.join(', ')}`,
+          });
+        } else if (nearName(name, tenant.full_name)) {
+          score += 10;
+          reasons.push({ entity: 'tenant', score: 10, reasonHe: 'שם דומה או עם שגיאת כתיב' });
+        }
       }
-      if (company && norm(tenant.company_name) === company) {
+      if (company && tenant.company_name && normalizePartyName(tenant.company_name) === normalizePartyName(company)) {
         score += 20;
         reasons.push({ entity: 'tenant', score: 20, reasonHe: 'שם חברה תואם' });
+      } else if (company && tenant.company_name && tokenOverlap(company, tenant.company_name).length > 0) {
+        score += 14;
+        reasons.push({ entity: 'tenant', score: 14, reasonHe: 'שם חברה חלקי' });
+      } else if (!nameUnknown && tokenOverlap(name, tenant.company_name ?? '').length > 0) {
+        score += 12;
+        reasons.push({ entity: 'tenant', score: 12, reasonHe: 'שם החברה במערכת מופיע בחוזה' });
       }
       return { row: tenant, score, reasons };
     })
@@ -72,21 +122,21 @@ export function rankPropertyMatches(
   extraction: AiLeaseExtraction,
   properties: AiLeaseCatalogProperty[],
 ): RankedMatch<AiLeaseCatalogProperty>[] {
-  const address = norm(extraction.fields.property_address?.value);
+  const address = extraction.fields.property_address?.value ?? '';
   return properties
     .map((property) => {
       const reasons: MatchReason[] = [];
       let score = 0;
-      const hay = `${norm(property.title)} ${norm(property.address)} ${norm(property.city)}`;
-      if (address && hay.includes(address)) {
+      const hay = normalizePartyName(`${property.title} ${property.address ?? ''} ${property.city ?? ''}`);
+      const needle = normalizePartyName(address);
+      if (needle && hay.includes(needle)) {
         score += 35;
         reasons.push({ entity: 'property', score: 35, reasonHe: 'כתובת או שם נכס מופיעים במסמך' });
-      } else if (address) {
-        const tokens = address.split(' ').filter((t) => t.length > 2);
-        const hits = tokens.filter((token) => hay.includes(token)).length;
-        if (hits >= 2) {
-          score += 20;
-          reasons.push({ entity: 'property', score: 20, reasonHe: 'חלק מכתובת הנכס תואם' });
+      } else if (needle) {
+        const hits = significantNameTokens(address).filter((token) => hay.includes(token)).length;
+        if (hits >= 1) {
+          score += hits >= 2 ? 20 : 12;
+          reasons.push({ entity: 'property', score: hits >= 2 ? 20 : 12, reasonHe: 'חלק מכתובת הנכס תואם' });
         }
       }
       return { row: property, score, reasons };
@@ -100,15 +150,15 @@ export function rankUnitMatches(
   units: AiLeaseCatalogUnit[],
   propertyId?: string | null,
 ): RankedMatch<AiLeaseCatalogUnit>[] {
-  const unitNumber = norm(extraction.fields.unit_number?.value);
+  const unitNumber = normalizePartyName(extraction.fields.unit_number?.value);
   const floor = extraction.fields.floor?.value;
-  const area = extraction.fields.net_area_sqm?.value;
+  const area = extraction.fields.net_area_sqm?.value ?? extraction.fields.gross_area_sqm?.value;
   return units
     .filter((unit) => !propertyId || unit.property_id === propertyId)
     .map((unit) => {
       const reasons: MatchReason[] = [];
       let score = 0;
-      if (unitNumber && (norm(unit.unit_number) === unitNumber || norm(unit.label).includes(unitNumber))) {
+      if (unitNumber && (normalizePartyName(unit.unit_number) === unitNumber || normalizePartyName(unit.label).includes(unitNumber))) {
         score += 30;
         reasons.push({ entity: 'unit', score: 30, reasonHe: 'מספר יחידה תואם' });
       }
@@ -166,6 +216,12 @@ export function uniqueTop<T>(ranked: RankedMatch<T>[]): RankedMatch<T> | null {
   return ranked[0]!;
 }
 
+export function identifierTenantHit<T>(ranked: RankedMatch<T>[]): RankedMatch<T> | null {
+  const top = uniqueTop(ranked);
+  if (!top || top.score < 30) return null;
+  return top;
+}
+
 export function explainMatch(catalog: AiLeaseMatchCatalog, extraction: AiLeaseExtraction): string {
   const tenantRanked = rankTenantMatches(extraction, catalog.tenants);
   const tenant = uniqueTop(tenantRanked);
@@ -175,10 +231,19 @@ export function explainMatch(catalog: AiLeaseMatchCatalog, extraction: AiLeaseEx
   );
   const lease = uniqueTop(rankLeaseMatches(extraction, catalog.leases, tenant?.row.id, unit?.row.id));
   const parts: string[] = [];
-  if (tenant) {
+  if (tenant && tenant.score >= 30) {
     parts.push(`שוכר: ${tenant.reasons.map((r) => r.reasonHe).join(', ')}`);
+  } else if (tenant) {
+    parts.push(
+      `הצעה לבדיקה: ${tenant.row.full_name} (${tenant.reasons.map((r) => r.reasonHe).join(', ')}). אין שיוך אוטומטי עד אישור.`,
+    );
   } else if (tenantRanked.length > 1) {
-    parts.push('נמצאו כמה שוכרים דומים. יש לבחור ידנית כדי למנוע שיוך שגוי.');
+    parts.push(
+      `נמצאו כמה שוכרים דומים: ${tenantRanked
+        .slice(0, 3)
+        .map((row) => row.row.full_name)
+        .join(', ')}. יש לבחור ידנית.`,
+    );
   } else {
     parts.push('לא נמצא שוכר תואם. אפשר להכין יצירת שוכר חדש מהפרטים שחולצו, לאחר אישור.');
   }

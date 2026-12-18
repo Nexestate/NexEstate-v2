@@ -55,4 +55,24 @@ describe('matchLeaseRecords', () => {
     );
     expect(uniqueTop(ranked)).toBeNull();
   });
+
+  it('ranks a partial company name and keeps identifier matches stronger', () => {
+    const extraction = parseLeaseTextToExtraction({
+      fileName: 'lease.pdf',
+      text: 'השוכר: ד.ט. אמרטק אלקטרוניקה בע״מ\nח.פ.: 514987654',
+      pageCount: 1,
+    });
+    const ranked = rankTenantMatches(extraction, [
+      {
+        id: 'amartek',
+        property_id: 'p1',
+        full_name: 'אמרטק',
+        company_name: 'אמרטק',
+        company_number: '514987654',
+      },
+      { id: 'other', property_id: 'p1', full_name: 'אמרטק שירותים' },
+    ]);
+    expect(ranked[0]?.row.id).toBe('amartek');
+    expect(ranked[0]?.score).toBeGreaterThan(ranked[1]?.score ?? 0);
+  });
 });

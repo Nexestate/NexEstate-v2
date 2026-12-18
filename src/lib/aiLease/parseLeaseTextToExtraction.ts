@@ -1,3 +1,5 @@
+import { normalizeLeaseText } from './leaseTextNormalize';
+import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
@@ -48,7 +50,9 @@ function toIsoDate(raw: string): string | null {
   const month = dmy[2]!.padStart(2, '0');
   let year = dmy[3]!;
   if (year.length === 2) year = `20${year}`;
-  if (!isValidYmd(Number(year), Number(month), Number(day))) return null;
+  const yearNum = Number(year);
+  if (yearNum < 1990 || yearNum > 2100) return null;
+  if (!isValidYmd(yearNum, Number(month), Number(day))) return null;
   return `${year}-${month}-${day}`;
 }
 
@@ -275,7 +279,8 @@ function cleanPartyName(value: string): string {
   return value
     .replace(/\s+/g, ' ')
     .replace(/\s*\((?:להלן|hereinafter)[^)]*\)\s*$/i, '')
-    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*פ\.?|טלפון|דוא["״']ל).*$/i, '')
+    .replace(/\s*,?\s*(?:השוכר|המשכיר|tenant|landlord).*$/i, '')
+    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*[פף]\.?|טלפון|דוא["״']ל).*$/i, '')
     .replace(/[.,;:]+$/g, '')
     .trim()
     .slice(0, 80);
@@ -298,12 +303,23 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     return !/(?:ערב|guarantor)/i.test(window);
   });
   const tenantHpHit = firstMatch(text, [
-    /לבין[^\n]{0,90}?(?:ח\.?\s*פ\.?|company\s*(?:no|number))\s*[:：\-]?\s*(\d{8,9})/i,
-    /(?:^|\n)\s*(?:השוכר)[^\n]{0,90}?(?:ח\.?\s*פ\.?)\s*[:：\-]?\s*(\d{8,9})/i,
+    /לבין[^\n]{0,90}?(?:ח\.?\s*[פף]\.?|company\s*(?:no|number))\s*[:：\-]?\s*(\d{8,9})/i,
+    /(?:^|\n)\s*(?:השוכר)[^\n]{0,90}?(?:ח\.?\s*[פף]\.?)\s*[:：\-]?\s*(\d{8,9})/i,
   ]);
+  const hpHits = allMatches(text, /(?:ח\.?\s*[פף]\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/gi);
+  const nearestParty = (index: number): 'tenant' | 'landlord' | 'unknown' => {
+    const before = text.slice(Math.max(0, index - 120), index);
+    const tenantAt = Math.max(before.lastIndexOf('שוכר'), before.lastIndexOf('לבין'), before.toLowerCase().lastIndexOf('tenant'));
+    const landlordAt = Math.max(before.lastIndexOf('משכיר'), before.toLowerCase().lastIndexOf('landlord'));
+    if (tenantAt < 0 && landlordAt < 0) return 'unknown';
+    return tenantAt >= landlordAt ? 'tenant' : 'landlord';
+  };
+  const tenantScopedHp = hpHits.find((hit) => nearestParty(hit.index) === 'tenant');
   const hpHit =
     tenantHpHit ??
-    firstMatch(text, [/(?:ח\.?\s*פ\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/i]);
+    (tenantScopedHp
+      ? { value: tenantScopedHp.value, index: tenantScopedHp.index }
+      : hpHits.find((hit) => nearestParty(hit.index) !== 'landlord'));
   const phoneHit = firstMatch(text, [
     /(?:טלפון(?:\s*השוכר)?|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
     /(0\d{1,2}[-\s]?\d{7})/,
@@ -330,8 +346,8 @@ export function parseLeaseTextToExtraction(input: {
   text: string;
   pageCount: number;
 }): AiLeaseExtraction {
-  const text = input.text.replace(/\r/g, '');
-  const tenantHint = extractTenantHint(text);
+  const text = normalizeLeaseText(input.text);
+  const tenantHint = enrichTenantHint(text, extractTenantHint(text));
 
   const includeVat = boolFromLeaseText(
     text,
@@ -454,16 +470,19 @@ export function parseLeaseTextToExtraction(input: {
       /(?:ישולמו|ישולם)\s+([^\n]{3,80})/i,
     ]),
     landlord_name: textField(text, [
-      /(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:^|\n)\s*(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i,
       /(?:המשכיר)\s*(?:הינו|הוא|הינה)\s+([^\n]{2,80})/i,
+      /בין\s*[:：]?\s*([^\n]{2,80}?),\s*(?:ח\.פ\.[^\n]{0,20})?המשכיר/i,
     ]),
     guarantor_name: textField(text, [
-      /(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:^|\n)\s*(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:ערב)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
     signatory_name: textField(text, [
       /(?:מורשה\s*חתימה|authorized\s*signatory)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
   };
+  const filled = fillMissingLeaseFields(text, fields);
 
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';
 
@@ -477,6 +496,6 @@ export function parseLeaseTextToExtraction(input: {
       stand_in_file: '',
     },
     tenant_hint: tenantHint,
-    fields,
+    fields: filled,
   };
 }

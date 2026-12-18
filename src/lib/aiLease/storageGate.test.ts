@@ -8,7 +8,7 @@ describe('storageGate', () => {
     expect(shouldUploadAiLeaseImportToStorage({ storageFlagEnabled: true, isAuthenticated: true, isSyntheticFixtureFileName: true })).toBe(false);
   });
   it('buildAiLeaseImportStoragePath', () => {
-    expect(buildAiLeaseImportStoragePath('u','q','../x.pdf')).toBe('u/imports/q/__x.pdf');
+    expect(buildAiLeaseImportStoragePath('u','q','../x.pdf')).toBe('u/imports/q/original.pdf');
   });
   afterEach(() => vi.unstubAllEnvs());
   it('storage upload stays off in demo mode', async () => {

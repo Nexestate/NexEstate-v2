@@ -10,13 +10,38 @@ export type AiLeaseStorageSaveResult = {
   messageHe: string;
 };
 
+const STORAGE_KEY_SAFE = /^[A-Za-z0-9._-]+$/;
+
+export function technicalStorageFileName(fileName: string): string {
+  const lower = fileName.trim().toLowerCase();
+  const ext = lower.endsWith('.pdf')
+    ? 'pdf'
+    : lower.endsWith('.docx')
+      ? 'docx'
+      : lower.endsWith('.json')
+        ? 'json'
+        : lower.endsWith('.txt')
+          ? 'txt'
+          : lower.endsWith('.png')
+            ? 'png'
+            : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+              ? 'jpg'
+              : lower.endsWith('.webp')
+                ? 'webp'
+                : 'bin';
+  return `original.${ext}`;
+}
+
 export function buildAiLeaseImportStoragePath(userId: string, queueItemId: string, fileName: string): string {
-  const safeName = fileName.replace(/[/\\]+/g, '_').replace(/\.\./g, '_');
-  return `${userId}/imports/${queueItemId}/${safeName}`;
+  return `${userId}/imports/${queueItemId}/${technicalStorageFileName(fileName)}`;
 }
 
 export function buildAiLeaseSessionPath(userId: string, queueItemId: string): string {
   return `${userId}/imports/${queueItemId}/session.json`;
+}
+
+export function isStorageObjectKeySafe(path: string): boolean {
+  return path.split('/').every((part) => part.length > 0 && STORAGE_KEY_SAFE.test(part));
 }
 
 function contentTypeFor(file: File): string {
@@ -30,6 +55,33 @@ function contentTypeFor(file: File): string {
   if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
   if (name.endsWith('.webp')) return 'image/webp';
   return 'application/octet-stream';
+}
+
+export function humanStorageErrorHe(raw: string | undefined): string {
+  const message = (raw ?? '').toLowerCase();
+  if (message.includes('invalid key') || message.includes('invalid')) {
+    return 'לא ניתן לשמור את המסמך באחסון הפרטי. נסו שוב בלי לשנות את הקובץ.';
+  }
+  if (message.includes('duplicate') || message.includes('already exists') || message.includes('resource already')) {
+    return 'המסמך כבר שמור באחסון הפרטי.';
+  }
+  if (message.includes('payload too large') || message.includes('maximum') || message.includes('size')) {
+    return 'הקובץ גדול מדי לשמירה באחסון הפרטי.';
+  }
+  if (message.includes('mime') || message.includes('content type') || message.includes('not allowed')) {
+    return 'סוג הקובץ אינו נתמך באחסון הפרטי.';
+  }
+  if (message.includes('row-level security') || message.includes('unauthorized') || message.includes('403')) {
+    return 'אין הרשאה לשמור את המסמך באחסון הפרטי.';
+  }
+  return 'שמירת המסמך המקורי נכשלה. הקובץ נשאר במכשיר ואפשר לנסות שוב.';
+}
+
+async function verifyUploadedObject(path: string, expectedSize: number): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.storage.from(AI_LEASE_IMPORTS_BUCKET).download(path);
+  if (error || !data) return false;
+  return data.size === expectedSize;
 }
 
 export async function maybeUploadAiLeaseImportFile(input: {
@@ -64,15 +116,38 @@ export async function maybeUploadAiLeaseImportFile(input: {
     };
   }
   const path = buildAiLeaseImportStoragePath(input.userId, input.queueItemId, input.file.name);
-  const { error } = await supabase.storage.from(AI_LEASE_IMPORTS_BUCKET).upload(path, input.file, {
-    upsert: false,
-    contentType,
-  });
-  if (error) {
+  if (!isStorageObjectKeySafe(path)) {
     return {
       path: null,
       status: 'failed',
-      messageHe: `שמירת המסמך המקורי נכשלה: ${error.message}`,
+      messageHe: 'לא ניתן לשמור את המסמך באחסון הפרטי. נסו שוב בלי לשנות את הקובץ.',
+    };
+  }
+
+  if (await verifyUploadedObject(path, input.file.size)) {
+    return { path, status: 'saved', messageHe: 'המסמך המקורי כבר שמור באחסון פרטי.' };
+  }
+
+  const { error } = await supabase.storage.from(AI_LEASE_IMPORTS_BUCKET).upload(path, input.file, {
+    upsert: true,
+    contentType,
+  });
+  if (error) {
+    if (await verifyUploadedObject(path, input.file.size)) {
+      return { path, status: 'saved', messageHe: 'המסמך המקורי כבר שמור באחסון פרטי.' };
+    }
+    return {
+      path: null,
+      status: 'failed',
+      messageHe: humanStorageErrorHe(error.message),
+    };
+  }
+  const intact = await verifyUploadedObject(path, input.file.size);
+  if (!intact) {
+    return {
+      path: null,
+      status: 'failed',
+      messageHe: 'המסמך הועלה אך שלמות הקובץ לא אומתה. אפשר לנסות שוב בלי לאבד את הקובץ.',
     };
   }
   return { path, status: 'saved', messageHe: 'המסמך המקורי נשמר באחסון פרטי.' };

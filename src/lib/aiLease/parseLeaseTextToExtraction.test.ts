@@ -199,4 +199,34 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.signature_date?.value).toBe('2025-03-12');
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
+
+  it('extracts legal phrasing, OCR company suffixes and payment method without inventing missing insurance', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'legal.pdf',
+      text: `
+בין: חברת נכסי הצפון בעיימ, המשכיר
+לבין: ד.ט. אמרטק אלקטרוניקה בע״מ, השוכר
+ח.פ.: 514987654
+הנכס ברחוב הרצל 8, חיפה
+משרד 12 בקומה 3
+תקופת השכירות החל מיום 01/06/2026 ועד יום 31/05/2029
+דמי השכירות החודשיים הינם 14,200 ₪
+ישולמו באמצעות העברה בנקאית ב-1 לכל חודש
+ערבות בנקאית בסך 42,600
+זכות להאריך את השכירות ב-24 חודשים
+`,
+      pageCount: 5,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('אמרטק');
+    expect(extracted.tenant_hint.company_number).toBe('514987654');
+    expect(extracted.fields.landlord_name?.value).toContain('נכסי הצפון');
+    expect(extracted.fields.property_address?.value).toContain('הרצל');
+    expect(extracted.fields.start_date?.value).toBe('2026-06-01');
+    expect(extracted.fields.end_date?.value).toBe('2029-05-31');
+    expect(extracted.fields.monthly_rent?.value).toBe(14200);
+    expect(extracted.fields.guarantee_amount?.value).toBe(42600);
+    expect(extracted.fields.renewal_options?.value).toContain('24');
+    expect(extracted.fields.arnona?.value).toBeNull();
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
 });

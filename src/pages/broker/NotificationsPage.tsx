@@ -8,7 +8,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
@@ -24,8 +24,10 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../lib/services';
-import type { AppNotification } from '../../types/domain';
+import type { AppNotification, Lease } from '../../types/domain';
 import { cn } from '../../lib/utils';
+import { fetchLeases } from '../../lib/services';
+import { buildLeaseAlerts } from '../../lib/leaseAlerts';
 
 const TYPE_ICONS: Record<string, typeof Building2> = {
   lease: Building2,
@@ -54,10 +56,18 @@ export function NotificationsPage() {
   useSetPageHeader('מרכז התראות');
   const { user } = useAuth();
   const [filter, setFilter] = useState('all');
+  const [leases, setLeases] = useState<Lease[]>([]);
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
     [user?.id],
   );
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void fetchLeases(user.id).then(setLeases).catch(() => setLeases([]));
+  }, [user?.id]);
+
+  const leaseAlerts = buildLeaseAlerts({ leases, horizonDays: 60 });
 
   if (loading) return <PageLoader />;
   if (error) {
@@ -124,6 +134,21 @@ export function NotificationsPage() {
           </Card>
         ))}
       </div>
+
+      {leaseAlerts.length > 0 ? (
+        <Card>
+          <CardContent className="space-y-2 py-4">
+            <p className="font-medium">התראות חוזה מחושבות</p>
+            <p className="text-sm text-muted-foreground">נגזרות ממועדי החוזה. אין חידוש, חיוב או שליחה אוטומטית.</p>
+            {leaseAlerts.slice(0, 8).map((alert) => (
+              <div key={alert.id} className="rounded-xl border border-border px-3 py-2">
+                <p className="text-sm font-medium">{alert.title}</p>
+                <p className="text-xs text-muted-foreground">{alert.detail}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Tabs
         tabs={[
