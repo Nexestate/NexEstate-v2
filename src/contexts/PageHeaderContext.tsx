@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 export type PageHeaderMeta = {
   title?: string;
@@ -12,18 +20,31 @@ type PageHeaderContextValue = {
   setMeta: (meta: PageHeaderMeta) => void;
 };
 
-const PageHeaderContext = createContext<PageHeaderContextValue | null>(null);
+const PageHeaderMetaContext = createContext<PageHeaderMeta>({});
+const PageHeaderSetMetaContext = createContext<((meta: PageHeaderMeta) => void) | null>(null);
 
-export function PageHeaderProvider({ children }: { children: ReactNode }) {
-  const [meta, setMeta] = useState<PageHeaderMeta>({});
-  const value = useMemo(() => ({ meta, setMeta }), [meta]);
-  return <PageHeaderContext.Provider value={value}>{children}</PageHeaderContext.Provider>;
+function sameMeta(a: PageHeaderMeta, b: PageHeaderMeta): boolean {
+  return a.title === b.title && a.subtitle === b.subtitle && Boolean(a.showRentVat) === Boolean(b.showRentVat);
 }
 
-export function usePageHeaderMeta() {
-  const ctx = useContext(PageHeaderContext);
-  if (!ctx) throw new Error('usePageHeaderMeta outside provider');
-  return ctx;
+export function PageHeaderProvider({ children }: { children: ReactNode }) {
+  const [meta, setMetaState] = useState<PageHeaderMeta>({});
+  const setMeta = useCallback((next: PageHeaderMeta) => {
+    setMetaState((prev) => (sameMeta(prev, next) ? prev : next));
+  }, []);
+
+  return (
+    <PageHeaderSetMetaContext.Provider value={setMeta}>
+      <PageHeaderMetaContext.Provider value={meta}>{children}</PageHeaderMetaContext.Provider>
+    </PageHeaderSetMetaContext.Provider>
+  );
+}
+
+export function usePageHeaderMeta(): PageHeaderContextValue {
+  const meta = useContext(PageHeaderMetaContext);
+  const setMeta = useContext(PageHeaderSetMetaContext);
+  if (!setMeta) throw new Error('usePageHeaderMeta outside provider');
+  return useMemo(() => ({ meta, setMeta }), [meta, setMeta]);
 }
 
 export type SetPageHeaderOptions = {
@@ -32,12 +53,12 @@ export type SetPageHeaderOptions = {
 
 /** קבע כותרת עמוד בסרגל העליון (מוחלף בין מסכים). */
 export function useSetPageHeader(title?: string, subtitle?: string, options?: SetPageHeaderOptions) {
-  const ctx = useContext(PageHeaderContext);
+  const setMeta = useContext(PageHeaderSetMetaContext);
   const showRentVat = options?.showRentVat ?? false;
 
   useEffect(() => {
-    if (!ctx || !title) return;
-    ctx.setMeta({ title, subtitle, showRentVat });
-    return () => ctx.setMeta({});
-  }, [title, subtitle, showRentVat, ctx]);
+    if (!setMeta || !title) return;
+    setMeta({ title, subtitle, showRentVat });
+    return () => setMeta({});
+  }, [title, subtitle, showRentVat, setMeta]);
 }
