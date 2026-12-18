@@ -32,6 +32,7 @@ import { currentStandardVatRateIl, inferRentAmountBasis } from '../../lib/rentVa
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { SlidePanel } from '../ui/SlidePanel';
 
 const SELECT_CLASS =
@@ -479,20 +480,18 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">יחידה (החלפה)</label>
-                  <select
-                    className={SELECT_CLASS}
-                    value={row.unitId}
-                    onChange={(e) => updateLeaseRow(row.leaseId, { unitId: e.target.value })}
-                  >
-                    <option value="">בחרו יחידה</option>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        יח׳ {u.unit_number}
-                        {u.unit_name ? ` · ${u.unit_name}` : ''} ({u.unit_status})
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    label="יחידה (החלפה)"
+                    value={row.unitId || null}
+                    placeholder="חפשו יחידה"
+                    options={units.map((u) => ({
+                      id: u.id,
+                      title: `יח׳ ${u.unit_number}${u.unit_name ? ` · ${u.unit_name}` : ''}`,
+                      subtitle: u.unit_status,
+                      keywords: [u.unit_number, u.unit_name],
+                    }))}
+                    onChange={(id) => updateLeaseRow(row.leaseId, { unitId: id ?? '' })}
+                  />
                   {errors[`unit_${row.leaseId}`] && (
                     <p className="text-xs text-destructive">{errors[`unit_${row.leaseId}`]}</p>
                   )}
@@ -561,20 +560,17 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                 </Button>
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">יחידה פנויה</label>
-                <select
-                  className={SELECT_CLASS}
-                  value={row.unitId}
-                  onChange={(e) => updateNewLeaseRow(row.leaseId, { unitId: e.target.value })}
-                >
-                  <option value="">בחרו יחידה</option>
-                  {vacantUnits.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      יח׳ {u.unit_number}
-                      {u.unit_name ? ` · ${u.unit_name}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="יחידה פנויה"
+                  value={row.unitId || null}
+                  placeholder="חפשו יחידה פנויה"
+                  options={vacantUnits.map((u) => ({
+                    id: u.id,
+                    title: `יח׳ ${u.unit_number}${u.unit_name ? ` · ${u.unit_name}` : ''}`,
+                    keywords: [u.unit_number, u.unit_name],
+                  }))}
+                  onChange={(id) => updateNewLeaseRow(row.leaseId, { unitId: id ?? '' })}
+                />
                 {errors[`unit_${row.leaseId}`] && (
                   <p className="text-xs text-destructive">{errors[`unit_${row.leaseId}`]}</p>
                 )}

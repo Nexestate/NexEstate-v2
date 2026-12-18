@@ -36,6 +36,7 @@ export function parseInvoiceText(text: string): InvoiceExtraction {
   const vendor = first(text, [
     /(?:ספק|עוסק|vendor|supplier|from)\s*[:：\-]\s*([^\n]{2,80})/i,
     /חשבונית\s*(?:מס|קבלה)?\s*מאת\s*([^\n]{2,80})/i,
+    /(?:הופק(?:ה)?\s*ע["״']י|issued\s*by)\s*([^\n]{2,80})/i,
   ]);
   const number = first(text, [
     /(?:מספר\s*חשבונית|חשבונית\s*מס['׳]?\s*|invoice\s*(?:no|number|#))\s*[:：\-]?\s*([A-Za-z0-9\-\/]{2,40})/i,
@@ -45,6 +46,7 @@ export function parseInvoiceText(text: string): InvoiceExtraction {
   ]);
   const total = first(text, [
     /(?:סה["״']כ|לתשלום|total|amount\s*due)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,
+    /(?:סכום(?:\s*החשבונית)?|amount)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,
   ]);
   const vat = first(text, [/(?:מע["״']מ|VAT)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i]);
   const hits = [vendor, number, date, total].filter(Boolean).length;

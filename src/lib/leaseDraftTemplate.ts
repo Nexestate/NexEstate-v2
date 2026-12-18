@@ -4,7 +4,14 @@ import type { Lease } from '../types/domain';
 
 export type LeaseDraftKind = 'lease' | 'renewal' | 'annex';
 
-export function buildLeaseDraftText(lease: Lease, kind: LeaseDraftKind = 'lease'): string {
+export type LeaseDraftChangeSet = {
+  newEndDate?: string;
+  newMonthlyRent?: number | null;
+  newDeposit?: number | null;
+  notes?: string;
+};
+
+export function buildLeaseDraftText(lease: Lease, kind: LeaseDraftKind = 'lease', changes?: LeaseDraftChangeSet): string {
   const vat = resolveVatRateForCharge({
     storedRatePercent: lease.vat_rate,
     chargeDate: lease.start_date,
@@ -43,8 +50,16 @@ export function buildLeaseDraftText(lease: Lease, kind: LeaseDraftKind = 'lease'
     `שכירות חודשית רשומה: ${lease.monthly_rent.toLocaleString('he-IL')} ₪`,
     vatLine,
     lease.deposit != null ? `פיקדון: ${lease.deposit.toLocaleString('he-IL')} ₪` : 'פיקדון: לא צוין',
+    lease.payment_method ? `אופן תשלום רשום: ${lease.payment_method}` : 'אופן תשלום: לא צוין',
+    changes?.newEndDate ? `סיום מוצע לאחר שינוי: ${formatBusinessDate(changes.newEndDate)}` : '',
+    changes?.newMonthlyRent != null ? `שכירות מוצעת לאחר שינוי: ${changes.newMonthlyRent.toLocaleString('he-IL')} ₪` : '',
+    changes?.newDeposit != null ? `פיקדון מוצע לאחר שינוי: ${changes.newDeposit.toLocaleString('he-IL')} ₪` : '',
+    changes?.notes ? `שינויים מבוקשים: ${changes.notes}` : '',
     ...extra,
     '',
     'יש להשלים תנאים חסרים ידנית לפני הפקה לחתימה.',
-  ].join('\n');
+    'החוזה הקודם נשמר כגרסה ואינו מוחלף במסמך זה.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

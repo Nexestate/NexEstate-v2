@@ -23,6 +23,7 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
 import { Modal } from '../ui/Modal';
+import { SearchableSelect } from '../ui/SearchableSelect';
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm';
@@ -366,19 +367,13 @@ export function ClientFormModal({
           <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
             <p className="text-sm font-medium text-primary">שיוך לנכס</p>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">נכס קיים</label>
-              <select
-                className={SELECT_CLASS}
-                value={linkedPropertyId}
-                onChange={(e) => setLinkedPropertyId(e.target.value)}
-              >
-                <option value="">— בחר נכס —</option>
-                {properties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                label="נכס קיים"
+                value={linkedPropertyId || null}
+                placeholder="חפשו נכס לפי שם"
+                options={properties.map((p) => ({ id: p.id, title: p.title }))}
+                onChange={(id) => setLinkedPropertyId(id ?? '')}
+              />
             </div>
           </div>
         )}

@@ -29,7 +29,19 @@ function normalizePhone(phone: string | null | undefined): string {
 }
 
 function normalizeName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/בע["״'׳]?מ|בעמ|ltd\.?/gi, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function significantTokens(name: string): string[] {
+  return normalizeName(name)
+    .split(' ')
+    .filter((token) => token.length >= 3);
 }
 
 function digits(value: string | null | undefined): string {
@@ -73,6 +85,12 @@ export function detectPossibleDuplicateTenants(
     if (hintName && hintName !== 'לא זוהה שם שוכר' && normalizeName(tenant.full_name) === hintName) {
       ids.add(tenant.id);
       if (!matchedOn.includes('name')) matchedOn.push('name');
+    } else if (hintName && hintName !== 'לא זוהה שם שוכר') {
+      const overlap = significantTokens(hintName).filter((token) => normalizeName(tenant.full_name).includes(token));
+      if (overlap.length > 0) {
+        ids.add(tenant.id);
+        if (!matchedOn.includes('name')) matchedOn.push('name');
+      }
     }
   }
 

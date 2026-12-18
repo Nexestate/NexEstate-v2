@@ -1,3 +1,4 @@
+import { searchRecords } from './searchMatch';
 import { leaseRentDisplayAmount } from './leaseRentDisplay';
 import { leaseNeedsAttention } from './propertyWorkspace';
 import { isSyntheticTenantId } from './tenantListAggregation';
@@ -118,7 +119,21 @@ export function tenantListSearchMatch(row: TenantListRow, query: string): boolea
   ]
     .filter(Boolean)
     .join(' ');
-  return haystack.includes(q);
+  if (haystack.includes(q)) return true;
+  return (
+    searchRecords(
+      [
+        {
+          id: t.id,
+          title: t.full_name,
+          subtitle: t.company_name ?? undefined,
+          keywords: [t.email, t.phone, t.id_number, t.property_title, t.unit_number],
+        },
+      ],
+      q,
+      1,
+    ).length > 0
+  );
 }
 
 export function sortTenantListRows(

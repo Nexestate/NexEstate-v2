@@ -14,6 +14,7 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scale, setScale] = useState(1.25);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,7 +51,7 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
         const doc = await pdfjs.getDocument({ data }).promise;
         const safePage = Math.min(Math.max(1, page), doc.numPages);
         const pdfPage = await doc.getPage(safePage);
-        const viewport = pdfPage.getViewport({ scale: 1.25 });
+        const viewport = pdfPage.getViewport({ scale });
         const canvas = canvasRef.current;
         if (!canvas || cancelled) {
           await doc.destroy().catch(() => undefined);
@@ -81,7 +82,7 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
     return () => {
       cancelled = true;
     };
-  }, [fallbackText, file, page]);
+  }, [fallbackText, file, page, scale]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -110,6 +111,12 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
           >
             עמוד הבא
             <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setScale((cur) => Math.max(0.8, cur - 0.2))}>
+            הקטנה
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setScale((cur) => Math.min(2.2, cur + 0.2))}>
+            הגדלה
           </Button>
         </div>
       </div>

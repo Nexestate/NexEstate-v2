@@ -117,6 +117,7 @@ export type AiLeaseMatchSuggestion = {
   createTenantProposed?: boolean;
   createUnitProposed?: boolean;
   ambiguous?: boolean;
+  tenantCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
 };
 
 export function suggestMatchForExtraction(extraction: AiLeaseExtraction): AiLeaseMatchSuggestion {

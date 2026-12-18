@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import {
   AI_LEASE_EXTENDED_FIELD_LABELS,
   AI_LEASE_RECONCILE_FIELD_LABELS,
@@ -48,9 +49,19 @@ import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
+import {
+  buildIsolatedLeasePayload,
+  buildIsolatedTenantCard,
+  compareTenantContacts,
+} from '../../lib/aiLease/isolatedTenantLease';
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
 import { parseLeaseTextToExtraction } from '../../lib/aiLease/parseLeaseTextToExtraction';
+import {
+  assessExtractionQuality,
+  extractionGroupLabelHe,
+} from '../../lib/aiLease/extractionQuality';
+import { classifyLeaseDocumentText, leaseDocumentClassificationLabelHe } from '../../lib/aiLease/classifyLeaseDocument';
 const STEPS = [
   { id: 1, label: 'העלאת חוזים' },
   { id: 2, label: 'זיהוי שוכר, נכס ויחידה' },
@@ -110,6 +121,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     return n >= 1 && n <= 4 ? n : 1;
   });
   const [showRawText, setShowRawText] = useState(false);
+  const [showMissingFields, setShowMissingFields] = useState(false);
+  const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
 
@@ -117,6 +130,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     if (!userId) return;
     localStorage.setItem(`nexestate-ai-lease-step:${userId}`, String(step));
   }, [step, userId]);
+
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   useEffect(() => {
     void loadAiLeaseMatchCatalog()
@@ -273,8 +291,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       actions.push({
         kind: 'tenant' as const,
         label: selected.extraction.tenant_hint.display_name,
-        payload: { ...selected.extraction.tenant_hint },
+        payload: { ...buildIsolatedTenantCard(selected.extraction), history: [] },
       });
+    } else if (effectiveMatch?.tenant_id && selected?.extraction && catalog) {
+      const existing = catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id);
+      if (existing) {
+        actions.push({
+          kind: 'tenant' as const,
+          label: existing.full_name,
+          payload: {
+            tenant_id: existing.id,
+            proposedUpdates: compareTenantContacts(existing, selected.extraction).filter((row) => row.status === 'proposed'),
+            approvedFields: approvedContacts,
+            autoOverwrite: false,
+            source: 'lease-import',
+          },
+        });
+      }
     }
     if (effectiveMatch?.create_unit) {
       actions.push({
@@ -298,19 +331,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       actions.push({
         kind: 'lease' as const,
         label: selected.extraction.document_meta.title,
-        payload: {
-          tenant: effectiveMatch?.tenant_label,
-          unit: effectiveMatch?.unit_label,
-          start_date: selected.extraction.fields.start_date?.value,
-          monthly_rent: selected.extraction.fields.monthly_rent?.value,
-        },
+        payload: buildIsolatedLeasePayload(
+          selected.extraction,
+          effectiveMatch?.tenant_label,
+          effectiveMatch?.unit_label,
+        ),
       });
     }
     if (actions.length > 0) applyIsolatedBusinessActions({ userId, actions });
     onApplyPreview?.(
       'האישור נשמר בסביבה מבודדת. 29 החוזים הקיימים לא השתנו, ולא נוצרו רשומות עסקיות אמיתיות.',
     );
-  }, [decisions, effectiveMatch, onApplyPreview, selected, userId]);
+  }, [approvedContacts, catalog, decisions, effectiveMatch, onApplyPreview, selected, userId]);
 
   const restoreIsolated = useCallback(() => {
     const leaseId = selected?.match?.refs.lease_id;
@@ -351,12 +383,32 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       .map((key) => {
         const field = fields[key];
         if (!field) return null;
+        if (field.value == null || field.value === '') return null;
         return { key, field };
       })
       .filter(Boolean) as Array<{ key: AiLeaseExtendedFieldKey; field: NonNullable<(typeof fields)[AiLeaseExtendedFieldKey]> }>;
   }, [selected?.extraction?.fields]);
 
   const pageCount = selected?.extraction?.document_meta.page_count ?? selected?.pageCount ?? 1;
+
+  const qualityReport = useMemo(() => {
+    if (!selected) return null;
+    return assessExtractionQuality({
+      extraction: selected.extraction,
+      pageCount: selected.pageCount ?? pageCount,
+      queueStatus: selected.status,
+      stageHe: selected.stageHe,
+      storageStatus: selected.storageStatus,
+      errorMessage: selected.errorMessage,
+    });
+  }, [pageCount, selected]);
+
+  const documentClassificationHe = useMemo(() => {
+    if (!selected) return null;
+    return leaseDocumentClassificationLabelHe(
+      classifyLeaseDocumentText(selected.documentText ?? '', selected.uploadFileName),
+    );
+  }, [selected]);
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
   const stalled =
     selected?.status === 'processing' &&
@@ -470,7 +522,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </p>
             ) : null}
           </div>
-          {step < 3 ? (
+          {step < 3 && selected.status !== 'ready' ? (
             <LeasePdfViewer
               file={selectedFile}
               page={highlightPage}
@@ -478,6 +530,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               fallbackText={selected.documentText}
               onPageChange={setHighlightPage}
             />
+          ) : null}
+          {selected.status === 'ready' && step === 2 ? (
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <p className="font-medium">{selected.uploadFileName}</p>
+              <p className="text-sm text-muted-foreground">המסמך נקרא. אפשר להמשיך לבחירת שוכר ונכס.</p>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -535,6 +593,47 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
+              {qualityReport && selected.status === 'ready' ? (
+                <Card className="border-border">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">סיכום איכות קריאה</CardTitle>
+                    <p className="text-sm font-medium text-foreground">{qualityReport.titleHe}</p>
+                    <p className="text-sm text-muted-foreground">{qualityReport.messageHe}</p>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm text-muted-foreground">
+                    <p>
+                      עמודים שנקראו: {qualityReport.pagesRead || '—'}
+                      {documentClassificationHe ? ` · סוג מסמך (הצעה): ${documentClassificationHe}` : ''}
+                    </p>
+                    {qualityReport.detectedGroups.length > 0 ? (
+                      <p>זוהו: {qualityReport.detectedGroups.map(extractionGroupLabelHe).join(' · ')}</p>
+                    ) : null}
+                    {qualityReport.missingGroups.length > 0 ? (
+                      <p>חסרות: {qualityReport.missingGroups.map(extractionGroupLabelHe).join(' · ')}</p>
+                    ) : null}
+                    <p>
+                      מצב שמירת המסמך:{' '}
+                      {selected.storageStatus === 'saved'
+                        ? 'נשמר באחסון הפרטי'
+                        : selected.storageStatus === 'failed'
+                          ? 'שמירת המסמך נכשלה'
+                          : selected.storageStatus === 'local_only'
+                            ? 'נשמר במכשיר בלבד'
+                            : 'טרם נשמר'}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {qualityReport && selected.status !== 'ready' && selected.status !== 'duplicate_blocked' ? (
+                <Card className="border-warning/40 bg-warning/5">
+                  <CardContent className="py-3 text-sm">
+                    <p className="font-medium text-foreground">{qualityReport.titleHe}</p>
+                    <p className="text-muted-foreground">{qualityReport.messageHe}</p>
+                  </CardContent>
+                </Card>
+              ) : null}
+
               {selected.match?.duplicateDetection.possibleDuplicateTenantIds.length ? (
                 <Card className="border-warning/50 bg-warning/5">
                   <CardContent className="flex items-start gap-3 py-4">
@@ -564,16 +663,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       draft={matchDraft}
                       createTenantProposed={selected.match?.createTenantProposed}
                       createUnitProposed={selected.match?.createUnitProposed}
+                      tenantCandidates={selected.match?.tenantCandidates}
                       onChange={setMatchDraft}
-                      onSave={saveMatchOverrides}
                     />
                   </CardContent>
                 </Card>
               )}
 
               {step >= 3 ? (
-                <div className="grid gap-4">
-                  <Card>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Card className="lg:sticky lg:top-4 lg:self-start">
                     <CardHeader>
                       <CardTitle className="text-base">המסמך המקורי</CardTitle>
                     </CardHeader>
@@ -602,71 +701,164 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   <div className="flex flex-col gap-4">
                     <Card>
                       <CardHeader>
-                        <CardTitle className="text-base">פרטי השוכר, הנכס ותנאי השכירות</CardTitle>
+                        <CardTitle className="text-base">בדיקת נתונים</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          מוצגים רק שדות שזוהו במסמך, אלא אם תבחרו להציג גם שדות חסרים.
+                        </p>
+                        <button
+                          type="button"
+                          className="text-start text-sm text-primary underline"
+                          onClick={() => setShowMissingFields((v) => !v)}
+                        >
+                          {showMissingFields ? 'הסתרת שדות חסרים' : 'הצגת שדות חסרים'}
+                        </button>
                       </CardHeader>
-                      <CardContent className="grid gap-4">
+                      <CardContent className="grid gap-3">
                         {(
                           [
-                            ['start_date', 'תאריך תחילה'],
-                            ['end_date', 'תאריך סיום'],
-                            ['signature_date', 'תאריך חתימה'],
-                            ['monthly_rent', 'שכ״ד'],
-                            ['deposit', 'פיקדון'],
-                            ['vat_rate', 'שיעור מע״מ'],
-                            ['management_fee', 'דמי ניהול'],
-                            ['guarantee_amount', 'ערבות'],
-                            ['arnona', 'ארנונה'],
-                            ['rent_per_sqm', 'מחיר למ״ר'],
-                            ['property_address', 'כתובת הנכס'],
-                            ['unit_number', 'מספר יחידה'],
-                            ['floor', 'קומה'],
-                            ['net_area_sqm', 'שטח נטו'],
-                            ['gross_area_sqm', 'שטח ברוטו'],
-                            ['lease_purpose', 'מטרת השכירות'],
-                            ['payment_terms', 'מועדי תשלום'],
-                            ['landlord_name', 'משכיר'],
-                            ['signatory_name', 'מורשה חתימה'],
-                            ['guarantor_name', 'ערב'],
-                            ['notice_period_days', 'הודעה מוקדמת'],
-                            ['renewal_options', 'אופציית הארכה'],
-                          ] as Array<[keyof AiLeaseExtractionFields, string]>
-                        ).map(([key, label]) => {
-                          const field = selected.extraction?.fields[key];
-                          const current =
-                            field && typeof field === 'object' && 'value' in field
-                              ? key === 'vat_rate' && typeof field.value === 'number'
-                                ? `${Math.round(field.value * 100)}%`
-                                : String(field.value ?? '')
-                              : '';
+                            {
+                              title: 'פרטי שוכר ומשכיר',
+                              keys: [
+                                ['landlord_name', 'משכיר'],
+                                ['signatory_name', 'מורשה חתימה'],
+                                ['guarantor_name', 'ערב'],
+                                ['landlord_company_number', 'ח.פ. משכיר'],
+                              ],
+                            },
+                            {
+                              title: 'נכס ויחידה',
+                              keys: [
+                                ['property_address', 'כתובת הנכס'],
+                                ['unit_number', 'מספר יחידה'],
+                                ['floor', 'קומה'],
+                                ['net_area_sqm', 'שטח נטו'],
+                                ['gross_area_sqm', 'שטח ברוטו'],
+                                ['shared_area_sqm', 'שטחים משותפים'],
+                                ['rent_area_sqm', 'שטח לחישוב שכירות'],
+                                ['lease_purpose', 'מטרת השכירות'],
+                                ['parking_notes', 'חניות'],
+                                ['storage_notes', 'מחסן'],
+                              ],
+                            },
+                            {
+                              title: 'תקופות ואופציות',
+                              keys: [
+                                ['start_date', 'תאריך תחילה'],
+                                ['end_date', 'תאריך סיום'],
+                                ['signature_date', 'תאריך חתימה'],
+                                ['handover_date', 'מועד מסירה'],
+                                ['notice_period_days', 'הודעה מוקדמת'],
+                                ['renewal_options', 'אופציית הארכה'],
+                              ],
+                            },
+                            {
+                              title: 'כספים ותשלומים',
+                              keys: [
+                                ['monthly_rent', 'שכ״ד'],
+                                ['deposit', 'פיקדון'],
+                                ['vat_rate', 'שיעור מע״מ'],
+                                ['management_fee', 'דמי ניהול'],
+                                ['arnona', 'ארנונה'],
+                                ['rent_per_sqm', 'מחיר למ״ר'],
+                                ['payment_terms', 'מועדי תשלום'],
+                                ['late_interest', 'ריבית פיגורים'],
+                                ['utilities_notes', 'חשמל, מים והוצאות'],
+                              ],
+                            },
+                            {
+                              title: 'ערבויות וביטוח',
+                              keys: [
+                                ['guarantee_amount', 'ערבות'],
+                                ['guarantee_expiry', 'תוקף ערבות'],
+                                ['promissory_note', 'שטר חוב'],
+                                ['insurance_notes', 'ביטוח'],
+                                ['insurance_expiry', 'תוקף ביטוח'],
+                              ],
+                            },
+                            {
+                              title: 'תנאים מיוחדים',
+                              keys: [['special_terms', 'תנאים מיוחדים']],
+                            },
+                            {
+                              title: 'מסמכים ונספחים',
+                              keys: [['addenda_notes', 'נספחים']],
+                            },
+                          ] as Array<{ title: string; keys: Array<[keyof AiLeaseExtractionFields, string]> }>
+                        ).map((group) => {
+                          const visible = group.keys.filter(([key]) => {
+                            const field = selected.extraction?.fields[key];
+                            const value = field && typeof field === 'object' && 'value' in field ? field.value : null;
+                            return showMissingFields || (value != null && value !== '');
+                          });
+                          if (visible.length === 0) return null;
                           return (
-                            <label key={key} className="flex flex-col gap-1 text-sm">
-                              <span className="text-muted-foreground">
-                                {label}
-                                {field && 'source_page' in field ? ` · עמ׳ ${field.source_page}` : ''}
-                                {field && 'confidence' in field ? ` · ${confidenceLabelHe(field.confidence)}` : ''}
-                              </span>
-                              {field && 'source_snippet' in field && field.source_snippet ? (
-                                <button
-                                  type="button"
-                                  className="text-start text-xs text-primary underline"
-                                  onClick={() => setHighlightPage(field.source_page)}
-                                >
-                                  מקור: ״{field.source_snippet}״
-                                </button>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">לא זוהה במסמך</span>
-                              )}
-                              <div className="flex gap-2">
-                                <input
-                                  className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base text-foreground"
-                                  value={correctionDraft[key] ?? current}
-                                  onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
-                                />
-                                <Button type="button" size="sm" variant="outline" onClick={() => saveCorrection(key)}>
-                                  תיקון
-                                </Button>
+                            <details key={group.title} open className="rounded-xl border border-border p-3">
+                              <summary className="cursor-pointer font-medium">{group.title}</summary>
+                              <div className="mt-3 grid gap-3">
+                                {visible.map(([key, label]) => {
+                                  const field = selected.extraction?.fields[key];
+                                  const current =
+                                    field && typeof field === 'object' && 'value' in field
+                                      ? key === 'vat_rate' && typeof field.value === 'number'
+                                        ? `${Math.round(field.value * 100)}%`
+                                        : String(field.value ?? '')
+                                      : '';
+                                  const existing =
+                                    key === 'start_date'
+                                      ? selected.match?.existingLease?.start_date
+                                      : key === 'end_date'
+                                        ? selected.match?.existingLease?.end_date
+                                        : key === 'monthly_rent'
+                                          ? selected.match?.existingLease?.monthly_rent
+                                          : key === 'deposit'
+                                            ? selected.match?.existingLease?.deposit
+                                            : undefined;
+                                  return (
+                                    <label key={key} className="flex flex-col gap-1 text-sm">
+                                      <span className="text-muted-foreground">
+                                        {label}
+                                        {field && 'source_page' in field ? ` · עמ׳ ${field.source_page}` : ''}
+                                        {field && 'confidence' in field ? ` · ${confidenceLabelHe(field.confidence)}` : ''}
+                                      </span>
+                                      {existing != null ? (
+                                        <span className="text-xs">
+                                          במערכת: {String(existing)} · מהמסמך: {current || 'לא זוהה'}
+                                          {String(existing) !== current && current ? ' · יש הבדל' : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground">מהמסמך בלבד</span>
+                                      )}
+                                      {field && 'original_value' in field && field.original_value != null ? (
+                                        <span className="text-xs text-muted-foreground">
+                                          ערך מקורי: {String(field.original_value)} · ערך מאושר/מתוקן: {current || 'ריק'}
+                                        </span>
+                                      ) : null}
+                                      {field && 'source_snippet' in field && field.source_snippet ? (
+                                        <button
+                                          type="button"
+                                          className="text-start text-xs text-primary underline"
+                                          onClick={() => setHighlightPage(field.source_page)}
+                                        >
+                                          מקור: ״{field.source_snippet}״
+                                        </button>
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground">לא זוהה במסמך</span>
+                                      )}
+                                      <div className="flex gap-2">
+                                        <input
+                                          className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base text-foreground"
+                                          value={correctionDraft[key] ?? current}
+                                          onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                                        />
+                                        <Button type="button" size="sm" variant="outline" onClick={() => saveCorrection(key)}>
+                                          תיקון
+                                        </Button>
+                                      </div>
+                                    </label>
+                                  );
+                                })}
                               </div>
-                            </label>
+                            </details>
                           );
                         })}
                       </CardContent>
@@ -728,20 +920,73 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
                     <ul className="list-disc space-y-1 pe-5">
-                      <li>שוכר: {effectiveMatch?.tenant_label ?? (effectiveMatch?.create_tenant ? 'יצירת שוכר חדש מהפרטים שחולצו' : 'לא נבחר')}</li>
+                      <li>יתווסף/ייבחר שוכר: {effectiveMatch?.tenant_label ?? (effectiveMatch?.create_tenant ? 'יצירת שוכר חדש מהפרטים שחולצו' : 'לא נבחר')}</li>
                       <li>נכס: {effectiveMatch?.property_label ?? 'לא נבחר'}</li>
                       <li>יחידה: {effectiveMatch?.unit_label ?? (effectiveMatch?.create_unit ? 'הכנת יחידה חדשה' : 'לא נבחרה')}</li>
                       <li>חוזה: {effectiveMatch?.lease_label ?? 'חוזה חדש לאחר אישור'}</li>
                       <li>קובץ מקורי: {selected.storageStatus === 'saved' ? 'נשמר באחסון פרטי' : selected.storageMessageHe}</li>
+                      <li>שדות חוזה שישתנו: {pendingCount === 0 ? 'אין שינוי ממתין' : `${pendingCount} שדות ממתינים להחלטה`}</li>
+                      <li>
+                        פרטי קשר:{' '}
+                        {effectiveMatch?.tenant_id && selected.extraction && catalog
+                          ? compareTenantContacts(
+                              catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
+                                id: '',
+                                property_id: '',
+                                full_name: '',
+                              },
+                              selected.extraction,
+                            )
+                              .filter((row) => row.status === 'proposed')
+                              .map((row) => row.field)
+                              .join(', ') || 'ללא שינוי אוטומטי'
+                          : 'כרטיס חדש יוכן לאישור'}
+                      </li>
                     </ul>
+                    {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
+                      <div className="space-y-2 rounded-xl border border-border p-3">
+                        <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
+                        <p className="text-xs text-muted-foreground">אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.</p>
+                        {compareTenantContacts(
+                          catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
+                            id: '',
+                            property_id: '',
+                            full_name: '',
+                          },
+                          selected.extraction,
+                        )
+                          .filter((row) => row.status === 'proposed')
+                          .map((row) => (
+                            <label key={row.field} className="flex items-start gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={approvedContacts.includes(row.field)}
+                                onChange={(e) =>
+                                  setApprovedContacts((cur) =>
+                                    e.target.checked ? [...cur, row.field] : cur.filter((field) => field !== row.field),
+                                  )
+                                }
+                              />
+                              <span>
+                                {row.field}: במערכת {row.existing ?? 'ריק'} · מהמסמך {row.extracted ?? 'ריק'}
+                              </span>
+                            </label>
+                          ))}
+                      </div>
+                    ) : null}
                     <VersionMetaPanel meta={selected.versionMeta} items={items} />
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" variant="outline" onClick={previewApply} disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}>
                         תצוגת השינויים
                       </Button>
-                      <Button type="button" onClick={applyIsolated}>
+                      <Button type="button" onClick={applyIsolated} disabled={selected.storageStatus === 'failed'}>
                         שמירת חוזה בסביבה מבודדת
                       </Button>
+                      {selected.storageStatus === 'failed' ? (
+                        <p className="text-sm text-destructive">
+                          לא ניתן לסמן ייבוא כהצלחה — שמירת המסמך המקורי נכשלה. אפשר להמשיך בטיוטה לאחר תיקון השמירה.
+                        </p>
+                      ) : null}
                       <Button type="button" variant="outline" onClick={restoreIsolated} disabled={!isolated || isolated.versions.length < 2}>
                         שחזור גרסה
                       </Button>
@@ -755,59 +1000,64 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              <div className="flex justify-start">
-                <Button
-                  type="button"
-                  onClick={() => setStep((cur) => Math.min(4, cur + 1))}
-                  disabled={selected.status !== 'ready' || step >= 4}
-                >
-                  המשך
-                </Button>
-              </div>
             </>
           )}
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        {mode === 'bulk' ? (
-          <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
-            {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
-            התחלת קריאת החוזים
-          </Button>
-        ) : null}
-        {processing ? (
-          <Button type="button" variant="outline" onClick={cancelProcessing}>
-            ביטול קריאה
-          </Button>
-        ) : null}
-        {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
-          <>
-            <Button
-              type="button"
-              onClick={() => {
-                cancelProcessing();
-                autoStartedRef.current = null;
-                retryItem(selected.id);
-              }}
-            >
-              ניסיון חוזר
+      <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {selected?.status === 'ready' && step > 2 ? (
+              <Button type="button" variant="outline" onClick={() => setStep((cur) => Math.max(2, cur - 1))}>
+                חזרה
+              </Button>
+            ) : null}
+            {mode === 'bulk' && (!selected || selected.status !== 'ready') ? (
+              <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
+                {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
+                התחלת קריאת החוזים
+              </Button>
+            ) : null}
+            {processing ? (
+              <Button type="button" variant="outline" onClick={cancelProcessing}>
+                ביטול קריאה
+              </Button>
+            ) : null}
+            {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
+              <>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    cancelProcessing();
+                    autoStartedRef.current = null;
+                    retryItem(selected.id);
+                  }}
+                >
+                  ניסיון חוזר
+                </Button>
+                <Button type="button" variant="outline" onClick={continueManually}>
+                  המשך ידני
+                </Button>
+              </>
+            ) : null}
+            {selected && (selected.status === 'ready' || selected.status === 'error') ? (
+              <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
+                <RefreshCw className="ms-1 h-4 w-4" />
+                העלאת חוזה אחר
+              </Button>
+            ) : null}
+          </div>
+          {selected?.status === 'ready' && step === 2 ? (
+            <Button type="button" onClick={saveMatchOverrides}>
+              המשך לבדיקת הנתונים
             </Button>
-            <Button type="button" variant="outline" onClick={continueManually}>
-              המשך ידני
+          ) : null}
+          {selected?.status === 'ready' && step === 3 ? (
+            <Button type="button" onClick={() => setStep(4)} disabled={pendingCount > 0}>
+              המשך לאישור
             </Button>
-          </>
-        ) : null}
-        {selected ? (
-          <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
-            <RefreshCw className="ms-1 h-4 w-4" />
-            העלאת חוזה אחר
-          </Button>
-        ) : null}
-        {selected?.status === 'ready' ? (
-          <Button type="button" onClick={() => setStep((cur) => Math.min(4, cur + 1))} disabled={step >= 4}>
-            המשך לאישור
-          </Button>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -860,7 +1110,11 @@ function PartySummary({ extraction }: { extraction?: AiLeaseQueueItem['extractio
       </div>
       <div>
         <dt className="text-muted-foreground">טלפון ודוא״ל</dt>
-        <dd>{[hint.phone || hint.fake_phone, hint.email].filter(Boolean).join(' · ') || 'לא זוהה'}</dd>
+        <dd>
+          {[hint.phone || hint.fake_phone, hint.extra_phone, hint.email, hint.contact_name, hint.address]
+            .filter(Boolean)
+            .join(' · ') || 'לא זוהה'}
+        </dd>
       </div>
       <div>
         <dt className="text-muted-foreground">משכיר / מורשה חתימה / ערב</dt>
@@ -925,111 +1179,116 @@ function MatchPanel({
   draft,
   createTenantProposed,
   createUnitProposed,
+  tenantCandidates,
   onChange,
-  onSave,
 }: {
   catalog: AiLeaseMatchCatalog | null;
   match: AiLeaseMatchRefs | null;
   draft: Partial<AiLeaseMatchRefs>;
   createTenantProposed?: boolean;
   createUnitProposed?: boolean;
+  tenantCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   onChange: (d: Partial<AiLeaseMatchRefs>) => void;
-  onSave: () => void;
 }) {
   if (!match) return null;
-  const fieldClass = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground';
   const properties = catalog?.properties ?? [];
-  const units = (catalog?.units ?? []).filter((u) => !((draft.property_id ?? match.property_id) || '') || u.property_id === (draft.property_id ?? match.property_id));
+  const selectedPropertyId = draft.property_id ?? match.property_id;
+  const units = (catalog?.units ?? []).filter((u) => !selectedPropertyId || u.property_id === selectedPropertyId);
   const tenants = catalog?.tenants ?? [];
   const leases = catalog?.leases ?? [];
+  const selectedTenant = tenants.find((t) => t.id === (draft.tenant_id ?? match.tenant_id));
+  const selectedUnit = units.find((u) => u.id === (draft.unit_id ?? match.unit_id));
 
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">נכס</span>
-        <select
-          className={fieldClass}
-          value={draft.property_id ?? match.property_id ?? ''}
-          onChange={(e) => onChange({ ...draft, property_id: e.target.value || null })}
-        >
-          <option value="">בחרו נכס</option>
-          {properties.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">יחידה</span>
-        <select
-          className={fieldClass}
-          value={draft.unit_id ?? match.unit_id ?? ''}
-          onChange={(e) => onChange({ ...draft, unit_id: e.target.value || null, create_unit: false })}
-        >
-          <option value="">בחרו יחידה קיימת</option>
-          {units.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {createUnitProposed ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={Boolean(draft.create_unit)}
-            onChange={(e) => onChange({ ...draft, create_unit: e.target.checked, unit_id: e.target.checked ? null : draft.unit_id })}
-          />
-          לא נמצאה יחידה תואמת — להכין יצירת יחידה חדשה
-        </label>
+    <div className="flex flex-col gap-3 text-sm">
+      <SearchableSelect
+        label="נכס"
+        value={selectedPropertyId ?? null}
+        options={properties.map((p) => ({
+          id: p.id,
+          title: p.title,
+          subtitle: [p.address, p.city].filter(Boolean).join(' · '),
+          keywords: [p.address, p.city],
+        }))}
+        placeholder="חפשו נכס לפי שם או כתובת"
+        onChange={(id) => onChange({ ...draft, property_id: id })}
+      />
+      <SearchableSelect
+        label="יחידה"
+        value={draft.unit_id ?? match.unit_id}
+        options={units.map((u) => ({
+          id: u.id,
+          title: u.label,
+          subtitle: [u.unit_number, u.floor != null ? `קומה ${u.floor}` : null, u.area_sqm != null ? `${u.area_sqm} מ״ר` : null]
+            .filter(Boolean)
+            .join(' · '),
+          keywords: [u.unit_number],
+        }))}
+        placeholder="חפשו יחידה"
+        createLabel={createUnitProposed ? 'יצירת יחידה חדשה' : undefined}
+        onCreate={createUnitProposed ? () => onChange({ ...draft, create_unit: true, unit_id: null }) : undefined}
+        onChange={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+      />
+      {selectedUnit ? (
+        <div className="rounded-xl border border-border bg-muted/20 p-3">
+          <p className="text-xs text-muted-foreground">יחידה שנבחרה במערכת</p>
+          <p className="font-medium">{selectedUnit.label}</p>
+        </div>
       ) : null}
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">שוכר</span>
-        <select
-          className={fieldClass}
-          value={draft.tenant_id ?? match.tenant_id ?? ''}
-          onChange={(e) => onChange({ ...draft, tenant_id: e.target.value || null, create_tenant: false })}
-        >
-          <option value="">בחרו שוכר קיים</option>
-          {tenants.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.full_name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {createTenantProposed ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={Boolean(draft.create_tenant)}
-            onChange={(e) =>
-              onChange({ ...draft, create_tenant: e.target.checked, tenant_id: e.target.checked ? null : draft.tenant_id })
-            }
-          />
-          לא נמצא שוכר תואם — להכין יצירת שוכר חדש מהפרטים שחולצו
-        </label>
+      <SearchableSelect
+        label="שוכר"
+        value={draft.tenant_id ?? match.tenant_id}
+        options={tenants.map((t) => ({
+          id: t.id,
+          title: t.full_name,
+          subtitle: [t.company_name, t.company_number, t.phone, t.email].filter(Boolean).join(' · '),
+          keywords: [t.company_name, t.company_number, t.phone, t.email, t.id_number],
+        }))}
+        placeholder="חפשו שוכר לפי שם, טלפון, ח.פ. או דוא״ל"
+        createLabel={createTenantProposed ? 'יצירת שוכר חדש מהפרטים שחולצו' : undefined}
+        onCreate={createTenantProposed ? () => onChange({ ...draft, create_tenant: true, tenant_id: null }) : undefined}
+        onChange={(id) => onChange({ ...draft, tenant_id: id, create_tenant: false })}
+      />
+      {tenantCandidates && tenantCandidates.length > 0 ? (
+        <div className="rounded-xl border border-warning/40 bg-warning/5 p-3">
+          <p className="font-medium">מועמדים לבדיקה ואישור</p>
+          <ul className="mt-2 space-y-2">
+            {tenantCandidates.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-lg border border-border px-3 py-2 text-start hover:bg-muted"
+                  onClick={() => onChange({ ...draft, tenant_id: row.id, create_tenant: false })}
+                >
+                  <span className="font-medium">{row.label}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{row.reasonHe}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">חוזה קיים</span>
-        <select
-          className={fieldClass}
-          value={draft.lease_id ?? match.lease_id ?? ''}
-          onChange={(e) => onChange({ ...draft, lease_id: e.target.value || null })}
-        >
-          <option value="">חוזה חדש / ללא התאמה</option>
-          {leases.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button type="button" className="self-start" onClick={onSave}>
-        המשך לבדיקת הנתונים
-      </Button>
+      {selectedTenant ? (
+        <div className="rounded-xl border border-border bg-muted/20 p-3">
+          <p className="text-xs text-muted-foreground">שוכר שנבחר במערכת</p>
+          <p className="font-medium">{selectedTenant.full_name}</p>
+          <p className="text-xs text-muted-foreground">
+            {[selectedTenant.phone, selectedTenant.email, selectedTenant.company_number].filter(Boolean).join(' · ') ||
+              'אין פרטי קשר שמורים'}
+          </p>
+        </div>
+      ) : null}
+      <SearchableSelect
+        label="חוזה קיים"
+        value={draft.lease_id ?? match.lease_id}
+        options={leases.map((l) => ({
+          id: l.id,
+          title: l.label,
+          subtitle: [l.start_date, l.end_date, l.monthly_rent != null ? `${l.monthly_rent} ₪` : null].filter(Boolean).join(' · '),
+        }))}
+        placeholder="חפשו חוזה קיים או השאירו ריק לחוזה חדש"
+        onChange={(id) => onChange({ ...draft, lease_id: id })}
+      />
     </div>
   );
 }

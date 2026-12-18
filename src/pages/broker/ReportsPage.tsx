@@ -7,6 +7,7 @@ import { IncomeByPropertyChart } from '../../components/dashboard/IncomeByProper
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
@@ -154,19 +155,15 @@ export function ReportsPage() {
 
   const reportFilters = (
     <div className="flex flex-wrap gap-2">
-      <select
-        className="h-11 min-w-[12rem] rounded-xl border border-border bg-muted/50 px-3 text-sm"
-        value={propertyFilter}
-        onChange={(e) => setPropertyFilter(e.target.value)}
-        aria-label="סינון נכס"
-      >
-        <option value="">כל הנכסים המנוהלים</option>
-        {managedProps.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.title}
-          </option>
-        ))}
-      </select>
+      <div className="min-w-[12rem]">
+        <SearchableSelect
+          label="סינון נכס"
+          value={propertyFilter || null}
+          placeholder="כל הנכסים המנוהלים"
+          options={managedProps.map((p) => ({ id: p.id, title: p.title, keywords: [p.title] }))}
+          onChange={(id) => setPropertyFilter(id ?? '')}
+        />
+      </div>
       <select
         className="h-11 min-w-[11rem] rounded-xl border border-border bg-muted/50 px-3 text-sm"
         value={periodPreset}

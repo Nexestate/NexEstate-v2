@@ -13,6 +13,7 @@ import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useSigningLinks } from '../../hooks/useSigningLinks';
 import { presentSigningLink } from '../../lib/signingLinkPresentation';
 import { SigningLinkManageModal } from '../signing/SigningLinkManageModal';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import {
   formatShortDate,
@@ -507,19 +508,18 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-            <select
-              className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
-              value={vendorId}
-              onChange={(e) => setVendorId(e.target.value)}
-              aria-label="שיוך ספק"
-            >
-              <option value="">ללא ספק</option>
-              {vendors.map((vendor) => (
-                <option key={vendor.id} value={vendor.id}>
-                  {vendor.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="שיוך ספק"
+              value={vendorId || null}
+              placeholder="חפשו ספק או השאירו ריק"
+              options={vendors.map((vendor) => ({
+                id: vendor.id,
+                title: vendor.name,
+                subtitle: [vendor.trade, vendor.phone].filter(Boolean).join(' · ') || undefined,
+                keywords: [vendor.phone, vendor.trade],
+              }))}
+              onChange={(id) => setVendorId(id ?? '')}
+            />
             <Button type="button" size="sm" disabled={!notes.trim()} onClick={() => void openRequest()}>
               פתיחת קריאה
             </Button>
@@ -547,20 +547,20 @@ export function MaintenancePanel({ count, propertyId }: { count: number; propert
                 </Badge>
                 {!isDemoSource && order.status !== 'done' ? (
                   <>
-                    <select
-                      className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs"
-                      value=""
+                    <SearchableSelect
+                      label="שיוך ספק לקריאה"
+                      value={null}
                       disabled={busyId === order.id}
-                      onChange={(e) => void assignVendor(order.id, e.target.value)}
-                      aria-label="שיוך ספק לקריאה"
-                    >
-                      <option value="">שייך ספק</option>
-                      {vendors.map((vendor) => (
-                        <option key={vendor.id} value={vendor.id}>
-                          {vendor.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="שייך ספק"
+                      options={vendors.map((vendor) => ({
+                        id: vendor.id,
+                        title: vendor.name,
+                        keywords: [vendor.phone, vendor.trade],
+                      }))}
+                      onChange={(id) => {
+                        if (id) void assignVendor(order.id, id);
+                      }}
+                    />
                     <Button
                       type="button"
                       size="sm"

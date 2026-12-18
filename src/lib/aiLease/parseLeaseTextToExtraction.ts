@@ -1,3 +1,6 @@
+import { normalizeLeaseText } from './leaseTextNormalize';
+import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
+import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
@@ -48,7 +51,9 @@ function toIsoDate(raw: string): string | null {
   const month = dmy[2]!.padStart(2, '0');
   let year = dmy[3]!;
   if (year.length === 2) year = `20${year}`;
-  if (!isValidYmd(Number(year), Number(month), Number(day))) return null;
+  const yearNum = Number(year);
+  if (yearNum < 1990 || yearNum > 2100) return null;
+  if (!isValidYmd(yearNum, Number(month), Number(day))) return null;
   return `${year}-${month}-${day}`;
 }
 
@@ -275,7 +280,8 @@ function cleanPartyName(value: string): string {
   return value
     .replace(/\s+/g, ' ')
     .replace(/\s*\((?:להלן|hereinafter)[^)]*\)\s*$/i, '')
-    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*פ\.?|טלפון|דוא["״']ל).*$/i, '')
+    .replace(/\s*,?\s*(?:השוכר|המשכיר|tenant|landlord).*$/i, '')
+    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*[פף]\.?|טלפון|דוא["״']ל).*$/i, '')
     .replace(/[.,;:]+$/g, '')
     .trim()
     .slice(0, 80);
@@ -298,18 +304,45 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     return !/(?:ערב|guarantor)/i.test(window);
   });
   const tenantHpHit = firstMatch(text, [
-    /לבין[^\n]{0,90}?(?:ח\.?\s*פ\.?|company\s*(?:no|number))\s*[:：\-]?\s*(\d{8,9})/i,
-    /(?:^|\n)\s*(?:השוכר)[^\n]{0,90}?(?:ח\.?\s*פ\.?)\s*[:：\-]?\s*(\d{8,9})/i,
+    /לבין[^\n]{0,90}?(?:ח\.?\s*[פף]\.?|company\s*(?:no|number))\s*[:：\-]?\s*(\d{8,9})/i,
+    /(?:^|\n)\s*(?:השוכר)[^\n]{0,90}?(?:ח\.?\s*[פף]\.?)\s*[:：\-]?\s*(\d{8,9})/i,
   ]);
+  const hpHits = allMatches(text, /(?:ח\.?\s*[פף]\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/gi);
+  const nearestParty = (index: number): 'tenant' | 'landlord' | 'unknown' => {
+    const before = text.slice(Math.max(0, index - 120), index);
+    const tenantAt = Math.max(before.lastIndexOf('שוכר'), before.lastIndexOf('לבין'), before.toLowerCase().lastIndexOf('tenant'));
+    const landlordAt = Math.max(before.lastIndexOf('משכיר'), before.toLowerCase().lastIndexOf('landlord'));
+    if (tenantAt < 0 && landlordAt < 0) return 'unknown';
+    return tenantAt >= landlordAt ? 'tenant' : 'landlord';
+  };
+  const tenantScopedHp = hpHits.find((hit) => nearestParty(hit.index) === 'tenant');
   const hpHit =
     tenantHpHit ??
-    firstMatch(text, [/(?:ח\.?\s*פ\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?)\s*[:：\-]?\s*(\d{8,9})/i]);
-  const phoneHit = firstMatch(text, [
-    /(?:טלפון(?:\s*השוכר)?|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
-    /(0\d{1,2}[-\s]?\d{7})/,
+    (tenantScopedHp
+      ? { value: tenantScopedHp.value, index: tenantScopedHp.index }
+      : hpHits.find((hit) => nearestParty(hit.index) !== 'landlord'));
+  const looksLikePhone = (value: string) => {
+    const digits = value.replace(/\D/g, '');
+    const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;
+    return /^0\d{8,9}$/.test(local);
+  };
+  const phoneHits = allMatches(text, /(?:טלפון(?:\s*השוכר)?|נייד|phone|mobile)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/gi);
+  const tenantPhones = phoneHits
+    .map((hit) => ({ ...hit, value: hit.value.replace(/\s+/g, '') }))
+    .filter((hit) => nearestParty(hit.index) !== 'landlord' && looksLikePhone(hit.value));
+  const fallbackPhone = firstMatch(text, [/(0\d{1,2}[-\s]?\d{7})/]);
+  const phoneHit = tenantPhones[0] ?? (fallbackPhone && looksLikePhone(fallbackPhone.value.replace(/\s+/g, ''))
+    ? { value: fallbackPhone.value, index: fallbackPhone.index }
+    : null);
+  const extraPhone = tenantPhones.find((hit) => hit.value !== phoneHit?.value.replace(/\s+/g, ''))?.value;
+  const emailHits = allMatches(text, /(?:דוא["״']ל|email|e-mail)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/gi);
+  const emailHit =
+    emailHits.find((hit) => nearestParty(hit.index) !== 'landlord') ??
+    firstMatch(text, [/([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i]);
+  const addressHit = firstMatch(text, [
+    /(?:כתובת(?:\s*השוכר|\s*למשלוח(?:\s*דואר)?)|address)\s*[:：\-]\s*([^\n]{4,80})/i,
   ]);
-  const emailHit = firstMatch(text, [/(?:דוא["״']ל|email|e-mail)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i, /([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i]);
-  const addressHit = firstMatch(text, [/(?:כתובת(?:\s*השוכר)?|address)\s*[:：\-]\s*([^\n]{4,80})/i]);
+  const contactHit = firstMatch(text, [/(?:איש\s*קשר|contact(?:\s*person)?)\s*[:：\-]\s*([^\n]{2,80})/i]);
   const display = tenantHit ? cleanPartyName(tenantHit.value) : 'לא זוהה שם שוכר';
   const company =
     companyHit?.value ||
@@ -320,8 +353,10 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     company_number: hpHit?.value,
     id_number: idHit?.value,
     phone: phoneHit?.value.replace(/\s+/g, ''),
+    extra_phone: extraPhone && extraPhone !== phoneHit?.value.replace(/\s+/g, '') ? extraPhone : undefined,
     email: emailHit?.value.toLowerCase(),
     address: addressHit?.value,
+    contact_name: contactHit ? cleanPartyName(contactHit.value) : undefined,
   };
 }
 
@@ -330,8 +365,8 @@ export function parseLeaseTextToExtraction(input: {
   text: string;
   pageCount: number;
 }): AiLeaseExtraction {
-  const text = input.text.replace(/\r/g, '');
-  const tenantHint = extractTenantHint(text);
+  const text = normalizeLeaseText(input.text);
+  const tenantHint = enrichTenantHint(text, extractTenantHint(text));
 
   const includeVat = boolFromLeaseText(
     text,
@@ -454,16 +489,52 @@ export function parseLeaseTextToExtraction(input: {
       /(?:ישולמו|ישולם)\s+([^\n]{3,80})/i,
     ]),
     landlord_name: textField(text, [
-      /(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:^|\n)\s*(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i,
       /(?:המשכיר)\s*(?:הינו|הוא|הינה)\s+([^\n]{2,80})/i,
+      /בין\s*[:：]?\s*([^\n]{2,80}?),\s*(?:ח\.פ\.[^\n]{0,20})?המשכיר/i,
     ]),
     guarantor_name: textField(text, [
-      /(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:^|\n)\s*(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:ערב)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
     signatory_name: textField(text, [
       /(?:מורשה\s*חתימה|authorized\s*signatory)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
+    handover_date: dateField(text, [
+      new RegExp(String.raw`(?:מועד\s*מסירה|מסירת\s*(?:הנכס|המושכר)|handover)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    rent_area_sqm: numberField(text, [
+      /(?:שטח\s*לחישוב(?:\s*דמי\s*שכירות)?|שטח\s*לחיוב)\s*[:：\-]?\s*([\d.]+)/i,
+    ]),
+    parking_notes: textField(text, [/(?:חני(?:ה|ות)|parking)\s*[:：\-]\s*([^\n]{2,120})/i]),
+    storage_notes: textField(text, [/(?:מחסן|storage)\s*[:：\-]\s*([^\n]{2,120})/i]),
+    insurance_notes: textField(text, [
+      /(?:ביטוח|insurance)\s*[:：\-]\s*([^\n]{2,140})/i,
+      /(ביטוח\s*צד\s*שלישי[^\n]{0,80})/i,
+    ]),
+    insurance_expiry: dateField(text, [
+      new RegExp(String.raw`(?:תוקף\s*(?:ה)?פוליס(?:ה|ות)|ביטוח[^\n]{0,24}עד)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    guarantee_expiry: dateField(text, [
+      new RegExp(String.raw`(?:תוקף\s*(?:ה)?ערבות|ערבות[^\n]{0,80}(?:בתוקף\s*)?עד(?:\s*יום)?)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    promissory_note: moneyField(text, [/(?:שטר\s*חוב)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i], 0.64, [/(?:שטר\s*חוב)/i]),
+    late_interest: textField(text, [/(?:ריבית\s*פיגורים|פיצוי(?:ים)?\s*מוסכמ(?:ים)?)\s*[:：\-]?\s*([^\n]{2,120})/i]),
+    utilities_notes: textField(text, [/(?:חשמל|מים|הוצאות\s*נוספות)\s*[:：\-]\s*([^\n]{2,120})/i]),
+    landlord_company_number: textField(text, [
+      /(?:המשכיר)[^\n]{0,80}?(?:ח\.פ\.)\s*[:：\-]?\s*(\d{8,9})/i,
+      /בין[^\n]{0,90}?(?:ח\.פ\.)\s*[:：\-]?\s*(\d{8,9})[^\n]{0,40}?המשכיר/i,
+    ]),
   };
+  const filled = fillMissingLeaseFields(text, fields);
+  if (filled.unit_number?.value != null) {
+    const cleanUnit = sanitizeExtractedUnitNumber(String(filled.unit_number.value));
+    if (!cleanUnit) {
+      delete filled.unit_number;
+    } else if (cleanUnit !== filled.unit_number.value) {
+      filled.unit_number = { ...filled.unit_number, value: cleanUnit };
+    }
+  }
 
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';
 
@@ -477,6 +548,6 @@ export function parseLeaseTextToExtraction(input: {
       stand_in_file: '',
     },
     tenant_hint: tenantHint,
-    fields,
+    fields: filled,
   };
 }

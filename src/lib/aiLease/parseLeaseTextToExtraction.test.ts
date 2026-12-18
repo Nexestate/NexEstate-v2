@@ -195,7 +195,118 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.tenant_hint.company_number).toBe('514987654');
     expect(extracted.tenant_hint.id_number).toBeUndefined();
     expect(extracted.tenant_hint.phone).toBe('03-5550199');
+    expect(extracted.tenant_hint.extra_phone).toBeUndefined();
+    expect(extracted.tenant_hint.id_number).not.toBe('203456789');
     expect(extracted.fields.vat_rate?.value).toBe(0.18);
+    expect(extracted.fields.signature_date?.value).toBe('2025-03-12');
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
+
+  it('extracts legal phrasing, OCR company suffixes and payment method without inventing missing insurance', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'legal.pdf',
+      text: `
+בין: חברת נכסי הצפון בעיימ, המשכיר
+לבין: ד.ט. אמרטק אלקטרוניקה בע״מ, השוכר
+ח.פ.: 514987654
+הנכס ברחוב הרצל 8, חיפה
+משרד 12 בקומה 3
+תקופת השכירות החל מיום 01/06/2026 ועד יום 31/05/2029
+דמי השכירות החודשיים הינם 14,200 ₪
+ישולמו באמצעות העברה בנקאית ב-1 לכל חודש
+ערבות בנקאית בסך 42,600
+זכות להאריך את השכירות ב-24 חודשים
+`,
+      pageCount: 5,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('אמרטק');
+    expect(extracted.tenant_hint.company_number).toBe('514987654');
+    expect(extracted.fields.landlord_name?.value).toContain('נכסי הצפון');
+    expect(extracted.fields.property_address?.value).toContain('הרצל');
+    expect(extracted.fields.start_date?.value).toBe('2026-06-01');
+    expect(extracted.fields.end_date?.value).toBe('2029-05-31');
+    expect(extracted.fields.monthly_rent?.value).toBe(14200);
+    expect(extracted.fields.guarantee_amount?.value).toBe(42600);
+    expect(extracted.fields.renewal_options?.value).toContain('24');
+    expect(extracted.fields.arnona?.value).toBeNull();
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
+
+  it('extracts guarantees, insurance, parking and second phone without inventing missing insurance expiry', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'security.pdf',
+      text: `
+השוכר: ד.ט. אמרטק אלקטרוניקה בע״מ
+איש קשר: רונית לוי
+טלפון השוכר: 050-1112233
+טלפון השוכר: 03-5550199
+חניה: 2 מקומות בקומת החניה
+שטר חוב: 20,000
+ערבות בנקאית בסך 42,600 בתוקף עד 31/12/2027
+ביטוח צד שלישי
+ריבית פיגורים: 1.5% לחודש
+דמי השכירות החודשיים הינם 14,200 ₪
+`,
+      pageCount: 3,
+    });
+    expect(extracted.tenant_hint.contact_name).toContain('רונית');
+    expect(extracted.tenant_hint.phone).toBe('050-1112233');
+    expect(extracted.tenant_hint.extra_phone).toBe('03-5550199');
+    expect(extracted.fields.parking_notes?.value).toContain('2');
+    expect(extracted.fields.promissory_note?.value).toBe(20000);
+    expect(extracted.fields.guarantee_amount?.value).toBe(42600);
+    expect(extracted.fields.guarantee_expiry?.value).toBe('2027-12-31');
+    expect(extracted.fields.insurance_notes?.value).toBeTruthy();
+    expect(extracted.fields.insurance_expiry?.value).toBeNull();
+    expect(extracted.fields.late_interest?.value).toContain('1.5');
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
+
+  it('does not treat OCR noise AS as a unit number', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'scan.pdf',
+      text: 'השוכר: דני כהן\nיחידה: AS\nדמי שכירות: 5000',
+      pageCount: 1,
+    });
+    expect(extracted.fields.unit_number?.value).toBeUndefined();
+    expect(extracted.fields.monthly_rent?.value).toBe(5000);
+  });
+
+  it('reads a noisy 6-page commercial OCR scan across field groups without using guarantor ID as phone', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'commercial-scan.pdf',
+      text: `--- עמוד 1 ---
+בין: חברת נכסי הדגמה בע'ימ, ח.פ. 515000111, המשכיר
+לבין: אלמוג מערכות בעיימ, ח.פ. 514987654, השוכר
+טלפון השוכר: 03-5550199
+כתובת הנכס: רחוב הדוגמה 18, תל אביב
+יחידה: 4 קומה: 2
+--- עמוד 2 ---
+תחילת השכירות: 01/04/2025
+סיום השכירות: 31/03/2028
+דמי השכירות החודשיים: ₪18,500
+השכירות חייבת במע'יימ בשיעור 18%
+פיקדון: ₪55,500
+--- עמוד 5 ---
+ערבות בנקאית: ₪74,000 בתוקף עד 30/06/2028
+ערב: דנה כהן, ת.ז. 203456789
+--- עמוד 6 ---
+תאריך חתימה: 12/03/2025`,
+      pageCount: 6,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('אלמוג');
+    expect(extracted.tenant_hint.company_number).toBe('514987654');
+    expect(extracted.tenant_hint.phone).toBe('03-5550199');
+    expect(extracted.tenant_hint.extra_phone).toBeUndefined();
+    expect(extracted.fields.property_address?.value).toContain('הדוגמה');
+    expect(extracted.fields.unit_number?.value).toBe('4');
+    expect(extracted.fields.start_date?.value).toBe('2025-04-01');
+    expect(extracted.fields.end_date?.value).toBe('2028-03-31');
+    expect(extracted.fields.monthly_rent?.value).toBe(18500);
+    expect(extracted.fields.vat_rate?.value).toBe(0.18);
+    expect(extracted.fields.guarantee_amount?.value).toBe(74000);
+    expect(extracted.fields.guarantee_expiry?.value).toBe('2028-06-30');
+    expect(extracted.fields.guarantor_name?.value).toContain('דנה');
     expect(extracted.fields.signature_date?.value).toBe('2025-03-12');
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });

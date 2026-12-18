@@ -13,5 +13,8 @@ describe('correctExtractedField', () => {
     expect(next.fields.monthly_rent?.value).toBe(1250);
     expect(next.fields.monthly_rent?.confidence).toBe(1);
     expect(next.fields.monthly_rent?.source_snippet).toBe('תיקון ידני');
+    expect(next.fields.monthly_rent?.original_value).toBe(1000);
+    expect(next.fields.monthly_rent?.approved_value).toBe(1250);
+    expect(next.fields.monthly_rent?.value_kind).toBe('corrected');
   });
 });

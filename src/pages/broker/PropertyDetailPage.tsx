@@ -54,6 +54,10 @@ import {
 } from '../../lib/services';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { propertyReportsHref } from '../../lib/workspaceFilterParams';
+import { buildLeaseAlerts } from '../../lib/leaseAlerts';
+import { loadLeaseAlertPrefs, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
+import { fetchPayments } from '../../lib/services';
+import type { Payment } from '../../types/domain';
 import type { PropertyUnit, Tenant } from '../../types/domain';
 
 const WORKSPACE_TABS: WorkspaceTab[] = ['activity', 'maintenance'];
@@ -112,6 +116,7 @@ export function PropertyDetailPage() {
     }
   }, [tabParam, listLegacy, id, navigate, searchParams]);
   const { user } = useAuth();
+  const [propertyPayments, setPropertyPayments] = useState<Payment[]>([]);
   const { toast } = useToast();
   const { property, tenants, leases, links, snapshot, actions, activity, loading, loadError, reload } =
     usePropertyWorkspace(id);
@@ -147,6 +152,14 @@ export function PropertyDetailPage() {
   const [unitPickerTenants, setUnitPickerTenants] = useState<Tenant[]>([]);
 
   useEntityCreated(['unit', 'tenant', 'lease', 'agreement'], reload);
+
+  useEffect(() => {
+    if (!id) {
+      setPropertyPayments([]);
+      return;
+    }
+    void fetchPayments([id]).then(setPropertyPayments).catch(() => setPropertyPayments([]));
+  }, [id]);
 
   useEffect(() => {
     if (!editingUnit || !user?.id) {
@@ -321,6 +334,29 @@ export function PropertyDetailPage() {
         <div className="space-y-8">
           <div className="dashboard-section section-flat-mobile space-y-6">
             <AttentionList actions={actions} propertyId={property.id} />
+            {(() => {
+              const today = businessTodayYmd();
+              const prefs = loadLeaseAlertPrefs(user?.id ?? '');
+              const alerts = buildLeaseAlerts({ leases, payments: propertyPayments, horizonDays: 90 }).filter((alert) =>
+                visibleLeaseAlert(alert.id, alert.dueDate, today, prefs),
+              );
+              if (alerts.length === 0) return null;
+              return (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">התראות חוזה בנכס</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {alerts.slice(0, 6).map((alert) => (
+                      <p key={alert.id} className="text-sm">
+                        {alert.title} · {alert.detail}
+                      </p>
+                    ))}
+                    <p className="text-xs text-muted-foreground">אין חידוש, חיוב או שליחה אוטומטית.</p>
+                  </CardContent>
+                </Card>
+              );
+            })()}
             {(user?.id === property.broker_id || user?.id === property.owner_id || isAdminRole(user?.role)) && (
               <PropertyMarketingCard property={property} onUpdated={reload} />
             )}

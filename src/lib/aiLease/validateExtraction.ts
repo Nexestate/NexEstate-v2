@@ -122,6 +122,17 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'landlord_name',
     'guarantor_name',
     'signatory_name',
+    'handover_date',
+    'rent_area_sqm',
+    'parking_notes',
+    'storage_notes',
+    'insurance_notes',
+    'insurance_expiry',
+    'guarantee_expiry',
+    'promissory_note',
+    'late_interest',
+    'utilities_notes',
+    'landlord_company_number',
   ]);
   for (const key of Object.keys(fields)) {
     if (!allowed.has(key)) {
@@ -131,6 +142,9 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('start_date' in fields) validateDateField(issues, 'start_date', fields.start_date);
   if ('end_date' in fields) validateDateField(issues, 'end_date', fields.end_date);
   if ('signature_date' in fields) validateDateField(issues, 'signature_date', fields.signature_date);
+  if ('handover_date' in fields) validateDateField(issues, 'handover_date', fields.handover_date);
+  if ('insurance_expiry' in fields) validateDateField(issues, 'insurance_expiry', fields.insurance_expiry);
+  if ('guarantee_expiry' in fields) validateDateField(issues, 'guarantee_expiry', fields.guarantee_expiry);
   if ('monthly_rent' in fields) validateMoneyField(issues, 'monthly_rent', fields.monthly_rent);
   if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
   if ('management_fee' in fields) validateMoneyField(issues, 'management_fee', fields.management_fee);
@@ -138,6 +152,7 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('extra_payments' in fields) validateMoneyField(issues, 'extra_payments', fields.extra_payments);
   if ('arnona' in fields) validateMoneyField(issues, 'arnona', fields.arnona);
   if ('rent_per_sqm' in fields) validateMoneyField(issues, 'rent_per_sqm', fields.rent_per_sqm);
+  if ('promissory_note' in fields) validateMoneyField(issues, 'promissory_note', fields.promissory_note);
   if ('include_vat' in fields) {
     validateScalarField(issues, 'include_vat', fields.include_vat, (v) => v === null || typeof v === 'boolean');
   }
@@ -173,12 +188,18 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'landlord_name',
     'guarantor_name',
     'signatory_name',
+    'parking_notes',
+    'storage_notes',
+    'insurance_notes',
+    'late_interest',
+    'utilities_notes',
+    'landlord_company_number',
   ] as const) {
     if (textKey in fields) {
       validateScalarField(issues, textKey, fields[textKey], (v) => v === null || typeof v === 'string');
     }
   }
-  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm'] as const) {
+  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm', 'rent_area_sqm'] as const) {
     if (numKey in fields) {
       validateScalarField(issues, numKey, fields[numKey], (v) => v === null || typeof v === 'number');
     }

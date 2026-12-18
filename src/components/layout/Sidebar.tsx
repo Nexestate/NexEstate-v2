@@ -209,7 +209,7 @@ export function Sidebar({
               draggable
               aria-label={`גרירת ${item.label}`}
               title="גררו לשינוי סדר"
-              className="grid h-8 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground/70 opacity-70 hover:opacity-100 focus-visible:opacity-100"
+              className="grid h-8 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-lg:opacity-70"
               onDragStart={() => {
                 dragPath.current = item.to;
               }}
@@ -289,7 +289,9 @@ export function Sidebar({
               title={pinned ? 'הסרת נעיצה' : 'נעיצה'}
               className={cn(
                 'grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground',
-                pinned ? 'text-primary opacity-100' : 'opacity-70 hover:opacity-100',
+                pinned
+                  ? 'text-primary opacity-100'
+                  : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-lg:opacity-70',
               )}
               onClick={() => persist(togglePinned(safePrefs, item.to))}
             >
@@ -363,7 +365,7 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3" aria-label="ניווט ראשי">
+      <nav className="flex-1 overflow-x-hidden overflow-y-auto p-3" aria-label="ניווט ראשי">
         {pinnedItems.length > 0 && (
           <div className="mb-4">
             {!collapsed && (

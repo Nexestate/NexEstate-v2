@@ -24,4 +24,8 @@ export const AI_LEASE_EXTENDED_FIELD_LABELS: Record<AiLeaseExtendedFieldKey, str
   rent_per_sqm: 'מחיר למ״ר',
   payment_terms: 'מועדי תשלום',
   lease_purpose: 'מטרת השכירות',
+  insurance_notes: 'ביטוח',
+  parking_notes: 'חניות',
+  late_interest: 'ריבית פיגורים',
+  utilities_notes: 'חשמל, מים והוצאות',
 };

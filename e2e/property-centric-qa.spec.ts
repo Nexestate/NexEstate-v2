@@ -40,10 +40,10 @@ test.describe('Property-centric QA', () => {
     await openMobileNav(page);
     await page
       .getByRole('complementary')
-      .getByRole('link', { name: 'הסכמים לחתימה', exact: true })
+      .getByRole('link', { name: 'הסכמי תיווך וחתימות', exact: true })
       .click();
     await expect(page).toHaveURL(/\/broker\/agreements/);
-    await expect(page.getByRole('heading', { name: /הסכמי חתימה/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /הסכמי תיווך וחתימות/ })).toBeVisible();
   });
 
   test('reports property filter from query', async ({ page }) => {
@@ -52,7 +52,10 @@ test.describe('Property-centric QA', () => {
     const id = href?.match(/properties\/([^/?]+)/)?.[1];
     expect(id).toBeTruthy();
     await page.goto(`/broker/reports?property=${id}`);
-    await expect(page.getByLabel('סינון נכס')).toHaveValue(id!);
+    const filter = page.getByRole('combobox', { name: 'סינון נכס' });
+    await expect(filter).toBeVisible();
+    await expect(filter).not.toHaveValue('');
+    await expect(page.getByText('מציג דוח לנכס בודד')).toBeVisible();
   });
 
   test('units KPI applies unitStatus filter', async ({ page }) => {
