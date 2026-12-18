@@ -1,14 +1,38 @@
-import { ChevronLeft, Eye, LogOut, Pencil, Plus, Shield } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  Eye,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  LogOut,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
+  Pin,
+  Plus,
+  RotateCcw,
+  Shield,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavPreferences } from '../../contexts/NavPreferencesContext';
 import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
 import type { ManagedPropertySidebarItem } from '../../lib/services/brokerStatsService';
 import { canAccessAiLeaseImport, ROLE_LABELS } from '../../lib/roles';
 import { cn, getInitials } from '../../lib/utils';
 import { isBrokerGlobalNavActive } from '../../lib/brokerGlobalNav';
 import { isVideoStudioProductEnabled } from '../../lib/productCapabilities';
-import type { NavSection, PermissionLevel } from '../../types';
+import {
+  applyAllowedPaths,
+  moveInList,
+  orderByPreference,
+  orderSections,
+  shiftInList,
+  toggleCollapsedSection,
+  togglePinned,
+} from '../../lib/navPreferences';
+import type { NavItem, NavSection, PermissionLevel, UserRole } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Logo } from './Logo';
@@ -41,6 +65,13 @@ const PERMISSION_LABELS: Record<PermissionLevel, string> = {
   admin: 'מנהל',
 };
 
+function itemVisible(item: NavItem, role?: UserRole | null): boolean {
+  if (item.adminOnly && role !== 'admin' && role !== 'superadmin') return false;
+  if (item.aiLeaseImportOnly && role && !canAccessAiLeaseImport(role)) return false;
+  if (item.to === '/broker/video-studio' && !isVideoStudioProductEnabled()) return false;
+  return true;
+}
+
 export function Sidebar({
   sections,
   managedProperties = [],
@@ -50,10 +81,53 @@ export function Sidebar({
 }: SidebarProps) {
   const { user, signOut } = useAuth();
   const { openQuickAdd } = useQuickAdd();
+  const { prefs, setPrefs, resetPrefs } = useNavPreferences();
   const location = useLocation();
   const isSharedOnlyRole = user?.role === 'partner' || user?.role === 'manager';
   const [managedOpen, setManagedOpen] = useState(false);
   const [sharedOpen, setSharedOpen] = useState(false);
+  const dragPath = useRef<string | null>(null);
+  const dragSection = useRef<string | null>(null);
+  const isMobileDrawer = Boolean(onClose);
+  const collapsed = prefs.sidebarCollapsed && !isMobileDrawer;
+
+  const visibleSections = useMemo(() => {
+    return sections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => itemVisible(item, user?.role)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [sections, user?.role]);
+
+  const allowedPaths = useMemo(() => {
+    const set = new Set<string>();
+    for (const section of visibleSections) {
+      for (const item of section.items) set.add(item.to);
+    }
+    return set;
+  }, [visibleSections]);
+
+  const safePrefs = useMemo(() => applyAllowedPaths(prefs, allowedPaths), [prefs, allowedPaths]);
+
+  const orderedSections = useMemo(() => {
+    return orderSections(visibleSections, safePrefs.sectionOrder).map((section) => ({
+      ...section,
+      items: orderByPreference(section.items, safePrefs.itemOrder[section.title]),
+    }));
+  }, [visibleSections, safePrefs.sectionOrder, safePrefs.itemOrder]);
+
+  const itemByPath = useMemo(() => {
+    const map = new Map<string, NavItem>();
+    for (const section of orderedSections) {
+      for (const item of section.items) map.set(item.to, item);
+    }
+    return map;
+  }, [orderedSections]);
+
+  const pinnedItems = safePrefs.pinned
+    .map((path) => itemByPath.get(path))
+    .filter((item): item is NavItem => Boolean(item));
 
   const activePropertyId =
     location.pathname.match(/^\/broker\/properties\/([^/]+)/)?.[1] ??
@@ -79,127 +153,285 @@ export function Sidebar({
     onClose?.();
   };
 
+  const persist = (next: typeof prefs) => setPrefs(applyAllowedPaths(next, allowedPaths));
+
+  const currentItemOrder = (sectionTitle: string, favorite = false) => {
+    if (favorite) return pinnedItems.map((item) => item.to);
+    return orderedSections.find((section) => section.title === sectionTitle)?.items.map((item) => item.to) ?? [];
+  };
+
+  const reorderItem = (sectionTitle: string, from: string, to: string) => {
+    persist({
+      ...safePrefs,
+      itemOrder: { ...safePrefs.itemOrder, [sectionTitle]: moveInList(currentItemOrder(sectionTitle), from, to) },
+    });
+  };
+
+  const shiftItem = (sectionTitle: string, path: string, direction: -1 | 1, favorite = false) => {
+    if (favorite) {
+      persist({ ...safePrefs, pinned: shiftInList(safePrefs.pinned, path, direction) });
+      return;
+    }
+    persist({
+      ...safePrefs,
+      itemOrder: {
+        ...safePrefs.itemOrder,
+        [sectionTitle]: shiftInList(currentItemOrder(sectionTitle), path, direction),
+      },
+    });
+  };
+
+  const renderItem = (item: NavItem, sectionTitle: string, favorite = false) => {
+    const Icon = item.icon;
+    const isManagedPropertiesItem = item.to === '/broker/properties';
+    const pinned = safePrefs.pinned.includes(item.to);
+    const active = isBrokerGlobalNavActive(item.to, location.pathname, location.search, item.end);
+    return (
+      <li
+        key={`${favorite ? 'fav' : sectionTitle}-${item.to}`}
+        data-nav-path={item.to}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={() => {
+          const from = dragPath.current;
+          if (!from) return;
+          if (favorite) {
+            persist({ ...safePrefs, pinned: moveInList(safePrefs.pinned, from, item.to) });
+          } else {
+            reorderItem(sectionTitle, from, item.to);
+          }
+          dragPath.current = null;
+        }}
+      >
+        <div className="group flex items-center gap-1">
+          {!collapsed && (
+            <button
+              type="button"
+              draggable
+              aria-label={`גרירת ${item.label}`}
+              title="גררו לשינוי סדר"
+              className="grid h-8 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground/70 opacity-70 hover:opacity-100 focus-visible:opacity-100"
+              onDragStart={() => {
+                dragPath.current = item.to;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  shiftItem(sectionTitle, item.to, -1, favorite);
+                }
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  shiftItem(sectionTitle, item.to, 1, favorite);
+                }
+              }}
+            >
+              <GripVertical className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {!collapsed && (
+            <span className="hidden flex-col group-hover:flex group-focus-within:flex">
+              <button
+                type="button"
+                aria-label={`העלאת ${item.label}`}
+                className="grid h-4 w-5 place-items-center text-muted-foreground hover:text-foreground"
+                onClick={() => shiftItem(sectionTitle, item.to, -1, favorite)}
+              >
+                <ChevronUp className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                aria-label={`הורדת ${item.label}`}
+                className="grid h-4 w-5 place-items-center text-muted-foreground hover:text-foreground"
+                onClick={() => shiftItem(sectionTitle, item.to, 1, favorite)}
+              >
+                <ChevronDown className="h-3 w-3" />
+              </button>
+            </span>
+          )}
+          {isManagedPropertiesItem && !collapsed && (
+            <button
+              type="button"
+              aria-label={managedOpen ? 'סגור רשימת נכסים' : 'פתח רשימת נכסים'}
+              aria-expanded={managedOpen}
+              onClick={() => setManagedOpen((open) => !open)}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronLeft
+                className={cn('h-4 w-4 transition-transform duration-200', managedOpen && '-rotate-90')}
+              />
+            </button>
+          )}
+          <NavLink
+            to={item.to}
+            end={item.end}
+            title={collapsed ? item.label : undefined}
+            onClick={onClose}
+            className={() =>
+              cn(
+                'flex min-h-11 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                collapsed && 'justify-center px-2',
+                active
+                  ? 'bg-primary/10 font-semibold text-primary'
+                  : 'text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground',
+              )
+            }
+          >
+            <Icon className="h-5 w-5 shrink-0" />
+            {!collapsed && <span className="flex-1">{item.label}</span>}
+            {!collapsed && isManagedPropertiesItem && !managedOpen && managedProperties.length > 0 && (
+              <span className="text-[10px] text-muted-foreground">({managedProperties.length})</span>
+            )}
+          </NavLink>
+          {!collapsed && (
+            <button
+              type="button"
+              aria-pressed={pinned}
+              aria-label={pinned ? `הסרת נעיצה: ${item.label}` : `נעיצה: ${item.label}`}
+              title={pinned ? 'הסרת נעיצה' : 'נעיצה'}
+              className={cn(
+                'grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground',
+                pinned ? 'text-primary opacity-100' : 'opacity-70 hover:opacity-100',
+              )}
+              onClick={() => persist(togglePinned(safePrefs, item.to))}
+            >
+              <Pin className={cn('h-3.5 w-3.5', pinned && 'fill-current')} />
+            </button>
+          )}
+          {!collapsed && item.addNew && (
+            <button
+              type="button"
+              title={item.addNewLabel ?? `הוסף ${item.label}`}
+              aria-label={item.addNewLabel ?? `הוסף ${item.label}`}
+              className="grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary hover:bg-primary/20 touch-manipulation"
+              onClick={(e) => handleQuickAdd(e, item.addNew as QuickAddType)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {isManagedPropertiesItem && managedOpen && !collapsed && (
+          <ul className="me-2 mt-1 space-y-0.5 border-s border-border ps-3">
+            {managedPropertiesLoading ? (
+              <li className="px-2 py-2 text-xs text-muted-foreground">טוען נכסים...</li>
+            ) : managedProperties.length === 0 ? (
+              <li className="px-2 py-2 text-xs text-muted-foreground">
+                {isSharedOnlyRole ? 'אין נכסים משותפים' : 'אין נכסים מנוהלים'}
+              </li>
+            ) : (
+              managedProperties.map((prop) => (
+                <PropertySidebarPropertyTree
+                  key={prop.id}
+                  prop={prop}
+                  activePropertyId={activePropertyId}
+                  expandedPropertyId={expandedPropertyId}
+                  onToggleExpand={toggleExpand}
+                  onNavigate={onClose}
+                />
+              ))
+            )}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <aside className="flex h-[100dvh] w-[17.5rem] flex-col border-s border-sidebar-border bg-gradient-to-b from-sidebar to-[#050e1a] text-sidebar-foreground">
-      <div className="border-b border-sidebar-border/80 p-5">
-        <Logo size="sm" className="[&_.text-foreground]:text-sidebar-foreground" />
+    <aside
+      className={cn(
+        'flex h-[100dvh] flex-col border-s border-sidebar-border bg-sidebar text-sidebar-foreground',
+        collapsed ? 'w-[4.75rem]' : 'w-[17.5rem]',
+      )}
+    >
+      <div className={cn('border-b border-sidebar-border p-4', collapsed && 'px-2')}>
+        {collapsed ? (
+          <Logo size="sm" showBeta={false} className="justify-center [&_span]:hidden" />
+        ) : (
+          <Logo size="sm" className="[&_.text-foreground]:text-sidebar-foreground" />
+        )}
+        {!isMobileDrawer && (
+          <button
+            type="button"
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => persist({ ...safePrefs, sidebarCollapsed: !safePrefs.sidebarCollapsed })}
+            aria-pressed={safePrefs.sidebarCollapsed}
+            aria-label={safePrefs.sidebarCollapsed ? 'הרחבת התפריט' : 'כיווץ התפריט'}
+            title={safePrefs.sidebarCollapsed ? 'הרחבת התפריט' : 'כיווץ התפריט'}
+          >
+            {safePrefs.sidebarCollapsed ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
+            {!collapsed && <span>כיווץ תפריט</span>}
+          </button>
+        )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-4">
-        {sections.map((section) => (
-          <div key={section.title || 'main'} className="mb-4">
-            {section.title && (
-              <p className="mb-2 px-3 text-xs font-bold uppercase tracking-wide text-sidebar-foreground/50">
-                {section.title}
-              </p>
+      <nav className="flex-1 overflow-y-auto p-3" aria-label="ניווט ראשי">
+        {pinnedItems.length > 0 && (
+          <div className="mb-4">
+            {!collapsed && (
+              <p className="mb-2 px-3 text-xs font-semibold text-muted-foreground">מועדפים</p>
             )}
             <ul className="space-y-0.5">
-              {section.items.map((item) => {
-                if (item.adminOnly && user?.role !== 'admin' && user?.role !== 'superadmin') {
-                  return null;
-                }
-                if (item.aiLeaseImportOnly && user?.role && !canAccessAiLeaseImport(user.role)) {
-                  return null;
-                }
-                if (item.to === '/broker/video-studio' && !isVideoStudioProductEnabled()) {
-                  return null;
-                }
-                const Icon = item.icon;
-                const isManagedPropertiesItem = item.to === '/broker/properties';
-                return (
-                  <li key={item.to}>
-                    <div className="flex items-center gap-1">
-                      {isManagedPropertiesItem && (
-                        <button
-                          type="button"
-                          aria-label={managedOpen ? 'סגור רשימת נכסים' : 'פתח רשימת נכסים'}
-                          aria-expanded={managedOpen}
-                          onClick={() => setManagedOpen((open) => !open)}
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground"
-                        >
-                          <ChevronLeft
-                            className={cn(
-                              'h-4 w-4 transition-transform duration-200',
-                              managedOpen && '-rotate-90',
-                            )}
-                          />
-                        </button>
-                      )}
-                      <NavLink
-                        to={item.to}
-                        end={item.end}
-                        onClick={onClose}
-                        className={() =>
-                          cn(
-                            'flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                            isBrokerGlobalNavActive(item.to, location.pathname, location.search, item.end)
-                              ? 'border-s-2 border-primary bg-gradient-to-l from-primary/20 to-transparent font-semibold text-primary shadow-sm'
-                              : 'text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground',
-                          )
-                        }
-                      >
-                        <Icon className="h-5 w-5 shrink-0" />
-                        <span className="flex-1">{item.label}</span>
-                        {isManagedPropertiesItem && !managedOpen && managedProperties.length > 0 && (
-                          <span className="text-[10px] text-sidebar-foreground/65">({managedProperties.length})</span>
-                        )}
-                      </NavLink>
-                      {item.addNew && (
-                        <button
-                          type="button"
-                          title={item.addNewLabel ?? `הוסף ${item.label}`}
-                          aria-label={item.addNewLabel ?? `הוסף ${item.label}`}
-                          className="grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary hover:bg-primary/20 touch-manipulation"
-                          onClick={(e) => handleQuickAdd(e, item.addNew as QuickAddType)}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    {isManagedPropertiesItem && managedOpen && (
-                      <ul className="me-2 mt-1 space-y-0.5 border-s border-border ps-3">
-                        {managedPropertiesLoading ? (
-                          <li className="px-2 py-2 text-xs text-sidebar-foreground/65">טוען נכסים...</li>
-                        ) : managedProperties.length === 0 ? (
-                          <li className="px-2 py-2 text-xs text-sidebar-foreground/65">
-                            {isSharedOnlyRole ? 'אין נכסים משותפים' : 'אין נכסים מנוהלים'}
-                          </li>
-                        ) : (
-                          managedProperties.map((prop) => (
-                            <PropertySidebarPropertyTree
-                              key={prop.id}
-                              prop={prop}
-                              activePropertyId={activePropertyId}
-                              expandedPropertyId={expandedPropertyId}
-                              onToggleExpand={toggleExpand}
-                              onNavigate={onClose}
-                            />
-                          ))
-                        )}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
+              {pinnedItems.map((item) => renderItem(item, 'מועדפים', true))}
             </ul>
           </div>
-        ))}
+        )}
 
-        {sharedProperties.length > 0 && (
+        {orderedSections.map((section) => {
+          const sectionCollapsed = safePrefs.collapsedSections.includes(section.title);
+          return (
+            <div
+              key={section.title || 'main'}
+              className="mb-4"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => {
+                const from = dragSection.current;
+                if (!from || !section.title) return;
+                const current = safePrefs.sectionOrder.length
+                  ? safePrefs.sectionOrder
+                  : orderedSections.map((row) => row.title);
+                persist({ ...safePrefs, sectionOrder: moveInList(current, from, section.title) });
+                dragSection.current = null;
+              }}
+            >
+              {section.title && !collapsed && (
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={() => {
+                    dragSection.current = section.title;
+                  }}
+                  className="mb-2 flex w-full items-center gap-2 px-3 text-xs font-semibold text-muted-foreground"
+                  aria-expanded={!sectionCollapsed}
+                  onClick={() => persist(toggleCollapsedSection(safePrefs, section.title))}
+                >
+                  <ChevronLeft
+                    className={cn('h-3.5 w-3.5 transition-transform', !sectionCollapsed && '-rotate-90')}
+                  />
+                  {section.title}
+                </button>
+              )}
+              {(!sectionCollapsed || collapsed) && (
+                <ul className="space-y-0.5">
+                  {section.items.map((item) => renderItem(item, section.title))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+
+        {sharedProperties.length > 0 && !collapsed && (
           <div className="mt-4 border-t border-sidebar-border pt-4">
             <button
               type="button"
               onClick={() => setSharedOpen(!sharedOpen)}
               aria-expanded={sharedOpen}
-              className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/65"
+              className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-muted-foreground"
             >
               <ChevronLeft
                 className={cn('h-3.5 w-3.5 transition-transform duration-200', sharedOpen && '-rotate-90')}
               />
               נכסים ששותפו איתי
               {!sharedOpen && (
-                <span className="text-[10px] font-normal normal-case">({sharedProperties.length})</span>
+                <span className="text-[10px] font-normal">({sharedProperties.length})</span>
               )}
             </button>
             {sharedOpen && (
@@ -210,7 +442,7 @@ export function Sidebar({
                     <li key={prop.id}>
                       <NavLink
                         to={`/broker/properties/${prop.id}`}
-                        className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-sidebar-foreground/65 hover:bg-white/10 hover:text-sidebar-foreground"
+                        className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
                         <span className="flex-1 truncate">{prop.title}</span>
                         <span title={PERMISSION_LABELS[prop.permissionLevel]}>
@@ -227,27 +459,38 @@ export function Sidebar({
       </nav>
 
       {user && (
-        <div className="border-t border-sidebar-border p-4">
-          <div className="mb-3 flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">
-              {getInitials(user.full_name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{user.full_name}</p>
-              <p className="truncate text-xs text-sidebar-foreground/65">{user.email}</p>
-            </div>
-          </div>
-          <Badge variant="primary" className="mb-3">
-            {ROLE_LABELS[user.role]}
-          </Badge>
+        <div className={cn('border-t border-sidebar-border p-3', collapsed && 'px-2')}>
+          {!collapsed && (
+            <>
+              <div className="mb-3 flex items-center gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">
+                  {getInitials(user.full_name)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{user.full_name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                </div>
+              </div>
+              <Badge variant="primary" className="mb-3">
+                {ROLE_LABELS[user.role]}
+              </Badge>
+            </>
+          )}
+          {!collapsed && (
+            <Button variant="outline" size="sm" className="mb-2 w-full" onClick={() => resetPrefs()}>
+              <RotateCcw className="h-4 w-4" />
+              איפוס תפריט
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
             className="w-full"
+            title="התנתקות"
             onClick={() => signOut()}
           >
             <LogOut className="h-4 w-4" />
-            התנתקות
+            {!collapsed && 'התנתקות'}
           </Button>
         </div>
       )}
@@ -298,7 +541,7 @@ export function MobileSidebarDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 end-[-2.75rem] grid h-10 w-10 place-items-center rounded-lg bg-card text-sidebar-foreground/65 shadow-md"
+          className="absolute top-4 end-[-2.75rem] grid h-10 w-10 place-items-center rounded-lg bg-card text-muted-foreground shadow-md"
           aria-label="סגור תפריט"
         >
           <ChevronLeft className="h-4 w-4" />

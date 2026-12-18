@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { defaultAmountIncludesVat, defaultNewLeaseVatRateString, LeaseVatFields } from './LeaseVatFields';
-import { STANDARD_VAT_RATE_IL } from '../../lib/rentVat';
+import { currentStandardVatRateIl } from '../../lib/rentVat';
 import { requirementsForTenantType } from '../../lib/propertyWorkspace';
 import { fetchProperty, fetchTenants } from '../../lib/services';
 import { useAuth } from '../../contexts/AuthContext';
@@ -211,7 +211,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
         end_date: endDate,
         monthly_rent: Number(monthlyRent),
         include_vat: includeVat,
-        vat_rate: includeVat ? Number(vatRate) || STANDARD_VAT_RATE_IL : undefined,
+        vat_rate: includeVat ? Number(vatRate) || currentStandardVatRateIl() : undefined,
         amount_includes_vat: amountIncludesVat,
         deposit: deposit ? Number(deposit) : undefined,
         payment_method: paymentMethod,

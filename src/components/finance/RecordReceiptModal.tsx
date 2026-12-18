@@ -10,6 +10,7 @@ import {
   type FinanceReceiptType,
 } from '../../lib/finance/ledger';
 import { recordReceipt, type FinanceCharge } from '../../lib/services/financeLedgerService';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { MoneyInput } from '../ui/MoneyInput';
@@ -186,7 +187,7 @@ export function RecordReceiptModal({ open, onClose, onSaved, tenantId, leaseId, 
                 {openCharges.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 flex-1 truncate">
-                      {new Date(c.due_date).toLocaleDateString('he-IL')} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
+                      {formatBusinessDate(c.due_date)} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
                       <span className="text-meta ms-2">יתרה {formatCurrency(c.remaining_amount)}</span>
                     </span>
                     <div className="max-w-32 shrink-0">

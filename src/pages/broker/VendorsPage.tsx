@@ -1,5 +1,5 @@
 import { Phone, Plus, Star, Wrench } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
@@ -11,6 +11,12 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useVendorsList } from '../../hooks/useVendorsList';
 import { createVendorForSession } from '../../lib/services/serviceRequestsService';
+import { fetchTasks } from '../../lib/services';
+import { formatBusinessDate } from '../../lib/datetimeIl';
+import {
+  preventiveRemindersFromTasks,
+  type PreventiveReminder,
+} from '../../lib/maintenance/preventiveReminders';
 
 export function VendorsPage() {
   const { user } = useAuth();
@@ -21,6 +27,14 @@ export function VendorsPage() {
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<PreventiveReminder[]>([]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void fetchTasks(user.id)
+      .then((tasks) => setReminders(preventiveRemindersFromTasks(tasks)))
+      .catch(() => setReminders([]));
+  }, [user?.id]);
 
   useSetPageHeader(
     'ספקי תחזוקה',
@@ -64,6 +78,27 @@ export function VendorsPage() {
         }
         kpis={null}
       >
+        <Card>
+          <CardContent className="space-y-2 pt-6">
+            <p className="text-sm font-semibold">תחזוקה מונעת</p>
+            {reminders.length === 0 ? (
+              <p className="text-sm text-muted-foreground">אין משימות תחזוקה פתוחות בטווח ההרשאה.</p>
+            ) : (
+              reminders.map((row) => (
+                <Link
+                  key={row.id}
+                  to={row.to}
+                  className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted"
+                >
+                  <span>{row.title}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {row.dueDate ? formatBusinessDate(row.dueDate) : 'ללא מועד'}
+                  </span>
+                </Link>
+              ))
+            )}
+          </CardContent>
+        </Card>
         {error ? (
           <p className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
             לא ניתן לטעון ספקים. {error}

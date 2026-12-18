@@ -4,6 +4,7 @@ import { CLIENT_TYPE_LABELS } from '../../types/domain';
 import type { PropertyKind } from '../../types/domain';
 import { PROPERTY_KIND_LABELS } from '../../lib/constants';
 import { fetchClientActivity, fetchLeadsForClient, fetchSigningLinksForClient } from '../../lib/services';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { MoneyText } from '../ui/MoneyText';
 import { PageSection } from '../ui/PageSection';
 import { CrmLinkedTasks } from './CrmLinkedTasks';
@@ -318,7 +319,7 @@ export function CrmClientWorkspacePanel({
                     <span className="text-xs text-muted-foreground">{pres.lifecycleLabel}</span>
                   </div>
                   {a.signed_at ? (
-                    <p className="text-meta mt-1 text-xs">נחתם {new Date(a.signed_at).toLocaleDateString('he-IL')}</p>
+                    <p className="text-meta mt-1 text-xs">נחתם {formatBusinessDate(a.signed_at)}</p>
                   ) : null}
                   <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setManageAgreement(a)}>
                     ניהול הסכם

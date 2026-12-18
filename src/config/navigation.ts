@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   Building2,
+  CalendarClock,
   CheckCircle,
   ClipboardList,
   Clock,
@@ -10,6 +11,7 @@ import {
   Gavel,
   Headphones,
   Home,
+  Search,
   LayoutDashboard,
   Settings,
   Share2,
@@ -31,6 +33,8 @@ export const BROKER_NAV: NavSection[] = [
     title: 'ראשי',
     items: [
       { to: '/broker', label: 'לוח בקרה', icon: LayoutDashboard, end: true },
+      { to: '/broker/search', label: 'חיפוש מרכזי', icon: Search },
+      { to: '/broker/actions', label: 'מרכז פעולות', icon: CalendarClock },
       { to: '/broker/notifications', label: 'התראות', icon: Bell },
     ],
   },
@@ -39,6 +43,7 @@ export const BROKER_NAV: NavSection[] = [
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
       { to: '/broker/lease-import', label: 'ייבוא חוזים', icon: Sparkles, aiLeaseImportOnly: true },
+      { to: '/broker/lease-drafts', label: 'טיוטות חוזה', icon: FileSignature },
       { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt },
       { to: '/broker/assistant', label: 'עוזר תפעולי', icon: MessageSquare },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },

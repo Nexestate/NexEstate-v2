@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NexEstate option B">
+  <rect width="64" height="64" rx="16" fill="#0f766e"/>
+  <path d="M32 10 52 22v20L32 54 12 42V22L32 10z" fill="#ecfdf5"/>
+  <path d="M32 18 44 25v14L32 46 20 39V25L32 18z" fill="#0f766e"/>
+  <path d="M28 27h8v14h-3.2v-8.2L28 41V27z" fill="#ecfdf5"/>
+</svg>

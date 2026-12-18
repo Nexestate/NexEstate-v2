@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { tenantPaymentsHref, unitDetailHref } from '../../lib/propertyNav';
 import { unitShowsTenant } from '../../lib/unitOccupancy';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
@@ -39,7 +40,7 @@ import { PaymentFormModal } from './PaymentFormModal';
 import { TenantEditModal } from './TenantEditModal';
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('he-IL');
+  return formatBusinessDate(date);
 }
 
 type EditKind = 'unit' | 'tenant' | 'lease' | 'payment';

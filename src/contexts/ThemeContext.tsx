@@ -10,21 +10,36 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-const STORAGE_KEY = 'nexestate-theme';
+export const THEME_STORAGE_KEY = 'nexestate-theme';
+
+export function readStoredTheme(): Theme | null {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === 'dark' || stored === 'light') return stored;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
-    return stored ?? 'dark';
-  });
+  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme() ?? 'light');
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  const setTheme = (next: Theme) => setThemeState(next);
-  const toggleTheme = () => setThemeState((t) => (t === 'dark' ? 'light' : 'dark'));
+  const persist = (next: Theme) => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+    setThemeState(next);
+  };
+
+  const setTheme = (next: Theme) => persist(next);
+  const toggleTheme = () => persist(theme === 'dark' ? 'light' : 'dark');
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>

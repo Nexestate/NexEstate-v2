@@ -39,6 +39,8 @@ import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isAdminRole } from '../../lib/edgeFunctionErrors';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { addCalendarYearsYmd, businessTodayYmd } from '../../lib/datetimeIl';
+import { israelStandardVatRatePercentNow } from '../../lib/vatRates';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { usePropertyWorkspace } from '../../hooks/usePropertyWorkspace';
 import type { WorkspaceTab } from '../../lib/propertyWorkspace';
@@ -211,17 +213,18 @@ export function PropertyDetailPage() {
     if (needsAttach) {
       const tenant = unitPickerTenants.find((t) => t.id === values.tenant_id);
       if (tenant) {
-        const start = new Date();
-        const end = new Date(start);
-        end.setFullYear(end.getFullYear() + 1);
+        const start = businessTodayYmd();
+        const end = addCalendarYearsYmd(start, 1);
         await attachTenantToUnit(user.id, {
           property_id: id,
           unit_id: editingUnit.id,
           tenant_id: tenant.id,
           tenant_name: tenant.full_name,
-          start_date: start.toISOString().slice(0, 10),
-          end_date: end.toISOString().slice(0, 10),
+          start_date: start,
+          end_date: end,
           monthly_rent: values.monthly_rent ? Number(values.monthly_rent) : editingUnit.monthly_rent ?? 0,
+          include_vat: true,
+          vat_rate: israelStandardVatRatePercentNow(),
         });
       }
     }

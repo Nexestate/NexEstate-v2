@@ -11,62 +11,64 @@
   --color-muted-foreground: var(--theme-muted-foreground);
   --color-border: var(--theme-border);
   --color-input: var(--theme-input);
-  --color-primary: #3b82f6;
+  --color-primary: #2563eb;
   --color-primary-foreground: #ffffff;
-  --color-success: #14b8a6;
-  --color-warning: #f59e0b;
-  --color-destructive: #ef4444;
-  --color-accent: #3b82f6;
-  --color-gold: #c9a227;
-  --color-ring: #3b82f6;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-destructive: #dc2626;
+  --color-accent: #2563eb;
+  --color-gold: #b45309;
+  --color-ring: #2563eb;
   --color-secondary: var(--theme-secondary);
   --color-secondary-foreground: var(--theme-secondary-foreground);
   --color-detail-panel: var(--theme-detail-panel);
   --color-sidebar: var(--theme-sidebar);
   --color-sidebar-border: var(--theme-sidebar-border);
-  --color-sidebar-foreground: #e8f0fa;
+  --color-sidebar-foreground: var(--theme-sidebar-foreground);
   --color-workspace: var(--theme-workspace);
   --color-shell: var(--theme-shell);
 }
 
-/* Light: airy slate workspace */
+/* Light default: neutral workspace, white cards, quiet borders */
 :root {
   --theme-link: #1d4ed8;
-  --theme-shell: #cbd8e8;
-  --theme-background: #d4e0ef;
-  --theme-workspace: #eef3f9;
-  --theme-foreground: #0f172a;
+  --theme-shell: #f4f6f8;
+  --theme-background: #f4f6f8;
+  --theme-workspace: #f7f8fa;
+  --theme-foreground: #111827;
   --theme-card: #ffffff;
-  --theme-card-foreground: #0f172a;
-  --theme-muted: #e2eaf4;
-  --theme-muted-foreground: #475569;
-  --theme-border: #b8c9de;
-  --theme-input: #e8eef6;
-  --theme-sidebar: #0a1628;
-  --theme-sidebar-border: #1e3a5f;
-  --theme-secondary: #dce6f2;
-  --theme-secondary-foreground: #0f172a;
+  --theme-card-foreground: #111827;
+  --theme-muted: #eef1f4;
+  --theme-muted-foreground: #4b5563;
+  --theme-border: #e5e7eb;
+  --theme-input: #ffffff;
+  --theme-sidebar: #ffffff;
+  --theme-sidebar-border: #e5e7eb;
+  --theme-sidebar-foreground: #111827;
+  --theme-secondary: #f3f4f6;
+  --theme-secondary-foreground: #111827;
   --theme-detail-panel: #ffffff;
 }
 
-/* Dark: deep navy rail + clearly lifted blue-slate workspace (not near-black) */
+/* Dark remains available; keep readable contrast without heavy navy frames */
 html.dark {
   --theme-link: #93c5fd;
-  --theme-shell: #0c1828;
-  --theme-background: #12233a;
-  --theme-workspace: #1a2f4a;
-  --theme-foreground: #f4f7fc;
-  --theme-card: #264060;
-  --theme-card-foreground: #f4f7fc;
-  --theme-muted: #2f4d6e;
-  --theme-muted-foreground: #d8e4f4;
-  --theme-border: #4d6d94;
-  --theme-input: #2a4563;
-  --theme-sidebar: #050d18;
-  --theme-sidebar-border: #1a3352;
-  --theme-secondary: #334d6e;
-  --theme-secondary-foreground: #f4f7fc;
-  --theme-detail-panel: #2e4a6c;
+  --theme-shell: #0f172a;
+  --theme-background: #0f172a;
+  --theme-workspace: #111827;
+  --theme-foreground: #f8fafc;
+  --theme-card: #1f2937;
+  --theme-card-foreground: #f8fafc;
+  --theme-muted: #273244;
+  --theme-muted-foreground: #cbd5e1;
+  --theme-border: #334155;
+  --theme-input: #1f2937;
+  --theme-sidebar: #0b1220;
+  --theme-sidebar-border: #1f2937;
+  --theme-sidebar-foreground: #e5e7eb;
+  --theme-secondary: #273244;
+  --theme-secondary-foreground: #f8fafc;
+  --theme-detail-panel: #1f2937;
 }
 
 @layer base {
@@ -82,7 +84,7 @@ html.dark {
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.55;
     margin: 0;
     min-height: 100vh;
@@ -127,14 +129,13 @@ html.dashboard-shell #root {
 
 @layer utilities {
   .glass-card {
-    background-color: color-mix(in oklab, var(--color-card) 92%, transparent);
-    backdrop-filter: blur(12px);
-    border: 1px solid color-mix(in oklab, var(--color-border) 80%, white 10%);
-    border-radius: 1.25rem;
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
   }
 
   .glow-primary {
-    box-shadow: 0 0 48px -12px rgb(59 130 246 / 0.45);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 18%, transparent);
   }
 
   .touch-manipulation {
@@ -151,54 +152,54 @@ html.dashboard-shell #root {
   }
 
   .text-display {
-    font-size: 2rem;
-    line-height: 2.375rem;
-    font-weight: 800;
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+    font-weight: 700;
     letter-spacing: -0.03em;
   }
 
   .text-page-title {
-    font-size: 1.875rem;
-    line-height: 2.25rem;
+    font-size: 1.5rem;
+    line-height: 2rem;
     font-weight: 700;
-    letter-spacing: -0.025em;
-  }
-
-  .text-section-title {
-    font-size: 1.3125rem;
-    line-height: 1.875rem;
-    font-weight: 600;
     letter-spacing: -0.02em;
   }
 
+  .text-section-title {
+    font-size: 1.125rem;
+    line-height: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
   .text-value {
-    font-size: 1.75rem;
-    line-height: 2.125rem;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
     font-weight: 700;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
 
   .text-meta {
-    font-size: 0.9375rem;
-    line-height: 1.375rem;
+    font-size: 0.875rem;
+    line-height: 1.3rem;
     color: var(--color-muted-foreground);
   }
 
   .elevation-card {
-    box-shadow:
-      0 1px 0 color-mix(in oklab, white 12%, transparent),
-      0 16px 40px -24px rgb(7 18 34 / 0.65);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  }
+
+  html.dark .elevation-card {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
   }
 
   .elevation-shell {
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklab, white 8%, transparent),
-      0 24px 64px -32px rgb(0 0 0 / 0.55);
+    box-shadow: none;
   }
 
   .workspace-frame {
     background-color: var(--color-workspace);
-    border: 1px solid color-mix(in oklab, var(--color-border) 90%, white 8%);
+    border: 1px solid var(--color-border);
   }
 
   .workspace-sticky-nav-stack {
@@ -211,27 +212,18 @@ html.dashboard-shell #root {
   }
 
   .dashboard-hero {
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--color-primary) 14%, var(--color-card)) 0%,
-      color-mix(in oklab, var(--color-card) 92%, var(--color-workspace)) 48%,
-      color-mix(in oklab, var(--color-success) 10%, var(--color-workspace)) 100%
-    );
-    box-shadow:
-      0 1px 0 color-mix(in oklab, white 12%, transparent),
-      0 24px 56px -32px rgb(7 18 34 / 0.55);
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
 
   .dashboard-section {
-    @apply space-y-5 rounded-3xl border p-6 lg:p-8;
-    border-color: color-mix(in oklab, var(--color-border) 85%, white 6%);
-    background-color: color-mix(in oklab, var(--color-card) 88%, var(--color-workspace));
-    box-shadow:
-      0 1px 0 color-mix(in oklab, white 10%, transparent),
-      0 20px 48px -28px rgb(7 18 34 / 0.5);
+    @apply space-y-4 rounded-2xl border p-5 lg:p-6;
+    border-color: var(--color-border);
+    background-color: var(--color-card);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
 
-  /* Wrapper sections that only group cards drop their frame below sm, so cards are not nested three deep at 320px. */
   @media (width < 40rem) {
     .dashboard-section.section-flat-mobile {
       padding: 0;
@@ -253,8 +245,8 @@ html.dashboard-shell #root {
   }
 
   .overlay-blur {
-    background-color: color-mix(in oklab, var(--color-sidebar) 72%, transparent);
-    backdrop-filter: blur(10px);
+    background-color: color-mix(in oklab, var(--color-foreground) 35%, transparent);
+    backdrop-filter: blur(8px);
   }
 
   .text-link {
@@ -273,10 +265,6 @@ html.dashboard-shell #root {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
     color: var(--color-foreground);
-  }
-
-  html.dark .text-amount {
-    color: color-mix(in oklab, var(--color-foreground) 98%, white);
   }
 
   .text-amount-sm {

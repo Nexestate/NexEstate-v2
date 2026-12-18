@@ -26,6 +26,7 @@ import {
   type FinanceReceipt,
   type FinanceTenantBalance,
 } from '../../lib/services/financeLedgerService';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease } from '../../types/domain';
 import { Badge } from '../ui/Badge';
@@ -56,7 +57,7 @@ const CHECK_STATUS_LABELS: Record<FinanceCheckStatus, string> = {
   cancelled: 'בוטל',
 };
 
-const fmtDate = (d: string) => new Date(d).toLocaleDateString('he-IL');
+const fmtDate = (d: string) => formatBusinessDate(d);
 
 export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [financeFocus, setFinanceFocus] = useState<'all' | 'debt' | 'upcoming' | 'credit' | 'deposits'>('all');

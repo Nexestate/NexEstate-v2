@@ -5,6 +5,7 @@ import { StatCard, StatCardGrid } from '../dashboard/StatCard';
 import { countTenantRowsByFilter, filterLeasesByListFilter } from '../../lib/listFilterEngine';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import {
   parseLeaseListFilter,
   parseTenantListFilter,
@@ -42,7 +43,7 @@ import { KpiActiveFilterBar } from '../dashboard/KpiActiveFilterBar';
 const TENANT_PAGE_SIZE = 25;
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('he-IL');
+  return formatBusinessDate(date);
 }
 
 type PropertyTenantsSectionProps = {

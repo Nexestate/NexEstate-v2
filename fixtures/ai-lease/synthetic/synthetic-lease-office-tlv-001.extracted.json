@@ -46,10 +46,10 @@
       "source_snippet": "כולל מע\"מ כחוק"
     },
     "vat_rate": {
-      "value": 0.17,
+      "value": 0.18,
       "source_page": 2,
       "confidence": 0.75,
-      "source_snippet": "שיעור מע\"מ: 17%"
+      "source_snippet": "שיעור מע\"מ: 18%"
     },
     "indexation": {
       "value": {

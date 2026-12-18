@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import {
   convertLeadToClient,
   createTask,
@@ -71,7 +72,7 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('he-IL');
+  return formatBusinessDate(iso);
 }
 
 const SELECT_CLASS =

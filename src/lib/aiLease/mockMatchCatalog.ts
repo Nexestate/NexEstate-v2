@@ -76,7 +76,7 @@ export const AI_LEASE_DEMO_CATALOG = {
       monthly_rent: 17000,
       deposit: 51000,
       include_vat: true,
-      vat_rate: 0.17,
+      vat_rate: 0.18,
       monthly_rent_includes_vat: false,
     },
     {

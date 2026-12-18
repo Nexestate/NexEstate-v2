@@ -1,14 +1,9 @@
 import { Circle, History } from 'lucide-react';
+import { formatBusinessDateTime } from '../../lib/datetimeIl';
 import type { CrmActivityItem } from '../../lib/services/crmActivityService';
 
 function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString('he-IL', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatBusinessDateTime(iso);
 }
 
 type Props = {

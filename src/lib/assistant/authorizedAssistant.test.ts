@@ -15,4 +15,10 @@ describe('authorizedAssistant', () => {
     expect(answerAuthorizedQuestion('תשלומים באיחור', facts).usedFacts).toContain('overduePayments');
     expect(answerAuthorizedQuestion('איפה מייבאים חוזה?', facts).href).toBe('/broker/lease-import');
   });
+
+  it('answers the current business date and time', () => {
+    const answer = answerAuthorizedQuestion('מה התאריך והשעה עכשיו?', facts);
+    expect(answer.answerHe).toContain('Asia/Jerusalem');
+    expect(answer.usedFacts).toEqual([]);
+  });
 });

@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchTasks } from '../../lib/services';
+import { formatBusinessDate } from '../../lib/datetimeIl';
 import type { Task, TaskStatus } from '../../types/domain';
 import {
   TASK_PRIORITY_COLORS,
@@ -139,7 +140,7 @@ export function PropertyTasksSection({
                   </Badge>
                 </TableCell>
                 <TableCell>{TASK_STATUS_LABELS[task.status]}</TableCell>
-                <TableCell>{task.due_date ? new Date(task.due_date).toLocaleDateString('he-IL') : '—'}</TableCell>
+                <TableCell>{task.due_date ? formatBusinessDate(task.due_date) : '—'}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -245,7 +246,7 @@ function TaskCard({ task }: { task: Task }) {
         {task.due_date && (
           <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
             <Calendar className="h-3 w-3" />
-            {new Date(task.due_date).toLocaleDateString('he-IL')}
+            {formatBusinessDate(task.due_date)}
           </span>
         )}
       </div>

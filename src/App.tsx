@@ -80,6 +80,10 @@ import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
 import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
 import { SignPage } from './pages/sign/SignPage';
+import { BrandPreviewPage } from './pages/BrandPreviewPage';
+import { BrokerSearchPage } from './pages/broker/BrokerSearchPage';
+import { BrokerActionsPage } from './pages/broker/BrokerActionsPage';
+import { LeaseDraftPage } from './pages/broker/LeaseDraftPage';
 import { TenantPortalFeatureGate } from './components/tenant/TenantPortalFeatureGate';
 
 export function App() {
@@ -113,6 +117,7 @@ export function App() {
       <Route path="/cookies" element={<CookiesPage />} />
       <Route path="/listing-terms" element={<ListingTermsPage />} />
       <Route path="/accessibility" element={<AccessibilityPage />} />
+      <Route path="/brand-preview" element={<BrandPreviewPage />} />
       <Route path="/sign/:token" element={<SignPage />} />
 
       <Route element={<TenantPortalFeatureGate />}>
@@ -190,6 +195,9 @@ export function App() {
               </Suspense>
             }
           />
+          <Route path="search" element={<BrokerSearchPage />} />
+          <Route path="actions" element={<BrokerActionsPage />} />
+          <Route path="lease-drafts" element={<LeaseDraftPage />} />
           <Route
             path="clients"
             element={

@@ -1,4 +1,5 @@
 import { daysUntilDate } from './brokerDashboardInsights';
+import { formatBusinessDate } from './datetimeIl';
 import { LEASE_ATTENTION_WINDOW_DAYS } from './brokerMetrics';
 import type {
   Lease,
@@ -274,5 +275,5 @@ export function leaseNeedsAttention(endDate: string): boolean {
 }
 
 export function formatShortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('he-IL');
+  return formatBusinessDate(iso);
 }

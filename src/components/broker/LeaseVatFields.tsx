@@ -4,7 +4,7 @@ import {
   rentDisplayModeLabel,
   rentPreviewPair,
   rentStoredBasisLabel,
-  STANDARD_VAT_RATE_IL,
+  currentStandardVatRateIl,
   type RentAmountBasis,
 } from '../../lib/rentVat';
 import { formatCurrency } from '../../lib/utils';
@@ -31,9 +31,9 @@ function termsForPreview(
   amountIncludesVat: boolean,
 ): { includeVat: boolean; vatRate: number; rentBasis: RentAmountBasis } {
   if (!includeVat) {
-    return { includeVat: false, vatRate: STANDARD_VAT_RATE_IL, rentBasis: 'gross' };
+    return { includeVat: false, vatRate: currentStandardVatRateIl(), rentBasis: 'gross' };
   }
-  const rate = Number(vatRate) || STANDARD_VAT_RATE_IL;
+  const rate = Number(vatRate) || currentStandardVatRateIl();
   return {
     includeVat: true,
     vatRate: rate,
@@ -151,7 +151,7 @@ export function LeaseVatFields({
               error={vatRateError}
             />
             <p className="text-xs text-muted-foreground">
-              ברירת מחדל לחוזים חדשים: {STANDARD_VAT_RATE_IL}% (מ-1.1.2025). לא מבוצעת המרה אוטומטית בשמירה.
+              ברירת מחדל לחוזים חדשים: {currentStandardVatRateIl()}% (מ-1.1.2025). לא מבוצעת המרה אוטומטית בשמירה.
             </p>
           </div>
         </>
@@ -173,7 +173,7 @@ export function LeaseVatFields({
 }
 
 export function defaultNewLeaseVatRateString(): string {
-  return String(STANDARD_VAT_RATE_IL);
+  return String(currentStandardVatRateIl());
 }
 
 /** Default for forms: amounts users type are usually what they see on invoices (gross). */

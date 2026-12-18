@@ -8,6 +8,7 @@ import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import { UnitListingDraftProvider } from '../../contexts/UnitListingDraftContext';
 import type { NavSection, PermissionLevel } from '../../types';
 import { PageHeaderProvider } from '../../contexts/PageHeaderContext';
+import { NavPreferencesProvider } from '../../contexts/NavPreferencesContext';
 import { RentDisplayProvider } from '../../contexts/RentDisplayContext';
 const LazyEntityDetailModal = lazy(() =>
   import('../broker/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
@@ -31,6 +32,7 @@ interface DashboardLayoutProps {
 export function DashboardLayout({
   sections,
   managedProperties,
+  managedPropertiesLoading,
   sharedProperties,
   mobileNav = 'broker',
   notificationsPath,
@@ -68,13 +70,15 @@ export function DashboardLayout({
     <RentDisplayProvider userId={user?.id}>
     <QuickAddProvider>
       <PageHeaderProvider>
+      <NavPreferencesProvider>
       <UnitListingDraftProvider>
       <EntityDetailProvider userId={user?.id}>
         <div className="flex h-[100dvh] min-h-0 min-w-0 overflow-hidden bg-shell">
-          <div className="hidden h-full shrink-0 shadow-2xl shadow-black/40 ring-1 ring-white/5 lg:block">
+          <div className="hidden h-full shrink-0 border-s border-sidebar-border lg:block">
             <Sidebar
               sections={sections}
               managedProperties={managedProperties}
+              managedPropertiesLoading={managedPropertiesLoading}
               sharedProperties={sharedProperties}
             />
           </div>
@@ -84,6 +88,7 @@ export function DashboardLayout({
             <Sidebar
               sections={sections}
               managedProperties={managedProperties}
+              managedPropertiesLoading={managedPropertiesLoading}
               sharedProperties={sharedProperties}
               onClose={() => setSidebarOpen(false)}
             />
@@ -118,6 +123,7 @@ export function DashboardLayout({
         </Suspense>
       </EntityDetailProvider>
       </UnitListingDraftProvider>
+      </NavPreferencesProvider>
       </PageHeaderProvider>
     </QuickAddProvider>
     </RentDisplayProvider>
