@@ -19,6 +19,14 @@ import { formatCurrency } from '../../lib/utils';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('he-IL');
 
+function serviceRequestStatusHe(status: string): string {
+  if (status === 'open') return 'פתוחה';
+  if (status === 'assigned' || status === 'scheduled') return 'בטיפול';
+  if (status === 'done') return 'הושלמה';
+  if (status === 'cancelled') return 'בוטלה';
+  return status;
+}
+
 export function TenantPortalPage() {
   const { user } = useAuth();
   const [snapshot, setSnapshot] = useState<TenantPortalSnapshot | null>(null);
@@ -52,6 +60,7 @@ export function TenantPortalPage() {
           profileEmail: user.email,
           viewerUserId: user.id,
           tenantRows: portal.context.tenantIds.map((id) => ({ id, email: user.email })),
+          allowedTenantIds: portal.context.tenantIds,
         });
         setTenantRequests(rows);
       } else {
@@ -112,6 +121,7 @@ export function TenantPortalPage() {
 
   const profileLabel = snapshot?.profileLabel ?? 'שוכר';
   const lease = snapshot?.lease;
+  const leases = snapshot?.leases?.length ? snapshot.leases : lease ? [lease] : [];
   const inbox = snapshot?.messages ?? [];
   const documents = snapshot?.documents ?? [];
   const liveMessages = snapshot?.messageSource === 'live';
@@ -124,17 +134,21 @@ export function TenantPortalPage() {
         פורטל שוכר
         {isTenantOutboundEmailUiEnabled() ? '' : ' (מייל כבוי במוצר)'} ·{' '}
         {snapshot?.context
-          ? 'מוצגים רק נתוני השוכר המשויך לכתובת האימייל של החשבון.'
+          ? 'מוצגים רק נתוני השוכר המשויך לחשבון המאומת.'
           : isDemoMode()
             ? 'מצב דמו — אין חיבור למערכת חיה.'
-            : 'לא נמצא שוכר עם כתובת האימייל של החשבון. פנו למנהל הנכס.'}
+            : snapshot?.identityMessage ||
+              'לא נמצא שיוך שוכר מאומת לחשבון. פנו למנהל הנכס.'}
       </p>
 
       {snapshot?.unmatched && !isDemoMode() ? (
         <EmptyState
           icon={Inbox}
           title="אין נתוני שוכר להצגה"
-          description="החשבון אינו משויך לרשומת שוכר. לא יוצגו נתונים של משתמשים אחרים."
+          description={
+            snapshot.identityMessage ||
+            'החשבון אינו משויך לרשומת שוכר מאומתת. לא יוצגו נתונים של משתמשים אחרים.'
+          }
         />
       ) : null}
 
@@ -145,30 +159,32 @@ export function TenantPortalPage() {
         </CardHeader>
       </Card>
 
-      {lease ? (
-        <Card>
+      {leases.length > 0 ? (
+        leases.map((row) => (
+        <Card key={`${row.propertyTitle}-${row.unitLabel}-${row.endsAt}`}>
           <CardHeader className="flex flex-row items-center gap-2">
             <ScrollText className="h-5 w-5 text-primary" />
-            <CardTitle>החוזה שלי</CardTitle>
+            <CardTitle>{row.status === 'ended' ? 'חוזה שהסתיים' : 'החוזה שלי'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>
               <span className="text-meta">נכס: </span>
-              {lease.propertyTitle} · {lease.unitLabel}
+              {row.propertyTitle} · {row.unitLabel}
             </p>
             <p>
               <span className="text-meta">שכירות חודשית: </span>
-              {formatCurrency(lease.monthlyRent)}
+              {formatCurrency(row.monthlyRent)}
             </p>
             <p>
               <span className="text-meta">סיום חוזה: </span>
-              {fmtDate(lease.endsAt)}
+              {fmtDate(row.endsAt)}
             </p>
-            <Badge variant={lease.status === 'active' ? 'success' : 'warning'}>
-              {lease.status === 'active' ? 'פעיל' : 'מסתיים בקרוב'}
+            <Badge variant={row.status === 'active' ? 'success' : 'warning'}>
+              {row.status === 'active' ? 'פעיל' : row.status === 'ended' ? 'הסתיים' : 'מסתיים בקרוב'}
             </Badge>
           </CardContent>
         </Card>
+        ))
       ) : snapshot?.context ? (
         <EmptyState icon={ScrollText} title="אין חוזה פעיל" description="לא נמצא חוזה משויך לשוכר זה." />
       ) : null}
@@ -220,7 +236,7 @@ export function TenantPortalPage() {
                 <li key={req.id} className="rounded-lg border border-border/80 px-3 py-2 text-sm">
                   <p className="font-medium">{(req.notes ?? '').split('\n')[0] || 'קריאת שירות'}</p>
                   <p className="text-meta text-xs">
-                    {fmtDate(req.created_at)} · {req.status}
+                    {fmtDate(req.created_at)} · {serviceRequestStatusHe(req.status)}
                   </p>
                 </li>
               ))}

@@ -17,6 +17,7 @@ import { getAiLeaseProcessingProvider, resolveProcessingProviderIdForFileName } 
 import { isDemoMode } from '../services/serviceHelpers';
 import { validateAiLeaseExtraction } from './validateExtraction';
 import { createAddendumVersionMeta, createPrimaryVersionMeta } from './versioning';
+import { fileFingerprint } from './queueMetaStore';
 import type {
   AiLeaseDocumentVersionMeta,
   AiLeaseExtraction,
@@ -45,6 +46,7 @@ export type AiLeaseQueueItem = {
   providerTrace?: string[];
   storagePath?: string;
   attachmentStub?: import('./types').AiLeaseAttachmentStub;
+  fileFingerprint?: string;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';
@@ -106,6 +108,8 @@ export function enqueueUploads(
 ): { items: AiLeaseQueueItem[]; newIds: string[] } {
   const seenFixtureInBatch = new Map<string, string>();
   const seenFixtureInQueue = new Map<string, string>();
+  const seenFileInBatch = new Map<string, string>();
+  const seenFileInQueue = new Map<string, string>();
   for (const item of existing) {
     const fixtureFromName = resolveSyntheticFixtureId(item.uploadFileName);
     if (fixtureFromName && item.status !== 'error' && item.status !== 'duplicate_blocked') {
@@ -113,6 +117,10 @@ export function enqueueUploads(
     }
     if (item.extraction?.fixture_id && item.status !== 'error') {
       seenFixtureInQueue.set(item.extraction.fixture_id, item.id);
+    }
+    const fp = (item as AiLeaseQueueItem & { fileFingerprint?: string }).fileFingerprint;
+    if (fp && item.status !== 'error' && item.status !== 'duplicate_blocked') {
+      seenFileInQueue.set(fp, item.id);
     }
   }
 
@@ -122,9 +130,13 @@ export function enqueueUploads(
   for (const file of files) {
     const id = newQueueId();
     const fixtureHint = resolveSyntheticFixtureId(file.name);
+    const fingerprint = fileFingerprint(file);
     let duplicateOfQueueId: string | undefined;
     if (fixtureHint) {
       duplicateOfQueueId = seenFixtureInBatch.get(fixtureHint) ?? seenFixtureInQueue.get(fixtureHint);
+    }
+    if (!duplicateOfQueueId) {
+      duplicateOfQueueId = seenFileInBatch.get(fingerprint) ?? seenFileInQueue.get(fingerprint);
     }
 
     const item: AiLeaseQueueItem = {
@@ -137,12 +149,14 @@ export function enqueueUploads(
       versionMeta: versionMetaForUpload(file.name, [...existing, ...newItems]),
       documentKind: inferUploadDocumentKind(file.name),
       processingProviderId: resolveProcessingProviderIdForFileName(file.name),
+      fileFingerprint: fingerprint,
       _file: file,
-    } as AiLeaseQueueItem & { _file: File };
+    } as AiLeaseQueueItem & { _file: File; fileFingerprint: string };
 
     newItems.push(item);
     newIds.push(id);
     if (fixtureHint && !duplicateOfQueueId) seenFixtureInBatch.set(fixtureHint, id);
+    if (!duplicateOfQueueId) seenFileInBatch.set(fingerprint, id);
   }
 
   return { items: [...existing, ...newItems], newIds };

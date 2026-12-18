@@ -14,6 +14,8 @@ import {
   Settings,
   Share2,
   Shield,
+  MessageSquare,
+  Receipt,
   Sparkles,
   Target,
   Upload,
@@ -37,6 +39,8 @@ export const BROKER_NAV: NavSection[] = [
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
       { to: '/broker/lease-import', label: 'ייבוא חוזים', icon: Sparkles, aiLeaseImportOnly: true },
+      { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt },
+      { to: '/broker/assistant', label: 'עוזר תפעולי', icon: MessageSquare },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
       { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench },
     ],

@@ -38,6 +38,9 @@ export type AiLeaseExtractionFields = {
   special_terms?: AiLeaseScalarField<string | null>;
   management_fee?: AiLeaseMoneyField;
   guarantee_amount?: AiLeaseMoneyField;
+  extra_payments?: AiLeaseMoneyField;
+  rent_schedule?: AiLeaseScalarField<string | null>;
+  addenda_notes?: AiLeaseScalarField<string | null>;
 };
 
 export type AiLeaseDocumentVersionMeta = {
@@ -83,7 +86,10 @@ export type AiLeaseExtendedFieldKey =
   | 'notice_period_days'
   | 'special_terms'
   | 'management_fee'
-  | 'guarantee_amount';
+  | 'guarantee_amount'
+  | 'extra_payments'
+  | 'rent_schedule'
+  | 'addenda_notes';
 
 export type AiLeaseExtraction = {
   fixture_id: string;

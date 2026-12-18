@@ -9,10 +9,15 @@ import {
 } from '../tenantPortal/demoPortalData';
 import { devTenantFixturesForEmail, listDevPortalDocumentsForTenants } from '../maintenance/opsDevStore';
 import { requirementsForTenantType } from '../propertyWorkspace';
-import { filterPortalDocumentsByTenantScope, tenantIdsForProfileEmail } from '../tenantPortal/tenantIsolation';
+import { filterPortalDocumentsByTenantScope } from '../tenantPortal/tenantIsolation';
+import {
+  evaluateTenantPortalIdentity,
+  leasePortalStatus,
+  tenantPortalIdentityMessageHe,
+} from '../tenantPortal/tenantIdentity';
 import type { TenantType } from '../../types/domain';
 import { fetchTenantDocumentFiles } from './tenantDocumentsService';
-import { isDemoMode, isMissingRelation, requireSupabase, throwIfError } from './serviceHelpers';
+import { isDemoMode, isMissingRelation, isMissingRpc, requireSupabase, throwIfError } from './serviceHelpers';
 
 export type TenantPortalContext = {
   tenantIds: string[];
@@ -29,12 +34,14 @@ export type TenantPortalSnapshot = {
   profileLabel: string;
   managerLabel: string;
   lease: TenantPortalDemoLease | null;
+  leases: TenantPortalDemoLease[];
   messages: TenantPortalDemoMessage[];
   documents: TenantPortalDemoDocument[];
   messageSource: 'live' | 'demo' | 'empty';
   documentSource: 'live' | 'demo' | 'empty';
   context: TenantPortalContext | null;
   unmatched: boolean;
+  identityMessage?: string | null;
 };
 
 function resolveDevTenantPortalContext(
@@ -63,7 +70,55 @@ export async function resolveTenantPortalContext(
     return resolveDevTenantPortalContext(profileEmail, profileName);
   }
   const client = requireSupabase();
-  const { data, error } = await client.from('tenants').select('id, email, full_name, tenant_type, property_id, unit_id');
+  const { data: authData, error: authError } = await client.auth.getUser();
+  if (authError || !authData.user) return null;
+  const identity = evaluateTenantPortalIdentity({
+    sessionUserId: authData.user.id,
+    sessionEmail: authData.user.email,
+    emailConfirmedAt: authData.user.email_confirmed_at,
+    profileEmail,
+  });
+  if (!identity.ok) return null;
+
+  const snapshotRpc = await client.rpc('tenant_portal_snapshot_for_auth_user');
+  if (!snapshotRpc.error && Array.isArray(snapshotRpc.data) && snapshotRpc.data.length > 0) {
+    const rows = snapshotRpc.data as Array<{
+      tenant_id: string;
+      full_name?: string | null;
+      property_id?: string | null;
+      unit_id?: string | null;
+      tenant_type?: TenantType;
+    }>;
+    const primary = rows[0]!;
+    return {
+      tenantIds: rows.map((row) => row.tenant_id),
+      orgIds: [],
+      primaryTenantId: primary.tenant_id,
+      tenantName: primary.full_name ?? profileName,
+      propertyId: primary.property_id ?? null,
+      unitId: primary.unit_id ?? null,
+      tenantType: primary.tenant_type,
+      source: 'live',
+    };
+  }
+  if (snapshotRpc.error && !isMissingRpc(snapshotRpc.error) && !isMissingRelation(snapshotRpc.error)) {
+    throwIfError(snapshotRpc.error);
+  }
+
+  const rpc = await client.rpc('tenant_ids_for_auth_user');
+  if (rpc.error) {
+    if (isMissingRelation(rpc.error) || isMissingRpc(rpc.error)) return null;
+    throwIfError(rpc.error);
+  }
+  const ids = ((rpc.data ?? []) as string[]).filter(Boolean);
+  if (ids.length === 0) {
+    return null;
+  }
+
+  const { data, error } = await client
+    .from('tenants')
+    .select('id, email, full_name, tenant_type, property_id, unit_id')
+    .in('id', ids);
   if (error && !isMissingRelation(error)) throwIfError(error);
   const rows = (data ?? []) as Array<{
     id: string;
@@ -73,15 +128,12 @@ export async function resolveTenantPortalContext(
     property_id?: string | null;
     unit_id?: string | null;
   }>;
-  const ids = tenantIdsForProfileEmail(profileEmail, rows);
-  if (ids.length === 0) {
-    return null;
-  }
-  const primary = rows.find((t) => t.id === ids[0]);
+  const scoped = rows.filter((row) => ids.includes(row.id));
+  const primary = scoped[0];
   return {
     tenantIds: ids,
     orgIds: [],
-    primaryTenantId: ids[0] ?? null,
+    primaryTenantId: primary?.id ?? ids[0] ?? null,
     tenantName: primary?.full_name ?? profileName,
     propertyId: primary?.property_id ?? null,
     unitId: primary?.unit_id ?? null,
@@ -155,7 +207,19 @@ export async function loadTenantPortalSnapshot(input: {
   profileName: string;
 }): Promise<TenantPortalSnapshot> {
   const demoInbox = buildTenantPortalInbox();
-  const context = await resolveTenantPortalContext(input.profileEmail, input.profileName);
+  let identityMessage: string | null = null;
+  if (!isDemoMode()) {
+    const client = requireSupabase();
+    const { data: authData } = await client.auth.getUser();
+    const identity = evaluateTenantPortalIdentity({
+      sessionUserId: authData.user?.id,
+      sessionEmail: authData.user?.email,
+      emailConfirmedAt: authData.user?.email_confirmed_at,
+      profileEmail: input.profileEmail,
+    });
+    if (!identity.ok) identityMessage = tenantPortalIdentityMessageHe(identity.reason);
+  }
+  const context = identityMessage ? null : await resolveTenantPortalContext(input.profileEmail, input.profileName);
 
   if (!context) {
     if (!isDemoMode()) {
@@ -163,18 +227,21 @@ export async function loadTenantPortalSnapshot(input: {
         profileLabel: input.profileName || 'שוכר',
         managerLabel: 'המנהל של הנכס',
         lease: null,
+        leases: [],
         messages: [],
         documents: [],
         messageSource: 'empty',
         documentSource: 'empty',
         context: null,
         unmatched: true,
+        identityMessage,
       };
     }
     return {
       profileLabel: TENANT_PORTAL_DEMO_PROFILE.tenantName,
       managerLabel: TENANT_PORTAL_DEMO_PROFILE.managerLabel,
       lease: TENANT_PORTAL_DEMO_LEASE,
+      leases: [TENANT_PORTAL_DEMO_LEASE],
       messages: demoInbox,
       documents: TENANT_PORTAL_DEMO_DOCUMENTS,
       messageSource: 'demo',
@@ -189,11 +256,18 @@ export async function loadTenantPortalSnapshot(input: {
   const liveDocs =
     context.source === 'dev'
       ? fetchDevPortalDocuments(context)
-      : context.primaryTenantId != null
-        ? await fetchLivePortalDocuments(context.primaryTenantId, context.tenantType)
+      : context.tenantIds.length > 0
+        ? (
+            await Promise.all(
+              context.tenantIds.map((id) => fetchLivePortalDocuments(id, context.tenantType)),
+            )
+          )
+            .flat()
+            .filter((row): row is TenantPortalDemoDocument => row != null)
         : null;
 
   let lease: TenantPortalDemoLease | null = isDemoMode() ? TENANT_PORTAL_DEMO_LEASE : null;
+  let leases: TenantPortalDemoLease[] = lease ? [lease] : [];
   if (context.source === 'dev') {
     const fixture = devTenantFixturesForEmail(input.profileEmail).find((f) => f.id === context.primaryTenantId);
     if (fixture) {
@@ -204,30 +278,46 @@ export async function loadTenantPortalSnapshot(input: {
         endsAt: '2027-06-30T00:00:00+03:00',
         status: 'active',
       };
+      leases = [lease];
     }
-  } else if (context.propertyId && !isDemoMode()) {
+  } else if (context.tenantIds.length > 0 && !isDemoMode()) {
     const client = requireSupabase();
-    const { data: leaseRow } = await client
-      .from('leases')
-      .select('monthly_rent, end_date, property_id, properties(title), property_units(unit_number, unit_name)')
-      .eq('tenant_id', context.primaryTenantId!)
-      .order('end_date', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (leaseRow) {
-      const lr = leaseRow as {
+    const snapshotRpc = await client.rpc('tenant_portal_snapshot_for_auth_user');
+    if (!snapshotRpc.error && Array.isArray(snapshotRpc.data) && snapshotRpc.data.length > 0) {
+      leases = (
+        snapshotRpc.data as Array<{
+          property_title?: string | null;
+          unit_label?: string | null;
+          monthly_rent?: number | null;
+          end_date?: string | null;
+        }>
+      ).map((row) => ({
+        propertyTitle: row.property_title ?? 'הנכס שלי',
+        unitLabel: row.unit_label ?? '—',
+        monthlyRent: row.monthly_rent ?? 0,
+        endsAt: row.end_date ?? new Date().toISOString(),
+        status: leasePortalStatus(row.end_date),
+      }));
+      lease = leases.find((row) => row.status === 'active') ?? leases[0] ?? null;
+    } else {
+      const { data: leaseRows } = await client
+        .from('leases')
+        .select('monthly_rent, end_date, property_id, tenant_id, properties(title), property_units(unit_number, unit_name)')
+        .in('tenant_id', context.tenantIds)
+        .order('end_date', { ascending: false });
+      leases = ((leaseRows ?? []) as Array<{
         monthly_rent?: number;
         end_date?: string;
         properties?: { title?: string } | null;
         property_units?: { unit_number?: string; unit_name?: string } | null;
-      };
-      lease = {
+      }>).map((lr) => ({
         propertyTitle: lr.properties?.title ?? 'הנכס שלי',
         unitLabel: lr.property_units?.unit_name ?? lr.property_units?.unit_number ?? '—',
         monthlyRent: lr.monthly_rent ?? 0,
         endsAt: lr.end_date ?? new Date().toISOString(),
-        status: 'active',
-      };
+        status: leasePortalStatus(lr.end_date),
+      }));
+      lease = leases.find((row) => row.status === 'active') ?? leases[0] ?? null;
     }
   }
 
@@ -236,11 +326,13 @@ export async function loadTenantPortalSnapshot(input: {
     profileLabel: context.tenantName,
     managerLabel: useDemoFallback ? TENANT_PORTAL_DEMO_PROFILE.managerLabel : 'המנהל של הנכס',
     lease,
+    leases,
     messages: liveMessages && liveMessages.length > 0 ? liveMessages : useDemoFallback ? demoInbox : [],
     documents: liveDocs && liveDocs.length > 0 ? liveDocs : useDemoFallback ? TENANT_PORTAL_DEMO_DOCUMENTS : [],
     messageSource: liveMessages && liveMessages.length > 0 ? 'live' : useDemoFallback ? 'demo' : 'empty',
     documentSource: liveDocs && liveDocs.length > 0 ? 'live' : useDemoFallback ? 'demo' : 'empty',
     context,
     unmatched: false,
+    identityMessage: null,
   };
 }

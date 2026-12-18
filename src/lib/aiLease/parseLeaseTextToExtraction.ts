@@ -1,4 +1,4 @@
-import type { AiLeaseExtraction, AiLeaseExtractionFields } from './types';
+import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
   const he = /[\u0590-\u05FF]/.test(text);
@@ -8,9 +8,17 @@ function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
   return 'en';
 }
 
-function snippet(text: string, index: number, length = 80): string {
-  const start = Math.max(0, index - 20);
+function snippet(text: string, index: number, length = 96): string {
+  const start = Math.max(0, index - 24);
   return text.slice(start, start + length).replace(/\s+/g, ' ').trim();
+}
+
+function pageAt(text: string, index: number): number {
+  const before = text.slice(0, Math.max(0, index));
+  const markers = [...before.matchAll(/--- עמוד (\d+) ---/g)];
+  if (markers.length === 0) return 1;
+  const last = Number(markers[markers.length - 1]?.[1]);
+  return Number.isInteger(last) && last >= 1 ? last : 1;
 }
 
 function parseAmount(raw: string): number | null {
@@ -29,8 +37,13 @@ function toIsoDate(raw: string): string | null {
   const month = dmy[2]!.padStart(2, '0');
   let year = dmy[3]!;
   if (year.length === 2) year = `20${year}`;
+  const monthNum = Number(month);
+  const dayNum = Number(day);
+  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) return null;
   return `${year}-${month}-${day}`;
 }
+
+const DATE_TOKEN = String.raw`(\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2})`;
 
 function firstMatch(text: string, patterns: RegExp[]): { value: string; index: number } | null {
   for (const re of patterns) {
@@ -44,7 +57,22 @@ function firstMatch(text: string, patterns: RegExp[]): { value: string; index: n
   return null;
 }
 
-function moneyField(text: string, patterns: RegExp[]) {
+function allMatches(text: string, pattern: RegExp): Array<{ value: string; index: number; full: string }> {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  const global = new RegExp(pattern.source, flags);
+  const hits: Array<{ value: string; index: number; full: string }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = global.exec(text))) {
+    hits.push({
+      value: (match[1] ?? match[0]).trim(),
+      index: match.index,
+      full: match[0].replace(/\s+/g, ' ').trim(),
+    });
+  }
+  return hits;
+}
+
+function moneyField(text: string, patterns: RegExp[], foundConfidence = 0.72) {
   const hit = firstMatch(text, patterns);
   if (!hit) {
     return { value: null, currency: 'ILS' as const, source_page: 1, confidence: 0.15 };
@@ -53,8 +81,8 @@ function moneyField(text: string, patterns: RegExp[]) {
   return {
     value: amount,
     currency: 'ILS' as const,
-    source_page: 1,
-    confidence: amount == null ? 0.25 : 0.62,
+    source_page: pageAt(text, hit.index),
+    confidence: amount == null ? 0.25 : foundConfidence,
     source_snippet: snippet(text, hit.index),
   };
 }
@@ -67,22 +95,144 @@ function dateField(text: string, patterns: RegExp[]) {
   const iso = toIsoDate(hit.value);
   return {
     value: iso,
-    source_page: 1,
-    confidence: iso ? 0.64 : 0.28,
+    source_page: pageAt(text, hit.index),
+    confidence: iso ? 0.74 : 0.28,
     source_snippet: snippet(text, hit.index),
   };
 }
 
-function textField(text: string, patterns: RegExp[]) {
+function textField(text: string, patterns: RegExp[], foundConfidence = 0.64) {
   const hit = firstMatch(text, patterns);
   if (!hit) {
     return { value: null, source_page: 1, confidence: 0.15 };
   }
   return {
     value: hit.value,
-    source_page: 1,
-    confidence: hit.value.length > 1 ? 0.58 : 0.3,
+    source_page: pageAt(text, hit.index),
+    confidence: hit.value.length > 1 ? foundConfidence : 0.3,
     source_snippet: snippet(text, hit.index),
+  };
+}
+
+function boolFromLeaseText(
+  text: string,
+  yes: RegExp[],
+  no: RegExp[],
+): { value: boolean | null; source_page: number; confidence: number; source_snippet?: string } {
+  const yesHit = firstMatch(text, yes);
+  const noHit = firstMatch(text, no);
+  if (yesHit && noHit) {
+    const pick = yesHit.index <= noHit.index ? yesHit : noHit;
+    return {
+      value: pick === yesHit,
+      source_page: pageAt(text, pick.index),
+      confidence: 0.48,
+      source_snippet: snippet(text, pick.index),
+    };
+  }
+  if (yesHit) {
+    return {
+      value: true,
+      source_page: pageAt(text, yesHit.index),
+      confidence: 0.7,
+      source_snippet: snippet(text, yesHit.index),
+    };
+  }
+  if (noHit) {
+    return {
+      value: false,
+      source_page: pageAt(text, noHit.index),
+      confidence: 0.7,
+      source_snippet: snippet(text, noHit.index),
+    };
+  }
+  return { value: null, source_page: 1, confidence: 0.15 };
+}
+
+function extractIndexation(text: string): AiLeaseExtractionFields['indexation'] {
+  const hit = firstMatch(text, [
+    /(?:הצמדה|indexation|CPI|מדד(?:\s*המחירים)?)\s*[:：\-]?\s*([^\n]{0,80})/i,
+  ]);
+  if (!hit && !/(?:הצמדה|מדד המחירים|CPI|index(?:ed|ation))/i.test(text)) {
+    return { value: null, source_page: 1, confidence: 0.15 };
+  }
+  const window = hit ? text.slice(hit.index, hit.index + 120) : text;
+  let type: AiLeaseIndexationValue['type'] = 'unknown';
+  if (/מדד|CPI|consumer\s*price/i.test(window)) type = 'cpi';
+  else if (/קבוע|fixed/i.test(window)) type = 'fixed';
+  else if (/ללא\s*הצמדה|no\s*index/i.test(window)) type = 'none';
+  else if (hit) type = 'other';
+  const freqHit = window.match(/(?:כל|every)\s*(\d{1,2})\s*(?:חודש|חודשים|months?)/i);
+  return {
+    value: {
+      type,
+      frequency_months: freqHit ? Number(freqHit[1]) : type === 'cpi' ? 12 : null,
+      notes: hit?.value || undefined,
+    },
+    source_page: pageAt(text, hit?.index ?? 0),
+    confidence: type === 'unknown' ? 0.4 : 0.68,
+    source_snippet: snippet(text, hit?.index ?? 0),
+  };
+}
+
+function extractNoticeDays(text: string): AiLeaseExtractionFields['notice_period_days'] {
+  const daysHit = firstMatch(text, [
+    /(?:הודעה\s*מוקדמת|notice(?:\s*period)?)\s*[:：\-]?\s*(\d{1,3})\s*(?:יום|ימים|days?)?/i,
+    /(\d{1,3})\s*(?:יום|ימים)\s*(?:הודעה\s*מוקדמת|notice)/i,
+  ]);
+  if (daysHit) {
+    const days = Number(daysHit.value);
+    return {
+      value: Number.isFinite(days) ? days : null,
+      source_page: pageAt(text, daysHit.index),
+      confidence: Number.isFinite(days) ? 0.7 : 0.25,
+      source_snippet: snippet(text, daysHit.index),
+    };
+  }
+  const monthsHit = firstMatch(text, [
+    /(?:הודעה\s*מוקדמת|notice(?:\s*period)?)\s*[:：\-]?\s*(\d{1,2})\s*(?:חודש|חודשים|months?)/i,
+  ]);
+  if (!monthsHit) return { value: null, source_page: 1, confidence: 0.15 };
+  const months = Number(monthsHit.value);
+  return {
+    value: Number.isFinite(months) ? months * 30 : null,
+    source_page: pageAt(text, monthsHit.index),
+    confidence: Number.isFinite(months) ? 0.58 : 0.25,
+    source_snippet: snippet(text, monthsHit.index),
+  };
+}
+
+function extractRentSchedule(text: string): AiLeaseExtractionFields['rent_schedule'] {
+  const hits = [
+    ...allMatches(
+      text,
+      /(?:שכ["״']ד|דמי\s*שכירות|rent)\s*(?:לתקופה|בתקופה|from|החל מ)?\s*[:：\-]?\s*[^\n]{0,40}?₪?\s*([\d,.]+)/gi,
+    ),
+    ...allMatches(text, /(?:year|שנה)\s*(\d)\s*[:：\-]?\s*₪?\s*([\d,.]+)/gi),
+  ];
+  if (hits.length < 2) {
+    return { value: null, source_page: 1, confidence: 0.15 };
+  }
+  const lines = hits.slice(0, 8).map((h) => h.full);
+  return {
+    value: lines.join(' | '),
+    source_page: pageAt(text, hits[0]!.index),
+    confidence: 0.55,
+    source_snippet: snippet(text, hits[0]!.index, 140),
+  };
+}
+
+function extractAddenda(text: string): AiLeaseExtractionFields['addenda_notes'] {
+  const hits = allMatches(text, /(?:נספח|תוספת|amendment|addendum)\s*[:：\-]?\s*([^\n]{3,160})/gi);
+  if (hits.length === 0) return { value: null, source_page: 1, confidence: 0.15 };
+  return {
+    value: hits
+      .slice(0, 6)
+      .map((h) => h.value)
+      .join(' · '),
+    source_page: pageAt(text, hits[0]!.index),
+    confidence: 0.6,
+    source_snippet: snippet(text, hits[0]!.index, 140),
   };
 }
 
@@ -97,31 +247,72 @@ export function parseLeaseTextToExtraction(input: {
     /בין\s+([^\n,]{2,60})\s+לבין/i,
   ]);
 
+  const includeVat = boolFromLeaseText(
+    text,
+    [/(כולל\s*מע["״']מ|plus\s*VAT|\+\s*VAT|VAT\s*included)/i],
+    [/(לא\s*כולל\s*מע["״']מ|לפני\s*מע["״']מ|excluding\s*VAT|plus\s*VAT\s*extra)/i],
+  );
+  const vatRateHit = firstMatch(text, [/(?:מע["״']מ|VAT)\s*[:：\-]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i]);
+  const vatRateNum = vatRateHit ? Number(vatRateHit.value) : null;
+  const vatRate =
+    vatRateNum != null && Number.isFinite(vatRateNum)
+      ? vatRateNum > 1
+        ? vatRateNum / 100
+        : vatRateNum
+      : null;
+
   const fields: AiLeaseExtractionFields = {
     start_date: dateField(text, [
-      /(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|start\s*date|commencement)\s*[:：\-]?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2})/i,
+      new RegExp(
+        String.raw`(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|start\s*date|commencement)\s*[:：\-]?\s*${DATE_TOKEN}`,
+        'i',
+      ),
+      new RegExp(String.raw`(?:מיום|החל מ(?:יום)?|from)\s*${DATE_TOKEN}`, 'i'),
     ]),
     end_date: dateField(text, [
-      /(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry)\s*[:：\-]?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2})/i,
+      new RegExp(
+        String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
+        'i',
+      ),
+      new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until|to)\s*${DATE_TOKEN}`, 'i'),
     ]),
     monthly_rent: moneyField(text, [
       /(?:דמי\s*שכירות|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,
     ]),
-    deposit: moneyField(text, [
-      /(?:פיקדון|ערבות|deposit)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
+    deposit: moneyField(text, [/(?:פיקדון|deposit)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i], 0.7),
+    include_vat: includeVat,
+    vat_rate: {
+      value: vatRate != null && vatRate >= 0 && vatRate <= 1 ? vatRate : null,
+      source_page: vatRateHit ? pageAt(text, vatRateHit.index) : 1,
+      confidence: vatRate != null ? 0.7 : 0.15,
+      source_snippet: vatRateHit ? snippet(text, vatRateHit.index) : undefined,
+    },
+    monthly_rent_includes_vat: includeVat,
+    indexation: extractIndexation(text),
+    renewal_options: textField(text, [
+      /(?:אופצי(?:ה|ית)\s*הארכה|תקופת\s*אופציה|renewal\s*option|option\s*to\s*extend)\s*[:：\-]?\s*([^\n]{2,160})/i,
     ]),
-    notice_period_days: (() => {
-      const hit = firstMatch(text, [/(?:הודעה\s*מוקדמת|notice(?:\s*period)?)\s*[:：\-]?\s*(\d{1,3})/i]);
-      if (!hit) return { value: null, source_page: 1, confidence: 0.15 };
-      const days = Number(hit.value);
-      return {
-        value: Number.isFinite(days) ? days : null,
-        source_page: 1,
-        confidence: Number.isFinite(days) ? 0.55 : 0.25,
-        source_snippet: snippet(text, hit.index),
-      };
-    })(),
+    notice_period_days: extractNoticeDays(text),
     special_terms: textField(text, [/(?:תנאים\s*מיוחדים|special\s*terms)\s*[:：\-]\s*([^\n]{3,200})/i]),
+    management_fee: moneyField(
+      text,
+      [/(?:דמי\s*ניהול|management\s*fee)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i],
+      0.68,
+    ),
+    guarantee_amount: moneyField(
+      text,
+      [
+        /(?:ערבות\s*בנקאית|סכום\s*הערבות|ערבות|bank\s*guarantee|guarantee(?:\s*amount)?)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
+      ],
+      0.66,
+    ),
+    extra_payments: moneyField(
+      text,
+      [/(?:תשלומים\s*נוספים|ארנונה|ועד\s*בית|additional\s*payments?)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i],
+      0.58,
+    ),
+    rent_schedule: extractRentSchedule(text),
+    addenda_notes: extractAddenda(text),
   };
 
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';

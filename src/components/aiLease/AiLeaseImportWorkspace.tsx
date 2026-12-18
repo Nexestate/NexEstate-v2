@@ -22,6 +22,7 @@ import {
   applyApprovedDiffs,
   applyBlockedReasonHe,
   canPreviewApplyToLease,
+  reconcileDiff,
   getAiLeaseProcessingProvider,
   confidencePercent,
   countPendingDecisions,
@@ -43,6 +44,14 @@ import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { correctExtractedField } from '../../lib/aiLease/correctExtractedField';
+import {
+  applyIsolatedLeaseDiffs,
+  loadIsolatedApplyRecord,
+  restoreIsolatedLeaseVersion,
+  type IsolatedApplyRecord,
+} from '../../lib/aiLease/isolatedApplyStore';
+import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
 
 function tierBadgeVariant(tier: ReturnType<typeof tierFromConfidence>): 'success' | 'warning' | 'destructive' {
   if (tier === 'high') return 'success';
@@ -85,13 +94,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
   const [highlightPage, setHighlightPage] = useState<number | null>(null);
   const [matchDraft, setMatchDraft] = useState<Partial<AiLeaseMatchRefs>>({});
   const [processing, setProcessing] = useState(false);
+  const [correctionDraft, setCorrectionDraft] = useState<Partial<Record<keyof AiLeaseExtractionFields, string>>>({});
+  const [isolated, setIsolated] = useState<IsolatedApplyRecord | null>(null);
 
   useEffect(() => {
     setDecisions({});
     setExtendedDecisions({});
     setMatchDraft(selected?.matchOverrides ?? {});
     setHighlightPage(null);
-  }, [selectedId, selected?.matchOverrides]);
+    setCorrectionDraft({});
+    const leaseId = selected?.match?.refs.lease_id;
+    setIsolated(leaseId && userId ? loadIsolatedApplyRecord(userId, leaseId) : null);
+  }, [selectedId, selected?.matchOverrides, selected?.match?.refs.lease_id, userId]);
 
   const hasQueued = items.some((i) => i.status === 'queued');
 
@@ -179,6 +193,49 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
       `תצוגה מקדימה בלבד — לא נשמר ל-DB.\nחוזה ${preview.id}: התחלה ${preview.start_date ?? '—'}, סוף ${preview.end_date ?? '—'}, שכ״ד ${preview.monthly_rent ?? '—'}`,
     );
   }, [applyGateMessage, decisions, onApplyPreview, selected]);
+
+  const applyIsolated = useCallback(() => {
+    if (!selected?.match?.existingLease || !selected.reconcile || !userId) return;
+    const merged = mergeReconcileDecisions(selected.reconcile.items, decisions);
+    const record = applyIsolatedLeaseDiffs({
+      userId,
+      lease: selected.match.existingLease,
+      items: merged,
+    });
+    setIsolated(record);
+    onApplyPreview?.(
+      `יישום מבודד נשמר בדפדפן בלבד. החוזים הקיימים לא השתנו.\nגרסאות: ${record.versions.length} · שכ״ד מבודד ${record.current.monthly_rent ?? '—'}`,
+    );
+  }, [decisions, onApplyPreview, selected, userId]);
+
+  const restoreIsolated = useCallback(() => {
+    const leaseId = selected?.match?.refs.lease_id;
+    if (!userId || !leaseId || !isolated || isolated.versions.length < 2) return;
+    const restored = restoreIsolatedLeaseVersion({
+      userId,
+      leaseId,
+      versionIndex: isolated.versions.length - 2,
+    });
+    if (restored) {
+      setIsolated(restored);
+      onApplyPreview?.(`שוחזרה גרסה מבודדת קודמת. החוזה במערכת לא השתנה.`);
+    }
+  }, [isolated, onApplyPreview, selected?.match?.refs.lease_id, userId]);
+
+  const saveCorrection = useCallback(
+    (key: keyof AiLeaseExtractionFields) => {
+      if (!selected?.extraction) return;
+      const raw = correctionDraft[key];
+      if (raw == null) return;
+      const extraction = correctExtractedField(selected.extraction, key, raw);
+      const reconcile =
+        selected.match?.existingLease != null
+          ? reconcileDiff(selected.match.existingLease, extraction)
+          : selected.reconcile;
+      updateItem(selected.id, { extraction, reconcile });
+    },
+    [correctionDraft, selected, updateItem],
+  );
 
   const extendedRows = useMemo(() => {
     const fields = selected?.extraction?.fields;
@@ -377,6 +434,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                   >
                     תצוגת יישום (מקומית)
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={applyIsolated}
+                    disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}
+                  >
+                    יישום מבודד
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={restoreIsolated}
+                    disabled={!isolated || isolated.versions.length < 2}
+                  >
+                    שחזור גרסה
+                  </Button>
                 </CardHeader>
                 <CardContent className="grid gap-4 lg:grid-cols-2">
                   <div className="flex flex-col gap-4">
@@ -468,6 +542,85 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview }: Props) {
                             onShowSource={setHighlightPage}
                           />
                         ))}
+                      </CardContent>
+                    </Card>
+                  ) : null}
+
+                  {selected.extraction ? (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base">תיקון ידני לפי שדה</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          התיקון נשמר על החילוץ במסך זה בלבד. אין כתיבה לחוזה הקיים.
+                        </p>
+                      </CardHeader>
+                      <CardContent className="grid gap-3 sm:grid-cols-2">
+                        {(
+                          [
+                            ['start_date', 'תאריך תחילה'],
+                            ['end_date', 'תאריך סיום'],
+                            ['monthly_rent', 'שכ״ד'],
+                            ['deposit', 'פיקדון'],
+                            ['vat_rate', 'שיעור מע״מ'],
+                            ['management_fee', 'דמי ניהול'],
+                            ['guarantee_amount', 'ערבות'],
+                            ['notice_period_days', 'הודעה מוקדמת'],
+                            ['renewal_options', 'אופציית הארכה'],
+                            ['rent_schedule', 'תקופות מחיר'],
+                            ['addenda_notes', 'נספחים'],
+                          ] as Array<[keyof AiLeaseExtractionFields, string]>
+                        ).map(([key, label]) => {
+                          const field = selected.extraction?.fields[key];
+                          const current =
+                            field && typeof field === 'object' && 'value' in field
+                              ? String(field.value ?? '')
+                              : '';
+                          return (
+                            <label key={key} className="flex flex-col gap-1 text-sm">
+                              <span className="text-muted-foreground">
+                                {label}
+                                {field && 'confidence' in field
+                                  ? ` · ${Math.round((field.confidence ?? 0) * 100)}%`
+                                  : ''}
+                                {field && 'source_page' in field ? ` · עמ׳ ${field.source_page}` : ''}
+                              </span>
+                              {field && 'source_snippet' in field && field.source_snippet ? (
+                                <span className="text-xs text-muted-foreground">״{field.source_snippet}״</span>
+                              ) : null}
+                              <div className="flex gap-2">
+                                <input
+                                  className="h-10 flex-1 rounded-lg border border-border bg-background px-2"
+                                  value={correctionDraft[key] ?? current}
+                                  onChange={(e) =>
+                                    setCorrectionDraft((prev) => ({ ...prev, [key]: e.target.value }))
+                                  }
+                                />
+                                <Button type="button" size="sm" variant="outline" onClick={() => saveCorrection(key)}>
+                                  שמירה
+                                </Button>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </CardContent>
+                    </Card>
+                  ) : null}
+
+                  {isolated ? (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base">גרסאות יישום מבודד</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2 text-sm">
+                        <p>
+                          לפני: שכ״ד {isolated.productionSnapshot.monthly_rent ?? '—'} · אחרי:{' '}
+                          {isolated.current.monthly_rent ?? '—'}
+                        </p>
+                        <ul className="space-y-1 text-muted-foreground">
+                          {isolated.audit.slice(-5).map((event) => (
+                            <li key={`${event.at}-${event.action}`}>{event.detail}</li>
+                          ))}
+                        </ul>
                       </CardContent>
                     </Card>
                   ) : null}

@@ -1,0 +1,186 @@
+import { FileUp } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
+import { Input } from '../../components/ui/Input';
+import { useAuth } from '../../contexts/AuthContext';
+import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { extractLeaseDocumentLocally } from '../../lib/aiLease/extractLeaseDocument';
+import {
+  assignInvoiceDraft,
+  loadInvoiceQueue,
+  saveInvoiceQueue,
+  type InvoiceQueueItem,
+} from '../../lib/invoices/invoiceQueueStore';
+import { parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
+
+export function AiInvoicePage() {
+  useSetPageHeader('חשבוניות', 'חילוץ מקומי ואישור אנושי — ללא שיוך הוצאה אוטומטי');
+  const { user } = useAuth();
+  const userId = user?.id ?? 'anon';
+  const [items, setItems] = useState<InvoiceQueueItem[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setItems(loadInvoiceQueue(userId));
+    setHydrated(true);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveInvoiceQueue(userId, items);
+  }, [hydrated, items, userId]);
+
+  async function onFiles(list: FileList | null) {
+    if (!list?.length) return;
+    setBusy(true);
+    try {
+      const next: InvoiceQueueItem[] = [];
+      for (const file of Array.from(list)) {
+        try {
+          const extracted = await extractLeaseDocumentLocally(file);
+          next.push({
+            id: crypto.randomUUID(),
+            fileName: file.name,
+            status: 'ready',
+            extraction: parseInvoiceText(extracted.text),
+          });
+        } catch (err) {
+          next.push({
+            id: crypto.randomUUID(),
+            fileName: file.name,
+            status: 'error',
+            error: err instanceof Error ? err.message : 'החילוץ נכשל',
+          });
+        }
+      }
+      setItems((prev) => [...next, ...prev]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function patch(id: string, updater: (item: InvoiceQueueItem) => InvoiceQueueItem) {
+    setItems((prev) => prev.map((row) => (row.id === id ? updater(row) : row)));
+  }
+
+  return (
+    <BrokerWorkspaceShell
+      scope="global"
+      scopeDescription="הקבצים מעובדים במחשב. אין ספק AI חיצוני ואין רישום הוצאה אוטומטי."
+      breadcrumbs={[
+        { label: 'לוח בקרה', to: '/broker' },
+        { label: 'חשבוניות' },
+      ]}
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">העלאת חשבוניות</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <FileUp className="h-4 w-4" />
+            <span>בחרו PDF, DOCX או סריקה</span>
+            <input
+              type="file"
+              className="hidden"
+              multiple
+              accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp"
+              onChange={(e) => void onFiles(e.target.files)}
+            />
+          </label>
+          {busy ? <p className="text-sm text-muted-foreground">מעבד במחשב...</p> : null}
+        </CardContent>
+      </Card>
+
+      <div className="mt-4 space-y-3">
+        {items.map((item) => (
+          <Card key={item.id}>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-base">{item.fileName}</CardTitle>
+              <Badge variant={item.status === 'approved' ? 'success' : item.status === 'error' ? 'destructive' : 'outline'}>
+                {item.status === 'approved' ? 'אושר' : item.status === 'rejected' ? 'נדחה' : item.status === 'error' ? 'שגיאה' : 'ממתין לאישור'}
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {item.error ? <p>{item.error}</p> : null}
+              {item.extraction ? (
+                <>
+                  <Input
+                    label="ספק"
+                    value={item.extraction.vendor ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction ? { ...row.extraction, vendor: e.target.value } : row.extraction,
+                      }))
+                    }
+                  />
+                  <Input
+                    label="מספר חשבונית"
+                    value={item.extraction.invoice_number ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction
+                          ? { ...row.extraction, invoice_number: e.target.value }
+                          : row.extraction,
+                      }))
+                    }
+                  />
+                  <p>תאריך: {item.extraction.invoice_date ?? 'לא זוהה'}</p>
+                  <Input
+                    label="סכום"
+                    value={item.extraction.amount?.toString() ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction
+                          ? { ...row.extraction, amount: Number(e.target.value) || null }
+                          : row.extraction,
+                      }))
+                    }
+                  />
+                  <p>מע״מ: {item.extraction.vat_amount ?? 'לא זוהה'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    מקור: ״{item.extraction.source_snippet}״ · ודאות {Math.round(item.extraction.confidence * 100)}%
+                  </p>
+                  <Input
+                    label="קטגוריית הוצאה (טיוטה)"
+                    value={item.expenseCategory ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { expenseCategory: e.target.value }))}
+                  />
+                  <Input
+                    label="שיוך לנכס (טיוטה)"
+                    value={item.propertyHint ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { propertyHint: e.target.value }))}
+                  />
+                  {item.status === 'ready' ? (
+                    <div className="flex gap-2">
+                      <Button type="button" size="sm" onClick={() => patch(item.id, (row) => ({ ...row, status: 'approved' }))}>
+                        אישור אנושי
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => patch(item.id, (row) => ({ ...row, status: 'rejected' }))}
+                      >
+                        דחייה
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">האישור והשיוך נשמרים כטיוטה מקומית. רישום הוצאה יבוצע רק לאחר אישור נפרד.</p>
+                  )}
+                </>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </BrokerWorkspaceShell>
+  );
+}

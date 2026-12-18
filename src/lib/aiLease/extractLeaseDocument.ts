@@ -1,4 +1,5 @@
 import { inferUploadDocumentKind } from './documentKind';
+import { localTesseractWorkerOptions, verifyLocalOcrAssets } from './ocrLocalAssets';
 
 export type LocalExtractResult = {
   text: string;
@@ -8,6 +9,7 @@ export type LocalExtractResult = {
 };
 
 const MIN_PDF_TEXT = 40;
+const MAX_OCR_PAGES = 16;
 
 async function extractPdfText(file: File): Promise<{ text: string; pageCount: number }> {
   const pdfjs = await import('pdfjs-dist');
@@ -35,10 +37,10 @@ async function renderPdfPages(file: File): Promise<HTMLCanvasElement[]> {
   const data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data }).promise;
   const canvases: HTMLCanvasElement[] = [];
-  const maxPages = Math.min(doc.numPages, 8);
+  const maxPages = Math.min(doc.numPages, MAX_OCR_PAGES);
   for (let i = 1; i <= maxPages; i += 1) {
     const page = await doc.getPage(i);
-    const viewport = page.getViewport({ scale: 1.6 });
+    const viewport = page.getViewport({ scale: 1.8 });
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width;
     canvas.height = viewport.height;
@@ -51,8 +53,9 @@ async function renderPdfPages(file: File): Promise<HTMLCanvasElement[]> {
 }
 
 async function ocrImages(sources: Array<File | HTMLCanvasElement>): Promise<string> {
+  await verifyLocalOcrAssets();
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker('heb+eng');
+  const worker = await createWorker('heb+eng', 1, localTesseractWorkerOptions());
   try {
     const parts: string[] = [];
     for (let i = 0; i < sources.length; i += 1) {
@@ -102,12 +105,12 @@ export async function extractLeaseDocumentLocally(file: File): Promise<LocalExtr
         text,
         pageCount: text.split('--- עמוד').length - 1 || 1,
         method: 'ocr',
-        methodHe: 'OCR מקומי (עברית/אנגלית)',
+        methodHe: 'OCR מקומי במכשיר (עברית/אנגלית, בלי שליחת המסמך)',
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
       throw new Error(
-        `לא ניתן לעבד סריקה במחשב זה בלי ספק חיצוני. ${detail} העלו PDF דיגיטלי או DOCX, או אשרו ספק OCR בתשלום.`,
+        `לא ניתן לעבד סריקה במחשב זה. ${detail} העלו PDF דיגיטלי או DOCX. תוכן המסמך לא נשלח החוצה.`,
       );
     }
   }
@@ -124,11 +127,11 @@ export async function extractLeaseDocumentLocally(file: File): Promise<LocalExtr
         text: ocrText,
         pageCount: pdf.pageCount,
         method: 'ocr',
-        methodHe: 'OCR מקומי על PDF סרוק (עברית/אנגלית)',
+        methodHe: 'OCR מקומי על PDF סרוק (עברית/אנגלית, בלי שליחת המסמך)',
       };
     } catch {
       throw new Error(
-        'ה-PDF לא מכיל שכבת טקסט מספקת, ו-OCR מקומי לא הושלם. העלו מסמך דיגיטלי או אשרו ספק OCR חיצוני.',
+        'ה-PDF לא מכיל שכבת טקסט מספקת, ו-OCR מקומי לא הושלם. העלו מסמך דיגיטלי. תוכן המסמך לא נשלח החוצה.',
       );
     }
   }

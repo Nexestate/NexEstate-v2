@@ -12,19 +12,35 @@ import {
   processQueueItem,
   type SyntheticFixtureEnqueueSpec,
 } from '../lib/aiLease/mockProcessingPipeline';
+import {
+  clearAiLeaseQueueMeta,
+  loadAiLeaseQueueMeta,
+  saveAiLeaseQueueMeta,
+} from '../lib/aiLease/queueMetaStore';
 
 type InternalItem = AiLeaseQueueItem & { _file?: File };
 const memoryFiles = new Map<string, File>();
 
 export function useAiLeaseImportQueue(userId?: string | null) {
+  const uid = userId || 'anon';
   const [items, setItems] = useState<InternalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const processingRef = useRef(false);
   const itemsRef = useRef<InternalItem[]>([]);
+  const restoredRef = useRef(false);
 
   useEffect(() => {
     itemsRef.current = items;
-  }, [items]);
+    if (restoredRef.current) saveAiLeaseQueueMeta(uid, items);
+  }, [items, uid]);
+
+  useEffect(() => {
+    const restored = loadAiLeaseQueueMeta(uid) as InternalItem[];
+    restoredRef.current = true;
+    if (restored.length === 0) return;
+    setItems(restored);
+    setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
+  }, [uid]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
     memoryFiles.set(queueId, file);
@@ -99,9 +115,10 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       void deleteAiLeaseQueueFile(item.id);
     }
     void clearAllAiLeaseQueueFiles();
+    clearAiLeaseQueueMeta(uid);
     setItems([]);
     setSelectedId(null);
-  }, [items]);
+  }, [items, uid]);
 
   const loadFixturesByName = useCallback(
     (specs: SyntheticFixtureEnqueueSpec[]) => {

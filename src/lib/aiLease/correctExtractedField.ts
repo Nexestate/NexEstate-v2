@@ -1,0 +1,52 @@
+import type { AiLeaseExtraction, AiLeaseExtractionFields } from './types';
+
+type FieldKey = keyof AiLeaseExtractionFields;
+
+function parseCorrectedValue(key: FieldKey, raw: string): unknown {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (
+    key === 'monthly_rent' ||
+    key === 'deposit' ||
+    key === 'management_fee' ||
+    key === 'guarantee_amount' ||
+    key === 'extra_payments' ||
+    key === 'vat_rate' ||
+    key === 'notice_period_days'
+  ) {
+    const n = Number(trimmed.replace(/[,\s₪%]/g, ''));
+    if (!Number.isFinite(n)) return null;
+    if (key === 'vat_rate') return n > 1 ? n / 100 : n;
+    if (key === 'notice_period_days') return Math.round(n);
+    return n;
+  }
+  if (key === 'include_vat' || key === 'monthly_rent_includes_vat') {
+    if (/^(true|כן|yes|1)$/i.test(trimmed)) return true;
+    if (/^(false|לא|no|0)$/i.test(trimmed)) return false;
+    return null;
+  }
+  return trimmed;
+}
+
+/** Manual correction stays on the extraction payload only — never writes leases. */
+export function correctExtractedField(
+  extraction: AiLeaseExtraction,
+  key: FieldKey,
+  raw: string,
+): AiLeaseExtraction {
+  const current = extraction.fields[key];
+  const value = parseCorrectedValue(key, raw);
+  const nextField = {
+    ...(current ?? { source_page: 1, confidence: 1 }),
+    value,
+    confidence: 1,
+    source_snippet: 'תיקון ידני',
+  };
+  return {
+    ...extraction,
+    fields: {
+      ...extraction.fields,
+      [key]: nextField,
+    },
+  };
+}

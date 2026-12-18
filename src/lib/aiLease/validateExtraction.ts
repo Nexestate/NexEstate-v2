@@ -105,6 +105,9 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'special_terms',
     'management_fee',
     'guarantee_amount',
+    'extra_payments',
+    'rent_schedule',
+    'addenda_notes',
   ]);
   for (const key of Object.keys(fields)) {
     if (!allowed.has(key)) {
@@ -117,6 +120,7 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
   if ('management_fee' in fields) validateMoneyField(issues, 'management_fee', fields.management_fee);
   if ('guarantee_amount' in fields) validateMoneyField(issues, 'guarantee_amount', fields.guarantee_amount);
+  if ('extra_payments' in fields) validateMoneyField(issues, 'extra_payments', fields.extra_payments);
   if ('include_vat' in fields) {
     validateScalarField(issues, 'include_vat', fields.include_vat, (v) => v === null || typeof v === 'boolean');
   }
@@ -140,12 +144,9 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
       return typeof v === 'number' && Number.isInteger(v);
     });
   }
-  if ('renewal_options' in fields || 'special_terms' in fields) {
-    if ('renewal_options' in fields) {
-      validateScalarField(issues, 'renewal_options', fields.renewal_options, (v) => v === null || typeof v === 'string');
-    }
-    if ('special_terms' in fields) {
-      validateScalarField(issues, 'special_terms', fields.special_terms, (v) => v === null || typeof v === 'string');
+  for (const textKey of ['renewal_options', 'special_terms', 'rent_schedule', 'addenda_notes'] as const) {
+    if (textKey in fields) {
+      validateScalarField(issues, textKey, fields[textKey], (v) => v === null || typeof v === 'string');
     }
   }
   if ('indexation' in fields) {
