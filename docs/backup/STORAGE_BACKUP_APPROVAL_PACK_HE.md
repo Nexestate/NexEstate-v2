@@ -68,6 +68,7 @@ Dump לוגי **אינו** כולל את בייטי הקבצים — רק מטא
 | `scripts/verify-backup-manifest.mjs` | בדיקת שלמות מול המניפסט |
 | `scripts/production-backup-encrypt-local.mjs` | הצפנת תיקיית dump מקומית בלבד |
 | `scripts/lib/backup-destination-guard.mjs` | סירוב ליעד Git / העלאה חיצונית |
+| `scripts/production-backup-ops.mjs` | בריאות גיבוי, לוג כשל, retention dry-run · בלי העתקת Storage |
 
 גיבוי לוגי קיים נשאר: `scripts/production-manual-backup.mjs`.
 
@@ -81,7 +82,7 @@ Dump לוגי **אינו** כולל את בייטי הקבצים — רק מטא
 3. תרגיל שחזור מבודד שבועי על `supabase_db_nexestate-v2` (פורט `54422`) בלבד.
 4. העתקת אובייקטי Storage — חסומה עד אישור נפרד.
 
-**התראת כשל:** שורה ב־`%USERPROFILE%\NexEstate-prod-backups\backup-ops.log`. התראת in-app (`backup.failed`) אפשרית בהמשך דרך hook WP-D המוחזק — לא הופעלה עכשיו.
+**התראת כשל:** `scripts/production-backup-ops.mjs` כותב `OK`/`FAIL` אל `%USERPROFILE%\NexEstate-prod-backups\backup-ops.log` אם אין dump עדכני או מניפסט. התראת in-app (`backup.failed`) אפשרית בהמשך דרך hook WP-D המוחזק — לא הופעלה עכשיו. תזמון Windows Task Scheduler לא הוגדר בלי אישור בעלים.
 
 **לא בוצע ולא מאושר כאן:** רכישת PITR, תוסף גיבוי בתשלום, העלאה ל-GitHub / אחסון ציבורי.
 

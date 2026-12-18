@@ -75,4 +75,14 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.addenda_notes?.source_page).toBe(2);
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
+
+  it('extracts Hebrew date range phrasing', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'range.pdf',
+      text: 'השוכר: יוסי לוי\nתקופת השכירות מיום 01/04/2026 ועד 31/03/2027\nדמי שכירות: 7000',
+      pageCount: 1,
+    });
+    expect(extracted.fields.start_date?.value).toBe('2026-04-01');
+    expect(extracted.fields.end_date?.value).toBe('2027-03-31');
+  });
 });

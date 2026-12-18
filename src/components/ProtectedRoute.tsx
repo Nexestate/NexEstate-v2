@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const { user, loading } = useAuth();
+  const { user, loading, mfaPending } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -20,7 +20,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     );
   }
 
-  if (!user) {
+  if (!user || mfaPending) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
@@ -36,7 +36,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
 }
 
 export function PublicOnlyRoute() {
-  const { user, loading, getRedirectPath } = useAuth();
+  const { user, loading, getRedirectPath, mfaPending } = useAuth();
 
   if (loading) {
     return (
@@ -46,7 +46,7 @@ export function PublicOnlyRoute() {
     );
   }
 
-  if (user) {
+  if (user && !mfaPending) {
     return <Navigate to={getRedirectPath()} replace />;
   }
 
@@ -54,7 +54,7 @@ export function PublicOnlyRoute() {
 }
 
 export function DashboardRedirect() {
-  const { user, loading, getRedirectPath } = useAuth();
+  const { user, loading, getRedirectPath, mfaPending } = useAuth();
 
   if (loading) {
     return (
@@ -64,6 +64,6 @@ export function DashboardRedirect() {
     );
   }
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user || mfaPending) return <Navigate to="/login" replace />;
   return <Navigate to={getRedirectPath()} replace />;
 }

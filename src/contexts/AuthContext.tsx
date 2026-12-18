@@ -12,6 +12,7 @@ import { appUrl } from '../lib/appUrl';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getDashboardPath } from '../lib/roles';
 import { logAuthError, normalizeSignupMetadata } from '../lib/authErrors';
+import { mfaChallengeRequired } from '../lib/authMfa';
 import {
   updateProfile as updateProfileRecord,
   type ProfileUpdatePayload,
@@ -33,7 +34,10 @@ interface AuthContextValue {
   user: Profile | null;
   loading: boolean;
   isDemoMode: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  mfaPending: boolean;
+  signIn: (email: string, password: string) => Promise<{ mfaRequired: boolean }>;
+  verifyMfaLogin: (code: string) => Promise<void>;
+  cancelMfaLogin: () => Promise<void>;
   signUp: (data: SignUpData) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -98,7 +102,15 @@ async function applySessionUser(
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mfaPending, setMfaPending] = useState(false);
   const isDemoMode = !isSupabaseConfigured;
+
+  const readMfaPending = useCallback(async (): Promise<boolean> => {
+    if (!supabase || isDemoMode) return false;
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) return false;
+    return mfaChallengeRequired(data);
+  }, [isDemoMode]);
 
   const refreshProfile = useCallback(async () => {
     if (!user || isDemoMode) return;
@@ -132,7 +144,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
-        await applySessionUser(session.user.id, session.user.email, setUser);
+        const pending = await readMfaPending();
+        setMfaPending(pending);
+        if (!pending) {
+          await applySessionUser(session.user.id, session.user.email, setUser);
+        } else {
+          setUser(null);
+        }
       }
       setLoading(false);
     });
@@ -141,6 +159,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
+        const pending = await readMfaPending();
+        setMfaPending(pending);
+        if (pending) {
+          setUser(null);
+          return;
+        }
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
           if (session.user.email) {
             const claimed = await claimPendingInvites(session.user.id, session.user.email);
@@ -152,12 +176,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profile = await fetchProfile(session.user.id);
         setUser(profile);
       } else {
+        setMfaPending(false);
         setUser(null);
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [isDemoMode]);
+  }, [isDemoMode, readMfaPending]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -175,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         saveDemoUser(demoUser);
         setUser(demoUser);
-        return;
+        return { mfaRequired: false };
       }
       if (!supabase) throw new Error('Supabase not configured');
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -187,14 +212,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error;
       }
       if (data.user) {
+        const pending = await readMfaPending();
+        setMfaPending(pending);
+        if (pending) {
+          setUser(null);
+          return { mfaRequired: true };
+        }
         await applySessionUser(data.user.id, data.user.email, setUser);
         const profile = await fetchProfile(data.user.id);
         if (!profile) throw new Error('PROFILE_MISSING');
         setUser(profile);
       }
+      return { mfaRequired: false };
     },
-    [isDemoMode],
+    [isDemoMode, readMfaPending],
   );
+
+  const verifyMfaLogin = useCallback(
+    async (code: string) => {
+      if (!supabase) throw new Error('Supabase not configured');
+      const factors = await supabase.auth.mfa.listFactors();
+      const totp = factors.data?.totp?.find((factor) => factor.status === 'verified');
+      if (!totp) throw new Error('לא נמצא אימות דו־שלבי פעיל לחשבון.');
+      const challenge = await supabase.auth.mfa.challenge({ factorId: totp.id });
+      if (challenge.error || !challenge.data) throw new Error('לא ניתן לאמת את הקוד כרגע. נסו שוב.');
+      const verified = await supabase.auth.mfa.verify({
+        factorId: totp.id,
+        challengeId: challenge.data.id,
+        code: code.trim(),
+      });
+      if (verified.error) throw new Error('הקוד שגוי או שפג תוקפו. נסו שוב.');
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) throw new Error('ההתחברות לא הושלמה.');
+      setMfaPending(false);
+      await applySessionUser(data.user.id, data.user.email, setUser);
+      const profile = await fetchProfile(data.user.id);
+      if (!profile) throw new Error('PROFILE_MISSING');
+      setUser(profile);
+    },
+    [],
+  );
+
+  const cancelMfaLogin = useCallback(async () => {
+    if (supabase) await supabase.auth.signOut();
+    setMfaPending(false);
+    setUser(null);
+  }, []);
 
   const signUp = useCallback(
     async ({ email, password, fullName, role }: SignUpData): Promise<SignUpResult> => {
@@ -345,6 +408,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* studio optional */
     }
     if (supabase) await supabase.auth.signOut();
+    setMfaPending(false);
     setUser(null);
   }, [isDemoMode]);
 
@@ -358,7 +422,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       isDemoMode,
+      mfaPending,
       signIn,
+      verifyMfaLogin,
+      cancelMfaLogin,
       signUp,
       signOut,
       signInWithGoogle,
@@ -373,7 +440,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       isDemoMode,
+      mfaPending,
       signIn,
+      verifyMfaLogin,
+      cancelMfaLogin,
       signUp,
       signOut,
       signInWithGoogle,

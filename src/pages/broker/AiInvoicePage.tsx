@@ -1,25 +1,38 @@
 import { FileUp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
+import { Input } from '../../components/ui/Input';
+import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { extractLeaseDocumentLocally } from '../../lib/aiLease/extractLeaseDocument';
-import { parseInvoiceText, type InvoiceExtraction } from '../../lib/invoices/parseInvoiceText';
-
-type InvoiceQueueItem = {
-  id: string;
-  fileName: string;
-  status: 'ready' | 'approved' | 'rejected' | 'error';
-  extraction?: InvoiceExtraction;
-  error?: string;
-};
+import {
+  assignInvoiceDraft,
+  loadInvoiceQueue,
+  saveInvoiceQueue,
+  type InvoiceQueueItem,
+} from '../../lib/invoices/invoiceQueueStore';
+import { parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
 
 export function AiInvoicePage() {
   useSetPageHeader('חשבוניות', 'חילוץ מקומי ואישור אנושי — ללא שיוך הוצאה אוטומטי');
+  const { user } = useAuth();
+  const userId = user?.id ?? 'anon';
   const [items, setItems] = useState<InvoiceQueueItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setItems(loadInvoiceQueue(userId));
+    setHydrated(true);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveInvoiceQueue(userId, items);
+  }, [hydrated, items, userId]);
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return;
@@ -48,6 +61,10 @@ export function AiInvoicePage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function patch(id: string, updater: (item: InvoiceQueueItem) => InvoiceQueueItem) {
+    setItems((prev) => prev.map((row) => (row.id === id ? updater(row) : row)));
   }
 
   return (
@@ -92,36 +109,71 @@ export function AiInvoicePage() {
               {item.error ? <p>{item.error}</p> : null}
               {item.extraction ? (
                 <>
-                  <p>ספק: {item.extraction.vendor ?? 'לא זוהה'}</p>
-                  <p>מספר: {item.extraction.invoice_number ?? 'לא זוהה'}</p>
+                  <Input
+                    label="ספק"
+                    value={item.extraction.vendor ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction ? { ...row.extraction, vendor: e.target.value } : row.extraction,
+                      }))
+                    }
+                  />
+                  <Input
+                    label="מספר חשבונית"
+                    value={item.extraction.invoice_number ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction
+                          ? { ...row.extraction, invoice_number: e.target.value }
+                          : row.extraction,
+                      }))
+                    }
+                  />
                   <p>תאריך: {item.extraction.invoice_date ?? 'לא זוהה'}</p>
-                  <p>סכום: {item.extraction.amount ?? 'לא זוהה'}</p>
+                  <Input
+                    label="סכום"
+                    value={item.extraction.amount?.toString() ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction
+                          ? { ...row.extraction, amount: Number(e.target.value) || null }
+                          : row.extraction,
+                      }))
+                    }
+                  />
                   <p>מע״מ: {item.extraction.vat_amount ?? 'לא זוהה'}</p>
-                  <p className="text-xs text-muted-foreground">ודאות {Math.round(item.extraction.confidence * 100)}%</p>
+                  <p className="text-xs text-muted-foreground">
+                    מקור: ״{item.extraction.source_snippet}״ · ודאות {Math.round(item.extraction.confidence * 100)}%
+                  </p>
+                  <Input
+                    label="קטגוריית הוצאה (טיוטה)"
+                    value={item.expenseCategory ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { expenseCategory: e.target.value }))}
+                  />
+                  <Input
+                    label="שיוך לנכס (טיוטה)"
+                    value={item.propertyHint ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { propertyHint: e.target.value }))}
+                  />
                   {item.status === 'ready' ? (
                     <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() =>
-                          setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: 'approved' } : row)))
-                        }
-                      >
+                      <Button type="button" size="sm" onClick={() => patch(item.id, (row) => ({ ...row, status: 'approved' }))}>
                         אישור אנושי
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() =>
-                          setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: 'rejected' } : row)))
-                        }
+                        onClick={() => patch(item.id, (row) => ({ ...row, status: 'rejected' }))}
                       >
                         דחייה
                       </Button>
                     </div>
                   ) : (
-                    <p className="text-muted-foreground">האישור נשמר במסך זה. שיוך להוצאות יבוצע רק לאחר אישור נפרד.</p>
+                    <p className="text-muted-foreground">האישור והשיוך נשמרים כטיוטה מקומית. רישום הוצאה יבוצע רק לאחר אישור נפרד.</p>
                   )}
                 </>
               ) : null}

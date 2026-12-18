@@ -38,7 +38,7 @@ export const TENANT_PORTAL_DEMO_MESSAGES: TenantPortalDemoMessage[] = [
   {
     id: 'demo-msg-1',
     subject: 'תזכורת תשלום',
-    body: 'שלום דנה,\nתזכורת ידידותית לתשלום שכירות לחודש הנוכחי.',
+    body: 'שלום,\nתזכורת ידידותית לתשלום שכירות לחודש הנוכחי.',
     sentAt: '2026-12-01T09:00:00+02:00',
     channel: 'in_app',
   },

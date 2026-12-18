@@ -47,6 +47,18 @@ export function isMissingRelation(error: Pick<PostgrestError, 'code' | 'message'
   );
 }
 
+/** RPC missing from API schema (held SQL not applied yet). */
+export function isMissingRpc(error: Pick<PostgrestError, 'code' | 'message'> | null): boolean {
+  if (!error) return false;
+  const msg = error.message ?? '';
+  return (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    /could not find the function/i.test(msg) ||
+    /function .* does not exist/i.test(msg)
+  );
+}
+
 /** Normalize Supabase errors into ServiceError. */
 export function throwIfError(error: { message: string; code?: string } | null): void {
   if (!error) return;

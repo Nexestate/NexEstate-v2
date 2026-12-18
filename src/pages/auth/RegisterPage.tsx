@@ -21,7 +21,6 @@ export function RegisterPage() {
   const [terms, setTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [errorDetail, setErrorDetail] = useState('');
   const [emailSent, setEmailSent] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendOk, setResendOk] = useState(false);
@@ -50,7 +49,6 @@ export function RegisterPage() {
     }
 
     setError('');
-    setErrorDetail('');
     setLoading(true);
     try {
       const result = await signUp({ email, password, fullName, role });
@@ -60,9 +58,8 @@ export function RegisterPage() {
       }
       navigate(getRedirectPath());
     } catch (err) {
-      const { message, detail } = getAuthErrorDisplay(err);
+      const { message } = getAuthErrorDisplay(err);
       setError(message);
-      setErrorDetail(detail ?? '');
     } finally {
       setLoading(false);
     }
@@ -76,9 +73,8 @@ export function RegisterPage() {
         await resendConfirmationEmail(email);
         setResendOk(true);
       } catch (err) {
-        const { message, detail } = getAuthErrorDisplay(err);
+        const { message } = getAuthErrorDisplay(err);
         setError(message);
-        setErrorDetail(detail ?? '');
       } finally {
         setResendLoading(false);
       }
@@ -190,11 +186,6 @@ export function RegisterPage() {
           </label>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
-          {errorDetail && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive/90 break-all">
-              {errorDetail}
-            </p>
-          )}
 
           <Button type="submit" className="h-12 w-full rounded-full text-base" disabled={loading}>
             {loading ? 'נרשם...' : 'הירשם'}

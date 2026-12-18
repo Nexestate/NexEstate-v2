@@ -267,12 +267,14 @@ export function parseLeaseTextToExtraction(input: {
         String.raw`(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|start\s*date|commencement)\s*[:：\-]?\s*${DATE_TOKEN}`,
         'i',
       ),
+      new RegExp(String.raw`(?:מיום|החל מ(?:יום)?|from)\s*${DATE_TOKEN}`, 'i'),
     ]),
     end_date: dateField(text, [
       new RegExp(
         String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
         'i',
       ),
+      new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until|to)\s*${DATE_TOKEN}`, 'i'),
     ]),
     monthly_rent: moneyField(text, [
       /(?:דמי\s*שכירות|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,

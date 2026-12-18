@@ -121,6 +121,7 @@ export function TenantPortalPage() {
 
   const profileLabel = snapshot?.profileLabel ?? 'שוכר';
   const lease = snapshot?.lease;
+  const leases = snapshot?.leases?.length ? snapshot.leases : lease ? [lease] : [];
   const inbox = snapshot?.messages ?? [];
   const documents = snapshot?.documents ?? [];
   const liveMessages = snapshot?.messageSource === 'live';
@@ -158,30 +159,32 @@ export function TenantPortalPage() {
         </CardHeader>
       </Card>
 
-      {lease ? (
-        <Card>
+      {leases.length > 0 ? (
+        leases.map((row) => (
+        <Card key={`${row.propertyTitle}-${row.unitLabel}-${row.endsAt}`}>
           <CardHeader className="flex flex-row items-center gap-2">
             <ScrollText className="h-5 w-5 text-primary" />
-            <CardTitle>החוזה שלי</CardTitle>
+            <CardTitle>{row.status === 'ended' ? 'חוזה שהסתיים' : 'החוזה שלי'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>
               <span className="text-meta">נכס: </span>
-              {lease.propertyTitle} · {lease.unitLabel}
+              {row.propertyTitle} · {row.unitLabel}
             </p>
             <p>
               <span className="text-meta">שכירות חודשית: </span>
-              {formatCurrency(lease.monthlyRent)}
+              {formatCurrency(row.monthlyRent)}
             </p>
             <p>
               <span className="text-meta">סיום חוזה: </span>
-              {fmtDate(lease.endsAt)}
+              {fmtDate(row.endsAt)}
             </p>
-            <Badge variant={lease.status === 'active' ? 'success' : 'warning'}>
-              {lease.status === 'active' ? 'פעיל' : lease.status === 'ended' ? 'הסתיים' : 'מסתיים בקרוב'}
+            <Badge variant={row.status === 'active' ? 'success' : 'warning'}>
+              {row.status === 'active' ? 'פעיל' : row.status === 'ended' ? 'הסתיים' : 'מסתיים בקרוב'}
             </Badge>
           </CardContent>
         </Card>
+        ))
       ) : snapshot?.context ? (
         <EmptyState icon={ScrollText} title="אין חוזה פעיל" description="לא נמצא חוזה משויך לשוכר זה." />
       ) : null}

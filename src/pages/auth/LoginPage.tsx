@@ -10,8 +10,16 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 
 export function LoginPage() {
-  const { signIn, getRedirectPath, isDemoMode, signInWithGoogle, resendConfirmationEmail } =
-    useAuth();
+  const {
+    signIn,
+    getRedirectPath,
+    isDemoMode,
+    signInWithGoogle,
+    resendConfirmationEmail,
+    mfaPending,
+    verifyMfaLogin,
+    cancelMfaLogin,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,11 +37,11 @@ export function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [errorDetail, setErrorDetail] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showGoogleOAuthHint, setShowGoogleOAuthHint] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
 
   useEffect(() => {
     const authError = searchParams.get('error');
@@ -43,10 +51,8 @@ export function LoginPage() {
     if (authDesc?.includes('redirect_uri_mismatch') || authError === 'redirect_uri_mismatch') {
       setShowGoogleOAuthHint(true);
       setError('שגיאת Google OAuth: Redirect URI לא תואם');
-      setErrorDetail('הוסף/י ב-Google Cloud Console את כתובת Supabase המופיעה למטה.');
     } else {
       setError('שגיאה בהתחברות עם Google');
-      setErrorDetail(authDesc ?? authError);
     }
 
     setSearchParams({}, { replace: true });
@@ -54,7 +60,6 @@ export function LoginPage() {
 
   const handleGoogle = async () => {
     setError('');
-    setErrorDetail('');
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
@@ -69,7 +74,6 @@ export function LoginPage() {
         setShowGoogleOAuthHint(true);
       }
       setError(message || 'שגיאה בהתחברות עם Google');
-      setErrorDetail(detailText);
     } finally {
       setGoogleLoading(false);
     }
@@ -78,16 +82,14 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setErrorDetail('');
     setNeedsConfirm(false);
     setLoading(true);
     try {
-      await signIn(email, password);
-      navigate(postLoginPath, { replace: true });
+      const result = await signIn(email, password);
+      if (!result.mfaRequired) navigate(postLoginPath, { replace: true });
     } catch (err) {
-      const { message, detail } = getAuthErrorDisplay(err);
+      const { message } = getAuthErrorDisplay(err);
       setError(message);
-      setErrorDetail(detail ?? '');
       if (
         err instanceof Error &&
         (err.message === 'EMAIL_NOT_CONFIRMED' ||
@@ -106,11 +108,9 @@ export function LoginPage() {
     try {
       await resendConfirmationEmail(email);
       setError('נשלח מייל אימות חוזר. בדוק/י את תיבת הדואר (כולל ספאם).');
-      setErrorDetail('');
     } catch (err) {
-      const { message, detail } = getAuthErrorDisplay(err);
+      const { message } = getAuthErrorDisplay(err);
       setError(message);
-      setErrorDetail(detail ?? '');
     } finally {
       setResendLoading(false);
     }
@@ -131,6 +131,41 @@ export function LoginPage() {
       <div className="rounded-2xl border border-border bg-card/80 p-6 shadow-xl backdrop-blur-sm">
         <h2 className="mb-6 text-center text-xl font-bold">התחברות</h2>
 
+        {mfaPending ? (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError('');
+              setLoading(true);
+              void verifyMfaLogin(mfaCode)
+                .then(() => navigate(postLoginPath, { replace: true }))
+                .catch((err) => {
+                  const { message } = getAuthErrorDisplay(err);
+                  setError(message || 'הקוד שגוי או שפג תוקפו. נסו שוב.');
+                })
+                .finally(() => setLoading(false));
+            }}
+          >
+            <p className="text-sm text-muted-foreground">הזינו את הקוד בן 6 הספרות מאפליקציית האימות.</p>
+            <Input
+              label="קוד אימות"
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              required
+            />
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <Button type="submit" className="h-12 w-full rounded-full text-base" disabled={loading}>
+              {loading ? 'מאמת...' : 'אימות והמשך'}
+            </Button>
+            <Button type="button" variant="outline" className="w-full" onClick={() => void cancelMfaLogin()}>
+              ביטול והתנתקות
+            </Button>
+          </form>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label='דוא"ל'
@@ -185,11 +220,6 @@ export function LoginPage() {
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
-          {errorDetail && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive/90 break-all">
-              {errorDetail}
-            </p>
-          )}
 
           {needsConfirm && email && (
             <Button
@@ -207,6 +237,7 @@ export function LoginPage() {
             {loading ? 'מתחבר...' : 'התחבר'}
           </Button>
         </form>
+        )}
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           אין לך חשבון?{' '}

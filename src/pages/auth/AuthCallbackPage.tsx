@@ -39,6 +39,12 @@ export function AuthCallbackPage() {
         await claimPendingInvites(session.user.id, session.user.email);
       }
 
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data?.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') {
+        navigate('/login', { replace: true });
+        return;
+      }
+
       const { data: profile } = await supabase
         .from('profiles')
         .select('role')
