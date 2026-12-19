@@ -30,6 +30,7 @@ import {
   UNIT_STATUS_LABELS,
 } from '../../types/domain';
 import { TenantDetailWorkspace } from './TenantDetailWorkspace';
+import { LeaseContractInsights } from './LeaseContractInsights';
 import { UnitFormModal } from '../property/UnitFormModal';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -109,7 +110,7 @@ export function EntityDetailModal() {
     let cancelled = false;
     void (async () => {
       const allLeases = await fetchLeases(user?.id);
-      let mine = allLeases.filter((l) => l.tenant_id === tenant.id && l.is_active);
+      let mine = allLeases.filter((l) => l.tenant_id === tenant.id);
 
       const allPayments = await fetchPayments();
       const leaseIds = new Set(mine.map((l) => l.id));
@@ -293,6 +294,15 @@ export function EntityDetailModal() {
                 )
               }
             />
+            {unitActiveLease ? (
+              <div className="mt-3">
+                <LeaseContractInsights
+                  leases={[unitActiveLease]}
+                  areaSqm={view.data.area_sqm}
+                  annexLeaseId={unitActiveLease.id}
+                />
+              </div>
+            ) : null}
           </DetailPanel>
         )}
 

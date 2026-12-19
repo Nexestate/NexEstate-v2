@@ -19,5 +19,6 @@ describe('compareAnnexToLease', () => {
     expect(rent?.percentChange).toBeCloseTo(10, 4);
     expect(rows.find((row) => row.field === 'monthly_rent')?.status).toBe('changed');
     expect(rows.find((row) => row.field === 'deposit')?.status).toBe('unchanged');
+    expect(rows.find((row) => row.field === 'guarantee_amount')?.status).toBe('unknown');
   });
 });

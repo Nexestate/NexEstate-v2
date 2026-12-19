@@ -106,6 +106,7 @@ export async function loadAiLeaseMatchCatalog(): Promise<AiLeaseMatchCatalog> {
 export function suggestMatchFromCatalog(
   extraction: AiLeaseExtraction,
   catalog: AiLeaseMatchCatalog,
+  options?: { preferLeaseId?: string | null },
 ): AiLeaseMatchSuggestion {
   const tenantRanked = rankTenantMatches(extraction, catalog.tenants);
   const tenantHit = uniqueTop(tenantRanked);
@@ -114,11 +115,17 @@ export function suggestMatchFromCatalog(
   const unitHit = uniqueTop(
     rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantAuto?.row.property_id ?? tenantHit?.row.property_id),
   );
-  const leaseHit = uniqueTop(
-    rankLeaseMatches(extraction, catalog.leases, tenantAuto?.row.id, unitHit?.row.id),
-  );
+  const preferredLease = options?.preferLeaseId
+    ? catalog.leases.find((row) => row.id === options.preferLeaseId)
+    : undefined;
+  const leaseHit = preferredLease
+    ? { row: preferredLease, score: 100, reasons: [{ entity: 'lease' as const, score: 100, reasonHe: 'נבחר מכרטיס החוזה' }] }
+    : uniqueTop(rankLeaseMatches(extraction, catalog.leases, tenantAuto?.row.id, unitHit?.row.id));
 
-  const matchedTenant = tenantAuto?.row;
+  const preferredTenant = preferredLease?.tenant_id
+    ? catalog.tenants.find((row) => row.id === preferredLease.tenant_id)
+    : undefined;
+  const matchedTenant = tenantAuto?.row ?? preferredTenant;
   const unit = unitHit?.row ?? (leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined);
   const property =
     (leaseHit?.row.property_id
@@ -129,7 +136,7 @@ export function suggestMatchFromCatalog(
       ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
       : undefined);
 
-  const ambiguous = tenantRanked.length > 1 && !tenantAuto;
+  const ambiguous = !preferredLease && tenantRanked.length > 1 && !tenantAuto;
   const refs: AiLeaseMatchRefs = {
     property_id: property?.id ?? null,
     property_label: property?.title ?? null,

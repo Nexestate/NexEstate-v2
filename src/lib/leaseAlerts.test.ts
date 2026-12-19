@@ -23,6 +23,21 @@ describe('buildLeaseAlerts', () => {
     expect(items.some((row) => row.kind === 'deposit_return')).toBe(true);
   });
 
+  it('includes option and indexation reminders from stored hints', () => {
+    const items = buildLeaseAlerts({
+      leases: [
+        {
+          ...lease,
+          finance_hints: { lease_option_deadline: '2026-12-28', indexation_review_date: '2027-01-01' },
+        },
+      ],
+      today: '2026-12-18',
+      horizonDays: 180,
+    });
+    expect(items.some((row) => row.kind === 'option_deadline')).toBe(true);
+    expect(items.some((row) => row.kind === 'cpi_update')).toBe(true);
+  });
+
   it('includes pending rent due dates', () => {
     const payment = {
       id: 'pay1',

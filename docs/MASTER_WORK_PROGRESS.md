@@ -4,12 +4,13 @@
 
 ## 19.12.2026 — Production Stabilization wave
 
-- Baseline: PR #177 MERGED `6590909` · Production `https://www.nexestate.co`
-- Storage: נתיב חי הוא `original.pdf`, אבל POST/GET מחזירים 400 כי מדיניות Storage קוראת `broker_public_profiles` בלי SELECT ל-authenticated.
+- Baseline: PR #177 MERGED `6590909` · PR #178 MERGED `b66944a` · Production `https://www.nexestate.co`
+- #178 פורסם ואומת בבאנדל החי: retry שמירה, שלב 1 בייבוא חדש, טקסט גולמי, ניסוחים.
+- Storage: הנתיב הטכני חי, אבל authenticated עדיין בלי SELECT על `broker_public_profiles` (`Dxtm`). `storage.objects` ל-`ai-lease-imports` = 0.
 - Invalid key עם שם עברי בלוגים של 18.12 הוא כשל ישן; הודעה ששוחזרה מטיוטה מקומית אינה תוצאת ניסיון חדש.
-- Wizard: שלב נשמר ב-localStorage ולכן «העלאת מסמך חדש» נפתח בשלב 2 — תוקן בענף; טיוטות קודמות נשמרות בנפרד.
 - גיבוי: dump עדיין חסום (`database_write` / סיסמת DB / `BACKUP_PASSPHRASE`). גיבוי מאומת אחרון: `2026-12-18T06-33-15`.
 - פורטל שוכרים: `tenant_ids_for_auth_user` עדיין SECURITY DEFINER לפי אימייל. מיגרציה מוחזקת לא הוחלה.
+- המשך: השוואת נספח מורחבת, מחשבון שכירות, תחולה עתידית, תמונת הכנסה חוזית, מאגר Parser סינתטי. אין הכרזת OCR מסחרי ואין שמירת Storage כמושלמת.
 - אין להחיל SQL רגיש בלי אישור וגיבוי.
 
 ## Baseline (2026-12-09 — Wave 1)

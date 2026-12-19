@@ -28,6 +28,7 @@ import {
 import { createTenantCardShare } from '../../lib/services/tenantCardShareService';
 import { useToast } from '../../contexts/ToastContext';
 import { TenantFinancePanel } from '../finance/TenantFinancePanel';
+import { LeaseContractInsights } from './LeaseContractInsights';
 import { KpiSection } from '../dashboard/KpiSection';
 import { StatCard } from '../dashboard/StatCard';
 
@@ -307,6 +308,7 @@ export function TenantDetailWorkspace({
 
       {tab === 'leases' && (
         <DetailSection title={`היסטוריית חוזים (${leases.length})`}>
+          <LeaseContractInsights leases={leases} annexLeaseId={tenant.lease_id} />
           {leases.length === 0 ? (
             <p className="text-meta text-sm">אין חוזים רשומים.</p>
           ) : (

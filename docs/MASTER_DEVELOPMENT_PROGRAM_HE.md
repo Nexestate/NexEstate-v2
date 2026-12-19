@@ -105,12 +105,13 @@
 ### WP-AI-LEASE — AI Lease Import
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT / Production stabilize** · PR #177 **MERGED** (`6590909`) · בדיקת בעלים 19.12.2026 |
-| פורסם | נתיב Storage טכני, סיכום איכות, התאמה, סקירה מפוצלת |
-| אומת בחי | POST ל-`original.pdf` עדיין 400; `storage.objects` = 0; 29 חוזים ללא שינוי |
+| סטטוס | **DEVELOPMENT / Production stabilize** · PR #178 **MERGED** (`b66944a`) · בדיקת בעלים 19.12.2026 |
+| פורסם | #178: retry שמירה, איפוס שלבים, טקסט גולמי, סריקה משופרת, ניסוחים, פלוס בריחוף |
+| אומת בחי | באנדל #178 מגיש «נסה לשמור שוב» / «העלאת מסמך חדש»; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי |
 | סיבת כשל שמירה חדשה | מדיניות `broker_public_media_public_read` קוראת `broker_public_profiles` בלי `GRANT SELECT` ל-`authenticated` → 42501 |
 | מיגרציה מוחזקת | `migrations-held/20261219120000_storage_profile_select_held.sql` — לא הוחלה |
-| דרישות פתוחות | אימות Storage חי אחרי GRANT · OCR מסחרי דהוי · נספחים מלאים בשרת · תחולה עתידית · התראות שרת · מעבר לתשתית שרת |
+| דרישות פתוחות | אימות Storage חי אחרי GRANT · OCR מסחרי דהוי · נספחים מלאים בשרת · התראות שרת · מעבר לתשתית שרת |
+| מסמכים | `docs/ai-lease/OCR_ENGINE_COMPARISON_HE.md` · `docs/LOCALSTORAGE_BUSINESS_INVENTORY_HE.md` |
 | תלויות | גיבוי מאומת · אישור GRANT/RLS · חשבון QA מבודד · אין ספק OCR חיצוני בלי אישור |
 | קבלה | human approve · אין overwrite · אין הכרזת Production לפני אימות אובייקט Storage |
 

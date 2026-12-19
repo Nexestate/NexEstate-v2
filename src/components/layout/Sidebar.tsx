@@ -338,6 +338,7 @@ export function Sidebar({
                   expandedPropertyId={expandedPropertyId}
                   onToggleExpand={toggleExpand}
                   onNavigate={onClose}
+                  allowCreate={!isSharedOnlyRole}
                 />
               ))
             )}
