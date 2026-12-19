@@ -218,6 +218,28 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
     }
   }
 
+  next.annual_rent = fillMoney(next.annual_rent, text, [
+    /(?:דמי\s*שכירות\s*שנתיים|שכירות\s*שנתית)[^\n]{0,24}?₪?\s*([\d,.]+)/i,
+  ]);
+  if (next.annual_rent?.value == null && next.monthly_rent?.value != null) {
+    next.annual_rent = {
+      value: next.monthly_rent.value * 12,
+      currency: 'ILS',
+      source_page: next.monthly_rent.source_page,
+      confidence: Math.min(0.5, next.monthly_rent.confidence),
+      value_kind: 'inferred',
+      source_snippet: 'חושב מדמי השכירות החודשיים שזוהו במסמך',
+    };
+  }
+  next.property_city = fillText(next.property_city, text, [/(?:עיר(?:\s*הנכס)?)\s*[:：\-]?\s*([^\n]{2,40})/i]) as AiLeaseExtractionFields['property_city'];
+  next.landlord_address = fillText(next.landlord_address, text, [
+    /(?:כתובת\s*המשכיר)\s*[:：\-]?\s*([^\n]{4,80})/i,
+  ]) as AiLeaseExtractionFields['landlord_address'];
+  next.grace_period = fillText(next.grace_period, text, [/(?:תקופת\s*גרייס|גרייס)\s*[:：\-]?\s*([^\n]{2,80})/i]) as AiLeaseExtractionFields['grace_period'];
+  next.maintenance_terms = fillText(next.maintenance_terms, text, [
+    /(?:השוכר\s*יתחזק|תחזוקה\s*שוטפת)\s*([^\n]{3,120})/i,
+  ]) as AiLeaseExtractionFields['maintenance_terms'];
+
   return next;
 }
 

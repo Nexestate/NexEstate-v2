@@ -532,6 +532,52 @@ export function parseLeaseTextToExtraction(input: {
       /(?:המשכיר)[^\n]{0,80}?(?:ח\.פ\.)\s*[:：\-]?\s*(\d{8,9})/i,
       /בין[^\n]{0,90}?(?:ח\.פ\.)\s*[:：\-]?\s*(\d{8,9})[^\n]{0,40}?המשכיר/i,
     ]),
+    annual_rent: moneyField(
+      text,
+      [/(?:דמי\s*שכירות\s*שנתיים|שכירות\s*שנתית|annual\s*rent)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i],
+      0.68,
+      [/(?:דמי\s*שכירות\s*שנתיים|שכירות\s*שנתית|annual\s*rent)/i],
+    ),
+    property_city: textField(text, [/(?:עיר(?:\s*הנכס)?|city)\s*[:：\-]\s*([^\n]{2,40})/i]),
+    building_name: textField(text, [/(?:בניין|בנין|building)\s*[:：\-]?\s*([^\n]{1,40})/i]),
+    landlord_phone: textField(text, [
+      /(?:המשכיר)[^\n]{0,90}?(?:טלפון|נייד|phone)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
+      /(?:טלפון\s*המשכיר)\s*[:：\-]?\s*([+\d][\d\-/\s]{7,16})/i,
+    ]),
+    landlord_email: textField(text, [
+      /(?:המשכיר)[^\n]{0,90}?(?:דוא["״']ל|email)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i,
+      /(?:דוא["״']ל\s*המשכיר)\s*[:：\-]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i,
+    ]),
+    landlord_address: textField(text, [
+      /(?:כתובת\s*המשכיר|landlord\s*address)\s*[:：\-]\s*([^\n]{4,80})/i,
+    ]),
+    payment_day: numberField(text, [
+      /(?:יום\s*התשלום|ישולמו\s*ב(?:יום)?|תשלום\s*ב(?:יום)?)\s*[:：\-]?\s*(\d{1,2})/i,
+      /(?:ב-?|ביום\s*)(\d{1,2})\s*(?:לכל\s*חודש|בחודש)/i,
+    ]),
+    payment_frequency: textField(text, [
+      /(?:תדירות\s*תשלום|תשלום)\s*[:：\-]?\s*(חודשי|דו[- ]?חודשי|רבעוני|שנתי)/i,
+    ]),
+    grace_period: textField(text, [/(?:תקופת\s*גרייס|גרייס|grace(?:\s*period)?)\s*[:：\-]?\s*([^\n]{2,80})/i]),
+    personal_guarantee: textField(text, [/(?:ערבות\s*אישית)\s*[:：\-]?\s*([^\n]{2,120})/i]),
+    option_conditions: textField(text, [
+      /(?:תנאי(?:ם)?\s*(?:ל)?מימוש\s*(?:ה)?אופציה|מימוש\s*אופציה)\s*[:：\-]?\s*([^\n]{3,160})/i,
+    ]),
+    early_exit_terms: textField(text, [
+      /(?:יציאה\s*מוקדמת|סיום\s*מוקדם|early\s*termination)\s*[:：\-]?\s*([^\n]{3,160})/i,
+    ]),
+    maintenance_terms: textField(text, [
+      /(?:תחזוקה(?:\s*ותיקונים)?|תיקונים)\s*[:：\-]\s*([^\n]{3,160})/i,
+    ]),
+    annex_effective_date: dateField(text, [
+      new RegExp(String.raw`(?:תחולת\s*(?:ה)?נספח|הנספח\s*ייכנס\s*לתוקף)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    option_notice_deadline: dateField(text, [
+      new RegExp(String.raw`(?:מועד\s*אחרון\s*למימוש\s*(?:ה)?אופציה|הודעה\s*על\s*מימוש\s*אופציה\s*עד)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    renewal_deadline: dateField(text, [
+      new RegExp(String.raw`(?:מועד\s*אחרון\s*לחידוש|חידוש\s*עד(?:\s*יום)?)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
   };
   const filled = fillMissingLeaseFields(text, fields);
   if (filled.unit_number?.value != null) {

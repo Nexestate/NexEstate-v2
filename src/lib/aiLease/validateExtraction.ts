@@ -133,6 +133,22 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'late_interest',
     'utilities_notes',
     'landlord_company_number',
+    'annual_rent',
+    'property_city',
+    'building_name',
+    'landlord_phone',
+    'landlord_email',
+    'landlord_address',
+    'payment_day',
+    'payment_frequency',
+    'grace_period',
+    'personal_guarantee',
+    'option_conditions',
+    'early_exit_terms',
+    'maintenance_terms',
+    'annex_effective_date',
+    'option_notice_deadline',
+    'renewal_deadline',
   ]);
   for (const key of Object.keys(fields)) {
     if (!allowed.has(key)) {
@@ -145,7 +161,11 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('handover_date' in fields) validateDateField(issues, 'handover_date', fields.handover_date);
   if ('insurance_expiry' in fields) validateDateField(issues, 'insurance_expiry', fields.insurance_expiry);
   if ('guarantee_expiry' in fields) validateDateField(issues, 'guarantee_expiry', fields.guarantee_expiry);
+  if ('annex_effective_date' in fields) validateDateField(issues, 'annex_effective_date', fields.annex_effective_date);
+  if ('option_notice_deadline' in fields) validateDateField(issues, 'option_notice_deadline', fields.option_notice_deadline);
+  if ('renewal_deadline' in fields) validateDateField(issues, 'renewal_deadline', fields.renewal_deadline);
   if ('monthly_rent' in fields) validateMoneyField(issues, 'monthly_rent', fields.monthly_rent);
+  if ('annual_rent' in fields) validateMoneyField(issues, 'annual_rent', fields.annual_rent);
   if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
   if ('management_fee' in fields) validateMoneyField(issues, 'management_fee', fields.management_fee);
   if ('guarantee_amount' in fields) validateMoneyField(issues, 'guarantee_amount', fields.guarantee_amount);
@@ -194,12 +214,23 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'late_interest',
     'utilities_notes',
     'landlord_company_number',
+    'property_city',
+    'building_name',
+    'landlord_phone',
+    'landlord_email',
+    'landlord_address',
+    'payment_frequency',
+    'grace_period',
+    'personal_guarantee',
+    'option_conditions',
+    'early_exit_terms',
+    'maintenance_terms',
   ] as const) {
     if (textKey in fields) {
       validateScalarField(issues, textKey, fields[textKey], (v) => v === null || typeof v === 'string');
     }
   }
-  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm', 'rent_area_sqm'] as const) {
+  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm', 'rent_area_sqm', 'payment_day'] as const) {
     if (numKey in fields) {
       validateScalarField(issues, numKey, fields[numKey], (v) => v === null || typeof v === 'number');
     }

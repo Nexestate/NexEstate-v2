@@ -38,7 +38,7 @@ import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
-import { correctExtractedField } from '../../lib/aiLease/correctExtractedField';
+import { correctExtractedField, correctTenantHint, type TenantHintKey } from '../../lib/aiLease/correctExtractedField';
 import {
   applyIsolatedLeaseDiffs,
   loadIsolatedApplyRecord,
@@ -131,6 +131,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [matchDraft, setMatchDraft] = useState<Partial<AiLeaseMatchRefs>>({});
   const [processing, setProcessing] = useState(false);
   const [correctionDraft, setCorrectionDraft] = useState<Partial<Record<keyof AiLeaseExtractionFields, string>>>({});
+  const [tenantHintDraft, setTenantHintDraft] = useState<Partial<Record<TenantHintKey, string>>>({});
+  const [rawTextDraft, setRawTextDraft] = useState('');
   const [isolated, setIsolated] = useState<IsolatedApplyRecord | null>(null);
   const [catalog, setCatalog] = useState<AiLeaseMatchCatalog | null>(null);
   const [step, setStep] = useState(1);
@@ -184,6 +186,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     });
     setStep(reconciled.resumeStep);
     setStepBlockHe(null);
+    setTenantHintDraft({});
+    setRawTextDraft('');
     // Resume only when the selected draft identity changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
@@ -199,6 +203,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setDecisions({});
     setExtendedDecisions({});
     setCorrectionDraft({});
+    setTenantHintDraft({});
+    setRawTextDraft('');
     autoStartedRef.current = null;
     setStepBlockHe(null);
     setConfirmAction(null);
@@ -261,6 +267,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     });
     updateItem(selected.id, { wizardStep: 2 });
     setShowMissingFields(true);
+    setStepBlockHe(null);
     setStep(2);
   }, [annexLeaseId, cancelProcessing, catalog, selected, updateItem]);
 
@@ -323,6 +330,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     if (!selected) return;
     updateItem(selected.id, { matchOverrides: matchDraft, reviewReached: true, wizardStep: 3 });
     void persistSession({ ...selected, matchOverrides: matchDraft });
+    setStepBlockHe(null);
     setStep(3);
   }, [matchDraft, persistSession, selected, updateItem]);
 
@@ -432,6 +440,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       void persistSession({ ...selected, extraction, reconcile });
     },
     [correctionDraft, persistSession, selected, updateItem],
+  );
+
+  const saveTenantHint = useCallback(
+    (key: TenantHintKey) => {
+      if (!selected?.extraction) return;
+      const raw = tenantHintDraft[key];
+      if (raw == null) return;
+      const extraction = correctTenantHint(selected.extraction, key, raw);
+      updateItem(selected.id, { extraction });
+      void persistSession({ ...selected, extraction });
+    },
+    [persistSession, selected, tenantHintDraft, updateItem],
+  );
+
+  const saveRawText = useCallback(
+    (text: string) => {
+      if (!selected) return;
+      updateItem(selected.id, { documentText: text });
+      void persistSession({ ...selected, documentText: text });
+    },
+    [persistSession, selected, updateItem],
   );
 
   const extendedRows = useMemo(() => {
@@ -811,7 +840,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {importReconcile.labelHe}
               {importReconcile.secondaryHe ? ` · ${importReconcile.secondaryHe}` : ''}
             </p>
-            {selected.storageMessageHe ? (
+            {selected.storageMessageHe && step < 3 ? (
               <p className={selected.storageStatus === 'saved' ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>
                 {selected.storageMessageHe}
               </p>
@@ -876,6 +905,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     autoStartedRef.current = null;
                     retryItem(selected.id, { enhanced: true });
                   }}
+                  draft={rawTextDraft}
+                  onDraftChange={setRawTextDraft}
+                  onSaveText={saveRawText}
                 />
               ) : null}
             </div>
@@ -889,7 +921,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <CardTitle className="text-base">{importReconcile.labelHe}</CardTitle>
             <p className="text-sm text-muted-foreground">
               {importReconcile.recoveryHe ||
-                'המסמך עדיין לא מוכן לבדיקה. אפשר לסרוק, לנסות שוב או להמשיך ידנית.'}
+                'אין עדיין נתונים תקינים לבדיקה. אפשר לסרוק, לנסות שוב או להמשיך ידנית.'}
             </p>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
@@ -929,6 +961,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   autoStartedRef.current = null;
                   retryItem(selected.id, { enhanced: true });
                 }}
+                draft={rawTextDraft}
+                onDraftChange={setRawTextDraft}
+                onSaveText={saveRawText}
               />
             </CardContent>
           ) : null}
@@ -964,7 +999,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </Button>
             </div>
           ) : null}
-          {selected.status === 'error' || stalled ? (
+          {(selected.status === 'error' || stalled) && importReconcile.canReview ? (
             <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {stalled
                 ? 'הקריאה נמשכת יותר מהצפוי. הקובץ נשמר. אפשר לבטל, לנסות שוב או להמשיך ידנית.'
@@ -1182,6 +1217,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             autoStartedRef.current = null;
                             retryItem(selected.id, { enhanced: true });
                           }}
+                          draft={rawTextDraft}
+                          onDraftChange={setRawTextDraft}
+                          onSaveText={saveRawText}
                         />
                       ) : null}
                     </CardContent>
@@ -1191,14 +1229,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       <CardHeader>
                         <CardTitle className="text-base">בדיקת נתונים</CardTitle>
                         <p className="text-sm text-muted-foreground">
-                          מוצגים רק שדות שזוהו במסמך, אלא אם תבחרו להציג גם שדות חסרים.
+                          מוצגים שדות שזוהו או ששונים מהמערכת. שדות זהים וריקים מוסתרים כברירת מחדל.
                         </p>
                         <button
                           type="button"
                           className="text-start text-sm text-primary underline"
                           onClick={() => setShowMissingFields((v) => !v)}
                         >
-                          {showMissingFields ? 'הסתרת שדות חסרים' : 'הצגת שדות חסרים'}
+                          {showMissingFields ? 'הסתרת שדות זהים וריקים' : 'הצגת כל השדות'}
                         </button>
                       </CardHeader>
                       <CardContent className="grid gap-3">
@@ -1206,6 +1244,35 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           <div className="rounded-xl border border-border p-3">
                             <p className="font-medium">פרטי שוכר שזוהו</p>
                             <PartySummary extraction={selected.extraction} />
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {(
+                                [
+                                  ['display_name', 'שם השוכר'],
+                                  ['company_name', 'שם חברה'],
+                                  ['company_number', 'ח.פ.'],
+                                  ['id_number', 'ת.ז.'],
+                                  ['contact_name', 'איש קשר'],
+                                  ['phone', 'טלפון'],
+                                  ['extra_phone', 'טלפון נוסף'],
+                                  ['email', 'דוא״ל'],
+                                  ['address', 'כתובת למשלוח הודעות'],
+                                ] as Array<[TenantHintKey, string]>
+                              ).map(([key, label]) => (
+                                <label key={key} className="flex flex-col gap-1 text-sm">
+                                  <span className="text-muted-foreground">{label}</span>
+                                  <div className="flex gap-2">
+                                    <input
+                                      className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3"
+                                      value={tenantHintDraft[key] ?? selected.extraction?.tenant_hint[key] ?? ''}
+                                      onChange={(e) => setTenantHintDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                                    />
+                                    <Button type="button" size="sm" variant="outline" onClick={() => saveTenantHint(key)}>
+                                      תיקון
+                                    </Button>
+                                  </div>
+                                </label>
+                              ))}
+                            </div>
                           </div>
                         ) : null}
                         {(
@@ -1217,12 +1284,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['signatory_name', 'מורשה חתימה'],
                                 ['guarantor_name', 'ערב'],
                                 ['landlord_company_number', 'ח.פ. משכיר'],
+                                ['landlord_phone', 'טלפון משכיר'],
+                                ['landlord_email', 'דוא״ל משכיר'],
+                                ['landlord_address', 'כתובת משכיר'],
                               ],
                             },
                             {
                               title: 'נכס ויחידה',
                               keys: [
                                 ['property_address', 'כתובת הנכס'],
+                                ['property_city', 'עיר'],
+                                ['building_name', 'בניין'],
                                 ['unit_number', 'מספר יחידה'],
                                 ['floor', 'קומה'],
                                 ['net_area_sqm', 'שטח נטו'],
@@ -1243,18 +1315,26 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['handover_date', 'מועד מסירה'],
                                 ['notice_period_days', 'הודעה מוקדמת'],
                                 ['renewal_options', 'אופציית הארכה'],
+                                ['option_conditions', 'תנאי מימוש אופציה'],
+                                ['option_notice_deadline', 'מועד אחרון למימוש אופציה'],
+                                ['renewal_deadline', 'מועד אחרון לחידוש'],
+                                ['annex_effective_date', 'תחולת נספח'],
                               ],
                             },
                             {
                               title: 'כספים ותשלומים',
                               keys: [
-                                ['monthly_rent', 'שכ״ד'],
+                                ['monthly_rent', 'שכ״ד חודשי'],
+                                ['annual_rent', 'שכ״ד שנתי'],
                                 ['deposit', 'פיקדון'],
                                 ['vat_rate', 'שיעור מע״מ'],
                                 ['management_fee', 'דמי ניהול'],
                                 ['arnona', 'ארנונה'],
                                 ['rent_per_sqm', 'מחיר למ״ר'],
                                 ['payment_terms', 'מועדי תשלום'],
+                                ['payment_day', 'יום תשלום בחודש'],
+                                ['payment_frequency', 'תדירות תשלום'],
+                                ['grace_period', 'תקופת גרייס'],
                                 ['late_interest', 'ריבית פיגורים'],
                                 ['utilities_notes', 'חשמל, מים והוצאות'],
                               ],
@@ -1267,11 +1347,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['promissory_note', 'שטר חוב'],
                                 ['insurance_notes', 'ביטוח'],
                                 ['insurance_expiry', 'תוקף ביטוח'],
+                                ['personal_guarantee', 'ערבות אישית'],
                               ],
                             },
                             {
                               title: 'תנאים מיוחדים',
-                              keys: [['special_terms', 'תנאים מיוחדים']],
+                              keys: [
+                                ['special_terms', 'תנאים מיוחדים'],
+                                ['maintenance_terms', 'תחזוקה ותיקונים'],
+                                ['early_exit_terms', 'יציאה מוקדמת'],
+                              ],
                             },
                             {
                               title: 'מסמכים ונספחים',
@@ -1282,7 +1367,20 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           const visible = group.keys.filter(([key]) => {
                             const field = selected.extraction?.fields[key];
                             const value = field && typeof field === 'object' && 'value' in field ? field.value : null;
-                            return showMissingFields || (value != null && value !== '');
+                            const existing =
+                              key === 'start_date'
+                                ? selected.match?.existingLease?.start_date
+                                : key === 'end_date'
+                                  ? selected.match?.existingLease?.end_date
+                                  : key === 'monthly_rent'
+                                    ? selected.match?.existingLease?.monthly_rent
+                                    : key === 'deposit'
+                                      ? selected.match?.existingLease?.deposit
+                                      : undefined;
+                            const identical = existing != null && value != null && String(existing) === String(value);
+                            if (showMissingFields) return true;
+                            if (identical) return false;
+                            return value != null && value !== '';
                           });
                           if (visible.length === 0) return null;
                           return (
@@ -1316,11 +1414,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                       </span>
                                       {existing != null ? (
                                         <span className="text-xs">
-                                          במערכת: {String(existing)} · מהמסמך: {current || 'לא זוהה'}
-                                          {String(existing) !== current && current ? ' · יש הבדל' : ''}
+                                          ערך קיים במערכת: {String(existing)} · ערך שזוהה במסמך: {current || 'לא זוהה'}
+                                          {String(existing) !== current && current
+                                            ? ` · ערך מוצע לעדכון: ${current}`
+                                            : String(existing) === current
+                                              ? ' · ללא שינוי'
+                                              : ''}
                                         </span>
                                       ) : (
-                                        <span className="text-xs text-muted-foreground">מהמסמך בלבד</span>
+                                        <span className="text-xs text-muted-foreground">
+                                          ערך שזוהה במסמך: {current || 'לא זוהה'}
+                                          {current ? ` · ערך מוצע: ${current}` : ''}
+                                        </span>
                                       )}
                                       <span className="text-xs text-muted-foreground">
                                         מקור הערך:{' '}
@@ -2044,6 +2149,9 @@ function RawTextPanel({
   onPageChange,
   onQueryChange,
   onRetryPage,
+  draft,
+  onDraftChange,
+  onSaveText,
 }: {
   documentText?: string;
   page: number;
@@ -2051,6 +2159,9 @@ function RawTextPanel({
   onPageChange: (page: number) => void;
   onQueryChange: (value: string) => void;
   onRetryPage: () => void;
+  draft?: string;
+  onDraftChange?: (value: string) => void;
+  onSaveText?: (value: string) => void;
 }) {
   const pages = splitDocumentPages(documentText);
   const current = pages.find((row) => row.page === page) ?? pages[0];
@@ -2103,9 +2214,38 @@ function RawTextPanel({
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
       />
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/20 p-3 text-xs">
-        {visible || 'לא זוהה טקסט בעמוד זה.'}
-      </pre>
+      {query.trim() ? (
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/20 p-3 text-xs">
+          {visible || 'לא זוהה טקסט בעמוד זה.'}
+        </pre>
+      ) : (
+        <textarea
+          className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-xs"
+          value={draft || visible}
+          onChange={(e) => onDraftChange?.(e.target.value)}
+          aria-label="טקסט שזוהה בעמוד"
+        />
+      )}
+      {onSaveText && !query.trim() ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            const pagesText = splitDocumentPages(documentText);
+            const next = pagesText
+              .map((row) =>
+                row.page === (current?.page ?? 1)
+                  ? `--- עמוד ${row.page} ---\n${draft || visible}`
+                  : `--- עמוד ${row.page} ---\n${row.text}`,
+              )
+              .join('\n');
+            onSaveText(next || draft || visible);
+          }}
+        >
+          שמירת תיקון הטקסט
+        </Button>
+      ) : null}
     </div>
   );
 }
