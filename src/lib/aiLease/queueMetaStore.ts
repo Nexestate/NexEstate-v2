@@ -32,6 +32,7 @@ export function sanitizeRestoredQueueItem(item: AiLeaseQueueItem): AiLeaseQueueI
     storageFailureHistory: staleStorage
       ? [...(item.storageFailureHistory ?? []), 'stale_local_storage_error']
       : item.storageFailureHistory,
+    wizardStep: item.wizardStep === 3 || item.wizardStep === 4 ? item.wizardStep : item.wizardStep === 2 ? 2 : 1,
   };
 }
 

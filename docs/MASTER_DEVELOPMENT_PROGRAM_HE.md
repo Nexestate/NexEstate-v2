@@ -39,7 +39,7 @@
 | Auth MFA | DISCOVERY | Email/Google/password | אין TOTP |
 | Signing/PDF | STRONG | PDF + signing links | — |
 | Storage | STRONG | media · tenant-docs · proofs | sync off-site ב־Backup WP |
-| AI Lease Import | DEVELOPMENT · Production stabilize | PR #177 MERGED · נתיב `original.pdf` חי · שמירה עדיין נכשלת בגלל GRANT חסר על `broker_public_profiles` בזמן הערכת מדיניות Storage | אימות שמירה מחוברת · OCR מסחרי דהוי · נספחים · מעבר מ-localStorage |
+| AI Lease Import | DEVELOPMENT · Production stabilize | PR #181 MERGED · נתיב `original.pdf` חי · שמירה עדיין נכשלת במדיניות Storage · טיוטות עדיין מקומיות עד אישור jobs | התאוששות טיוטות בממשק · אימות שמירה מחוברת · OCR מסחרי דהוי · מעבר מ-localStorage |
 
 ### Edge Functions (רשימה)
 `admin-reply-inquiry` · `admin-manage-user` · `notify-public-inquiry` · `notify-share` · `send-email` · `send-signing-link` · `send-signed-copy` · `get-signing-link` · `complete-signing` · `generate-agreement-pdf` · `send-tenant-messages` · `public-sitemap` · `payment-webhook` · `init-payment-session` · `complete-payment-checkout` · `issue-invoice` · `save-integration-connection` · `admin-import-deals`

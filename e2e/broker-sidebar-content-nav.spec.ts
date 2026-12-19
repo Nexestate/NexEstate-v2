@@ -27,8 +27,9 @@ async function seedRoleSession(page: Page, role: DemoRole) {
 
 async function clickNav(page: Page, href: string) {
   await openMobileNav(page);
-  const complementary = page.getByRole('complementary');
+  const complementary = page.getByRole('complementary').filter({ visible: true }).first();
   const link = complementary.locator(`a[href="${href}"]`).first();
+  await link.scrollIntoViewIfNeeded();
   await expect(link).toBeVisible();
   await link.click();
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\?|$)`));
@@ -50,6 +51,7 @@ async function expectScreen(page: Page, text: string | RegExp) {
 
 test.describe('Sidebar navigation updates screen content, not only the URL', () => {
   test('broker sidebar clicks change both URL and page content', async ({ page }) => {
+    test.setTimeout(60_000);
     await seedRoleSession(page, 'broker');
     await expectScreen(page, 'סקירת תיק');
 

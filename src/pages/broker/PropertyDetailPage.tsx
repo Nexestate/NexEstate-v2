@@ -55,7 +55,7 @@ import {
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { propertyReportsHref } from '../../lib/workspaceFilterParams';
 import { buildLeaseAlerts } from '../../lib/leaseAlerts';
-import { loadLeaseAlertPrefs, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
+import { loadLeaseAlertLeadDays, loadLeaseAlertPrefs, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
 import { fetchPayments } from '../../lib/services';
 import type { Payment } from '../../types/domain';
 import type { PropertyUnit, Tenant } from '../../types/domain';
@@ -337,8 +337,9 @@ export function PropertyDetailPage() {
             {(() => {
               const today = businessTodayYmd();
               const prefs = loadLeaseAlertPrefs(user?.id ?? '');
-              const alerts = buildLeaseAlerts({ leases, payments: propertyPayments, horizonDays: 180 }).filter((alert) =>
-                visibleLeaseAlert(alert.id, alert.dueDate, today, prefs),
+              const leadDays = loadLeaseAlertLeadDays(user?.id ?? '');
+              const alerts = buildLeaseAlerts({ leases, payments: propertyPayments, horizonDays: leadDays }).filter((alert) =>
+                visibleLeaseAlert(alert.id, alert.dueDate, today, prefs, alert.daysUntil, leadDays),
               );
               if (alerts.length === 0) return null;
               return (

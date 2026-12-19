@@ -82,3 +82,14 @@ export {
 } from './processingProvider';
 export { isAiLeaseStorageUploadEnabled, shouldUploadAiLeaseImportToStorage } from './storageGate';
 export { buildAiLeaseImportStoragePath, AI_LEASE_IMPORTS_BUCKET } from './aiLeaseStorageUpload';
+export {
+  canEnterImportStep,
+  findImportDuplicate,
+  hasUsableReviewData,
+  leaseImportDisplayLabelHe,
+  reconcileLeaseImportItem,
+  type LeaseImportDisplayState,
+  type LeaseImportReconcile,
+} from './leaseImportState';
+export { fileContentHash } from './fileContentHash';
+export { persistAiLeaseImportJobs } from './importJobStore';

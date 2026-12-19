@@ -40,7 +40,7 @@ export type ExtractionQualityReport = {
 };
 
 export const INSUFFICIENT_EXTRACTION_MESSAGE_HE =
-  'לא הצלחנו לזהות את פרטי הסכם השכירות בצורה מספקת. לקבלת תוצאות טובות יותר, מומלץ להעלות את קובץ ה-PDF המקורי או סריקה ברורה באיכות גבוהה. ניתן לנסות סריקה משופרת או להמשיך בהשלמת הנתונים באופן ידני.';
+  'לא הצלחנו לזהות מספיק פרטים במסמך. ניתן לנסות סריקה משופרת, להעלות קובץ PDF מקורי או להמשיך בהשלמת הנתונים באופן ידני.';
 
 function groupPresent(extraction: AiLeaseExtraction, group: ExtractionQualityGroup): boolean {
   const h = extraction.tenant_hint;

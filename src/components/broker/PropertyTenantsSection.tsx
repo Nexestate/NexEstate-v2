@@ -361,6 +361,13 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                   <Calendar className="h-3 w-3" />
                   {formatDate(lease.start_date)} – {formatDate(lease.end_date)}
                 </p>
+                <Link
+                  to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                  className="mt-2 inline-flex text-sm text-primary hover:underline"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  העלאת נספח
+                </Link>
               </div>
             ))}
           </div>
@@ -376,6 +383,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                   <TableHead>פיקדון</TableHead>
                   <TableHead>תקופה</TableHead>
                   <TableHead>סטטוס</TableHead>
+                  <TableHead>נספח</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -420,6 +428,15 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                       <Badge variant={lease.is_active ? 'success' : 'outline'}>
                         {lease.is_active ? 'פעיל' : 'לא פעיל'}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                        className="text-sm text-primary hover:underline"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        העלאת נספח
+                      </Link>
                     </TableCell>
                   </TableRow>
                 ))}

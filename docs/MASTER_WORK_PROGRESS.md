@@ -4,15 +4,13 @@
 
 ## 19.12.2026 — Production Stabilization wave
 
-- Baseline: PR #177 MERGED `6590909` · PR #178 MERGED `b66944a` · Production `https://www.nexestate.co`
-- #178 פורסם ואומת בבאנדל החי: retry שמירה, שלב 1 בייבוא חדש, טקסט גולמי, ניסוחים.
-- Storage: הנתיב הטכני חי, אבל authenticated עדיין בלי SELECT על `broker_public_profiles` (`Dxtm`). `storage.objects` ל-`ai-lease-imports` = 0.
+- Baseline לפני הגל: PR #181 MERGED `3584de7` · Production `https://www.nexestate.co` · באנדל `index-witDF_OF.js`
+- ייבוא חוזה: מצבי התאוששות, חסימת שלבים ריקים, כפילות לפי checksum, חזרה, והעלאה מחדש לאותה טיוטה. תיקוני הממשק ממתינים לפרסום ב-PR של הגל.
+- Storage: הנתיב הטכני חי, אבל authenticated עדיין בלי SELECT על `broker_public_profiles` (`Dxtm`). `storage.objects` ל-`ai-lease-imports` = 0. טיוטת GRANT/DML `20261219120000` לא תוחל בעיוורון. חלופה ממוקדת: `20261219130000_storage_policy_helper_held.sql`.
 - Invalid key עם שם עברי בלוגים של 18.12 הוא כשל ישן; הודעה ששוחזרה מטיוטה מקומית אינה תוצאת ניסיון חדש.
-- גיבוי: dump עדיין חסום (`database_write` / סיסמת DB / `BACKUP_PASSPHRASE`). גיבוי מאומת אחרון: `2026-12-18T06-33-15`.
-- פורטל שוכרים: `tenant_ids_for_auth_user` עדיין SECURITY DEFINER לפי אימייל. מיגרציה מוחזקת לא הוחלה.
-- PR #179 MERGED `62d659e` · באנדל חי מגיש תחזית חוזית, נספח, ומחשבון שכירות. אין הכרזת OCR מסחרי ואין שמירת Storage כמושלמת.
-- PR #180 MERGED `7dfc752` · באנדל חי מגיש עוזר תפעולי מורחב וכרטיס שינוי שכירות בדוחות.
-- Storage אחרי #180: עדיין `broker_sel=false`, ACL `authenticated=Dxtm`, `storage.objects` ל-`ai-lease-imports` = 0, 29 חוזים.
+- גיבוי: dump עדיין חסום (אין `BACKUP_PASSPHRASE` / סיסמת DB בסשן). גיבוי מאומת אחרון: `2026-12-18T06-33-15`. אין מחיקת גיבויים ואין הרחבת הרשאות.
+- פורטל שוכרים: `tenant_ids_for_auth_user` עדיין SECURITY DEFINER לפי אימייל. חלופה מוחזקת: `20261219140000_tenant_auth_uid_only_held.sql` לפי `auth.uid()` בלבד.
+- PR #179/#180/#181 פורסמו קודם. אין הכרזת OCR מסחרי, אין שמירת Storage כמושלמת, ואין שמירת טיוטות כמקור אמת בשרת עד החלת טבלת jobs.
 - אין להחיל SQL רגיש בלי אישור וגיבוי.
 
 ## Baseline (2026-12-09 — Wave 1)

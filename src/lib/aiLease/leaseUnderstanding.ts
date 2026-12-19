@@ -118,6 +118,7 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   ]);
   next.monthly_rent = fillMoney(next.monthly_rent, text, [
     /(?:דמי\s*ה?שכירות[^\n]{0,40}?(?:הינם|הם|בסך|של|יעמדו על))\s*₪?\s*([\d,.]+)/i,
+    /(?:דמי\s*שכירות\s*חודשיים|שכר\s*דירה\s*חודשי)[^\n]{0,24}?₪?\s*([\d,.]+)/i,
     /(?:ישולמו|תשלום)\s+[^\n]{0,30}?₪?\s*([\d,.]+)\s*₪?/i,
   ]);
   next.deposit = fillMoney(next.deposit, text, [/(?:פיקדון|פיקדון בסך)[^\n]{0,40}?₪?\s*([\d,.]+)/i]);

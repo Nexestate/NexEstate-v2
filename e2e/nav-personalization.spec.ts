@@ -3,13 +3,16 @@ import { openMobileNav, seedDemoSession } from './helpers';
 
 test('broker can pin and reorder nav items and keep them after reload', async ({ page }) => {
   await seedDemoSession(page);
+  await expect(page).toHaveURL(/\/broker\/?$/);
   await openMobileNav(page);
-  const pin = page.getByRole('button', { name: 'נעיצה: ייבוא חוזה' });
-  await pin.click({ force: true });
-  const nav = page.getByRole('navigation', { name: 'ניווט ראשי' });
+  const nav = page.getByRole('complementary').filter({ visible: true }).getByRole('navigation', { name: 'ניווט ראשי' });
+  const pin = nav.getByRole('button', { name: 'נעיצה: ייבוא חוזה' });
+  await expect(pin).toBeVisible();
+  await pin.click();
   await expect(nav.getByText('מועדפים')).toBeVisible();
   await expect(nav.getByRole('button', { name: 'הסרת נעיצה: ייבוא חוזה' }).first()).toBeVisible();
 
+  await page.getByRole('button', { name: 'עריכת תפריט' }).filter({ visible: true }).first().click();
   const grip = nav.getByRole('button', { name: 'גרירת חיפוש מרכזי' }).first();
   await grip.focus();
   await grip.press('ArrowDown');
@@ -18,5 +21,7 @@ test('broker can pin and reorder nav items and keep them after reload', async ({
 
   await page.reload();
   await openMobileNav(page);
-  await expect(page.getByRole('navigation', { name: 'ניווט ראשי' }).getByText('מועדפים')).toBeVisible();
+  await expect(
+    page.getByRole('complementary').filter({ visible: true }).getByRole('navigation', { name: 'ניווט ראשי' }).getByText('מועדפים'),
+  ).toBeVisible();
 });
