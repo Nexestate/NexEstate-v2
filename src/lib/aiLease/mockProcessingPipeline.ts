@@ -433,7 +433,11 @@ export function humanExtractErrorHe(raw: string): string {
   if (/invalid pdf|pdf structure|password required|missing pdf/i.test(text)) {
     return 'לא ניתן לקרוא את קובץ ה-PDF. העלו קובץ תקין או סריקה ברורה.';
   }
-  if (/[\u0590-\u05FF]/.test(text) && !/invalid|exception|typeerror|syntaxerror/i.test(text)) {
+  if (
+    /[\u0590-\u05FF]/.test(text) &&
+    !/invalid|exception|typeerror|syntaxerror|pgrst|postgres|42501|jwt|uuid|\/imports\//i.test(text) &&
+    !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(text)
+  ) {
     return text;
   }
   return 'לא ניתן לקרוא את המסמך. אפשר לנסות שוב או להמשיך ידנית.';

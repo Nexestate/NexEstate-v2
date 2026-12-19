@@ -86,6 +86,18 @@ export type AiLeaseExtractionFields = {
   annex_effective_date?: AiLeaseScalarField<string | null>;
   option_notice_deadline?: AiLeaseScalarField<string | null>;
   renewal_deadline?: AiLeaseScalarField<string | null>;
+  lease_duration?: AiLeaseScalarField<string | null>;
+  index_base?: AiLeaseScalarField<string | null>;
+  discounts?: AiLeaseScalarField<string | null>;
+  special_payment_dates?: AiLeaseScalarField<string | null>;
+  guarantee_terms?: AiLeaseScalarField<string | null>;
+  insurance_certificate_deadline?: AiLeaseScalarField<string | null>;
+  party_liability?: AiLeaseScalarField<string | null>;
+  evacuation_terms?: AiLeaseScalarField<string | null>;
+  usage_restrictions?: AiLeaseScalarField<string | null>;
+  tracking_obligations?: AiLeaseScalarField<string | null>;
+  landlord_contact_name?: AiLeaseScalarField<string | null>;
+  landlord_signatory_name?: AiLeaseScalarField<string | null>;
 };
 
 export type AiLeaseDocumentVersionMeta = {
@@ -157,7 +169,9 @@ export type AiLeaseTenantHint = {
   extra_phone?: string;
   email?: string;
   address?: string;
+  business_address?: string;
   contact_name?: string;
+  signatory_name?: string;
 };
 
 export type AiLeaseExtraction = {

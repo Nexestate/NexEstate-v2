@@ -71,7 +71,17 @@ export function correctExtractedField(
 
 export type TenantHintKey = keyof Pick<
   AiLeaseExtraction['tenant_hint'],
-  'display_name' | 'company_name' | 'company_number' | 'id_number' | 'phone' | 'extra_phone' | 'email' | 'address' | 'contact_name'
+  | 'display_name'
+  | 'company_name'
+  | 'company_number'
+  | 'id_number'
+  | 'phone'
+  | 'extra_phone'
+  | 'email'
+  | 'address'
+  | 'business_address'
+  | 'contact_name'
+  | 'signatory_name'
 >;
 
 /** Manual tenant-hint correction stays on the local extraction payload. */

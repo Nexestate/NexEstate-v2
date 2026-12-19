@@ -239,6 +239,29 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   next.maintenance_terms = fillText(next.maintenance_terms, text, [
     /(?:השוכר\s*יתחזק|תחזוקה\s*שוטפת)\s*([^\n]{3,120})/i,
   ]) as AiLeaseExtractionFields['maintenance_terms'];
+  next.lease_duration = fillText(next.lease_duration, text, [
+    /(?:לתקופה\s*של)\s*([^\n.]{2,40})/i,
+    /(?:משך\s*(?:תקופת\s*)?(?:השכירות|ההסכם))\s*[:：\-]?\s*([^\n]{2,80})/i,
+  ]) as AiLeaseExtractionFields['lease_duration'];
+  next.index_base = fillText(next.index_base, text, [
+    /(?:מדד\s*בסיס|מדד\s*הבסיס)\s*[:：\-]?\s*([^\n]{2,80})/i,
+  ]) as AiLeaseExtractionFields['index_base'];
+  next.discounts = fillText(next.discounts, text, [/(?:הנחה|הנחות)\s*[:：\-]?\s*([^\n]{2,120})/i]) as AiLeaseExtractionFields['discounts'];
+  next.guarantee_terms = fillText(next.guarantee_terms, text, [
+    /(?:הערבות\s*תשוחרר|שחרור\s*הערבות)\s*([^\n]{3,140})/i,
+  ]) as AiLeaseExtractionFields['guarantee_terms'];
+  next.evacuation_terms = fillText(next.evacuation_terms, text, [
+    /(?:בתום\s*תקופת\s*השכירות[^\n]{0,40}פינוי|יפנה\s*את\s*המושכר)\s*([^\n]{0,120})/i,
+  ]) as AiLeaseExtractionFields['evacuation_terms'];
+  if (!next.lease_duration?.value && next.start_date?.value && next.end_date?.value) {
+    next.lease_duration = {
+      value: `${next.start_date.value} עד ${next.end_date.value}`,
+      source_page: next.start_date.source_page,
+      confidence: Math.min(0.45, next.start_date.confidence, next.end_date.confidence),
+      value_kind: 'inferred',
+      source_snippet: 'חושב מתאריכי התחילה והסיום שזוהו במסמך',
+    };
+  }
 
   return next;
 }
