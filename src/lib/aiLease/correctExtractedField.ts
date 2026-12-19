@@ -20,12 +20,14 @@ function parseCorrectedValue(key: FieldKey, raw: string): unknown {
     key === 'gross_area_sqm' ||
     key === 'shared_area_sqm' ||
     key === 'rent_area_sqm' ||
-    key === 'promissory_note'
+    key === 'promissory_note' ||
+    key === 'annual_rent' ||
+    key === 'payment_day'
   ) {
     const n = Number(trimmed.replace(/[,\s₪%]/g, ''));
     if (!Number.isFinite(n)) return null;
     if (key === 'vat_rate') return n > 1 ? n / 100 : n;
-    if (key === 'notice_period_days') return Math.round(n);
+    if (key === 'notice_period_days' || key === 'payment_day') return Math.round(n);
     return n;
   }
   if (key === 'include_vat' || key === 'monthly_rent_includes_vat') {
@@ -63,6 +65,24 @@ export function correctExtractedField(
     fields: {
       ...extraction.fields,
       [key]: nextField,
+    },
+  };
+}
+
+export type TenantHintKey = keyof Pick<
+  AiLeaseExtraction['tenant_hint'],
+  'display_name' | 'company_name' | 'company_number' | 'id_number' | 'phone' | 'extra_phone' | 'email' | 'address' | 'contact_name'
+>;
+
+/** Manual tenant-hint correction stays on the local extraction payload. */
+export function correctTenantHint(extraction: AiLeaseExtraction, key: TenantHintKey, raw: string): AiLeaseExtraction {
+  const trimmed = raw.trim();
+  return {
+    ...extraction,
+    tenant_hint: {
+      ...extraction.tenant_hint,
+      [key]: trimmed || undefined,
+      ...(key === 'display_name' ? { display_name: trimmed || 'לא זוהה שם שוכר' } : {}),
     },
   };
 }

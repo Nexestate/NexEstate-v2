@@ -70,6 +70,22 @@ export type AiLeaseExtractionFields = {
   late_interest?: AiLeaseScalarField<string | null>;
   utilities_notes?: AiLeaseScalarField<string | null>;
   landlord_company_number?: AiLeaseScalarField<string | null>;
+  annual_rent?: AiLeaseMoneyField;
+  property_city?: AiLeaseScalarField<string | null>;
+  building_name?: AiLeaseScalarField<string | null>;
+  landlord_phone?: AiLeaseScalarField<string | null>;
+  landlord_email?: AiLeaseScalarField<string | null>;
+  landlord_address?: AiLeaseScalarField<string | null>;
+  payment_day?: AiLeaseScalarField<number | null>;
+  payment_frequency?: AiLeaseScalarField<string | null>;
+  grace_period?: AiLeaseScalarField<string | null>;
+  personal_guarantee?: AiLeaseScalarField<string | null>;
+  option_conditions?: AiLeaseScalarField<string | null>;
+  early_exit_terms?: AiLeaseScalarField<string | null>;
+  maintenance_terms?: AiLeaseScalarField<string | null>;
+  annex_effective_date?: AiLeaseScalarField<string | null>;
+  option_notice_deadline?: AiLeaseScalarField<string | null>;
+  renewal_deadline?: AiLeaseScalarField<string | null>;
 };
 
 export type AiLeaseDocumentVersionMeta = {

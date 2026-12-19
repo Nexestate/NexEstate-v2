@@ -60,10 +60,10 @@ export function visibleLeaseAlert(
 export function loadLeaseAlertLeadDays(userId: string): number {
   try {
     const raw = localStorage.getItem(`${LEAD_PREFIX}${userId || 'anon'}`);
-    const value = raw ? Number(raw) : 180;
-    return LEASE_ALERT_LEAD_DAY_OPTIONS.includes(value as (typeof LEASE_ALERT_LEAD_DAY_OPTIONS)[number]) ? value : 180;
+    const value = raw ? Number(raw) : 90;
+    return LEASE_ALERT_LEAD_DAY_OPTIONS.includes(value as (typeof LEASE_ALERT_LEAD_DAY_OPTIONS)[number]) ? value : 90;
   } catch {
-    return 180;
+    return 90;
   }
 }
 

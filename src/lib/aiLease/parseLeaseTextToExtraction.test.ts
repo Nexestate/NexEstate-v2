@@ -319,5 +319,32 @@ describe('parseLeaseTextToExtraction', () => {
     });
     expect(extracted.tenant_hint.display_name).toContain('אמרטק');
     expect(extracted.fields.monthly_rent?.value).toBe(22000);
+    expect(extracted.fields.annual_rent?.value).toBe(264000);
+    expect(extracted.fields.annual_rent?.value_kind).toBe('inferred');
+  });
+
+  it('extracts additional commercial dates, city and payment day without inventing missing parties', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'annex.pdf',
+      text: `
+השוכר: חברת בדיקה בע״מ
+עיר: חיפה
+יום התשלום: 5
+דמי שכירות שנתיים: 120000
+תחולת נספח: 01/07/2026
+מועד אחרון לחידוש: 01/05/2026
+כתובת המשכיר: הרצל 1 חיפה
+`,
+      pageCount: 1,
+    });
+    expect(extracted.fields.property_city?.value).toContain('חיפה');
+    expect(extracted.fields.payment_day?.value).toBe(5);
+    expect(extracted.fields.annual_rent?.value).toBe(120000);
+    expect(extracted.fields.annual_rent?.value_kind).not.toBe('inferred');
+    expect(extracted.fields.annex_effective_date?.value).toBe('2026-07-01');
+    expect(extracted.fields.renewal_deadline?.value).toBe('2026-05-01');
+    expect(extracted.fields.landlord_address?.value).toContain('הרצל');
+    expect(extracted.tenant_hint.display_name).toContain('בדיקה');
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
 });

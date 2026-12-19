@@ -105,11 +105,11 @@
 ### WP-AI-LEASE — AI Lease Import
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT / Production stabilize** · PR #180 **MERGED** (`7dfc752`) · בדיקת בעלים 19.12.2026 |
-| פורסם | #178 ייצוב ייבוא · #179 נספח/מחשבון/תחזית · #180 עוזר תפעולי ודוח שינוי שכירות |
-| אומת בחי | באנדל #180 מגיש עוזר/דוחות/נספח/retry; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי |
+| סטטוס | **DEVELOPMENT / Production stabilize** · PR #182 **MERGED** (`3fcfc7d`) · באנדל חי `index-BUqz2ijh.js` |
+| פורסם | #178 ייצוב ייבוא · #179 נספח/מחשבון/תחזית · #180 עוזר תפעולי · #181 · #182 התאוששות טיוטות וחסימת שלבים ריקים |
+| אומת בחי | HTTP 200 אחרי #182; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי; כניסה מחוברת לא אומתה בסשן |
 | סיבת כשל שמירה חדשה | מדיניות `broker_public_media_public_read` קוראת `broker_public_profiles` בלי `GRANT SELECT` ל-`authenticated` → 42501 |
-| מיגרציה מוחזקת | `migrations-held/20261219120000_storage_profile_select_held.sql` — לא הוחלה |
+| מיגרציה מוחזקת | לא להחיל `20261219120000` (מחזירה DML). חלופה ממוקדת: `20261219130000_storage_policy_helper_held.sql` — לא הוחלה |
 | דרישות פתוחות | אימות Storage חי אחרי GRANT · OCR מסחרי דהוי · נספחים מלאים בשרת · התראות שרת · מעבר לתשתית שרת |
 | מסמכים | `docs/ai-lease/OCR_ENGINE_COMPARISON_HE.md` · `docs/LOCALSTORAGE_BUSINESS_INVENTORY_HE.md` |
 | תלויות | גיבוי מאומת · אישור GRANT/RLS · חשבון QA מבודד · אין ספק OCR חיצוני בלי אישור |
