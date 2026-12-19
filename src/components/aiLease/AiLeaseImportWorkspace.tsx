@@ -26,7 +26,6 @@ import {
   resolveSyntheticFixtureId,
   syntheticFixtureLabelHe,
   mergeReconcileDecisions,
-  queueStatusLabelHe,
   versionRoleLabelHe,
   type AiLeaseDocumentVersionMeta,
   type AiLeaseExtendedFieldKey,
@@ -69,6 +68,7 @@ import {
 } from '../../lib/aiLease/classifyLeaseDocument';
 import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annexCompare';
 import { canActivateFutureTerms } from '../../lib/aiLease/leaseEffectiveDating';
+import { canEnterImportStep, reconcileLeaseImportItem } from '../../lib/aiLease/leaseImportState';
 import { RentChangeCalculator } from '../broker/RentChangeCalculator';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 const STEPS = [
@@ -116,6 +116,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     acceptDraft,
     beginFreshImport,
     resumeItem,
+    duplicateConflict,
+    resolveDuplicate,
+    reattachFile,
+    removeDraft,
+    fileAvailability,
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
@@ -139,6 +144,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [searchParams] = useSearchParams();
   const annexLeaseId = searchParams.get('annexFor');
   const [classificationOverride, setClassificationOverride] = useState<LeaseDocumentClassification | null>(null);
+  const [stepBlockHe, setStepBlockHe] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'new' | 'delete' | 'replace' | null>(null);
+  const [deleteDraftId, setDeleteDraftId] = useState<string | null>(null);
+  const [reattachDraftId, setReattachDraftId] = useState<string | null>(null);
+  const reattachInputRef = useRef<HTMLInputElement | null>(null);
+  const draftReattachInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!selected) setStep(1);
@@ -163,8 +174,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setCorrectionDraft({});
     const leaseId = selected?.match?.refs.lease_id;
     setIsolated(leaseId && userId ? loadIsolatedApplyRecord(userId, leaseId) : null);
-    if (selected?.status === 'ready') setStep((cur) => Math.max(cur, 2));
   }, [selectedId, selected?.matchOverrides, selected?.match?.refs.lease_id, selected?.status, userId]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const reconciled = reconcileLeaseImportItem(selected, {
+      fileAvailable: fileAvailability[selected.id] === true || Boolean(selectedFile),
+      wizardStep: selected.wizardStep,
+    });
+    setStep(reconciled.resumeStep);
+    setStepBlockHe(null);
+    // Resume only when the selected draft identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id]);
 
   const startNewImport = useCallback(() => {
     cancelProcessing();
@@ -178,6 +200,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setExtendedDecisions({});
     setCorrectionDraft({});
     autoStartedRef.current = null;
+    setStepBlockHe(null);
+    setConfirmAction(null);
   }, [beginFreshImport, cancelProcessing]);
 
   const hasQueued = items.some((i) => i.status === 'queued');
@@ -235,6 +259,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       stalled: false,
       stageHe: 'המשך ידני — יש לבדוק ולמלא רק פרטים שמופיעים במסמך',
     });
+    updateItem(selected.id, { wizardStep: 2 });
+    setShowMissingFields(true);
     setStep(2);
   }, [annexLeaseId, cancelProcessing, catalog, selected, updateItem]);
 
@@ -245,15 +271,22 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   }, [processing]);
 
   useEffect(() => {
-    if (selected?.status === 'ready') setStep((cur) => Math.max(cur, 2));
-  }, [selected?.status]);
+    if (!selected) return;
+    const reconciled = reconcileLeaseImportItem(selected, {
+      fileAvailable: fileAvailability[selected.id] === true || Boolean(selectedFile),
+      wizardStep: step,
+    });
+    if (step > reconciled.maxStep) setStep(reconciled.resumeStep);
+    if (selected.wizardStep !== step) updateItem(selected.id, { wizardStep: step as 1 | 2 | 3 | 4 });
+  }, [fileAvailability, selected, selectedFile, step, updateItem]);
 
   useEffect(() => {
     if (mode !== 'single') return;
     if (!selected || selected.status !== 'queued') return;
     if (selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') return;
     if (processing) return;
-    if (autoStartedRef.current === selected.id) return;
+    const retrying = selected.stageHe === 'מוכן לסריקה חוזרת' || selected.stageHe === 'מוכן לסריקה משופרת';
+    if (autoStartedRef.current === selected.id && !retrying) return;
     autoStartedRef.current = selected.id;
     void startProcessing();
   }, [mode, processing, selected, startProcessing]);
@@ -288,7 +321,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const saveMatchOverrides = useCallback(() => {
     if (!selected) return;
-    updateItem(selected.id, { matchOverrides: matchDraft });
+    updateItem(selected.id, { matchOverrides: matchDraft, reviewReached: true, wizardStep: 3 });
     void persistSession({ ...selected, matchOverrides: matchDraft });
     setStep(3);
   }, [matchDraft, persistSession, selected, updateItem]);
@@ -451,6 +484,29 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       reconcile: match.existingLease ? reconcileDiff(match.existingLease, selected.extraction) : undefined,
     });
   }, [annexLeaseId, catalog, selected?.extraction, selected?.id, selected?.match?.refs.lease_id, updateItem]);
+  const importReconcile = useMemo(
+    () =>
+      reconcileLeaseImportItem(selected, {
+        fileAvailable: selected ? fileAvailability[selected.id] === true || Boolean(selectedFile) : true,
+        wizardStep: step,
+      }),
+    [fileAvailability, selected, selectedFile, step],
+  );
+
+  const goToStep = useCallback(
+    (target: number) => {
+      const gate = canEnterImportStep(target, importReconcile);
+      if (!gate.ok) {
+        setStepBlockHe(gate.reasonHe);
+        return;
+      }
+      setStepBlockHe(null);
+      if (selected && target >= 3) updateItem(selected.id, { reviewReached: true, wizardStep: target as 1 | 2 | 3 | 4 });
+      setStep(target);
+    },
+    [importReconcile, selected, updateItem],
+  );
+
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
   const stalled =
     selected?.status === 'processing' &&
@@ -467,7 +523,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 'w-full rounded-xl border px-3 py-2 text-start text-sm',
                 step === row.id ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground',
               )}
-              onClick={() => setStep(row.id)}
+              onClick={() => goToStep(row.id)}
             >
               <span className="font-semibold">{row.id}.</span> {row.label}
             </button>
@@ -510,13 +566,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               type="button"
               onClick={() => {
                 acceptDraft();
-                const ready = items.find((row) => row.status === 'ready');
-                setStep(ready ? 2 : 1);
+                const current = items.find((row) => row.id === selectedId) ?? items[0];
+                if (current) resumeItem(current.id);
               }}
             >
-              המשך טיוטה קיימת
+              המשך טיפול
             </Button>
-            <Button type="button" variant="outline" onClick={startNewImport}>
+            <Button type="button" variant="outline" onClick={() => setConfirmAction('new')}>
               התחלת ייבוא חדש
             </Button>
           </CardContent>
@@ -530,22 +586,159 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <p className="text-sm text-muted-foreground">הטיוטות נשמרו בנפרד. אפשר להמשיך אחת מהן או להעלות מסמך חדש.</p>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="rounded-xl border border-border px-3 py-2 text-start text-sm hover:bg-muted/40"
-                onClick={() => {
-                  resumeItem(item.id);
-                  setStep(item.status === 'ready' ? 2 : 1);
-                }}
-              >
-                <span className="font-medium">{item.uploadFileName}</span>
-                <span className="ms-2 text-muted-foreground"> · {queueStatusLabelHe(item.status)}</span>
-              </button>
-            ))}
+            {items.map((item) => {
+              const reconciled = reconcileLeaseImportItem(item, {
+                fileAvailable: fileAvailability[item.id] === true,
+                wizardStep: item.wizardStep,
+              });
+              return (
+                <div key={item.id} className="rounded-xl border border-border px-3 py-3 text-sm">
+                  <p className="font-medium">{item.uploadFileName}</p>
+                  <p className="text-muted-foreground">
+                    {reconciled.labelHe}
+                    {reconciled.secondaryHe ? ` · ${reconciled.secondaryHe}` : ''}
+                  </p>
+                  {reconciled.recoveryHe ? <p className="mt-1 text-xs text-muted-foreground">{reconciled.recoveryHe}</p> : null}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => resumeItem(item.id)}>
+                      המשך טיפול
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        resumeItem(item.id);
+                        retryItem(item.id);
+                      }}
+                    >
+                      סריקה מחדש
+                    </Button>
+                    {item.storageStatus === 'failed' ? (
+                      <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(item.id)}>
+                        ניסיון חוזר לשמירת המקור
+                      </Button>
+                    ) : null}
+                    {item.documentText ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          resumeItem(item.id);
+                          setShowRawText(true);
+                        }}
+                      >
+                        צפייה בטקסט שזוהה
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setReattachDraftId(item.id);
+                        draftReattachInputRef.current?.click();
+                      }}
+                    >
+                      העלאה מחדש של הקובץ המקורי
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setDeleteDraftId(item.id);
+                        setConfirmAction('delete');
+                      }}
+                    >
+                      מחיקת טיוטה
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
+      ) : null}
+
+      {!selected && items.length > 0 ? (
+        <input
+          ref={draftReattachInputRef}
+          type="file"
+          className="hidden"
+          accept=".json,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,application/json,application/pdf"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && reattachDraftId) {
+              void reattachFile(reattachDraftId, file);
+              resumeItem(reattachDraftId);
+            }
+            setReattachDraftId(null);
+            e.target.value = '';
+          }}
+        />
+      ) : null}
+
+      {duplicateConflict ? (
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardTitle className="text-base">נמצא מסמך שכבר קיים בטיוטות</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              הזיהוי מבוסס על תוכן הקובץ. אפשר להמשיך מהטיוטה הקיימת, לסרוק מחדש, לנסות לשמור שוב או להחליף את הטיוטה לאחר אישור.
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => void resolveDuplicate('continue')}>
+              המשך מהטיוטה הקיימת
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void resolveDuplicate('rescan')}>
+              סריקה מחדש של המסמך
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void resolveDuplicate('retry_save')}>
+              ניסיון חוזר לשמירה
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setConfirmAction('replace')}>
+              החלפת טיוטת הייבוא
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {confirmAction ? (
+        <Card className="border-warning/40">
+          <CardHeader>
+            <CardTitle className="text-base">אישור פעולה</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {confirmAction === 'delete'
+                ? 'מחיקת הטיוטה תסיר רק את טיוטת הייבוא המקומית. חוזה עסקי או מסמך שכבר מקושר לחוזה לא יימחקו.'
+                : confirmAction === 'replace'
+                  ? 'החלפת הטיוטה תמחק את טיוטת הייבוא הקודמת ותתחיל עבודה על הקובץ שהועלה עכשיו.'
+                  : 'התחלת ייבוא חדש תשאיר את הטיוטות הקודמות שמורות, אלא אם תמחקו אותן במפורש.'}
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                if (confirmAction === 'delete' && deleteDraftId) removeDraft(deleteDraftId);
+                if (confirmAction === 'replace') void resolveDuplicate('replace');
+                if (confirmAction === 'new') startNewImport();
+                setConfirmAction(null);
+                setDeleteDraftId(null);
+              }}
+            >
+              אישור
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setConfirmAction(null)}>
+              ביטול
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {stepBlockHe ? (
+        <p className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">{stepBlockHe}</p>
       ) : null}
 
       {!selected && !draftPending ? (
@@ -564,7 +757,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           <span className="font-medium text-foreground">{mode === 'single' ? 'העלו חוזה אחד' : 'גררו לכאן או בחרו קבצים'}</span>
           <span className="mt-1 text-xs text-muted-foreground">PDF, Word, טקסט או תמונת סריקה — עד 20MB</span>
           <label className="mt-3">
-            <span className="sr-only">בחירת קובץ</span>
             <input
               type="file"
               className="hidden"
@@ -615,6 +807,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 {formatFileSize(selected.fileSize)} · {selected.pageCount ? `${selected.pageCount} עמודים` : 'סופר עמודים…'}
               </p>
             </div>
+            <p className="text-sm text-muted-foreground">
+              {importReconcile.labelHe}
+              {importReconcile.secondaryHe ? ` · ${importReconcile.secondaryHe}` : ''}
+            </p>
             {selected.storageMessageHe ? (
               <p className={selected.storageStatus === 'saved' ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>
                 {selected.storageMessageHe}
@@ -625,8 +821,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 נסה לשמור שוב
               </Button>
             ) : null}
+            {importReconcile.fileMissing ? (
+              <div className="w-full rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+                <p>{importReconcile.recoveryHe}</p>
+                <input
+                  ref={reattachInputRef}
+                  type="file"
+                  className="hidden"
+                  accept=".json,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,application/json,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void reattachFile(selected.id, file);
+                    e.target.value = '';
+                  }}
+                />
+                <Button type="button" size="sm" className="mt-2" onClick={() => reattachInputRef.current?.click()}>
+                  צירוף הקובץ המקורי מחדש
+                </Button>
+              </div>
+            ) : null}
           </div>
-          {step < 3 && selected.status !== 'ready' ? (
+          {step < 3 && (!importReconcile.canReview || selected.status !== 'ready') ? (
             <LeasePdfViewer
               file={selectedFile}
               page={highlightPage}
@@ -635,7 +850,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               onPageChange={setHighlightPage}
             />
           ) : null}
-          {selected.status === 'ready' && step === 2 ? (
+          {selected.status === 'ready' && step === 2 && importReconcile.canReview ? (
             <div className="rounded-2xl border border-border bg-card p-4">
               <p className="font-medium">{selected.uploadFileName}</p>
               <p className="text-sm text-muted-foreground">סריקת המסמך הסתיימה. אפשר להמשיך לבחירת שוכר ונכס.</p>
@@ -666,6 +881,58 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             </div>
           ) : null}
         </div>
+      ) : null}
+
+      {selected && !importReconcile.canReview ? (
+        <Card className="border-warning/40">
+          <CardHeader>
+            <CardTitle className="text-base">{importReconcile.labelHe}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {importReconcile.recoveryHe ||
+                'המסמך עדיין לא מוכן לבדיקה. אפשר לסרוק, לנסות שוב או להמשיך ידנית.'}
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                cancelProcessing();
+                autoStartedRef.current = null;
+                retryItem(selected.id, { enhanced: true });
+              }}
+            >
+              סריקה משופרת
+            </Button>
+            {selected.documentText ? (
+              <Button type="button" variant="outline" onClick={() => setShowRawText(true)}>
+                צפייה בטקסט שזוהה
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" onClick={continueManually}>
+              המשך ידני
+            </Button>
+          </CardContent>
+          {showRawText ? (
+            <CardContent>
+              <RawTextPanel
+                documentText={selected.documentText}
+                page={rawPage}
+                query={rawQuery}
+                onPageChange={(page) => {
+                  setRawPage(page);
+                  setHighlightPage(page);
+                }}
+                onQueryChange={setRawQuery}
+                onRetryPage={() => {
+                  cancelProcessing();
+                  autoStartedRef.current = null;
+                  retryItem(selected.id, { enhanced: true });
+                }}
+              />
+            </CardContent>
+          ) : null}
+        </Card>
       ) : null}
 
       {selected && selected.status !== 'ready' ? (
@@ -710,13 +977,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             </div>
           ) : null}
           {selected.status === 'duplicate_blocked' ? (
-            <p className="text-sm text-muted-foreground">הקובץ כבר הועלה. בחרו את העותק המקורי.</p>
+            <p className="text-sm text-muted-foreground">נמצאה טיוטה קיימת לאותו מסמך. בחרו להמשיך ממנה או לסרוק מחדש.</p>
           ) : null}
         </div>
       ) : null}
 
       <div className="flex flex-col gap-4">
-          {!selected ? null : selected.status !== 'ready' ? null : (
+          {!selected ? null : !importReconcile.canReview && step >= 3 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">לא ניתן להמשיך בשלב זה</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {importReconcile.recoveryHe ||
+                    'אין עדיין נתונים תקינים לבדיקה. חזרו לסריקה, נסו סריקה משופרת או המשיכו ידנית.'}
+                </p>
+              </CardHeader>
+            </Card>
+          ) : !importReconcile.canReview ? null : (
             <>
               {selected.storageMessageHe ? (
                 <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-success/40'}>
@@ -925,6 +1202,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         </button>
                       </CardHeader>
                       <CardContent className="grid gap-3">
+                        {selected.extraction ? (
+                          <div className="rounded-xl border border-border p-3">
+                            <p className="font-medium">פרטי שוכר שזוהו</p>
+                            <PartySummary extraction={selected.extraction} />
+                          </div>
+                        ) : null}
                         {(
                           [
                             {
@@ -1039,9 +1322,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                       ) : (
                                         <span className="text-xs text-muted-foreground">מהמסמך בלבד</span>
                                       )}
+                                      <span className="text-xs text-muted-foreground">
+                                        מקור הערך:{' '}
+                                        {field && 'value_kind' in field && field.value_kind === 'corrected'
+                                          ? 'הזנה ידנית'
+                                          : field && 'value_kind' in field && field.value_kind === 'inferred'
+                                            ? 'חישוב או ברירת מחדל'
+                                            : current
+                                              ? 'מסמך'
+                                              : 'לא זוהה'}
+                                      </span>
                                       {field && 'original_value' in field && field.original_value != null ? (
                                         <span className="text-xs text-muted-foreground">
                                           ערך מקורי: {String(field.original_value)} · ערך מאושר/מתוקן: {current || 'ריק'}
+                                        </span>
+                                      ) : null}
+                                      {field && 'correction_history' in field && Array.isArray(field.correction_history) && field.correction_history.length > 0 ? (
+                                        <span className="text-xs text-muted-foreground">
+                                          היסטוריית תיקונים: {field.correction_history.length}
                                         </span>
                                       ) : null}
                                       {field && 'source_snippet' in field && field.source_snippet ? (
@@ -1222,72 +1520,65 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           )}
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {selected?.status === 'ready' && step > 2 ? (
-              <Button type="button" variant="outline" onClick={() => setStep((cur) => Math.max(2, cur - 1))}>
-                חזרה
-              </Button>
-            ) : null}
-            {mode === 'bulk' && (!selected || selected.status !== 'ready') ? (
+      {selected || processing ? (
+        <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {step > 1 ? (
+                <Button type="button" variant="outline" onClick={() => goToStep(Math.max(1, step - 1))}>
+                  חזרה
+                </Button>
+              ) : selected ? (
+                <Button type="button" variant="outline" onClick={() => setConfirmAction('new')}>
+                  חזרה
+                </Button>
+              ) : null}
+              {processing ? (
+                <Button type="button" variant="outline" onClick={cancelProcessing}>
+                  עצירת סריקה
+                </Button>
+              ) : null}
+              {selected ? (
+                <Button type="button" variant="outline" onClick={() => setConfirmAction('new')}>
+                  <RefreshCw className="ms-1 h-4 w-4" />
+                  התחלת ייבוא חדש
+                </Button>
+              ) : null}
+            </div>
+            {mode === 'bulk' && (!selected || selected.status !== 'ready') && !processing ? (
               <Button type="button" disabled={!hasQueued || processing} onClick={() => void startProcessing()}>
                 {processing ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : <Play className="ms-1 h-4 w-4" />}
                 התחלת קריאת החוזים
               </Button>
             ) : null}
-            {processing ? (
-              <Button type="button" variant="outline" onClick={cancelProcessing}>
-                עצירת סריקה
+            {selected && importReconcile.canReview && step === 2 ? (
+              <Button type="button" onClick={saveMatchOverrides}>
+                המשך לבדיקת הנתונים
               </Button>
             ) : null}
-            {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') ? (
-              <>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    cancelProcessing();
-                    autoStartedRef.current = null;
-                    retryItem(selected.id);
-                  }}
-                >
-                  ניסיון חוזר
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    cancelProcessing();
-                    autoStartedRef.current = null;
-                    retryItem(selected.id, { enhanced: true });
-                  }}
-                >
-                  סריקה משופרת
-                </Button>
-                <Button type="button" variant="outline" onClick={continueManually}>
-                  המשך ידני
-                </Button>
-              </>
+            {selected && importReconcile.canReview && step === 3 ? (
+              <Button type="button" onClick={() => goToStep(4)} disabled={pendingCount > 0}>
+                המשך לאישור
+              </Button>
             ) : null}
-            {selected && (selected.status === 'ready' || selected.status === 'error') ? (
-              <Button type="button" variant="outline" size="sm" onClick={startNewImport}>
-                <RefreshCw className="ms-1 h-4 w-4" />
-                העלאת מסמך חדש
+            {selected && !importReconcile.canReview && !processing && selected.status !== 'processing' ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  cancelProcessing();
+                  autoStartedRef.current = null;
+                  retryItem(selected.id, { enhanced: selected.status === 'ready' });
+                }}
+              >
+                {selected.status === 'ready' ? 'סריקה משופרת' : 'ניסיון חוזר'}
               </Button>
             ) : null}
           </div>
-          {selected?.status === 'ready' && step === 2 ? (
-            <Button type="button" onClick={saveMatchOverrides}>
-              המשך לבדיקת הנתונים
-            </Button>
-          ) : null}
-          {selected?.status === 'ready' && step === 3 ? (
-            <Button type="button" onClick={() => setStep(4)} disabled={pendingCount > 0}>
-              המשך לאישור
-            </Button>
+          {stalled ? (
+            <p className="mt-2 text-sm text-muted-foreground">הקריאה נמשכת יותר מהצפוי. אפשר לעצור ולנסות שוב.</p>
           ) : null}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -1395,7 +1686,7 @@ function QueueRow({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-medium">{queueItemLabelHe(item.uploadFileName)}</span>
-        <Badge variant={variant}>{queueStatusLabelHe(item.status)}</Badge>
+        <Badge variant={variant}>{reconcileLeaseImportItem(item).labelHe}</Badge>
       </div>
       {item.errorMessage ? <p className="mt-1 text-xs text-destructive">{item.errorMessage}</p> : null}
     </button>

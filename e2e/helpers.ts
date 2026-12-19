@@ -13,7 +13,7 @@ export async function openMobileNav(page: Page) {
   await expect(page.locator('main')).toBeVisible();
   if (await menu.isVisible().catch(() => false)) {
     await menu.click();
-    await expect(page.getByRole('complementary')).toBeVisible();
+    await expect(page.getByRole('complementary').filter({ visible: true }).first()).toBeVisible();
   }
 }
 

@@ -7,6 +7,10 @@ import {
 } from '../lib/aiLease/localQueueFileStore';
 import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
 import { inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
+import { fileContentHash } from '../lib/aiLease/fileContentHash';
+import { persistAiLeaseImportJobs } from '../lib/aiLease/importJobStore';
+import { findImportDuplicate } from '../lib/aiLease/leaseImportState';
+import { resolveSyntheticFixtureId } from '../lib/aiLease/fixtureId';
 import type { AiLeaseQueueItem } from '../lib/aiLease/mockProcessingPipeline';
 import {
   enqueueSyntheticFixturesByName,
@@ -24,6 +28,12 @@ import {
 type InternalItem = AiLeaseQueueItem & { _file?: File };
 const memoryFiles = new Map<string, File>();
 
+export type DuplicateImportConflict = {
+  file: File;
+  existingId: string;
+  contentHash: string;
+};
+
 export function useAiLeaseImportQueue(userId?: string | null) {
   const uid = userId || 'anon';
   const [items, setItems] = useState<InternalItem[]>([]);
@@ -36,10 +46,15 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [fileEpoch, setFileEpoch] = useState(0);
   const [draftPending, setDraftPending] = useState(false);
   const [blankSelection, setBlankSelection] = useState(false);
+  const [duplicateConflict, setDuplicateConflict] = useState<DuplicateImportConflict | null>(null);
+  const [fileAvailability, setFileAvailability] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     itemsRef.current = items;
-    if (restoredRef.current) saveAiLeaseQueueMeta(uid, items);
+    if (restoredRef.current) {
+      saveAiLeaseQueueMeta(uid, items);
+      void persistAiLeaseImportJobs(uid, items);
+    }
   }, [items, uid]);
 
   useEffect(() => {
@@ -49,11 +64,18 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     setItems(restored);
     setDraftPending(true);
     setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
+    setFileAvailability(Object.fromEntries(restored.map((row) => [row.id, false])));
     void (async () => {
+      const availability: Record<string, boolean> = {};
       for (const row of restored) {
         const local = await loadAiLeaseQueueFile(row.id).catch(() => null);
         if (local) {
           memoryFiles.set(row.id, local);
+          availability[row.id] = true;
+          const hash = row.contentHash || (await fileContentHash(local).catch(() => ''));
+          if (hash && hash !== row.contentHash) {
+            setItems((cur) => cur.map((item) => (item.id === row.id ? { ...item, contentHash: hash } : item)));
+          }
           continue;
         }
         if (row.storagePath) {
@@ -61,16 +83,21 @@ export function useAiLeaseImportQueue(userId?: string | null) {
           if (blob) {
             const file = new File([blob], row.uploadFileName, { type: blob.type });
             memoryFiles.set(row.id, file);
+            availability[row.id] = true;
             await saveAiLeaseQueueFile(row.id, file).catch(() => undefined);
+            continue;
           }
         }
+        availability[row.id] = false;
       }
+      setFileAvailability(availability);
       setFileEpoch((n) => n + 1);
     })();
   }, [uid]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
     memoryFiles.set(queueId, file);
+    setFileAvailability((cur) => ({ ...cur, [queueId]: true }));
     try {
       await saveAiLeaseQueueFile(queueId, file);
     } catch {
@@ -89,13 +116,13 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     }
   }, []);
 
-  const addFiles = useCallback(
-    (files: FileList | File[]) => {
-      const list = Array.from(files);
-      if (list.length === 0) return;
+  const enqueueAcceptedFiles = useCallback(
+    (list: File[], hashes: string[]) => {
       const { items: next, newIds } = enqueueUploads(itemsRef.current, list);
-      for (const id of newIds) {
+      for (const [index, id] of newIds.entries()) {
         const row = next.find((i) => i.id === id) as InternalItem | undefined;
+        const hash = hashes[index];
+        if (row && hash) row.contentHash = hash;
         if (row?._file) {
           row.fileSize = row._file.size;
           void persistFile(id, row._file);
@@ -114,6 +141,34 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       if (pick) setSelectedId(pick);
     },
     [persistFile],
+  );
+
+  const addFiles = useCallback(
+    (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (list.length === 0) return;
+      void (async () => {
+        const accepted: File[] = [];
+        const hashes: string[] = [];
+        for (const file of list) {
+          const hash = await fileContentHash(file).catch(() => '');
+          const existing = findImportDuplicate(itemsRef.current, {
+            contentHash: hash || undefined,
+            fixtureId: resolveSyntheticFixtureId(file.name),
+            fileSize: file.size,
+            fileName: file.name,
+          });
+          if (existing) {
+            setDuplicateConflict({ file, existingId: existing.id, contentHash: hash });
+            continue;
+          }
+          accepted.push(file);
+          hashes.push(hash);
+        }
+        if (accepted.length > 0) enqueueAcceptedFiles(accepted, hashes);
+      })();
+    },
+    [enqueueAcceptedFiles],
   );
 
   const runProcessing = useCallback(async () => {
@@ -193,6 +248,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     setSelectedId(null);
     setDraftPending(false);
     setBlankSelection(false);
+    setDuplicateConflict(null);
   }, [items, uid]);
 
   const acceptDraft = useCallback(() => {
@@ -205,12 +261,14 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     setDraftPending(false);
     setBlankSelection(true);
     setSelectedId(null);
+    setDuplicateConflict(null);
   }, []);
 
   const resumeItem = useCallback((id: string) => {
     setDraftPending(false);
     setBlankSelection(false);
     setSelectedId(id);
+    setDuplicateConflict(null);
   }, []);
 
   const retryStorageSave = useCallback(
@@ -236,6 +294,70 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       });
     },
     [resolveFile, updateItem, userId],
+  );
+
+  const reattachFile = useCallback(
+    async (id: string, file: File) => {
+      const hash = await fileContentHash(file).catch(() => '');
+      await persistFile(id, file);
+      updateItem(id, {
+        uploadFileName: file.name,
+        fileSize: file.size,
+        contentHash: hash || undefined,
+        errorMessage: undefined,
+        storageMessageHe: 'הקובץ צורף מחדש. אפשר לנסות לשמור או לסרוק.',
+      });
+      setFileEpoch((n) => n + 1);
+    },
+    [persistFile, updateItem],
+  );
+
+  const removeDraft = useCallback(
+    (id: string) => {
+      memoryFiles.delete(id);
+      void deleteAiLeaseQueueFile(id);
+      setItems((prev) => {
+        const next = prev.filter((row) => row.id !== id);
+        itemsRef.current = next;
+        return next;
+      });
+      setFileAvailability((cur) => {
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
+      setSelectedId((cur) => (cur === id ? null : cur));
+      setDuplicateConflict((cur) => (cur?.existingId === id ? null : cur));
+    },
+    [],
+  );
+
+  const resolveDuplicate = useCallback(
+    async (action: 'continue' | 'rescan' | 'retry_save' | 'replace') => {
+      const conflict = duplicateConflict;
+      if (!conflict) return;
+      const existing = itemsRef.current.find((row) => row.id === conflict.existingId);
+      setDuplicateConflict(null);
+      if (!existing) {
+        enqueueAcceptedFiles([conflict.file], [conflict.contentHash]);
+        return;
+      }
+      if (action === 'replace') {
+        removeDraft(existing.id);
+        enqueueAcceptedFiles([conflict.file], [conflict.contentHash]);
+        return;
+      }
+      await persistFile(existing.id, conflict.file);
+      setDraftPending(false);
+      setBlankSelection(false);
+      setSelectedId(existing.id);
+      if (action === 'rescan') {
+        retryItem(existing.id);
+      } else if (action === 'retry_save') {
+        await retryStorageSave(existing.id);
+      }
+    },
+    [duplicateConflict, enqueueAcceptedFiles, persistFile, removeDraft, retryItem, retryStorageSave],
   );
 
   const loadFixturesByName = useCallback(
@@ -272,7 +394,10 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       setSelectedFile(null);
       return;
     }
-    void resolveFile(current).then(setSelectedFile);
+    void resolveFile(current).then((file) => {
+      setSelectedFile(file);
+      setFileAvailability((cur) => ({ ...cur, [current.id]: Boolean(file) }));
+    });
   }, [fileEpoch, resolveFile, selected?.id]);
 
   return {
@@ -294,5 +419,10 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     beginFreshImport,
     resumeItem,
     blankSelection,
+    duplicateConflict,
+    resolveDuplicate,
+    reattachFile,
+    removeDraft,
+    fileAvailability,
   };
 }

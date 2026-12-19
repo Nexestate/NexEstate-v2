@@ -143,6 +143,15 @@ export function TenantCrmTable({
             {row.nearestEndDate && (
               <p className="text-meta mt-1 text-xs">סיום חוזה: {formatDate(row.nearestEndDate)}</p>
             )}
+            {row.activeLeases[0] ? (
+              <Link
+                to={`/broker/lease-import?annexFor=${encodeURIComponent(row.activeLeases[0].id)}`}
+                className="mt-2 inline-flex text-sm text-primary hover:underline"
+                onClick={(event) => event.stopPropagation()}
+              >
+                העלאת נספח
+              </Link>
+            ) : null}
           </div>
         ))}
       </div>

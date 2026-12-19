@@ -12,7 +12,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByRole('heading', { name: 'ייבוא חוזה' })).toBeVisible();
     await expect(page.getByText('העלו חוזה אחד')).toBeVisible();
 
-    await page.locator('input[type=file]').setInputFiles({
+    await page.getByLabel('בחירת קובץ').setInputFiles({
       name: 'synthetic-lease-office-tlv-001.pdf',
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
@@ -21,11 +21,57 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
     await expect(page.getByText('סיכום איכות קריאה')).toBeVisible();
+    await expect(page.getByText('מוכן לבדיקה')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'העלאת מסמך חדש' }).click();
+    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await expect(page.getByText('בדיקת נתונים')).toBeVisible();
+    await page.getByRole('button', { name: 'חזרה' }).click();
+    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'התחלת ייבוא חדש' }).click();
+    await page.getByRole('button', { name: 'אישור', exact: true }).click();
     await expect(page.getByText('העלו חוזה אחד')).toBeVisible();
     await expect(page.getByRole('button', { name: /1\.\s*העלאת מסמך/ })).toBeVisible();
     await expect(page.getByText('טיוטות קודמות')).toBeVisible();
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible();
+  });
+
+  test('blocks empty future steps and offers recovery for a broken draft', async ({ page }) => {
+    await page.goto('/broker/lease-import');
+    await page.evaluate(() => {
+      const item = {
+        id: 'broken-draft-1',
+        uploadFileName: 'הסכם-ישן.pdf',
+        uploadedAt: Date.now(),
+        status: 'ready',
+        progress: 100,
+        versionMeta: { document_role: 'primary', revision: 1, label: 'primary' },
+        documentKind: 'pdf',
+        processingProviderId: 'local',
+        storageStatus: 'failed',
+        storageMessageHe: 'שמירת המסמך נכשלה. ניתן לנסות שוב.',
+        extraction: {
+          schema_version: 1,
+          synthetic: false,
+          fixture_id: null,
+          document_meta: { title: 'x', language: 'he', page_count: 1, stand_in_file: '' },
+          tenant_hint: { display_name: 'לא זוהה שם שוכר' },
+          fields: {},
+        },
+      };
+      localStorage.setItem('nexestate-ai-lease-queue-meta:demo-user-qa', JSON.stringify([item]));
+    });
+    await page.reload();
+    await expect(page.getByText('יש טיוטת ייבוא שלא הושלמה')).toBeVisible();
+    await page.getByRole('button', { name: 'המשך טיפול' }).click();
+    await expect(page.getByText('לא זוהו מספיק פרטים').first()).toBeVisible();
+    await expect(page.getByText('העלו חוזה אחד')).toHaveCount(0);
+    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await expect(
+      page.getByText(/אין עדיין נתונים תקינים לבדיקה|אי אפשר לעבור לשלב זה|אי אפשר להמשיך בלי הקובץ המקורי/),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'חזרה' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'סריקה משופרת' }).first()).toBeVisible();
   });
 });

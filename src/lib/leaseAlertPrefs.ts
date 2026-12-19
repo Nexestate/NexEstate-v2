@@ -1,4 +1,6 @@
 const PREFIX = 'nexestate-lease-alert-prefs:';
+const LEAD_PREFIX = 'nexestate-lease-alert-lead-days:';
+export const LEASE_ALERT_LEAD_DAY_OPTIONS = [120, 90, 60, 30, 14, 7] as const;
 
 export type LeaseAlertPref = {
   done?: boolean;
@@ -41,13 +43,30 @@ export function snoozeLeaseAlert(userId: string, alertId: string, untilYmd: stri
 
 export function visibleLeaseAlert(
   alertId: string,
-  dueDate: string,
+  _dueDate: string,
   today: string,
   prefs: Record<string, LeaseAlertPref>,
+  daysUntil?: number,
+  leadDays?: number,
 ): boolean {
   const pref = prefs[alertId];
   if (pref?.done) return false;
   if (pref?.snoozeUntil && pref.snoozeUntil > today) return false;
-  if (pref?.leadDays != null) return dueDate >= today;
+  const horizon = pref?.leadDays ?? leadDays;
+  if (horizon != null && daysUntil != null && daysUntil > horizon) return false;
   return true;
+}
+
+export function loadLeaseAlertLeadDays(userId: string): number {
+  try {
+    const raw = localStorage.getItem(`${LEAD_PREFIX}${userId || 'anon'}`);
+    const value = raw ? Number(raw) : 180;
+    return LEASE_ALERT_LEAD_DAY_OPTIONS.includes(value as (typeof LEASE_ALERT_LEAD_DAY_OPTIONS)[number]) ? value : 180;
+  } catch {
+    return 180;
+  }
+}
+
+export function saveLeaseAlertLeadDays(userId: string, days: number): void {
+  localStorage.setItem(`${LEAD_PREFIX}${userId || 'anon'}`, String(days));
 }

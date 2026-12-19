@@ -6,6 +6,7 @@ export type AiLeaseFieldProvenance = {
   original_value?: unknown;
   approved_value?: unknown;
   value_kind?: 'extracted' | 'inferred' | 'corrected';
+  correction_history?: Array<{ at: string; value: unknown }>;
 };
 
 export type AiLeaseScalarField<T> = AiLeaseFieldProvenance & {

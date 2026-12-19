@@ -13,6 +13,7 @@ export function normalizeLeaseText(raw: string): string {
     .replace(/ת\.ז\.|ת״ז|ת"ז/g, 'ת.ז.')
     .replace(/ת\s*\.\s*ז\s*\.?/g, 'ת.ז.')
     .replace(/דמישכירות/g, 'דמי שכירות')
+    .replace(/שכירותחודשית/g, 'שכירות חודשית')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n');
 }

@@ -52,6 +52,9 @@ export type AiLeaseQueueItem = {
   storageFailureHistory?: string[];
   attachmentStub?: import('./types').AiLeaseAttachmentStub;
   fileFingerprint?: string;
+  contentHash?: string;
+  wizardStep?: 1 | 2 | 3 | 4;
+  reviewReached?: boolean;
   pageCount?: number | null;
   fileSize?: number;
   stageHe?: string;
@@ -133,8 +136,13 @@ export function enqueueUploads(
     if (item.extraction?.fixture_id && item.status !== 'error') {
       seenFixtureInQueue.set(item.extraction.fixture_id, item.id);
     }
-    const fp = (item as AiLeaseQueueItem & { fileFingerprint?: string }).fileFingerprint;
-    if (fp && item.status !== 'error' && item.status !== 'duplicate_blocked') {
+    const fp = item.contentHash || (item as AiLeaseQueueItem & { fileFingerprint?: string }).fileFingerprint;
+    const recoverable =
+      item.status === 'error' ||
+      item.status === 'duplicate_blocked' ||
+      item.storageStatus === 'failed' ||
+      (item.status === 'ready' && !item.extraction);
+    if (fp && !recoverable) {
       seenFileInQueue.set(fp, item.id);
     }
   }
@@ -438,7 +446,7 @@ export function queueStatusLabelHe(status: AiLeaseQueueStatus): string {
     case 'processing':
       return 'מעבד';
     case 'ready':
-      return 'מוכן לבדיקה';
+      return 'הסריקה הסתיימה';
     case 'error':
       return 'שגיאה';
     case 'duplicate_blocked':

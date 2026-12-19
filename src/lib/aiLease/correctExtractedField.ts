@@ -44,6 +44,10 @@ export function correctExtractedField(
 ): AiLeaseExtraction {
   const current = extraction.fields[key];
   const value = parseCorrectedValue(key, raw);
+  const previousHistory =
+    current && 'correction_history' in current && Array.isArray(current.correction_history)
+      ? current.correction_history
+      : [];
   const nextField = {
     ...(current ?? { source_page: 1, confidence: 1 }),
     original_value: current && 'original_value' in current ? current.original_value : current && 'value' in current ? current.value : null,
@@ -52,6 +56,7 @@ export function correctExtractedField(
     value,
     confidence: 1,
     source_snippet: 'תיקון ידני',
+    correction_history: [...previousHistory, { at: new Date().toISOString(), value }],
   };
   return {
     ...extraction,

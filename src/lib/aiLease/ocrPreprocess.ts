@@ -43,7 +43,37 @@ export function preprocessCanvasForOcr(source: HTMLCanvasElement, enhanced = fal
     data[i + 2] = value;
   }
   ctx.putImageData(image, 0, 0);
-  return deskewCanvas(canvas);
+  return deskewCanvas(enhanced ? denoiseCanvas(canvas) : canvas);
+}
+
+function denoiseCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const ctx = source.getContext('2d');
+  if (!ctx) return source;
+  const { width, height } = source;
+  const src = ctx.getImageData(0, 0, width, height);
+  const out = ctx.createImageData(width, height);
+  const at = (x: number, y: number) => src.data[(y * width + x) * 4] ?? 255;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const samples: number[] = [];
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = Math.min(width - 1, Math.max(0, x + dx));
+          const ny = Math.min(height - 1, Math.max(0, y + dy));
+          samples.push(at(nx, ny));
+        }
+      }
+      samples.sort((a, b) => a - b);
+      const value = samples[4] ?? 255;
+      const i = (y * width + x) * 4;
+      out.data[i] = value;
+      out.data[i + 1] = value;
+      out.data[i + 2] = value;
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return source;
 }
 
 export function rotateCanvas(source: HTMLCanvasElement, degrees: number): HTMLCanvasElement {

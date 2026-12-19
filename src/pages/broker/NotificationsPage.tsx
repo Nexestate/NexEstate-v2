@@ -28,7 +28,15 @@ import type { AppNotification, Lease } from '../../types/domain';
 import { cn } from '../../lib/utils';
 import { fetchLeases } from '../../lib/services';
 import { buildLeaseAlerts } from '../../lib/leaseAlerts';
-import { loadLeaseAlertPrefs, markLeaseAlertDone, snoozeLeaseAlert, visibleLeaseAlert } from '../../lib/leaseAlertPrefs';
+import {
+  LEASE_ALERT_LEAD_DAY_OPTIONS,
+  loadLeaseAlertLeadDays,
+  loadLeaseAlertPrefs,
+  markLeaseAlertDone,
+  saveLeaseAlertLeadDays,
+  snoozeLeaseAlert,
+  visibleLeaseAlert,
+} from '../../lib/leaseAlertPrefs';
 import { fetchPayments } from '../../lib/services';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 import type { Payment } from '../../types/domain';
@@ -63,6 +71,7 @@ export function NotificationsPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [alertPrefs, setAlertPrefs] = useState(() => loadLeaseAlertPrefs(user?.id ?? ''));
+  const [leadDays, setLeadDays] = useState(() => loadLeaseAlertLeadDays(user?.id ?? ''));
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
     () => fetchNotifications(user?.id),
     [user?.id],
@@ -73,11 +82,12 @@ export function NotificationsPage() {
     void fetchLeases(user.id).then(setLeases).catch(() => setLeases([]));
     void fetchPayments().then(setPayments).catch(() => setPayments([]));
     setAlertPrefs(loadLeaseAlertPrefs(user.id));
+    setLeadDays(loadLeaseAlertLeadDays(user.id));
   }, [user?.id]);
 
   const today = businessTodayYmd();
-  const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: 180 }).filter((alert) =>
-    visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs),
+  const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: leadDays }).filter((alert) =>
+    visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs, alert.daysUntil, leadDays),
   );
 
   if (loading) return <PageLoader />;
@@ -151,6 +161,24 @@ export function NotificationsPage() {
           <CardContent className="space-y-2 py-4">
             <p className="font-medium">התראות חוזה מחושבות</p>
             <p className="text-sm text-muted-foreground">נגזרות ממועדי החוזה. אין חידוש, חיוב או שליחה אוטומטית.</p>
+            <label className="block text-sm">
+              התראה מראש
+              <select
+                className="mt-1 h-10 w-full max-w-xs rounded-lg border border-border bg-background px-3"
+                value={leadDays}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setLeadDays(next);
+                  if (user?.id) saveLeaseAlertLeadDays(user.id, next);
+                }}
+              >
+                {LEASE_ALERT_LEAD_DAY_OPTIONS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} ימים
+                  </option>
+                ))}
+              </select>
+            </label>
             {leaseAlerts.slice(0, 8).map((alert) => (
               <div key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
                 <div>
