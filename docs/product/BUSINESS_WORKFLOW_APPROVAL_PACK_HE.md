@@ -2,7 +2,7 @@
 
 **תאריך:** 19.12.2026  
 **יעד בלבד:** NexEstate · `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co`  
-**פורסם בחי:** PR #182 (`3fcfc7d`) ו-#183 (`207a093`) · באנדל `index-CMPe0Tkf.js`  
+**פורסם בחי:** PR #182 (`3fcfc7d`), #183 (`207a093`) ו-#184 (`937fc6f`) · באנדל `index-N0eSKyWC.js`  
 **לא בוצע:** כתיבה ל-29 החוזים, Edge, webhook, מייל, PITR, ספק AI, שינוי MFA Production, החלת מיגרציות מוחזקות
 
 ## פעולות שממתינות לאישור מרוכז
