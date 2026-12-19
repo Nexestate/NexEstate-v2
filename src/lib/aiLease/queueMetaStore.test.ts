@@ -41,4 +41,15 @@ describe('sanitizeRestoredQueueItem', () => {
     expect(item.errorMessage).toBe('לא ניתן לקרוא את קובץ ה-PDF. העלו קובץ תקין או סריקה ברורה.');
     expect(item.errorMessage).not.toContain('Invalid PDF');
   });
+
+  it('hides technical identifiers restored from a local draft', () => {
+    const item = sanitizeRestoredQueueItem(
+      baseItem({
+        status: 'error',
+        errorMessage: 'permission denied 42501 for 2f1c8a10-4b2e-4c11-9d77-1234567890ab',
+      }),
+    );
+    expect(item.errorMessage).toBe('לא ניתן לקרוא את המסמך. אפשר לנסות שוב או להמשיך ידנית.');
+    expect(item.errorMessage).not.toMatch(/42501|2f1c8a10/);
+  });
 });

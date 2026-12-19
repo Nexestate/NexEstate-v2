@@ -5,8 +5,8 @@
 ## 19.12.2026 — Production Stabilization wave
 
 - Baseline לפני הגל: PR #181 MERGED `3584de7` · Production `https://www.nexestate.co` · באנדל `index-witDF_OF.js`
-- פורסם: PR #182 MERGED `3fcfc7d` · Production באנדל `index-BUqz2ijh.js`. ייבוא חוזה: מצבי התאוששות, חסימת שלבים ריקים, כפילות לפי checksum, חזרה, והעלאה מחדש לאותה טיוטה.
-- אימות חי אחרי #182: HTTP 200, מחרוזות התאוששות ב-chunk של ייבוא החוזה. כניסה מחוברת לאתר החי לא בוצעה בסשן זה.
+- פורסם: PR #182 MERGED `3fcfc7d` · PR #183 MERGED `207a093` · Production באנדל `index-CMPe0Tkf.js`. ייבוא חוזה: מצבי התאוששות, חסימת שלבים ריקים, כפילות לפי checksum, חזרה, העלאה מחדש לאותה טיוטה, ושדות בדיקה מורחבים.
+- אימות חי אחרי #183: HTTP 200, chunk ייבוא `AiLeaseImportPage-DWhDph4Q.js` כולל מחרוזות התאוששות ושדות בדיקה. כניסה מחוברת לאתר החי לא בוצעה בסשן זה.
 - Storage: הנתיב הטכני חי, אבל authenticated עדיין בלי SELECT על `broker_public_profiles` (`Dxtm`). `storage.objects` ל-`ai-lease-imports` = 0. טיוטת GRANT/DML `20261219120000` לא תוחל בעיוורון. חלופה ממוקדת: `20261219130000_storage_policy_helper_held.sql`.
 - Invalid key עם שם עברי בלוגים של 18.12 הוא כשל ישן; הודעה ששוחזרה מטיוטה מקומית אינה תוצאת ניסיון חדש.
 - גיבוי: dump נכשל עם `database_write` חסר בטוקן הקיים. אין הרחבת הרשאות. גיבוי מאומת אחרון: `2026-12-18T06-33-15`. אין `BACKUP_PASSPHRASE` בסשן.

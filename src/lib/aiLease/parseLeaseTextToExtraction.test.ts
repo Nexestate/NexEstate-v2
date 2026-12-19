@@ -347,4 +347,44 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.tenant_hint.display_name).toContain('בדיקה');
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
+
+  it('extracts remaining commercial terms without inventing unlabeled parties', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'terms.pdf',
+      text: `
+השוכר: חברת בדיקה בע״מ
+כתובת עסקית: הרצל 8 תל אביב
+מורשה חתימה: יוסי לוי
+מדד בסיס: מדד ינואר 2024
+הנחה: חודש ראשון ללא תשלום
+מועדי תשלום מיוחדים: 15/03/2026
+תנאי שחרור ערבות: עם פינוי ומסירת מפתחות
+מועד המצאת אישורי ביטוח: 10/04/2026
+אחריות הצדדים: השוכר אחראי לנזקי שימוש
+תנאי פינוי: מסירת הנכס במצב תקין
+מגבלות שימוש: משרדים בלבד
+התחייבויות למעקב: חידוש פוליסה מדי שנה
+איש קשר המשכיר: רונית כהן
+מורשה חתימה המשכיר: דוד לוי
+משך תקופת השכירות: 36 חודשים
+`,
+      pageCount: 2,
+    });
+    expect(extracted.tenant_hint.business_address).toContain('הרצל');
+    expect(extracted.tenant_hint.signatory_name).toContain('יוסי');
+    expect(extracted.fields.index_base?.value).toContain('2024');
+    expect(extracted.fields.discounts?.value).toContain('חודש ראשון');
+    expect(extracted.fields.special_payment_dates?.value).toContain('15/03/2026');
+    expect(extracted.fields.guarantee_terms?.value).toContain('פינוי');
+    expect(extracted.fields.insurance_certificate_deadline?.value).toBe('2026-04-10');
+    expect(extracted.fields.party_liability?.value).toContain('נזקי שימוש');
+    expect(extracted.fields.evacuation_terms?.value).toContain('תקין');
+    expect(extracted.fields.usage_restrictions?.value).toContain('משרדים');
+    expect(extracted.fields.tracking_obligations?.value).toContain('פוליסה');
+    expect(extracted.fields.landlord_contact_name?.value).toContain('רונית');
+    expect(extracted.fields.landlord_signatory_name?.value).toContain('דוד');
+    expect(extracted.fields.lease_duration?.value).toContain('36');
+    expect(extracted.fields.landlord_name?.value).toBeFalsy();
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
 });

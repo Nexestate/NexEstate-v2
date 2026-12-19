@@ -345,7 +345,13 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
   const addressHit = firstMatch(text, [
     /(?:כתובת(?:\s*השוכר|\s*למשלוח(?:\s*דואר)?)|address)\s*[:：\-]\s*([^\n]{4,80})/i,
   ]);
-  const contactHit = firstMatch(text, [/(?:איש\s*קשר|contact(?:\s*person)?)\s*[:：\-]\s*([^\n]{2,80})/i]);
+  const contactHit = firstMatch(text, [/(?:איש\s*קשר(?:\s*השוכר)?|contact(?:\s*person)?)\s*[:：\-]\s*([^\n]{2,80})/i]);
+  const businessAddressHit = firstMatch(text, [
+    /(?:כתובת\s*עסקית|כתובת\s*העסק)\s*[:：\-]\s*([^\n]{4,80})/i,
+  ]);
+  const tenantSignatoryHit = firstMatch(text, [
+    /(?:מורשה\s*חתימה(?:\s*השוכר)?|authorized\s*signatory)\s*[:：\-]\s*([^\n]{2,80})/i,
+  ]);
   const display = tenantHit ? cleanPartyName(tenantHit.value) : 'לא זוהה שם שוכר';
   const company =
     companyHit?.value ||
@@ -359,7 +365,9 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     extra_phone: extraPhone && extraPhone !== phoneHit?.value.replace(/\s+/g, '') ? extraPhone : undefined,
     email: emailHit?.value.toLowerCase(),
     address: addressHit?.value,
+    business_address: businessAddressHit?.value,
     contact_name: contactHit ? cleanPartyName(contactHit.value) : undefined,
+    signatory_name: tenantSignatoryHit ? cleanPartyName(tenantSignatoryHit.value) : undefined,
   };
 }
 
@@ -577,6 +585,38 @@ export function parseLeaseTextToExtraction(input: {
     ]),
     renewal_deadline: dateField(text, [
       new RegExp(String.raw`(?:מועד\s*אחרון\s*לחידוש|חידוש\s*עד(?:\s*יום)?)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+    ]),
+    lease_duration: textField(text, [
+      /(?:משך\s*(?:תקופת\s*)?(?:השכירות|ההסכם)|תקופת\s*השכירות)\s*[:：\-]\s*([^\n]{2,80})/i,
+      /(?:לתקופה\s*של)\s*([^\n.]{2,40})/i,
+    ]),
+    index_base: textField(text, [
+      /(?:מדד\s*בסיס|מדד\s*הבסיס|base\s*index)\s*[:：\-]?\s*([^\n]{2,80})/i,
+    ]),
+    discounts: textField(text, [/(?:הנחה|הנחות|discount)\s*[:：\-]\s*([^\n]{2,120})/i]),
+    special_payment_dates: textField(text, [
+      /(?:מועדי\s*תשלום\s*מיוחדים|תשלום\s*מיוחד)\s*[:：\-]\s*([^\n]{2,120})/i,
+    ]),
+    guarantee_terms: textField(text, [
+      /(?:תנאי(?:ם)?\s*(?:חידוש|שחרור)\s*(?:ה)?ערבות|שחרור\s*ערבות)\s*[:：\-]?\s*([^\n]{3,160})/i,
+    ]),
+    insurance_certificate_deadline: dateField(text, [
+      new RegExp(
+        String.raw`(?:מועד\s*(?:להמצאת|המצאת)\s*(?:אישור(?:י)?\s*ביטוח|פוליס(?:ה|ות))|אישור(?:י)?\s*ביטוח\s*עד)\s*[:：\-]?\s*${DATE_TOKEN}`,
+        'i',
+      ),
+    ]),
+    party_liability: textField(text, [/(?:אחריות\s*(?:הצדדים|השוכר|המשכיר))\s*[:：\-]\s*([^\n]{3,160})/i]),
+    evacuation_terms: textField(text, [/(?:תנאי(?:ם)?\s*פינוי|פינוי\s*המושכר)\s*[:：\-]?\s*([^\n]{3,160})/i]),
+    usage_restrictions: textField(text, [/(?:מגבלות\s*שימוש|הגבלת\s*שימוש)\s*[:：\-]?\s*([^\n]{3,160})/i]),
+    tracking_obligations: textField(text, [
+      /(?:התחייבויות\s*(?:למעקב|המחייבות\s*מעקב)|חובות\s*מעקב)\s*[:：\-]?\s*([^\n]{3,160})/i,
+    ]),
+    landlord_contact_name: textField(text, [
+      /(?:איש\s*קשר\s*המשכיר|נציג\s*המשכיר)\s*[:：\-]\s*([^\n]{2,80})/i,
+    ]),
+    landlord_signatory_name: textField(text, [
+      /(?:מורשה\s*חתימה\s*(?:של\s*)?המשכיר)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
   };
   const filled = fillMissingLeaseFields(text, fields);

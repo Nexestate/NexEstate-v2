@@ -33,7 +33,7 @@ import {
   type AiLeaseMatchRefs,
   type AiLeaseReconcileDecisions,
 } from '../../lib/aiLease';
-import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
+import { humanExtractErrorHe, type AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
@@ -1003,7 +1003,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {stalled
                 ? 'הקריאה נמשכת יותר מהצפוי. הקובץ נשמר. אפשר לבטל, לנסות שוב או להמשיך ידנית.'
-                : selected.errorMessage}
+                : humanExtractErrorHe(selected.errorMessage ?? '')}
             </div>
           ) : null}
           {selected.status === 'queued' && (selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') ? (
@@ -1256,6 +1256,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                   ['extra_phone', 'טלפון נוסף'],
                                   ['email', 'דוא״ל'],
                                   ['address', 'כתובת למשלוח הודעות'],
+                                  ['business_address', 'כתובת עסקית'],
+                                  ['signatory_name', 'מורשה חתימה'],
                                 ] as Array<[TenantHintKey, string]>
                               ).map(([key, label]) => (
                                 <label key={key} className="flex flex-col gap-1 text-sm">
@@ -1287,6 +1289,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['landlord_phone', 'טלפון משכיר'],
                                 ['landlord_email', 'דוא״ל משכיר'],
                                 ['landlord_address', 'כתובת משכיר'],
+                                ['landlord_contact_name', 'איש קשר משכיר'],
+                                ['landlord_signatory_name', 'מורשה חתימה משכיר'],
                               ],
                             },
                             {
@@ -1319,6 +1323,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['option_notice_deadline', 'מועד אחרון למימוש אופציה'],
                                 ['renewal_deadline', 'מועד אחרון לחידוש'],
                                 ['annex_effective_date', 'תחולת נספח'],
+                                ['lease_duration', 'משך התקופה'],
                               ],
                             },
                             {
@@ -1337,6 +1342,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['grace_period', 'תקופת גרייס'],
                                 ['late_interest', 'ריבית פיגורים'],
                                 ['utilities_notes', 'חשמל, מים והוצאות'],
+                                ['index_base', 'מדד בסיס'],
+                                ['discounts', 'הנחות'],
+                                ['special_payment_dates', 'מועדי תשלום מיוחדים'],
                               ],
                             },
                             {
@@ -1348,6 +1356,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['insurance_notes', 'ביטוח'],
                                 ['insurance_expiry', 'תוקף ביטוח'],
                                 ['personal_guarantee', 'ערבות אישית'],
+                                ['guarantee_terms', 'תנאי חידוש ושחרור ערבות'],
+                                ['insurance_certificate_deadline', 'מועד המצאת אישורי ביטוח'],
                               ],
                             },
                             {
@@ -1356,6 +1366,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 ['special_terms', 'תנאים מיוחדים'],
                                 ['maintenance_terms', 'תחזוקה ותיקונים'],
                                 ['early_exit_terms', 'יציאה מוקדמת'],
+                                ['party_liability', 'אחריות הצדדים'],
+                                ['evacuation_terms', 'תנאי פינוי'],
+                                ['usage_restrictions', 'מגבלות שימוש'],
+                                ['tracking_obligations', 'התחייבויות למעקב'],
                               ],
                             },
                             {
@@ -1793,7 +1807,9 @@ function QueueRow({
         <span className="truncate font-medium">{queueItemLabelHe(item.uploadFileName)}</span>
         <Badge variant={variant}>{reconcileLeaseImportItem(item).labelHe}</Badge>
       </div>
-      {item.errorMessage ? <p className="mt-1 text-xs text-destructive">{item.errorMessage}</p> : null}
+      {item.errorMessage ? (
+        <p className="mt-1 text-xs text-destructive">{humanExtractErrorHe(item.errorMessage)}</p>
+      ) : null}
     </button>
   );
 }

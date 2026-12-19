@@ -149,6 +149,18 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'annex_effective_date',
     'option_notice_deadline',
     'renewal_deadline',
+    'lease_duration',
+    'index_base',
+    'discounts',
+    'special_payment_dates',
+    'guarantee_terms',
+    'insurance_certificate_deadline',
+    'party_liability',
+    'evacuation_terms',
+    'usage_restrictions',
+    'tracking_obligations',
+    'landlord_contact_name',
+    'landlord_signatory_name',
   ]);
   for (const key of Object.keys(fields)) {
     if (!allowed.has(key)) {
@@ -164,6 +176,9 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('annex_effective_date' in fields) validateDateField(issues, 'annex_effective_date', fields.annex_effective_date);
   if ('option_notice_deadline' in fields) validateDateField(issues, 'option_notice_deadline', fields.option_notice_deadline);
   if ('renewal_deadline' in fields) validateDateField(issues, 'renewal_deadline', fields.renewal_deadline);
+  if ('insurance_certificate_deadline' in fields) {
+    validateDateField(issues, 'insurance_certificate_deadline', fields.insurance_certificate_deadline);
+  }
   if ('monthly_rent' in fields) validateMoneyField(issues, 'monthly_rent', fields.monthly_rent);
   if ('annual_rent' in fields) validateMoneyField(issues, 'annual_rent', fields.annual_rent);
   if ('deposit' in fields) validateMoneyField(issues, 'deposit', fields.deposit);
@@ -225,6 +240,17 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'option_conditions',
     'early_exit_terms',
     'maintenance_terms',
+    'lease_duration',
+    'index_base',
+    'discounts',
+    'special_payment_dates',
+    'guarantee_terms',
+    'party_liability',
+    'evacuation_terms',
+    'usage_restrictions',
+    'tracking_obligations',
+    'landlord_contact_name',
+    'landlord_signatory_name',
   ] as const) {
     if (textKey in fields) {
       validateScalarField(issues, textKey, fields[textKey], (v) => v === null || typeof v === 'string');
