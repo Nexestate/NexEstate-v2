@@ -48,6 +48,8 @@ export type AiLeaseQueueItem = {
   storagePath?: string;
   storageStatus?: 'saved' | 'local_only' | 'failed';
   storageMessageHe?: string;
+  storageDiagCode?: string;
+  storageFailureHistory?: string[];
   attachmentStub?: import('./types').AiLeaseAttachmentStub;
   fileFingerprint?: string;
   pageCount?: number | null;
@@ -59,6 +61,7 @@ export type AiLeaseQueueItem = {
   lastProgressAt?: number;
   stalled?: boolean;
   extractTimingsMs?: Record<string, number>;
+  enhancedScan?: boolean;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';
@@ -179,7 +182,7 @@ type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 
 async function parseUploadedFile(
   file: File,
-  options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void },
+  options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void; enhanced?: boolean },
 ): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string; timingsMs?: Record<string, number> }> {
   const fixtureId = resolveSyntheticFixtureId(file.name);
   if (file.name.toLowerCase().endsWith('.json')) {
@@ -279,6 +282,11 @@ export async function processQueueItem(
       storagePath: storage.path ?? undefined,
       storageStatus: storage.status,
       storageMessageHe: storage.messageHe,
+      storageDiagCode: storage.diagCode,
+      storageFailureHistory:
+        storage.status === 'failed'
+          ? [...(working.storageFailureHistory ?? []), storage.diagCode ?? 'unknown']
+          : working.storageFailureHistory,
       providerTrace: [...providerTrace],
       progress: 28,
       progressPercent: storage.status === 'saved' ? 28 : null,
@@ -293,6 +301,7 @@ export async function processQueueItem(
 
     const parsed = await parseUploadedFile(file, {
       signal: options?.signal,
+      enhanced: Boolean(item.enhancedScan),
       onProgress: (progress) => {
         publish({
           progress: progress.percent ?? working.progress,
@@ -334,7 +343,7 @@ export async function processQueueItem(
       status: 'ready',
       progress: 100,
       progressPercent: 100,
-      stageHe: 'הקריאה הסתיימה',
+      stageHe: 'סריקת המסמך הסתיימה',
       currentPage: readyPageCount(working),
       match,
       reconcile,
@@ -365,17 +374,15 @@ export async function processQueueItem(
   } catch (err) {
     const aborted = err instanceof DOMException && err.name === 'AbortError';
     const message = aborted
-      ? 'הקריאה בוטלה. הקובץ נשמר ואפשר לנסות שוב.'
-      : err instanceof Error
-        ? err.message
-        : 'שגיאה לא צפויה בעיבוד';
+      ? 'הסריקה נעצרה. הקובץ נשמר ואפשר לנסות שוב.'
+      : humanExtractErrorHe(err instanceof Error ? err.message : '');
     return {
       ...stripInternal(working),
       status: aborted ? 'queued' : 'error',
       progress: aborted ? 0 : working.progress,
       progressPercent: aborted ? null : working.progressPercent,
       errorMessage: aborted ? undefined : message,
-      stageHe: aborted ? 'הקריאה בוטלה' : 'הקריאה נעצרה',
+      stageHe: aborted ? 'הסריקה נעצרה' : 'הקריאה נעצרה',
     };
   }
 }
@@ -387,6 +394,41 @@ function readyPageCount(item: AiLeaseQueueItem): number | null {
 function stripInternal(item: InternalQueueItem): AiLeaseQueueItem {
   const { _file: _ignored, ...rest } = item;
   return rest;
+}
+
+export async function saveQueueItemOriginal(input: {
+  item: AiLeaseQueueItem;
+  file: File;
+  userId?: string | null;
+}): Promise<AiLeaseQueueItem> {
+  const storage = await maybeUploadAiLeaseImportFile({
+    userId: input.userId,
+    queueItemId: input.item.id,
+    file: input.file,
+  });
+  return {
+    ...input.item,
+    storagePath: storage.path ?? undefined,
+    storageStatus: storage.status,
+    storageMessageHe: storage.messageHe,
+    storageDiagCode: storage.diagCode,
+    storageFailureHistory:
+      storage.status === 'failed'
+        ? [...(input.item.storageFailureHistory ?? []), storage.diagCode ?? 'unknown']
+        : input.item.storageFailureHistory,
+  };
+}
+
+export function humanExtractErrorHe(raw: string): string {
+  const text = raw.trim();
+  if (!text) return 'לא ניתן לקרוא את המסמך. אפשר לנסות שוב או להמשיך ידנית.';
+  if (/invalid pdf|pdf structure|password required|missing pdf/i.test(text)) {
+    return 'לא ניתן לקרוא את קובץ ה-PDF. העלו קובץ תקין או סריקה ברורה.';
+  }
+  if (/[\u0590-\u05FF]/.test(text) && !/invalid|exception|typeerror|syntaxerror/i.test(text)) {
+    return text;
+  }
+  return 'לא ניתן לקרוא את המסמך. אפשר לנסות שוב או להמשיך ידנית.';
 }
 
 export function queueStatusLabelHe(status: AiLeaseQueueStatus): string {

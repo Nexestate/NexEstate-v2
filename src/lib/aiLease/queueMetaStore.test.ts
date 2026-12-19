@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizeRestoredQueueItem } from './queueMetaStore';
+import type { AiLeaseQueueItem } from './mockProcessingPipeline';
+
+function baseItem(patch: Partial<AiLeaseQueueItem> = {}): AiLeaseQueueItem {
+  return {
+    id: 'q-1',
+    uploadFileName: 'הסכם.pdf',
+    uploadedAt: 1,
+    status: 'ready',
+    progress: 100,
+    versionMeta: { document_role: 'primary', revision: 1, label: 'primary' },
+    documentKind: 'pdf',
+    processingProviderId: 'local',
+    ...patch,
+  };
+}
+
+describe('sanitizeRestoredQueueItem', () => {
+  it('does not present a stale Invalid key as the latest save result', () => {
+    const item = sanitizeRestoredQueueItem(
+      baseItem({
+        storagePath: 'user/imports/q-1/הסכם.pdf',
+        storageStatus: 'failed',
+        storageMessageHe: 'Invalid key: user/imports/q-1/הסכם.pdf',
+      }),
+    );
+    expect(item.storagePath).toBeUndefined();
+    expect(item.storageMessageHe).toBe('שמירת המסמך נכשלה. ניתן לנסות שוב.');
+    expect(item.storageMessageHe).not.toContain('Invalid key');
+    expect(item.storageFailureHistory).toContain('stale_local_storage_error');
+  });
+
+  it('hides technical PDF errors restored from a local draft', () => {
+    const item = sanitizeRestoredQueueItem(
+      baseItem({
+        status: 'error',
+        errorMessage: 'Invalid PDF structure.',
+      }),
+    );
+    expect(item.errorMessage).toBe('לא ניתן לקרוא את קובץ ה-PDF. העלו קובץ תקין או סריקה ברורה.');
+    expect(item.errorMessage).not.toContain('Invalid PDF');
+  });
+});

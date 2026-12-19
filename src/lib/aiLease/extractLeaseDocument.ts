@@ -6,6 +6,7 @@ import {
 } from './extractProgress';
 import { localTesseractWorkerOptions, verifyLocalOcrAssets } from './ocrLocalAssets';
 import { preprocessCanvasForOcr, rotateCanvas } from './ocrPreprocess';
+import { pageTextLooksWeak } from './pdfTextQuality';
 import { resolvePdfWorkerSrc } from './pdfWorker';
 import { layoutPdfPageText, looksLikeFloorPlanPage, type PdfTextItemLike } from './pdfTextLayout';
 
@@ -20,11 +21,13 @@ export type LocalExtractResult = {
 export type ExtractLeaseOptions = {
   signal?: AbortSignal;
   onProgress?: (progress: LeaseExtractProgress) => void;
+  enhanced?: boolean;
 };
 
 const MIN_PDF_TEXT = 40;
 const MAX_OCR_PAGES = 16;
-const TARGET_RENDER_WIDTH = 1400;
+const TARGET_RENDER_WIDTH = 1800;
+const ENHANCED_RENDER_WIDTH = 2200;
 const OPEN_TIMEOUT_MS = 30_000;
 const PAGE_RENDER_TIMEOUT_MS = 25_000;
 const PAGE_OCR_TIMEOUT_MS = 90_000;
@@ -125,7 +128,7 @@ async function extractPdfPages(
       pages.push(`--- עמוד ${i} ---\n[עמוד תשריט או שרטוט — לא הוזן כטקסט חוזה]`);
     } else {
       const compact = laidOut.replace(/\s+/g, '');
-      if (compact.length < MIN_PDF_TEXT) scanPages.push(i);
+      if (compact.length < MIN_PDF_TEXT || pageTextLooksWeak(laidOut)) scanPages.push(i);
       pages.push(`--- עמוד ${i} ---\n${laidOut}`);
     }
     emit(options.onProgress, 'text', {
@@ -144,10 +147,12 @@ async function renderPdfPage(
   doc: Awaited<ReturnType<typeof loadPdf>>,
   pageNumber: number,
   signal?: AbortSignal,
+  enhanced = false,
 ): Promise<HTMLCanvasElement | null> {
   const page = await doc.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
-  const scale = Math.min(2, Math.max(1, TARGET_RENDER_WIDTH / Math.max(1, base.width)));
+  const targetWidth = enhanced ? ENHANCED_RENDER_WIDTH : TARGET_RENDER_WIDTH;
+  const scale = Math.min(enhanced ? 3 : 2, Math.max(1, targetWidth / Math.max(1, base.width)));
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
   canvas.width = viewport.width;
@@ -160,10 +165,10 @@ async function renderPdfPage(
     `הכנת עמוד ${pageNumber} לקריאה נמשכה יותר מדי זמן.`,
     signal,
   );
-  return preprocessCanvasForOcr(canvas);
+  return preprocessCanvasForOcr(canvas, enhanced);
 }
 
-async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
+async function fileToCanvas(file: File, enhanced = false): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement('canvas');
   canvas.width = bitmap.width;
@@ -172,7 +177,7 @@ async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
   if (!ctx) throw new Error('לא ניתן לקרוא את התמונה במחשב זה.');
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  return preprocessCanvasForOcr(canvas);
+  return preprocessCanvasForOcr(canvas, enhanced);
 }
 
 async function ocrSources(
@@ -184,7 +189,7 @@ async function ocrSources(
   await withTimeout(
     verifyLocalOcrAssets(),
     ASSET_TIMEOUT_MS,
-    'טעינת קובצי הקריאה בעברית נמשכה יותר מדי זמן. אפשר לנסות שוב.',
+    'הכנת המסמך לסריקה נמשכה יותר מדי זמן. אפשר לנסות שוב.',
     options.signal,
   );
   const { createWorker } = await import('tesseract.js');
@@ -213,7 +218,7 @@ async function ocrSources(
         options.signal,
       );
       const compact = (best.data.text ?? '').replace(/\s+/g, '');
-      if ((best.data.confidence ?? 100) < 45 && compact.length >= 40) {
+      if ((best.data.confidence ?? 100) < (options.enhanced ? 62 : 45) && compact.length >= 20) {
         for (const degrees of [90, 270]) {
           throwIfAborted(options.signal);
           const rotated = await withTimeout(
@@ -297,7 +302,7 @@ export async function extractLeaseDocumentLocally(
       const t0 = Date.now();
       emit(options.onProgress, 'render', { page: 1, pageCount: 1, pagesDone: 0, pagesTotal: 1, percent: null });
       const sources = isImageFile(file.name)
-        ? [{ page: 1, source: await fileToCanvas(file) }]
+        ? [{ page: 1, source: await fileToCanvas(file, Boolean(options.enhanced)) }]
         : await (async () => {
             const doc = await loadPdf(file, options.signal);
             const maxPages = Math.min(doc.numPages, MAX_OCR_PAGES);
@@ -310,7 +315,7 @@ export async function extractLeaseDocumentLocally(
                 pagesTotal: maxPages,
                 percent: measurablePercent(idx, maxPages, 10, 20),
               });
-              const canvas = await renderPdfPage(doc, idx + 1, options.signal);
+              const canvas = await renderPdfPage(doc, idx + 1, options.signal, Boolean(options.enhanced));
               if (canvas) rows.push({ page: idx + 1, source: canvas });
               await yieldToUi();
             }
@@ -351,7 +356,7 @@ export async function extractLeaseDocumentLocally(
       .replace(/--- עמוד \d+ ---/g, '')
       .replace(/\[עמוד תשריט[^\]]*\]/g, '')
       .replace(/\s+/g, '');
-    if (compact.length >= MIN_PDF_TEXT && pdf.scanPages.length === 0) {
+    if (!options.enhanced && compact.length >= MIN_PDF_TEXT && pdf.scanPages.length === 0) {
       await pdf.doc.destroy();
       timingsMs.total = Date.now() - started;
       return {
@@ -364,7 +369,7 @@ export async function extractLeaseDocumentLocally(
     }
     try {
       const targets = (
-        pdf.scanPages.length > 0
+        !options.enhanced && pdf.scanPages.length > 0
           ? pdf.scanPages
           : Array.from({ length: Math.min(pdf.pageCount, MAX_OCR_PAGES) }, (_, i) => i + 1)
       ).slice(0, MAX_OCR_PAGES);
@@ -379,7 +384,7 @@ export async function extractLeaseDocumentLocally(
           pagesTotal: targets.length,
           percent: measurablePercent(idx, targets.length, 30, 10),
         });
-        const canvas = await renderPdfPage(pdf.doc, page, options.signal);
+        const canvas = await renderPdfPage(pdf.doc, page, options.signal, Boolean(options.enhanced));
         if (canvas) sources.push({ page, source: canvas });
         await yieldToUi();
       }

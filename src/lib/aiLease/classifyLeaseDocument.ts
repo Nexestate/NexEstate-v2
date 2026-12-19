@@ -5,6 +5,7 @@ export type LeaseDocumentClassification =
   | 'term_addendum'
   | 'guarantee_addendum'
   | 'area_addendum'
+  | 'unit_addendum'
   | 'payment_addendum'
   | 'early_termination'
   | 'cancellation'
@@ -15,7 +16,8 @@ const RULES: Array<{ kind: LeaseDocumentClassification; patterns: RegExp[] }> = 
   { kind: 'price_addendum', patterns: [/שינוי\s*דמי\s*שכירות/i, /עדכון\s*שכ"ד/i, /price\s*change/i] },
   { kind: 'term_addendum', patterns: [/שינוי\s*תקופה/i, /תקופת\s*שכירות\s*חדשה/i] },
   { kind: 'guarantee_addendum', patterns: [/שינוי\s*ערבות/i, /עדכון\s*ערבות/i] },
-  { kind: 'area_addendum', patterns: [/שינוי\s*שטח/i, /עדכון\s*יחידה/i] },
+  { kind: 'area_addendum', patterns: [/שינוי\s*שטח/i, /עדכון\s*יחידה/i, /שינוי\s*יחידה/i] },
+  { kind: 'unit_addendum', patterns: [/החלפת\s*יחידה/i, /שינוי\s*מספר\s*יחידה/i] },
   { kind: 'payment_addendum', patterns: [/שינוי\s*תנאי\s*תשלום/i, /אופן\s*התשלום/i] },
   { kind: 'early_termination', patterns: [/סיום\s*מוקדם/i, /ביטול\s*הסכם/i] },
   { kind: 'cancellation', patterns: [/ביטול\s*חוזה/i, /cancellation/i] },
@@ -44,7 +46,9 @@ export function leaseDocumentClassificationLabelHe(kind: LeaseDocumentClassifica
     case 'guarantee_addendum':
       return 'נספח שינוי ערבויות';
     case 'area_addendum':
-      return 'נספח שינוי שטח או יחידה';
+      return 'נספח שינוי שטח';
+    case 'unit_addendum':
+      return 'נספח שינוי יחידה';
     case 'payment_addendum':
       return 'נספח שינוי תנאי תשלום';
     case 'early_termination':

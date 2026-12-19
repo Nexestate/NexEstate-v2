@@ -11,6 +11,6 @@ describe('extractProgress', () => {
   });
 
   it('labels OCR as a Hebrew processing stage', () => {
-    expect(stageLabelHe('ocr')).toContain('סריקה');
+    expect(stageLabelHe('ocr')).toContain('סורק');
   });
 });

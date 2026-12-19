@@ -12,6 +12,7 @@ import {
   enqueueSyntheticFixturesByName,
   enqueueUploads,
   processQueueItem,
+  saveQueueItemOriginal,
   type SyntheticFixtureEnqueueSpec,
 } from '../lib/aiLease/mockProcessingPipeline';
 import {
@@ -33,6 +34,8 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const itemsRef = useRef<InternalItem[]>([]);
   const restoredRef = useRef(false);
   const [fileEpoch, setFileEpoch] = useState(0);
+  const [draftPending, setDraftPending] = useState(false);
+  const [blankSelection, setBlankSelection] = useState(false);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -44,6 +47,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     restoredRef.current = true;
     if (restored.length === 0) return;
     setItems(restored);
+    setDraftPending(true);
     setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
     void (async () => {
       for (const row of restored) {
@@ -103,9 +107,11 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       }
       itemsRef.current = next as InternalItem[];
       setItems(next as InternalItem[]);
+      setDraftPending(false);
+      setBlankSelection(false);
       const pick =
         newIds.find((id) => next.find((row) => row.id === id)?.status !== 'duplicate_blocked') ?? newIds[0] ?? null;
-      if (pick) setSelectedId((cur) => cur ?? pick);
+      if (pick) setSelectedId(pick);
     },
     [persistFile],
   );
@@ -148,7 +154,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     abortRef.current?.abort();
   }, []);
 
-  const retryItem = useCallback((id: string) => {
+  const retryItem = useCallback((id: string, options?: { enhanced?: boolean }) => {
     setItems((prev) => {
       const next = prev.map((row) =>
         row.id === id
@@ -159,7 +165,10 @@ export function useAiLeaseImportQueue(userId?: string | null) {
               progressPercent: null,
               errorMessage: undefined,
               stalled: false,
-              stageHe: 'מוכן לקריאה חוזרת',
+              enhancedScan: Boolean(options?.enhanced),
+              stageHe: options?.enhanced ? 'מוכן לסריקה משופרת' : 'מוכן לסריקה חוזרת',
+              storageMessageHe:
+                row.storageStatus === 'failed' ? 'המסמך ממתין לשמירה.' : row.storageMessageHe,
             }
           : row,
       );
@@ -182,7 +191,52 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     clearAiLeaseQueueMeta(uid);
     setItems([]);
     setSelectedId(null);
+    setDraftPending(false);
+    setBlankSelection(false);
   }, [items, uid]);
+
+  const acceptDraft = useCallback(() => {
+    setDraftPending(false);
+    setBlankSelection(false);
+  }, []);
+
+  const beginFreshImport = useCallback(() => {
+    abortRef.current?.abort();
+    setDraftPending(false);
+    setBlankSelection(true);
+    setSelectedId(null);
+  }, []);
+
+  const resumeItem = useCallback((id: string) => {
+    setDraftPending(false);
+    setBlankSelection(false);
+    setSelectedId(id);
+  }, []);
+
+  const retryStorageSave = useCallback(
+    async (id: string) => {
+      const item = itemsRef.current.find((row) => row.id === id);
+      if (!item) return;
+      const file = await resolveFile(item);
+      if (!file) {
+        updateItem(id, {
+          storageStatus: 'failed',
+          storageMessageHe: 'הקובץ המקורי לא נמצא במכשיר. העלו את המסמך מחדש.',
+        });
+        return;
+      }
+      updateItem(id, { storageMessageHe: 'המסמך ממתין לשמירה.' });
+      const saved = await saveQueueItemOriginal({ item, file, userId });
+      updateItem(id, {
+        storagePath: saved.storagePath,
+        storageStatus: saved.storageStatus,
+        storageMessageHe: saved.storageMessageHe,
+        storageDiagCode: saved.storageDiagCode,
+        storageFailureHistory: saved.storageFailureHistory,
+      });
+    },
+    [resolveFile, updateItem, userId],
+  );
 
   const loadFixturesByName = useCallback(
     (specs: SyntheticFixtureEnqueueSpec[]) => {
@@ -194,18 +248,21 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       }
       itemsRef.current = next as InternalItem[];
       setItems(next as InternalItem[]);
+      setDraftPending(false);
+      setBlankSelection(false);
       const pick =
         newIds.find((id) => next.find((row) => row.id === id)?.status !== 'duplicate_blocked') ?? newIds[0] ?? null;
-      if (pick) setSelectedId((cur) => cur ?? pick);
+      if (pick) setSelectedId(pick);
     },
     [persistFile],
   );
 
-  const selected =
-    items.find((i) => i.id === selectedId) ??
-    items.find((i) => i.status !== 'duplicate_blocked') ??
-    items[0] ??
-    null;
+  const selected = draftPending || blankSelection
+    ? null
+    : items.find((i) => i.id === selectedId) ??
+      items.find((i) => i.status !== 'duplicate_blocked') ??
+      items[0] ??
+      null;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
 
@@ -229,7 +286,13 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     runProcessing,
     cancelProcessing,
     retryItem,
+    retryStorageSave,
     updateItem,
     clearQueue,
+    draftPending,
+    acceptDraft,
+    beginFreshImport,
+    resumeItem,
+    blankSelection,
   };
 }

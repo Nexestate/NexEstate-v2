@@ -36,10 +36,11 @@ export type ExtractionQualityReport = {
   missingGroups: ExtractionQualityGroup[];
   needsReviewFields: string[];
   storageStatusHint: 'unknown' | 'saved' | 'local_only' | 'failed' | 'unsaved';
+  failureLayer: 'ocr' | 'parser' | 'unknown' | null;
 };
 
 export const INSUFFICIENT_EXTRACTION_MESSAGE_HE =
-  'לא הצלחנו לזהות מספיק פרטים בהסכם השכירות. לקבלת תוצאות טובות יותר, מומלץ להעלות את קובץ ה-PDF המקורי או סריקה ברורה ובאיכות גבוהה. ניתן לנסות קריאה משופרת או להמשיך בהזנת הנתונים באופן ידני.';
+  'לא הצלחנו לזהות את פרטי הסכם השכירות בצורה מספקת. לקבלת תוצאות טובות יותר, מומלץ להעלות את קובץ ה-PDF המקורי או סריקה ברורה באיכות גבוהה. ניתן לנסות סריקה משופרת או להמשיך בהשלמת הנתונים באופן ידני.';
 
 function groupPresent(extraction: AiLeaseExtraction, group: ExtractionQualityGroup): boolean {
   const h = extraction.tenant_hint;
@@ -71,6 +72,7 @@ export function assessExtractionQuality(input: {
   stageHe?: string;
   storageStatus?: 'saved' | 'local_only' | 'failed';
   errorMessage?: string;
+  documentText?: string | null;
 }): ExtractionQualityReport {
   const pagesRead = Math.max(0, input.pageCount ?? input.extraction?.document_meta.page_count ?? 0);
   const allGroups: ExtractionQualityGroup[] = [
@@ -83,16 +85,17 @@ export function assessExtractionQuality(input: {
     'guarantees',
   ];
 
-  if (input.stageHe === 'הקריאה בוטלה' || input.queueStatus === 'queued') {
+  if (input.stageHe === 'הקריאה בוטלה' || input.stageHe === 'הסריקה נעצרה') {
     return {
       status: 'cancelled',
-      titleHe: 'הקריאה בוטלה',
-      messageHe: 'הקריאה בוטלה. הקובץ נשמר במכשיר. אפשר לנסות שוב או להמשיך ידנית.',
+      titleHe: 'הסריקה נעצרה',
+      messageHe: 'הסריקה נעצרה. הקובץ נשמר. אפשר לנסות שוב או להמשיך ידנית.',
       pagesRead,
       detectedGroups: [],
       missingGroups: allGroups,
       needsReviewFields: [],
       storageStatusHint: input.storageStatus ?? 'unsaved',
+      failureLayer: null,
     };
   }
 
@@ -106,6 +109,7 @@ export function assessExtractionQuality(input: {
       missingGroups: allGroups,
       needsReviewFields: [],
       storageStatusHint: input.storageStatus ?? 'unsaved',
+      failureLayer: 'ocr',
     };
   }
 
@@ -119,6 +123,7 @@ export function assessExtractionQuality(input: {
       missingGroups: allGroups,
       needsReviewFields: [],
       storageStatusHint: input.storageStatus ?? 'local_only',
+      failureLayer: null,
     };
   }
 
@@ -126,13 +131,14 @@ export function assessExtractionQuality(input: {
   if (!extraction) {
     return {
       status: 'insufficient',
-      titleHe: 'לא זוהו מספיק פרטים',
+      titleHe: 'לא הצלחנו לזהות את פרטי ההסכם',
       messageHe: INSUFFICIENT_EXTRACTION_MESSAGE_HE,
       pagesRead,
       detectedGroups: [],
       missingGroups: allGroups,
       needsReviewFields: [],
       storageStatusHint: input.storageStatus ?? 'unsaved',
+      failureLayer: readableDocumentText(input.documentText) ? 'parser' : 'ocr',
     };
   }
 
@@ -161,6 +167,9 @@ export function assessExtractionQuality(input: {
   } else if (status === 'partial') {
     messageHe =
       'הקריאה הושלמה חלקית. חסרות קבוצות מידע — ניתן לנסות קריאה חוזרת או להשלים ידנית.';
+  } else if (readableDocumentText(input.documentText)) {
+    messageHe =
+      'הטקסט במסמך נקרא, אבל לא הצלחנו לחלץ ממנו את פרטי ההסכם. אפשר להציג את הטקסט שזוהה ולהשלים את הנתונים ידנית.';
   } else {
     messageHe = INSUFFICIENT_EXTRACTION_MESSAGE_HE;
   }
@@ -169,17 +178,34 @@ export function assessExtractionQuality(input: {
     status,
     titleHe:
       status === 'success'
-        ? 'קריאה הושלמה בהצלחה'
+        ? 'סריקת המסמך הסתיימה'
         : status === 'partial'
-          ? 'קריאה חלקית'
-          : 'לא זוהו מספיק פרטים',
+          ? 'סריקה חלקית'
+          : 'לא הצלחנו לזהות את פרטי ההסכם',
     messageHe,
     pagesRead,
     detectedGroups,
     missingGroups,
     needsReviewFields,
     storageStatusHint: input.storageStatus ?? 'unknown',
+    failureLayer:
+      status === 'insufficient'
+        ? readableDocumentText(input.documentText)
+          ? 'parser'
+          : 'ocr'
+        : status === 'partial'
+          ? 'parser'
+          : null,
   };
+}
+
+function readableDocumentText(text?: string | null): boolean {
+  const compact = (text ?? '')
+    .replace(/--- עמוד \d+ ---/g, '')
+    .replace(/\[עמוד תשריט[^\]]*\]/g, '')
+    .replace(/\s+/g, '');
+  const hebrew = (compact.match(/[\u0590-\u05FF]/g) ?? []).length;
+  return compact.length >= 80 && hebrew >= 24;
 }
 
 export function extractionGroupLabelHe(group: ExtractionQualityGroup): string {

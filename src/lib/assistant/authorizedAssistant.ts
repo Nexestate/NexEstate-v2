@@ -64,7 +64,7 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
       answerHe: 'אפשר להעלות חוזה, לבדוק את הפרטים שחולצו ולאשר שיוך לשוכר וליחידה. אין עדכון אוטומטי.',
       usedFacts: [],
       href: '/broker/lease-import',
-      hrefLabel: 'מעבר לייבוא חוזים',
+      hrefLabel: 'מעבר לייבוא חוזה',
     };
   }
   if (/חשבונית|הוצאה/.test(q)) {

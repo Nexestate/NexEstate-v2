@@ -310,4 +310,14 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.signature_date?.value).toBe('2025-03-12');
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
+
+  it('extracts commercial parties from בין/לבין phrasing', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'commercial.pdf',
+      text: 'הסכם שכירות מסחרי\nבין: משכיר לדוגמה בע״מ\nלבין: ד.ט. אמרטק אלקטרוניקה בע״מ\nדמי שכירות: 22000\nתחילת השכירות: 01/05/2021',
+      pageCount: 5,
+    });
+    expect(extracted.tenant_hint.display_name).toContain('אמרטק');
+    expect(extracted.fields.monthly_rent?.value).toBe(22000);
+  });
 });

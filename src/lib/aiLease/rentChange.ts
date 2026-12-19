@@ -6,6 +6,7 @@ export type RentChangeSummary = {
   percentChange: number | null;
   monthlyDelta: number | null;
   annualDelta: number | null;
+  termDelta: number | null;
   previousPerSqm: number | null;
   newPerSqm: number | null;
   perSqmPercentChange: number | null;
@@ -35,8 +36,7 @@ export function summarizeRentChange(input: {
       : null;
   const months = Math.max(1, input.monthsInTerm ?? 12);
   const annualDelta = monthlyDelta != null ? monthlyDelta * 12 : null;
-  const termTotal = monthlyDelta != null ? monthlyDelta * months : null;
-  void termTotal;
+  const termDelta = monthlyDelta != null ? monthlyDelta * months : null;
   const previousPerSqm = input.previousPerSqm ?? null;
   const newPerSqm = input.newPerSqm ?? null;
   const perSqmPercentChange = rentPercentChange(previousPerSqm, newPerSqm);
@@ -49,9 +49,20 @@ export function summarizeRentChange(input: {
     percentChange,
     monthlyDelta,
     annualDelta,
+    termDelta,
     previousPerSqm,
     newPerSqm,
     perSqmPercentChange,
     basisNoteHe,
   };
+}
+
+export function rentFromPercent(previous: number, percent: number): number | null {
+  if (!Number.isFinite(previous) || !Number.isFinite(percent) || previous === 0) return null;
+  return previous * (1 + percent / 100);
+}
+
+export function rentFromPerSqm(perSqm: number, areaSqm: number): number | null {
+  if (!Number.isFinite(perSqm) || !Number.isFinite(areaSqm) || areaSqm <= 0) return null;
+  return perSqm * areaSqm;
 }
