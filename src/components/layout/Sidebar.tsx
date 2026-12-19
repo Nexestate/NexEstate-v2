@@ -278,9 +278,19 @@ export function Sidebar({
             }
           >
             <Icon className="h-5 w-5 shrink-0" />
-            {!collapsed && <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>}
-            {!collapsed && isManagedPropertiesItem && !managedOpen && managedProperties.length > 0 && (
-              <span className="text-[10px] text-muted-foreground">({managedProperties.length})</span>
+            {!collapsed && (
+              <span
+                className={cn(
+                  'min-w-0 flex-1 leading-tight',
+                  isManagedPropertiesItem ? 'line-clamp-2 whitespace-normal text-[13px]' : 'truncate whitespace-nowrap',
+                )}
+                title={item.label}
+              >
+                {item.label}
+                {isManagedPropertiesItem && managedProperties.length > 0 ? (
+                  <span className="ms-1 text-[10px] text-muted-foreground">({managedProperties.length})</span>
+                ) : null}
+              </span>
             )}
           </NavLink>
           {!collapsed && (

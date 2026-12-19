@@ -2,6 +2,12 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 19.12.2026 — Lease Intelligence wave (בביצוע)
+
+- ענף: `feature/lease-intelligence-wave` — חילוץ צדדים/כספים משופר, תהליך ייבוא (טיוטות ⋮, סריקה ללא כפתורים כפולים, הסרת קישור bulk ב-UI), מדידה מקומית על PDF בעלים (לא ב-Git).
+- מיתוג: `docs/product/BRANDING_OPTIONS_BSPACE_HE.md` — חלופות A/B/C **לבחירה**; אין החלפת לוגו/פביקון בפרוד עד אישור.
+- Storage / גיבוי / tenant RPC — ללא שינוי SQL בפרוד; חבילת אישור קיימת.
+
 ## 19.12.2026 — Production Stabilization wave
 
 - Baseline לפני הגל: PR #181 MERGED `3584de7` · Production `https://www.nexestate.co` · באנדל `index-witDF_OF.js`

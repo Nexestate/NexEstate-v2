@@ -7,7 +7,6 @@ import {
 import { localTesseractWorkerOptions, verifyLocalOcrAssets } from './ocrLocalAssets';
 import { preprocessCanvasForOcr, rotateCanvas } from './ocrPreprocess';
 import { pageTextLooksWeak } from './pdfTextQuality';
-import { resolvePdfWorkerSrc } from './pdfWorker';
 import { layoutPdfPageText, looksLikeFloorPlanPage, type PdfTextItemLike } from './pdfTextLayout';
 
 export type LocalExtractResult = {
@@ -87,7 +86,10 @@ function emit(
 }
 
 async function loadPdf(file: File, signal?: AbortSignal) {
-  const pdfjs = await import('pdfjs-dist');
+  const { isNodePdfRuntime, resolvePdfWorkerSrc } = await import('./pdfWorker');
+  const pdfjs = isNodePdfRuntime()
+    ? await import('pdfjs-dist/legacy/build/pdf.mjs')
+    : await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = resolvePdfWorkerSrc();
   const data = new Uint8Array(await file.arrayBuffer());
   return withTimeout(

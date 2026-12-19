@@ -48,6 +48,7 @@ import {
 import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
+import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import {
   buildIsolatedLeasePayload,
@@ -194,6 +195,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const startNewImport = useCallback(() => {
     cancelProcessing();
+    setProcessing(false);
     beginFreshImport();
     setStep(1);
     setShowRawText(false);
@@ -540,6 +542,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const stalled =
     selected?.status === 'processing' &&
     Boolean(selected.lastProgressAt && now - selected.lastProgressAt > 40_000);
+  const isScanning = Boolean(selected?.status === 'processing' || processing);
 
   return (
     <div className="flex flex-col gap-5">
@@ -573,14 +576,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             חזרה לייבוא חוזה אחד
           </a>
         </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          ייבוא חוזה אחד.{' '}
-          <a className="text-primary underline" href="/broker/lease-import/bulk">
-            ייבוא מרוכז של כמה חוזים
-          </a>
-        </p>
-      )}
+      ) : null}
 
       {draftPending ? (
         <Card>
@@ -628,61 +624,34 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     {reconciled.secondaryHe ? ` · ${reconciled.secondaryHe}` : ''}
                   </p>
                   {reconciled.recoveryHe ? <p className="mt-1 text-xs text-muted-foreground">{reconciled.recoveryHe}</p> : null}
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" onClick={() => resumeItem(item.id)}>
-                      המשך טיפול
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
+                  <div className="mt-2">
+                    <ImportDraftActions
+                      item={item}
+                      onResume={() => resumeItem(item.id)}
+                      onRescan={() => {
                         resumeItem(item.id);
                         retryItem(item.id);
                       }}
-                    >
-                      סריקה מחדש
-                    </Button>
-                    {item.storageStatus === 'failed' ? (
-                      <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(item.id)}>
-                        ניסיון חוזר לשמירת המקור
-                      </Button>
-                    ) : null}
-                    {item.documentText ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          resumeItem(item.id);
-                          setShowRawText(true);
-                        }}
-                      >
-                        צפייה בטקסט שזוהה
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
+                      onRetrySave={
+                        item.storageStatus === 'failed' ? () => void retryStorageSave(item.id) : undefined
+                      }
+                      onViewText={
+                        item.documentText
+                          ? () => {
+                              resumeItem(item.id);
+                              setShowRawText(true);
+                            }
+                          : undefined
+                      }
+                      onReattach={() => {
                         setReattachDraftId(item.id);
                         draftReattachInputRef.current?.click();
                       }}
-                    >
-                      העלאה מחדש של הקובץ המקורי
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
+                      onDelete={() => {
                         setDeleteDraftId(item.id);
                         setConfirmAction('delete');
                       }}
-                    >
-                      מחיקת טיוטה
-                    </Button>
+                    />
                   </div>
                 </div>
               );
@@ -840,15 +809,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {importReconcile.labelHe}
               {importReconcile.secondaryHe ? ` · ${importReconcile.secondaryHe}` : ''}
             </p>
-            {selected.storageMessageHe && step < 3 ? (
+            {selected.storageMessageHe && step < 3 && !isScanning ? (
               <p className={selected.storageStatus === 'saved' ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>
                 {selected.storageMessageHe}
               </p>
             ) : null}
-            {selected.storageStatus === 'failed' ? (
+            {selected.storageStatus === 'failed' && !isScanning ? (
               <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
                 נסה לשמור שוב
               </Button>
+            ) : null}
+            {selected.storageStatus === 'failed' && isScanning ? (
+              <p className="text-sm text-muted-foreground">שמירת המקור נכשלה — אפשר לנסות שוב אחרי הסריקה.</p>
             ) : null}
             {importReconcile.fileMissing ? (
               <div className="w-full rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
@@ -915,7 +887,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         </div>
       ) : null}
 
-      {selected && !importReconcile.canReview ? (
+      {selected && !importReconcile.canReview && !isScanning ? (
         <Card className="border-warning/40">
           <CardHeader>
             <CardTitle className="text-base">{importReconcile.labelHe}</CardTitle>
@@ -1652,12 +1624,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   חזרה
                 </Button>
               ) : null}
-              {processing ? (
+              {processing && selected?.status !== 'processing' ? (
                 <Button type="button" variant="outline" onClick={cancelProcessing}>
                   עצירת סריקה
                 </Button>
               ) : null}
-              {selected ? (
+              {selected && !isScanning ? (
                 <Button type="button" variant="outline" onClick={() => setConfirmAction('new')}>
                   <RefreshCw className="ms-1 h-4 w-4" />
                   התחלת ייבוא חדש
