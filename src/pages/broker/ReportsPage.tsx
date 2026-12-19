@@ -45,6 +45,7 @@ import {
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
 import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
+import { buildPortfolioRentInsights } from '../../lib/reports/rentChangeReport';
 import { projectCashflowForecast, projectOccupancyForecast } from '../../lib/reports/occupancyCashflowForecast';
 import { propertyProfitabilityRows } from '../../lib/reports/propertyProfitability';
 
@@ -305,6 +306,14 @@ export function ReportsPage() {
     () => projectCashflowForecast(scopedLeases, scopedPayments, { monthsAhead: 6 }),
     [scopedLeases, scopedPayments],
   );
+  const rentInsights = useMemo(
+    () =>
+      buildPortfolioRentInsights(
+        scopedLeases,
+        scopedProperties.flatMap((property) => property.units ?? []),
+      ),
+    [scopedLeases, scopedProperties],
+  );
 
   return (
     <div className="space-y-4">
@@ -331,6 +340,29 @@ export function ReportsPage() {
                 </li>
               ))}
             </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+      {!loading ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">שינוי דמי שכירות ומחיר למ״ר</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p className="text-xs text-muted-foreground">{rentInsights.honestyHe}</p>
+            <p>
+              שינוי ממוצע:{' '}
+              {rentInsights.averagePercentChange == null
+                ? 'אין מספיק היסטוריה'
+                : `${rentInsights.averagePercentChange.toFixed(1)}%`}
+              {rentInsights.weightedPercentChange != null
+                ? ` · משוקלל ${rentInsights.weightedPercentChange.toFixed(1)}%`
+                : ''}
+            </p>
+            <p>
+              מחיר ממוצע למ״ר לפי שטח רשום:{' '}
+              {rentInsights.averagePerSqm == null ? 'אין שטח רשום' : formatCurrency(rentInsights.averagePerSqm)}
+            </p>
           </CardContent>
         </Card>
       ) : null}

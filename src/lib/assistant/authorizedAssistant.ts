@@ -6,6 +6,13 @@ export type AssistantFacts = {
   overdueAmount: number;
   openTasks: number;
   expiringLeases: number;
+  vacantUnits: number;
+  unitsBecomingVacant: number;
+  expectedContractIncome6m: number;
+  depositsRecorded: number;
+  openMaintenance: number;
+  rentChangePercent: number | null;
+  rentChangePairs: number;
 };
 
 export type AssistantAnswer = {
@@ -35,7 +42,7 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
       hrefLabel: 'מעבר לחוזים',
     };
   }
-  if (/איחור|overdue|חוב/.test(q)) {
+  if (/איחור|overdue|חוב|פיגור/.test(q)) {
     return {
       answerHe: `יש ${facts.overduePayments} תשלומים באיחור בסך ${facts.overdueAmount.toLocaleString('he-IL')} ₪.`,
       usedFacts: ['overduePayments', 'overdueAmount'],
@@ -43,7 +50,7 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
       hrefLabel: 'מעבר לתשלומים',
     };
   }
-  if (/משימ/.test(q)) {
+  if (/משימ/.test(q) && !/תחזוק|קריא/.test(q)) {
     return {
       answerHe: `יש ${facts.openTasks} משימות פתוחות.`,
       usedFacts: ['openTasks'],
@@ -51,12 +58,63 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
       hrefLabel: 'מעבר למשימות',
     };
   }
-  if (/מסתיימ|פקיע|expir/.test(q)) {
+  if (/מסתיימ|פקיע|expir|בקרוב/.test(q) && /חוז/.test(q)) {
     return {
       answerHe: `${facts.expiringLeases} חוזים מסתיימים בטווח הקרוב לפי הנתונים המורשים.`,
       usedFacts: ['expiringLeases'],
       href: '/broker/leases',
       hrefLabel: 'מעבר לחוזים',
+    };
+  }
+  if (/ערבות|פיקדון|ערבויות/.test(q)) {
+    return {
+      answerHe:
+        facts.depositsRecorded > 0
+          ? `יש ${facts.depositsRecorded} פיקדונות רשומים בחוזים המורשים. אין במערכת מועד פקיעת ערבות מאושר, ולכן לא ניתן לסמן ערבות לחידוש בלי נתון זה.`
+          : 'לא נמצאו פיקדונות רשומים בחוזים המורשים. אין במערכת מועד פקיעת ערבות מאושר.',
+      usedFacts: ['depositsRecorded'],
+      href: '/broker/leases',
+      hrefLabel: 'מעבר לחוזים',
+    };
+  }
+  if (/הכנסה.*צפוי|הכנסות הצפויות|תחזית הכנסה/.test(q)) {
+    return {
+      answerHe: `ההכנסה החוזית הצפויה ל-6 חודשים היא ${facts.expectedContractIncome6m.toLocaleString('he-IL')} ₪. זו אינה הכנסה שהתקבלה בפועל ואינה תחזית מחידוש שלא אושר.`,
+      usedFacts: ['expectedContractIncome6m'],
+      href: '/broker/reports',
+      hrefLabel: 'מעבר לדוחות',
+    };
+  }
+  if (/השתנו דמי|שינוי.*שכיר|אחוז.*שכיר/.test(q)) {
+    if (facts.rentChangePercent == null || facts.rentChangePairs === 0) {
+      return {
+        answerHe: 'אין מספיק חוזים עוקבים לאותה יחידה כדי לחשב שינוי בדמי השכירות. לא מומצא אחוז שינוי.',
+        usedFacts: ['rentChangePairs'],
+        href: '/broker/reports',
+        hrefLabel: 'מעבר לדוחות',
+      };
+    }
+    return {
+      answerHe: `לפי ${facts.rentChangePairs} זוגות חוזים עוקבים באותה יחידה, השינוי הממוצע הוא ${facts.rentChangePercent.toFixed(1)}%. זה חישוב מחוזים שמורים, לא מתקבולים.`,
+      usedFacts: ['rentChangePercent', 'rentChangePairs'],
+      href: '/broker/reports',
+      hrefLabel: 'מעבר לדוחות',
+    };
+  }
+  if (/יתפנ|פנויות|יחידות.*פנו|להתפנות/.test(q)) {
+    return {
+      answerHe: `יש ${facts.vacantUnits} יחידות פנויות כעת, ו-${facts.unitsBecomingVacant} יחידות עם חוזה שמסתיים בטווח הקרוב. סטטוס היחידה לא משתנה אוטומטית.`,
+      usedFacts: ['vacantUnits', 'unitsBecomingVacant'],
+      href: '/broker/properties',
+      hrefLabel: 'מעבר לנכסים',
+    };
+  }
+  if (/תחזוק|קריא(ה|ות) שירות/.test(q)) {
+    return {
+      answerHe: `יש ${facts.openMaintenance} קריאות שירות פתוחות בנכסים המורשים.`,
+      usedFacts: ['openMaintenance'],
+      href: '/broker/properties',
+      hrefLabel: 'מעבר לנכסים',
     };
   }
   if (/ייבוא|מייבא|חוזה חדש|העלאת חוזה/.test(q)) {
@@ -85,7 +143,7 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
   }
   return {
     answerHe:
-      'אפשר לשאול על התאריך והשעה, חוזים פעילים, תשלומים באיחור, משימות, חוזים שמסתיימים, ייבוא חוזה, חשבוניות או דוחות. אין כאן פעולה עסקית אוטומטית.',
+      'אפשר לשאול על התאריך והשעה, חוזים פעילים, תשלומים באיחור, משימות, חוזים שמסתיימים, פיקדונות, הכנסה חוזית צפויה, שינוי שכירות, יחידות פנויות, קריאות שירות, ייבוא חוזה, חשבוניות או דוחות. אין כאן פעולה עסקית אוטומטית.',
     usedFacts: [],
   };
 }
