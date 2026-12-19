@@ -172,6 +172,7 @@ export type AiLeaseTenantHint = {
   business_address?: string;
   contact_name?: string;
   signatory_name?: string;
+  signatory_id_number?: string;
 };
 
 export type AiLeaseExtraction = {

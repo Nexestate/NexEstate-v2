@@ -262,6 +262,35 @@ describe('parseLeaseTextToExtraction', () => {
     expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
   });
 
+  it('reads commercial rent schedule, VAT wording, and parcel notes from noisy Hebrew', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'commercial-fin.pdf',
+      text: `
+--- עמוד 1 ---
+הסכם שכירות בלתי מוגנת
+שנערך ונחתם בכרמיאל בחודש 5 בשנת 2021
+8 דמי השכירות
+בשנה הראשונה החל מ-01/07/2021 דמי השכירות יעמדו על 22 ₪ למ"ר
+בתוספת 15% לשטחים משותפים
+מהשנה השנייה מיום 01/07/2022 יועלו ב-1 ₪ למ"ר לשנה עד 25 ₪ למ"ר
+לדמי השכירות יצורף מע"מ כדין
+הסכם כולל את תשלומי הארנונה ודמי ניהול
+חשמל לפי צריכה
+המושכר: 190 מ"ר נטו בגוש 19159 חלקה 137
+מחוז חיפה
+`,
+      pageCount: 5,
+    });
+    expect(extracted.fields.start_date?.value).toBe('2021-07-01');
+    expect(extracted.fields.rent_per_sqm?.value).toBe(22);
+    expect(extracted.fields.include_vat?.value).toBe(false);
+    expect(extracted.fields.rent_schedule?.value).toContain('15%');
+    expect(extracted.fields.rent_schedule?.value).toMatch(/עלייה שנתית|מ-01\/07\/2022/);
+    expect(extracted.fields.utilities_notes?.value).toContain('חשמל');
+    expect(extracted.fields.signature_date?.value).toBe('2021-05-01');
+    expect(validateAiLeaseExtraction(extracted).ok).toBe(true);
+  });
+
   it('does not treat OCR noise AS as a unit number', () => {
     const extracted = parseLeaseTextToExtraction({
       fileName: 'scan.pdf',

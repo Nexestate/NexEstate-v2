@@ -40,6 +40,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const processingRef = useRef(false);
+  const processingGenerationRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const itemsRef = useRef<InternalItem[]>([]);
   const restoredRef = useRef(false);
@@ -174,12 +175,13 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const runProcessing = useCallback(async () => {
     if (processingRef.current) return;
     processingRef.current = true;
+    const runGeneration = processingGenerationRef.current;
     const abort = new AbortController();
     abortRef.current = abort;
     try {
       const snapshot = itemsRef.current.filter((row) => row.status === 'queued');
       for (const item of snapshot) {
-        if (abort.signal.aborted) break;
+        if (abort.signal.aborted || runGeneration !== processingGenerationRef.current) break;
         if (item.status !== 'queued') continue;
         const file = await resolveFile(item);
         const hydrated = file ? { ...item, _file: file, fileSize: file.size } : item;
@@ -194,9 +196,11 @@ export function useAiLeaseImportQueue(userId?: string | null) {
           userId,
           signal: abort.signal,
           onProgress: (patch) => {
+            if (runGeneration !== processingGenerationRef.current) return;
             setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, ...patch, _file: file ?? undefined } : row)));
           },
         });
+        if (runGeneration !== processingGenerationRef.current) break;
         setItems((prev) => prev.map((row) => (row.id === item.id ? { ...done, _file: undefined } : row)));
       }
     } finally {
@@ -206,7 +210,23 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   }, [resolveFile, userId]);
 
   const cancelProcessing = useCallback(() => {
+    processingGenerationRef.current += 1;
     abortRef.current?.abort();
+    processingRef.current = false;
+    setItems((prev) =>
+      prev.map((row) =>
+        row.status === 'processing'
+          ? {
+              ...row,
+              status: 'queued' as const,
+              progress: 0,
+              progressPercent: null,
+              stageHe: 'הסריקה נעצרה',
+              errorMessage: undefined,
+            }
+          : row,
+      ),
+    );
   }, []);
 
   const retryItem = useCallback((id: string, options?: { enhanced?: boolean }) => {
@@ -257,7 +277,23 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   }, []);
 
   const beginFreshImport = useCallback(() => {
+    processingGenerationRef.current += 1;
     abortRef.current?.abort();
+    processingRef.current = false;
+    setItems((prev) =>
+      prev.map((row) =>
+        row.status === 'processing'
+          ? {
+              ...row,
+              status: 'queued' as const,
+              progress: 0,
+              progressPercent: null,
+              stageHe: 'הסריקה נעצרה',
+              errorMessage: undefined,
+            }
+          : row,
+      ),
+    );
     setDraftPending(false);
     setBlankSelection(true);
     setSelectedId(null);
