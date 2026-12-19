@@ -337,7 +337,7 @@ export function PropertyDetailPage() {
             {(() => {
               const today = businessTodayYmd();
               const prefs = loadLeaseAlertPrefs(user?.id ?? '');
-              const alerts = buildLeaseAlerts({ leases, payments: propertyPayments, horizonDays: 90 }).filter((alert) =>
+              const alerts = buildLeaseAlerts({ leases, payments: propertyPayments, horizonDays: 180 }).filter((alert) =>
                 visibleLeaseAlert(alert.id, alert.dueDate, today, prefs),
               );
               if (alerts.length === 0) return null;

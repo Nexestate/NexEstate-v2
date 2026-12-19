@@ -9,6 +9,7 @@ import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { FileText } from 'lucide-react';
 import { fetchLeases } from '../../lib/services';
 import { buildLeaseDraftText, type LeaseDraftKind } from '../../lib/leaseDraftTemplate';
+import { RentChangeCalculator } from '../../components/broker/RentChangeCalculator';
 import type { Lease } from '../../types/domain';
 
 export function LeaseDraftPage() {
@@ -111,6 +112,19 @@ export function LeaseDraftPage() {
               />
             </label>
           </div>
+          {selected ? (
+            <RentChangeCalculator
+              previousRent={selected.monthly_rent}
+              previousIncludesVat={selected.monthly_rent_includes_vat ?? selected.include_vat}
+              monthsInTerm={12}
+              onResolvedRent={(rent) => {
+                if (rent == null) return;
+                setNewMonthlyRent(String(Math.round(rent)));
+                setEdited(null);
+                setApproved(false);
+              }}
+            />
+          ) : null}
           <label className="block text-sm">
             שינויים מבוקשים
             <textarea

@@ -93,7 +93,7 @@ function moneyNearLabel(text: string, labels: RegExp[]): { value: string; index:
     let match: RegExpExecArray | null;
     while ((match = global.exec(text))) {
       const window = text.slice(match.index, match.index + 120);
-      const amount = window.match(/₪?\s*([\d]{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/);
+      const amount = window.match(/₪?\s*([\d]{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|\d{3,8}(?:\.\d+)?)/);
       if (amount?.[1]) return { value: amount[1], index: match.index };
     }
   }
@@ -294,6 +294,7 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     /(?:מצד\s*שני|הצד\s*השני)\s*[:：\-]?\s*([^\n]{2,90})/i,
     /(?:השוכר)\s*(?:הינו|הוא|הינה|היא)\s+([^\n]{2,80})/i,
     /(?:^|\n)\s*(?:השוכר)\s*[:：\-]\s*([^\n]{2,80})/i,
+    /(?:^|\n)\s*(?:שוכר|tenant)\s*\|\s*([^\n|]{2,80})/i,
     /בין\s+[^\n]{2,80}\s+(?:לבין|and)\s+([^\n,]{2,60})/i,
   ]);
   const companyHit = firstMatch(text, [
@@ -411,7 +412,9 @@ export function parseLeaseTextToExtraction(input: {
     monthly_rent: moneyField(
       text,
       [
-        /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*(?:הינם|הם|בסך|של)?\s*[:：\-]?\s*₪?\s*([\d,.]+)/i,
+        /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*(?:הינם|הם|בסך|של)?\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
+        /(?:^|\n)\s*(?:דמי\s*שכירות|monthly\s*rent)\s*\|\s*₪?\s*([\d,.\s]+)/i,
+        /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכ["״']ד)[^\n]{0,48}?([\d]{1,3}(?:[,\s]\d{3})+|\d{3,8})\s*(?:₪|ש["״']ח)?/i,
       ],
       0.72,
       [/(?:דמי\s*ה?שכירות|שכ["״']ד|monthly\s*rent)/i],
@@ -470,11 +473,13 @@ export function parseLeaseTextToExtraction(input: {
     ]),
     unit_number: textField(text, [
       /(?:מספר\s*יחידה|יחידה(?:\s*מספר)?|דירה(?:\s*מספר)?|unit(?:\s*(?:no|number))?)\s*[:：\-]?\s*([A-Za-z0-9\-\/]{1,12})/i,
+      /(?:^|\n)\s*(?:יחידה|unit)\s*\|\s*([A-Za-z0-9\-\/]{1,12})/i,
       /(?:משרד|דירה)\s+(?:מס['׳]?\s*)?([A-Za-z0-9\-\/]{1,12})/i,
     ]),
     floor: numberField(text, [/(?:בקומה|קומה|floor)\s*[:：\-]?\s*(-?\d{1,3})/i]),
     net_area_sqm: numberField(text, [
       /(?:שטח\s*נטו|net\s*area)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["״']ר|sqm|m)?/i,
+      /(?:^|\n)\s*(?:שטח\s*נטו|net\s*area)\s*\|\s*([\d.]+)/i,
     ]),
     gross_area_sqm: numberField(text, [
       /(?:שטח\s*ברוטו|gross\s*area)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["״']ר|sqm|m)?/i,

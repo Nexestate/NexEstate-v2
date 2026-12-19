@@ -1,6 +1,7 @@
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
 import { isPropertySubNavActive } from '../../lib/propertyNav';
 import {
   PROPERTY_SIDEBAR_LABELS,
@@ -13,12 +14,20 @@ import {
 import type { ManagedPropertySidebarItem } from '../../lib/services/brokerStatsService';
 import { cn } from '../../lib/utils';
 
+const SECTION_CREATE: Partial<Record<(typeof PROPERTY_SIDEBAR_PRIMARY)[number], { type: QuickAddType; label: string }>> = {
+  units: { type: 'unit', label: 'הוספת יחידה' },
+  tenants: { type: 'tenant', label: 'הוספת שוכר' },
+  leases: { type: 'lease', label: 'הוספת חוזה' },
+  payments: { type: 'payment', label: 'הוספת תשלום' },
+};
+
 type Props = {
   prop: ManagedPropertySidebarItem;
   activePropertyId: string | null;
   expandedPropertyId: string | null;
   onToggleExpand: (id: string) => void;
   onNavigate?: () => void;
+  allowCreate?: boolean;
 };
 
 export function PropertySidebarPropertyTree({
@@ -27,8 +36,10 @@ export function PropertySidebarPropertyTree({
   expandedPropertyId,
   onToggleExpand,
   onNavigate,
+  allowCreate = true,
 }: Props) {
   const { pathname, search } = useLocation();
+  const { openQuickAdd } = useQuickAdd();
   const expanded = expandedPropertyId === prop.id;
   const isActiveProperty = activePropertyId === prop.id;
   const overviewTo = propertySidebarHref(prop.id, 'overview');
@@ -73,14 +84,15 @@ export function PropertySidebarPropertyTree({
             const to = propertySidebarHref(prop.id, section);
             const count = sidebarCountForSection(prop, section);
             const active = isPropertySubNavActive(pathname, search, to, section === 'overview');
+            const create = allowCreate ? SECTION_CREATE[section] : undefined;
             return (
-              <li key={section}>
+              <li key={section} className="group/item flex items-center gap-0.5">
                 <NavLink
                   to={to}
                   onClick={onNavigate}
                   className={() =>
                     cn(
-                      'flex items-center justify-between gap-1 rounded-md px-2 py-1 text-[11px] transition-colors',
+                      'flex min-w-0 flex-1 items-center justify-between gap-1 rounded-md px-2 py-1 text-[11px] transition-colors',
                       active
                         ? 'bg-primary/15 font-semibold text-primary'
                         : 'text-sidebar-foreground/60 hover:bg-white/10 hover:text-sidebar-foreground',
@@ -92,6 +104,22 @@ export function PropertySidebarPropertyTree({
                     <span className="tabular-nums text-sidebar-foreground/50">({count})</span>
                   ) : null}
                 </NavLink>
+                {create ? (
+                  <button
+                    type="button"
+                    title={create.label}
+                    aria-label={create.label}
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-primary opacity-0 transition-opacity hover:bg-primary/10 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 max-lg:opacity-70"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      openQuickAdd(create.type, { propertyId: prop.id });
+                      onNavigate?.();
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
               </li>
             );
           })}

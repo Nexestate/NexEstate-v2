@@ -48,7 +48,7 @@ export function buildLeaseAlerts(input: {
   horizonDays?: number;
 }): LeaseAlertItem[] {
   const today = input.today ?? businessTodayYmd();
-  const horizon = input.horizonDays ?? 90;
+  const horizon = input.horizonDays ?? 180;
   const items: LeaseAlertItem[] = [];
 
   for (const lease of input.leases) {
@@ -88,6 +88,36 @@ export function buildLeaseAlerts(input: {
         dueDate: lease.end_date,
         daysUntil: endDays,
       });
+    }
+    const optionDeadline = lease.finance_hints?.lease_option_deadline;
+    if (optionDeadline) {
+      const optionDays = daysBetween(today, optionDeadline);
+      if (optionDays <= horizon) {
+        items.push({
+          id: `option-${lease.id}`,
+          kind: 'option_deadline',
+          leaseId: lease.id,
+          title: `מימוש אופציה · ${lease.tenant_name}`,
+          detail: `מועד אחרון למימוש אופציה: ${optionDeadline}. אין מימוש אוטומטי.`,
+          dueDate: optionDeadline,
+          daysUntil: optionDays,
+        });
+      }
+    }
+    const cpiDate = lease.finance_hints?.indexation_review_date;
+    if (cpiDate) {
+      const cpiDays = daysBetween(today, cpiDate);
+      if (cpiDays <= horizon) {
+        items.push({
+          id: `cpi-${lease.id}`,
+          kind: 'cpi_update',
+          leaseId: lease.id,
+          title: `עדכון הצמדה · ${lease.tenant_name}`,
+          detail: `מועד בדיקת הצמדה: ${cpiDate}. אין עדכון אוטומטי של דמי השכירות.`,
+          dueDate: cpiDate,
+          daysUntil: cpiDays,
+        });
+      }
     }
     if (lease.deposit != null && endDays <= 30) {
       items.push({

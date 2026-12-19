@@ -12,8 +12,8 @@ export type LeaseDocumentClassification =
   | 'other_attachment';
 
 const RULES: Array<{ kind: LeaseDocumentClassification; patterns: RegExp[] }> = [
-  { kind: 'extension_addendum', patterns: [/הארכת\s*שכירות/i, /נספח\s*הארכה/i, /extension/i] },
-  { kind: 'price_addendum', patterns: [/שינוי\s*דמי\s*שכירות/i, /עדכון\s*שכ"ד/i, /price\s*change/i] },
+  { kind: 'extension_addendum', patterns: [/הארכת\s*שכירות/i, /נספח\s*הארכה/i, /הארכת\s*החוזה/i, /extension/i] },
+  { kind: 'price_addendum', patterns: [/שינוי\s*דמי\s*שכירות/i, /עדכון\s*שכ"ד/i, /עדכון\s*דמי\s*שכירות/i, /price\s*change/i] },
   { kind: 'term_addendum', patterns: [/שינוי\s*תקופה/i, /תקופת\s*שכירות\s*חדשה/i] },
   { kind: 'guarantee_addendum', patterns: [/שינוי\s*ערבות/i, /עדכון\s*ערבות/i] },
   { kind: 'area_addendum', patterns: [/שינוי\s*שטח/i, /עדכון\s*יחידה/i, /שינוי\s*יחידה/i] },

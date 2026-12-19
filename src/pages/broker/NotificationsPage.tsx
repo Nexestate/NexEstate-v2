@@ -76,7 +76,7 @@ export function NotificationsPage() {
   }, [user?.id]);
 
   const today = businessTodayYmd();
-  const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: 60 }).filter((alert) =>
+  const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: 180 }).filter((alert) =>
     visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs),
   );
 

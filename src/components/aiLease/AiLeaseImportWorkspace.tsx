@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
@@ -61,9 +62,15 @@ import {
   assessExtractionQuality,
   extractionGroupLabelHe,
 } from '../../lib/aiLease/extractionQuality';
-import { classifyLeaseDocumentText, leaseDocumentClassificationLabelHe } from '../../lib/aiLease/classifyLeaseDocument';
+import {
+  classifyLeaseDocumentText,
+  leaseDocumentClassificationLabelHe,
+  type LeaseDocumentClassification,
+} from '../../lib/aiLease/classifyLeaseDocument';
 import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annexCompare';
-import { rentFromPercent, summarizeRentChange } from '../../lib/aiLease/rentChange';
+import { canActivateFutureTerms } from '../../lib/aiLease/leaseEffectiveDating';
+import { RentChangeCalculator } from '../broker/RentChangeCalculator';
+import { businessTodayYmd } from '../../lib/datetimeIl';
 const STEPS = [
   { id: 1, label: 'העלאת מסמך' },
   { id: 2, label: 'סריקה וזיהוי שוכר ונכס' },
@@ -129,6 +136,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const annexLeaseId = searchParams.get('annexFor');
+  const [classificationOverride, setClassificationOverride] = useState<LeaseDocumentClassification | null>(null);
 
   useEffect(() => {
     if (!selected) setStep(1);
@@ -213,7 +223,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       text: selected.documentText ?? '',
       pageCount: selected.pageCount ?? 1,
     });
-    const match = catalog ? suggestMatchFromCatalog(extraction, catalog) : selected.match;
+    const match = catalog ? suggestMatchFromCatalog(extraction, catalog, { preferLeaseId: annexLeaseId }) : selected.match;
     updateItem(selected.id, {
       status: 'ready',
       extraction,
@@ -226,7 +236,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       stageHe: 'המשך ידני — יש לבדוק ולמלא רק פרטים שמופיעים במסמך',
     });
     setStep(2);
-  }, [cancelProcessing, catalog, selected, updateItem]);
+  }, [annexLeaseId, cancelProcessing, catalog, selected, updateItem]);
 
   useEffect(() => {
     if (!processing) return;
@@ -423,10 +433,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const documentClassificationHe = useMemo(() => {
     if (!selected) return null;
-    return leaseDocumentClassificationLabelHe(
-      classifyLeaseDocumentText(selected.documentText ?? '', selected.uploadFileName),
-    );
-  }, [selected]);
+    const kind =
+      classificationOverride ?? classifyLeaseDocumentText(selected.documentText ?? '', selected.uploadFileName);
+    return leaseDocumentClassificationLabelHe(kind);
+  }, [classificationOverride, selected]);
+
+  useEffect(() => {
+    setClassificationOverride(null);
+  }, [selected?.id]);
+
+  useEffect(() => {
+    if (!annexLeaseId || !catalog || !selected?.extraction) return;
+    if (selected.match?.refs.lease_id === annexLeaseId) return;
+    const match = suggestMatchFromCatalog(selected.extraction, catalog, { preferLeaseId: annexLeaseId });
+    updateItem(selected.id, {
+      match,
+      reconcile: match.existingLease ? reconcileDiff(match.existingLease, selected.extraction) : undefined,
+    });
+  }, [annexLeaseId, catalog, selected?.extraction, selected?.id, selected?.match?.refs.lease_id, updateItem]);
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
   const stalled =
     selected?.status === 'processing' &&
@@ -450,6 +474,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           </li>
         ))}
       </ol>
+
+      {annexLeaseId ? (
+        <p className="rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          העלאת נספח לחוזה קיים. התנאים השמורים לא ישתנו בלי אישור ומועד תחולה.
+        </p>
+      ) : null}
 
       {mode === 'bulk' ? (
         <p className="text-sm text-muted-foreground">
@@ -711,8 +741,41 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   <CardContent className="space-y-2 text-sm text-muted-foreground">
                     <p>
                       עמודים שנקראו: {qualityReport.pagesRead || '—'}
-                      {documentClassificationHe ? ` · סוג מסמך (הצעה): ${documentClassificationHe}` : ''}
+                      {documentClassificationHe ? ` · סוג מסמך: ${documentClassificationHe}` : ''}
                     </p>
+                    <label className="block text-sm">
+                      תיקון סיווג המסמך
+                      <select
+                        className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3"
+                        value={
+                          classificationOverride ??
+                          classifyLeaseDocumentText(selected.documentText ?? '', selected.uploadFileName)
+                        }
+                        onChange={(event) =>
+                          setClassificationOverride(event.target.value as LeaseDocumentClassification)
+                        }
+                      >
+                        {(
+                          [
+                            'new_lease',
+                            'extension_addendum',
+                            'price_addendum',
+                            'term_addendum',
+                            'payment_addendum',
+                            'guarantee_addendum',
+                            'area_addendum',
+                            'unit_addendum',
+                            'early_termination',
+                            'cancellation',
+                            'other_attachment',
+                          ] as LeaseDocumentClassification[]
+                        ).map((kind) => (
+                          <option key={kind} value={kind}>
+                            {leaseDocumentClassificationLabelHe(kind)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     {qualityReport.detectedGroups.length > 0 ? (
                       <p>זוהו: {qualityReport.detectedGroups.map(extractionGroupLabelHe).join(' · ')}</p>
                     ) : null}
@@ -1594,15 +1657,14 @@ function AnnexAndRentPanel({
   existing: NonNullable<NonNullable<AiLeaseQueueItem['match']>['existingLease']>;
 }) {
   const comparison = compareAnnexToLease(extraction, existing);
-  const [percentDraft, setPercentDraft] = useState('');
-  const calculated =
-    percentDraft && existing.monthly_rent != null
-      ? rentFromPercent(existing.monthly_rent, Number(percentDraft))
-      : null;
-  const preview = summarizeRentChange({
-    previousRent: existing.monthly_rent ?? null,
-    newRent: calculated ?? extraction.fields.monthly_rent?.value ?? null,
-    basis: existing.monthly_rent_includes_vat ? 'gross' : 'net',
+  const [effectiveFrom, setEffectiveFrom] = useState(extraction.fields.start_date?.value ?? '');
+  const [humanApproved, setHumanApproved] = useState(false);
+  const [retroAck, setRetroAck] = useState(false);
+  const activation = canActivateFutureTerms({
+    effectiveFrom,
+    humanApproved,
+    retroactiveAcknowledged: retroAck,
+    today: businessTodayYmd(),
   });
   return (
     <Card>
@@ -1621,6 +1683,7 @@ function AnnexAndRentPanel({
                 <th className="py-2 text-start font-medium">קודם</th>
                 <th className="py-2 text-start font-medium">חדש</th>
                 <th className="py-2 text-start font-medium">הפרש</th>
+                <th className="py-2 text-start font-medium">מקור</th>
                 <th className="py-2 text-start font-medium">מצב</th>
               </tr>
             </thead>
@@ -1631,33 +1694,40 @@ function AnnexAndRentPanel({
                   <td className="py-2">{row.previous}</td>
                   <td className="py-2">{row.next}</td>
                   <td className="py-2">{row.deltaHe}</td>
+                  <td className="py-2">{row.sourcePage ? `עמ׳ ${row.sourcePage}` : '—'}</td>
                   <td className="py-2">{annexStatusLabelHe(row.status)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="rounded-xl bg-muted/20 p-3 text-sm">
-          <p className="font-medium">מחשבון חידוש / שינוי שכירות</p>
-          <p className="text-muted-foreground">{preview.basisNoteHe}</p>
-          <label className="mt-2 block">
-            אחוז שינוי
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="text-sm">
+            מועד תחולה
             <input
               className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3"
-              value={percentDraft}
-              onChange={(e) => setPercentDraft(e.target.value)}
-              inputMode="decimal"
+              value={effectiveFrom}
+              onChange={(e) => setEffectiveFrom(e.target.value)}
+              placeholder="YYYY-MM-DD"
             />
           </label>
-          <p className="mt-2">
-            שכירות קודמת: {preview.previousRent ?? '—'} · חדשה: {preview.newRent ?? '—'} · שינוי:{' '}
-            {preview.percentChange != null ? `${preview.percentChange.toFixed(1)}%` : '—'}
-          </p>
-          <p>
-            הפרש חודשי: {preview.monthlyDelta ?? '—'} · שנתי: {preview.annualDelta ?? '—'} · לתקופה:{' '}
-            {preview.termDelta ?? '—'}
-          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} />
+            אישור אנושי לשינוי
+          </label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={retroAck} onChange={(e) => setRetroAck(e.target.checked)} />
+            אישרתי בדיקת השפעה למועד תחולה רטרואקטיבי, אם רלוונטי
+          </label>
         </div>
+        <p className={activation.ok ? 'text-sm text-success' : 'text-sm text-warning'}>{activation.reasonHe}</p>
+        {existing.monthly_rent != null ? (
+          <RentChangeCalculator
+            previousRent={existing.monthly_rent}
+            previousIncludesVat={existing.monthly_rent_includes_vat}
+            monthsInTerm={12}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

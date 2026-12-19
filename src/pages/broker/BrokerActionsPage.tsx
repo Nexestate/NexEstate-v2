@@ -56,7 +56,7 @@ export function BrokerActionsPage() {
 
   const items = useMemo(() => {
     const next: ActionItem[] = [];
-    for (const alert of buildLeaseAlerts({ leases, payments, horizonDays: 31 })) {
+    for (const alert of buildLeaseAlerts({ leases, payments, horizonDays: 90 })) {
       if (!visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs)) continue;
       const bucket = bucketForDays(alert.daysUntil);
       if (!bucket) continue;

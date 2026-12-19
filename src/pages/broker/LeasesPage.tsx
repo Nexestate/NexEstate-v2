@@ -27,6 +27,8 @@ import { formatCurrency } from '../../lib/utils';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import type { Lease } from '../../types/domain';
 
 type LeaseFilter = LeaseListFilter;
@@ -131,6 +133,7 @@ export function LeasesPage() {
     [leases],
   );
   const futureLeases = useMemo(() => filterLeasesByListFilter(leases, 'future'), [leases]);
+  const incomeForecast = useMemo(() => projectLeaseIncomeForecast(leases, { monthsAhead: 6 }), [leases]);
 
   const filtered = useMemo(() => {
     let list = leases.filter((l) => {
@@ -164,6 +167,26 @@ export function LeasesPage() {
     <div className="space-y-4">
     <ExpiredActiveLeaseBanner count={expiredActive.length} onFilterExpired={() => applyFilter('expired')} />
     <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
+    {!loading && incomeForecast.some((point) => point.projectedIncome > 0) ? (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">הכנסה חוזית צפויה (6 חודשים)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-xs text-muted-foreground">
+            חישוב מחוזים שמורים בלבד. זו אינה הכנסה שהתקבלה בפועל ואינה תחזית מחידוש שלא אושר.
+          </p>
+          <ul className="grid gap-2 sm:grid-cols-3">
+            {incomeForecast.map((point) => (
+              <li key={point.monthKey} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
+                <p className="font-medium">{point.labelHe}</p>
+                <p>{formatCurrency(point.projectedIncome)}</p>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    ) : null}
     <BrokerWorkspaceShell
       scope="global"
       actions={
@@ -269,6 +292,12 @@ export function LeasesPage() {
                     <Button type="button" size="sm" variant="outline" onClick={() => openLease(lease)}>
                       פרטים
                     </Button>
+                    <Link
+                      to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                      className="inline-flex items-center rounded-lg border border-border px-3 py-1.5 text-sm"
+                    >
+                      העלאת נספח
+                    </Link>
                     {lease.is_active && leaseNeedsAttention(lease.end_date) && (
                       <Button type="button" size="sm" onClick={() => setRenewLease(lease)}>
                         חידוש
@@ -337,21 +366,28 @@ export function LeasesPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {lease.is_active && leaseNeedsAttention(lease.end_date) ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRenewLease(lease);
-                            }}
+                        <div className="flex flex-wrap gap-1">
+                          <Link
+                            to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                            className="text-xs text-primary underline"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            חידוש
-                          </Button>
-                        ) : (
-                          '—'
-                        )}
+                            נספח
+                          </Link>
+                          {lease.is_active && leaseNeedsAttention(lease.end_date) ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenewLease(lease);
+                              }}
+                            >
+                              חידוש
+                            </Button>
+                          ) : null}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

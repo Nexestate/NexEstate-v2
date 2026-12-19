@@ -9,7 +9,10 @@ export function normalizeLeaseText(raw: string): string {
     .replace(/מע'יימ|מע''מ|מע"מ|מע״מ/g, 'מע"מ')
     .replace(/שכ''ד|שכ"ד|שכ״ד/g, 'שכ"ד')
     .replace(/ח\.פ\.|ח״פ|ח"פ|ח\.ף\.|ח\.ף/g, 'ח.פ.')
+    .replace(/ח\s*\.\s*פ\s*\.?/g, 'ח.פ.')
     .replace(/ת\.ז\.|ת״ז|ת"ז/g, 'ת.ז.')
+    .replace(/ת\s*\.\s*ז\s*\.?/g, 'ת.ז.')
+    .replace(/דמישכירות/g, 'דמי שכירות')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n');
 }

@@ -10,3 +10,9 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261217200000_finance_automation_prefs_held.sql` | **WP-FIN** finance automation JSON prefs (toggles only) |
 | `20261217210000_ai_lease_imports_storage.sql` | **WP-AI-LEASE** private bucket `ai-lease-imports` · owner-only RLS |
 | `20261218120000_tenant_account_link_held.sql` | **TENANT-LINK** `tenants.auth_user_id` + verified-email RPC + tenant self-read RLS · held until Production approval |
+| `20261218140000_user_ui_preferences_held.sql` | **UI-PREFS** server user preferences · held |
+| `20261218150000_ai_lease_import_jobs_held.sql` | **AI-LEASE-JOBS** import job tracking · held until backup + approval |
+| `20261219120000_storage_profile_select_held.sql` | **STORAGE-GRANT** Storage policy cannot SELECT `broker_public_profiles` · held until backup + approval |
+| `20261229110000_wave_b_plus_production_rollback.sql` | rollback helper for Wave B+ |
+
+Do not apply sensitive GRANT/RLS/RPC changes without a verified backup, isolated restore, and owner approval.
