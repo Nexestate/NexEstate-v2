@@ -382,7 +382,7 @@ export async function processQueueItem(
       progress: aborted ? 0 : working.progress,
       progressPercent: aborted ? null : working.progressPercent,
       errorMessage: aborted ? undefined : message,
-      stageHe: aborted ? 'הסריקה נעצרה' : 'הקריאה נעצרה',
+      stageHe: aborted ? 'הסריקה נעצרה' : 'הסריקה נכשלה',
     };
   }
 }

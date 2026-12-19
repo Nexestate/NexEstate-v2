@@ -6,9 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { answerAuthorizedQuestion, type AssistantFacts } from '../../lib/assistant/authorizedAssistant';
-import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import { leasesEndingInFuture, leasesRequiringAttention } from '../../lib/brokerMetrics';
 import { overduePayments, sumPaymentAmounts } from '../../lib/brokerDashboardInsights';
-import { fetchLeases, fetchPayments, fetchTasks } from '../../lib/services';
+import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
+import { buildPortfolioRentInsights } from '../../lib/reports/rentChangeReport';
+import { fetchLeases, fetchPayments, fetchProperties, fetchTasks } from '../../lib/services';
+import { fetchServiceRequestsForProperty } from '../../lib/services/serviceRequestsService';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 export function AssistantPage() {
@@ -25,18 +28,38 @@ export function AssistantPage() {
     if (!user?.id) return;
     void (async () => {
       try {
-        const [leases, payments, tasks] = await Promise.all([
+        const [leases, payments, tasks, properties] = await Promise.all([
           fetchLeases(user.id),
           fetchPayments(),
           fetchTasks(user.id),
+          fetchProperties(user.id),
         ]);
         const overdue = overduePayments(payments);
+        const units = properties.flatMap((property) => property.units);
+        const rent = buildPortfolioRentInsights(leases, units);
+        const ending = leasesEndingInFuture(leases, 90);
+        const requestBags = await Promise.all(
+          properties.map((property) => fetchServiceRequestsForProperty(property.id).catch(() => ({ orders: [] }))),
+        );
+        const openMaintenance = requestBags
+          .flatMap((bag) => bag.orders)
+          .filter((order) => order.status !== 'done').length;
         setFacts({
           activeLeases: leases.filter((l) => l.is_active !== false).length,
           overduePayments: overdue.length,
           overdueAmount: sumPaymentAmounts(overdue),
           openTasks: tasks.filter((t) => t.status !== 'done').length,
           expiringLeases: leasesRequiringAttention(leases).length,
+          vacantUnits: units.filter((unit) => unit.unit_status === 'available').length,
+          unitsBecomingVacant: new Set(ending.map((lease) => lease.unit_id).filter(Boolean)).size,
+          expectedContractIncome6m: projectLeaseIncomeForecast(leases, { monthsAhead: 6 }).reduce(
+            (sum, point) => sum + point.projectedIncome,
+            0,
+          ),
+          depositsRecorded: leases.filter((lease) => (lease.deposit ?? 0) > 0).length,
+          openMaintenance,
+          rentChangePercent: rent.averagePercentChange,
+          rentChangePairs: rent.pairCount,
         });
       } catch {
         setError('לא ניתן לטעון את הנתונים המורשים כרגע.');

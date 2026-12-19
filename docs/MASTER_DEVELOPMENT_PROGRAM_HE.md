@@ -105,9 +105,9 @@
 ### WP-AI-LEASE — AI Lease Import
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT / Production stabilize** · PR #178 **MERGED** (`b66944a`) · בדיקת בעלים 19.12.2026 |
-| פורסם | #178: retry שמירה, איפוס שלבים, טקסט גולמי, סריקה משופרת, ניסוחים, פלוס בריחוף |
-| אומת בחי | באנדל #178 מגיש «נסה לשמור שוב» / «העלאת מסמך חדש»; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי |
+| סטטוס | **DEVELOPMENT / Production stabilize** · PR #179 **MERGED** (`62d659e`) · בדיקת בעלים 19.12.2026 |
+| פורסם | #178 ייצוב ייבוא · #179 השוואת נספח, מחשבון שכירות, תחזית חוזית |
+| אומת בחי | באנדל #179 מגיש תחזית חוזית / נספח / מחשבון; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי |
 | סיבת כשל שמירה חדשה | מדיניות `broker_public_media_public_read` קוראת `broker_public_profiles` בלי `GRANT SELECT` ל-`authenticated` → 42501 |
 | מיגרציה מוחזקת | `migrations-held/20261219120000_storage_profile_select_held.sql` — לא הוחלה |
 | דרישות פתוחות | אימות Storage חי אחרי GRANT · OCR מסחרי דהוי · נספחים מלאים בשרת · התראות שרת · מעבר לתשתית שרת |
