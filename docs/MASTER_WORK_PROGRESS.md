@@ -11,7 +11,8 @@
 - גיבוי: dump עדיין חסום (`database_write` / סיסמת DB / `BACKUP_PASSPHRASE`). גיבוי מאומת אחרון: `2026-12-18T06-33-15`.
 - פורטל שוכרים: `tenant_ids_for_auth_user` עדיין SECURITY DEFINER לפי אימייל. מיגרציה מוחזקת לא הוחלה.
 - PR #179 MERGED `62d659e` · באנדל חי מגיש תחזית חוזית, נספח, ומחשבון שכירות. אין הכרזת OCR מסחרי ואין שמירת Storage כמושלמת.
-- Storage אחרי #179: עדיין `broker_sel=false`, ACL `authenticated=Dxtm`, `storage.objects` ל-`ai-lease-imports` = 0, 29 חוזים.
+- PR #180 MERGED `7dfc752` · באנדל חי מגיש עוזר תפעולי מורחב וכרטיס שינוי שכירות בדוחות.
+- Storage אחרי #180: עדיין `broker_sel=false`, ACL `authenticated=Dxtm`, `storage.objects` ל-`ai-lease-imports` = 0, 29 חוזים.
 - אין להחיל SQL רגיש בלי אישור וגיבוי.
 
 ## Baseline (2026-12-09 — Wave 1)
