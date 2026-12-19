@@ -2,6 +2,16 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 19.12.2026 — Production Stabilization wave
+
+- Baseline: PR #177 MERGED `6590909` · Production `https://www.nexestate.co`
+- Storage: נתיב חי הוא `original.pdf`, אבל POST/GET מחזירים 400 כי מדיניות Storage קוראת `broker_public_profiles` בלי SELECT ל-authenticated.
+- Invalid key עם שם עברי בלוגים של 18.12 הוא כשל ישן; הודעה ששוחזרה מטיוטה מקומית אינה תוצאת ניסיון חדש.
+- Wizard: שלב נשמר ב-localStorage ולכן «העלאת מסמך חדש» נפתח בשלב 2 — תוקן בענף; טיוטות קודמות נשמרות בנפרד.
+- גיבוי: dump עדיין חסום (`database_write` / סיסמת DB / `BACKUP_PASSPHRASE`). גיבוי מאומת אחרון: `2026-12-18T06-33-15`.
+- פורטל שוכרים: `tenant_ids_for_auth_user` עדיין SECURITY DEFINER לפי אימייל. מיגרציה מוחזקת לא הוחלה.
+- אין להחיל SQL רגיש בלי אישור וגיבוי.
+
 ## Baseline (2026-12-09 — Wave 1)
 
 - **main @** `1371a2a` — **#48 MERGED** (הסתרת mock שוכרים בפרוד)

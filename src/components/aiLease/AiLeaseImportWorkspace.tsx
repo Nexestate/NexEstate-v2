@@ -62,10 +62,12 @@ import {
   extractionGroupLabelHe,
 } from '../../lib/aiLease/extractionQuality';
 import { classifyLeaseDocumentText, leaseDocumentClassificationLabelHe } from '../../lib/aiLease/classifyLeaseDocument';
+import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annexCompare';
+import { rentFromPercent, summarizeRentChange } from '../../lib/aiLease/rentChange';
 const STEPS = [
-  { id: 1, label: 'העלאת חוזים' },
-  { id: 2, label: 'זיהוי שוכר, נכס ויחידה' },
-  { id: 3, label: 'בדיקת הנתונים וההתאמות' },
+  { id: 1, label: 'העלאת מסמך' },
+  { id: 2, label: 'סריקה וזיהוי שוכר ונכס' },
+  { id: 3, label: 'בדיקת הנתונים והשוואה' },
   { id: 4, label: 'אישור ושמירה' },
 ] as const;
 
@@ -101,8 +103,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     runProcessing,
     cancelProcessing,
     retryItem,
+    retryStorageSave,
     updateItem,
-    clearQueue,
+    draftPending,
+    acceptDraft,
+    beginFreshImport,
+    resumeItem,
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
@@ -115,21 +121,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [correctionDraft, setCorrectionDraft] = useState<Partial<Record<keyof AiLeaseExtractionFields, string>>>({});
   const [isolated, setIsolated] = useState<IsolatedApplyRecord | null>(null);
   const [catalog, setCatalog] = useState<AiLeaseMatchCatalog | null>(null);
-  const [step, setStep] = useState(() => {
-    const raw = userId ? localStorage.getItem(`nexestate-ai-lease-step:${userId}`) : null;
-    const n = raw ? Number(raw) : 1;
-    return n >= 1 && n <= 4 ? n : 1;
-  });
+  const [step, setStep] = useState(1);
+  const [rawQuery, setRawQuery] = useState('');
   const [showRawText, setShowRawText] = useState(false);
+  const [rawPage, setRawPage] = useState(1);
   const [showMissingFields, setShowMissingFields] = useState(false);
   const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!userId) return;
-    localStorage.setItem(`nexestate-ai-lease-step:${userId}`, String(step));
-  }, [step, userId]);
+    if (!selected) setStep(1);
+  }, [selected]);
 
   useEffect(() => {
     document.querySelector('main')?.scrollTo({ top: 0 });
@@ -152,6 +155,20 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setIsolated(leaseId && userId ? loadIsolatedApplyRecord(userId, leaseId) : null);
     if (selected?.status === 'ready') setStep((cur) => Math.max(cur, 2));
   }, [selectedId, selected?.matchOverrides, selected?.match?.refs.lease_id, selected?.status, userId]);
+
+  const startNewImport = useCallback(() => {
+    cancelProcessing();
+    beginFreshImport();
+    setStep(1);
+    setShowRawText(false);
+    setRawPage(1);
+    setHighlightPage(1);
+    setMatchDraft({});
+    setDecisions({});
+    setExtendedDecisions({});
+    setCorrectionDraft({});
+    autoStartedRef.current = null;
+  }, [beginFreshImport, cancelProcessing]);
 
   const hasQueued = items.some((i) => i.status === 'queued');
   const demo = isDemoMode();
@@ -224,7 +241,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   useEffect(() => {
     if (mode !== 'single') return;
     if (!selected || selected.status !== 'queued') return;
-    if (selected.stageHe === 'הקריאה בוטלה') return;
+    if (selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') return;
     if (processing) return;
     if (autoStartedRef.current === selected.id) return;
     autoStartedRef.current = selected.id;
@@ -400,6 +417,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       stageHe: selected.stageHe,
       storageStatus: selected.storageStatus,
       errorMessage: selected.errorMessage,
+      documentText: selected.documentText,
     });
   }, [pageCount, selected]);
 
@@ -449,7 +467,58 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         </p>
       )}
 
-      {!selected ? (
+      {draftPending ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">יש טיוטת ייבוא שלא הושלמה</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              אפשר להמשיך מהמקום שבו עצרתם, או להתחיל ייבוא חדש. הטיוטה הקודמת לא תימחק בלי בחירה מפורשת.
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                acceptDraft();
+                const ready = items.find((row) => row.status === 'ready');
+                setStep(ready ? 2 : 1);
+              }}
+            >
+              המשך טיוטה קיימת
+            </Button>
+            <Button type="button" variant="outline" onClick={startNewImport}>
+              התחלת ייבוא חדש
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {!selected && !draftPending && items.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">טיוטות קודמות</CardTitle>
+            <p className="text-sm text-muted-foreground">הטיוטות נשמרו בנפרד. אפשר להמשיך אחת מהן או להעלות מסמך חדש.</p>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="rounded-xl border border-border px-3 py-2 text-start text-sm hover:bg-muted/40"
+                onClick={() => {
+                  resumeItem(item.id);
+                  setStep(item.status === 'ready' ? 2 : 1);
+                }}
+              >
+                <span className="font-medium">{item.uploadFileName}</span>
+                <span className="ms-2 text-muted-foreground"> · {queueStatusLabelHe(item.status)}</span>
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {!selected && !draftPending ? (
         <div
           className="flex min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center"
           onDragOver={(e) => {
@@ -521,6 +590,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 {selected.storageMessageHe}
               </p>
             ) : null}
+            {selected.storageStatus === 'failed' ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
+                נסה לשמור שוב
+              </Button>
+            ) : null}
           </div>
           {step < 3 && selected.status !== 'ready' ? (
             <LeasePdfViewer
@@ -534,7 +608,31 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           {selected.status === 'ready' && step === 2 ? (
             <div className="rounded-2xl border border-border bg-card p-4">
               <p className="font-medium">{selected.uploadFileName}</p>
-              <p className="text-sm text-muted-foreground">המסמך נקרא. אפשר להמשיך לבחירת שוכר ונכס.</p>
+              <p className="text-sm text-muted-foreground">סריקת המסמך הסתיימה. אפשר להמשיך לבחירת שוכר ונכס.</p>
+              <button
+                type="button"
+                className="mt-3 text-sm text-primary underline"
+                onClick={() => setShowRawText((v) => !v)}
+              >
+                {showRawText ? 'הסתרת הטקסט שזוהה במסמך' : 'הצגת הטקסט שזוהה במסמך'}
+              </button>
+              {showRawText ? (
+                <RawTextPanel
+                  documentText={selected.documentText}
+                  page={rawPage}
+                  query={rawQuery}
+                  onPageChange={(page) => {
+                    setRawPage(page);
+                    setHighlightPage(page);
+                  }}
+                  onQueryChange={setRawQuery}
+                  onRetryPage={() => {
+                    cancelProcessing();
+                    autoStartedRef.current = null;
+                    retryItem(selected.id, { enhanced: true });
+                  }}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -543,14 +641,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       {selected && selected.status !== 'ready' ? (
         <div className="space-y-3">
           {selected.status === 'processing' ? (
-            <div className="space-y-2" role="status">
-              <p className="text-sm font-medium text-foreground">{selected.stageHe || 'קורא את המסמך'}</p>
+            <div className="sticky top-2 z-10 space-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm" role="status">
+              <p className="text-sm font-medium text-foreground">{selected.uploadFileName}</p>
+              <p className="text-sm font-medium text-foreground">{selected.stageHe || 'מכין את המסמך לסריקה'}</p>
               <p className="text-sm text-muted-foreground">
+                {selected.pageCount ? `${selected.pageCount} עמודים` : 'סופר עמודים'}
                 {selected.currentPage && selected.pageCount
-                  ? `עמוד ${selected.currentPage} מתוך ${selected.pageCount}`
-                  : selected.pageCount
-                    ? `${selected.pageCount} עמודים`
-                    : 'מזהה את מבנה המסמך'}
+                  ? ` · עמוד ${selected.currentPage} מתוך ${selected.pageCount}`
+                  : ''}
                 {' · '}
                 זמן שחלף {formatElapsed(elapsedMs)}
               </p>
@@ -564,6 +662,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {selected.progressPercent != null ? (
                 <p className="text-xs text-muted-foreground">{selected.progressPercent}%</p>
               ) : null}
+              <Button type="button" variant="outline" size="sm" onClick={cancelProcessing}>
+                עצירת סריקה
+              </Button>
             </div>
           ) : null}
           {selected.status === 'error' || stalled ? (
@@ -573,9 +674,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 : selected.errorMessage}
             </div>
           ) : null}
-          {selected.status === 'queued' && selected.stageHe === 'הקריאה בוטלה' ? (
+          {selected.status === 'queued' && (selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') ? (
             <div className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-foreground">
-              הקריאה בוטלה. הקובץ נשמר. אפשר לנסות שוב או להמשיך ידנית.
+              הסריקה נעצרה. הקובץ נשמר. אפשר לנסות שוב או להמשיך ידנית.
             </div>
           ) : null}
           {selected.status === 'duplicate_blocked' ? (
@@ -589,7 +690,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <>
               {selected.storageMessageHe ? (
                 <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-success/40'}>
-                  <CardContent className="py-3 text-sm">{selected.storageMessageHe}</CardContent>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                    <span>{selected.storageMessageHe}</span>
+                    {selected.storageStatus === 'failed' ? (
+                      <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
+                        נסה לשמור שוב
+                      </Button>
+                    ) : null}
+                  </CardContent>
                 </Card>
               ) : null}
 
@@ -621,6 +729,34 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             ? 'נשמר במכשיר בלבד'
                             : 'טרם נשמר'}
                     </p>
+                    {qualityReport.failureLayer === 'parser' ? (
+                      <p>הטקסט נקרא, והחסר הוא בחילוץ פרטי ההסכם.</p>
+                    ) : null}
+                    {qualityReport.failureLayer === 'ocr' ? (
+                      <p>הקריאה עצמה חלשה או לא הושלמה.</p>
+                    ) : null}
+                    {qualityReport.status !== 'success' ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            cancelProcessing();
+                            autoStartedRef.current = null;
+                            retryItem(selected.id, { enhanced: true });
+                          }}
+                        >
+                          סריקה משופרת
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setShowRawText(true)}>
+                          הצגת הטקסט שזוהה
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={continueManually}>
+                          המשך ידני
+                        </Button>
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               ) : null}
@@ -689,12 +825,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         className="mt-3 text-sm text-primary underline"
                         onClick={() => setShowRawText((v) => !v)}
                       >
-                        {showRawText ? 'הסתרת אזור מתקדם' : 'אזור מתקדם: טקסט שחולץ'}
+                        {showRawText ? 'הסתרת הטקסט שזוהה במסמך' : 'הצגת הטקסט שזוהה במסמך'}
                       </button>
                       {showRawText ? (
-                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/20 p-3 text-xs">
-                          {selected.documentText}
-                        </pre>
+                        <RawTextPanel
+                          documentText={selected.documentText}
+                          page={rawPage}
+                          query={rawQuery}
+                          onPageChange={(page) => {
+                            setRawPage(page);
+                            setHighlightPage(page);
+                          }}
+                          onQueryChange={setRawQuery}
+                          onRetryPage={() => {
+                            cancelProcessing();
+                            autoStartedRef.current = null;
+                            retryItem(selected.id, { enhanced: true });
+                          }}
+                        />
                       ) : null}
                     </CardContent>
                   </Card>
@@ -864,6 +1012,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       </CardContent>
                     </Card>
 
+                    {selected.extraction && selected.match?.existingLease ? (
+                      <AnnexAndRentPanel
+                        extraction={selected.extraction}
+                        existing={selected.match.existingLease}
+                      />
+                    ) : null}
+
                     {selected.reconcile ? (
                       <Card>
                         <CardHeader>
@@ -1020,10 +1175,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             ) : null}
             {processing ? (
               <Button type="button" variant="outline" onClick={cancelProcessing}>
-                ביטול קריאה
+                עצירת סריקה
               </Button>
             ) : null}
-            {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה') ? (
+            {selected && (selected.status === 'error' || stalled || selected.stageHe === 'הקריאה בוטלה' || selected.stageHe === 'הסריקה נעצרה') ? (
               <>
                 <Button
                   type="button"
@@ -1035,15 +1190,26 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 >
                   ניסיון חוזר
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    cancelProcessing();
+                    autoStartedRef.current = null;
+                    retryItem(selected.id, { enhanced: true });
+                  }}
+                >
+                  סריקה משופרת
+                </Button>
                 <Button type="button" variant="outline" onClick={continueManually}>
                   המשך ידני
                 </Button>
               </>
             ) : null}
             {selected && (selected.status === 'ready' || selected.status === 'error') ? (
-              <Button type="button" variant="outline" size="sm" onClick={clearQueue}>
+              <Button type="button" variant="outline" size="sm" onClick={startNewImport}>
                 <RefreshCw className="ms-1 h-4 w-4" />
-                העלאת חוזה אחר
+                העלאת מסמך חדש
               </Button>
             ) : null}
           </div>
@@ -1416,6 +1582,169 @@ function ExtendedFieldRow({
           דחייה
         </Button>
       </div>
+    </div>
+  );
+}
+
+function AnnexAndRentPanel({
+  extraction,
+  existing,
+}: {
+  extraction: NonNullable<AiLeaseQueueItem['extraction']>;
+  existing: NonNullable<NonNullable<AiLeaseQueueItem['match']>['existingLease']>;
+}) {
+  const comparison = compareAnnexToLease(extraction, existing);
+  const [percentDraft, setPercentDraft] = useState('');
+  const calculated =
+    percentDraft && existing.monthly_rent != null
+      ? rentFromPercent(existing.monthly_rent, Number(percentDraft))
+      : null;
+  const preview = summarizeRentChange({
+    previousRent: existing.monthly_rent ?? null,
+    newRent: calculated ?? extraction.fields.monthly_rent?.value ?? null,
+    basis: existing.monthly_rent_includes_vat ? 'gross' : 'net',
+  });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">השוואת נספח מול תנאים קיימים</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          סעיף שאינו מוזכר בנספח נשאר ללא שינוי. שינוי עתידי לא מופעל לפני אישור ומועד תחולה.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-muted-foreground">
+                <th className="py-2 text-start font-medium">שדה</th>
+                <th className="py-2 text-start font-medium">קודם</th>
+                <th className="py-2 text-start font-medium">חדש</th>
+                <th className="py-2 text-start font-medium">הפרש</th>
+                <th className="py-2 text-start font-medium">מצב</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparison.rows.map((row) => (
+                <tr key={row.field} className="border-t border-border">
+                  <td className="py-2">{row.labelHe}</td>
+                  <td className="py-2">{row.previous}</td>
+                  <td className="py-2">{row.next}</td>
+                  <td className="py-2">{row.deltaHe}</td>
+                  <td className="py-2">{annexStatusLabelHe(row.status)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="rounded-xl bg-muted/20 p-3 text-sm">
+          <p className="font-medium">מחשבון חידוש / שינוי שכירות</p>
+          <p className="text-muted-foreground">{preview.basisNoteHe}</p>
+          <label className="mt-2 block">
+            אחוז שינוי
+            <input
+              className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3"
+              value={percentDraft}
+              onChange={(e) => setPercentDraft(e.target.value)}
+              inputMode="decimal"
+            />
+          </label>
+          <p className="mt-2">
+            שכירות קודמת: {preview.previousRent ?? '—'} · חדשה: {preview.newRent ?? '—'} · שינוי:{' '}
+            {preview.percentChange != null ? `${preview.percentChange.toFixed(1)}%` : '—'}
+          </p>
+          <p>
+            הפרש חודשי: {preview.monthlyDelta ?? '—'} · שנתי: {preview.annualDelta ?? '—'} · לתקופה:{' '}
+            {preview.termDelta ?? '—'}
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function splitDocumentPages(text?: string): Array<{ page: number; text: string }> {
+  if (!text?.trim()) return [];
+  const blocks = text.split(/(?=--- עמוד \d+ ---)/).filter((block) => block.trim());
+  if (blocks.length === 0) return [{ page: 1, text: text.trim() }];
+  return blocks.map((block, idx) => {
+    const match = block.match(/--- עמוד (\d+) ---/);
+    return {
+      page: match ? Number(match[1]) : idx + 1,
+      text: block.replace(/--- עמוד \d+ ---\n?/, '').trim(),
+    };
+  });
+}
+
+function RawTextPanel({
+  documentText,
+  page,
+  query,
+  onPageChange,
+  onQueryChange,
+  onRetryPage,
+}: {
+  documentText?: string;
+  page: number;
+  query: string;
+  onPageChange: (page: number) => void;
+  onQueryChange: (value: string) => void;
+  onRetryPage: () => void;
+}) {
+  const pages = splitDocumentPages(documentText);
+  const current = pages.find((row) => row.page === page) ?? pages[0];
+  const visible = query.trim()
+    ? pages
+        .flatMap((row) =>
+          row.text
+            .split('\n')
+            .filter((line) => line.includes(query.trim()))
+            .map((line) => `עמוד ${row.page}: ${line}`),
+        )
+        .join('\n')
+    : current?.text ?? '';
+  const weak = !current?.text || current.text.replace(/\s+/g, '').length < 40;
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-xs text-muted-foreground">
+          עמוד
+          <select
+            className="ms-2 h-9 rounded-lg border border-border bg-background px-2 text-sm"
+            value={current?.page ?? 1}
+            onChange={(e) => onPageChange(Number(e.target.value))}
+          >
+            {(pages.length ? pages : [{ page: 1, text: '' }]).map((row) => (
+              <option key={row.page} value={row.page}>
+                {row.page}
+              </option>
+            ))}
+          </select>
+        </label>
+        {weak ? <span className="text-xs text-warning">הקריאה בעמוד זה חלשה</span> : null}
+        <Button type="button" size="sm" variant="outline" onClick={onRetryPage}>
+          קריאה חוזרת של העמוד
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            void navigator.clipboard.writeText(visible);
+          }}
+        >
+          העתקת הטקסט
+        </Button>
+      </div>
+      <input
+        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+        placeholder="חיפוש בטקסט שזוהה"
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+      />
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/20 p-3 text-xs">
+        {visible || 'לא זוהה טקסט בעמוד זה.'}
+      </pre>
     </div>
   );
 }

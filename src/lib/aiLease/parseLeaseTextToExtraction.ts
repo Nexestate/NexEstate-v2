@@ -291,6 +291,7 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
   const tenantHit = firstMatch(text, [
     /(?:שם\s*השוכר|Tenant(?:\s*name)?)\s*[:：\-]\s*([^\n]{2,80})/i,
     /לבין\s*[:：\-]?\s*([^\n]{2,90})/i,
+    /(?:מצד\s*שני|הצד\s*השני)\s*[:：\-]?\s*([^\n]{2,90})/i,
     /(?:השוכר)\s*(?:הינו|הוא|הינה|היא)\s+([^\n]{2,80})/i,
     /(?:^|\n)\s*(?:השוכר)\s*[:：\-]\s*([^\n]{2,80})/i,
     /בין\s+[^\n]{2,80}\s+(?:לבין|and)\s+([^\n,]{2,60})/i,

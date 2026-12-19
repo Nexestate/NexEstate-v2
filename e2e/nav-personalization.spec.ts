@@ -17,5 +17,6 @@ test('broker can pin and reorder nav items and keep them after reload', async ({
   await expect(nav.getByRole('link', { name: 'מרכז פעולות' }).first()).toBeVisible();
 
   await page.reload();
+  await openMobileNav(page);
   await expect(page.getByRole('navigation', { name: 'ניווט ראשי' }).getByText('מועדפים')).toBeVisible();
 });

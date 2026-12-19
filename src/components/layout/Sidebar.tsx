@@ -14,7 +14,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavPreferences } from '../../contexts/NavPreferencesContext';
 import { useQuickAdd, type QuickAddType } from '../../contexts/QuickAddContext';
@@ -79,6 +79,7 @@ export function Sidebar({
   sharedProperties = [],
   onClose,
 }: SidebarProps) {
+  const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const { prefs, setPrefs, resetPrefs } = useNavPreferences();
@@ -298,13 +299,22 @@ export function Sidebar({
               <Pin className={cn('h-3.5 w-3.5', pinned && 'fill-current')} />
             </button>
           )}
-          {!collapsed && item.addNew && (
+          {!collapsed && (item.addNew || item.addNewTo) && (
             <button
               type="button"
               title={item.addNewLabel ?? `הוסף ${item.label}`}
               aria-label={item.addNewLabel ?? `הוסף ${item.label}`}
-              className="grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary hover:bg-primary/20 touch-manipulation"
-              onClick={(e) => handleQuickAdd(e, item.addNew as QuickAddType)}
+              className="grid h-8 w-8 min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-primary opacity-0 transition-opacity hover:bg-primary/10 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-lg:opacity-70 touch-manipulation"
+              onClick={(e) => {
+                if (item.addNew) {
+                  handleQuickAdd(e, item.addNew as QuickAddType);
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                if (item.addNewTo) navigate(item.addNewTo);
+                onClose?.();
+              }}
             >
               <Plus className="h-3.5 w-3.5" />
             </button>

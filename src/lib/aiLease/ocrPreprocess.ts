@@ -1,5 +1,15 @@
-/** Increase contrast on a canvas copy. Does not invent pixels beyond contrast stretch. */
-export function preprocessCanvasForOcr(source: HTMLCanvasElement): HTMLCanvasElement {
+function meanLuma(data: Uint8ClampedArray): number {
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < data.length; i += 16) {
+    sum += 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
+    count += 1;
+  }
+  return count ? sum / count : 255;
+}
+
+/** Increase contrast on a canvas copy. Faded scans keep grayscale instead of a hard binary cut. */
+export function preprocessCanvasForOcr(source: HTMLCanvasElement, enhanced = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = source.width;
   canvas.height = source.height;
@@ -16,10 +26,18 @@ export function preprocessCanvasForOcr(source: HTMLCanvasElement): HTMLCanvasEle
     if (gray > max) max = gray;
   }
   const span = Math.max(1, max - min);
+  const faded = enhanced || meanLuma(data) > 170 || span < 70;
+  const contrast = enhanced ? 1.7 : 1.35;
   for (let i = 0; i < data.length; i += 4) {
     const gray = 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
     const stretched = ((gray - min) / span) * 255;
-    const value = stretched > 168 ? 255 : stretched < 92 ? 0 : stretched;
+    const value = faded
+      ? Math.max(0, Math.min(255, (stretched - 128) * contrast + 128))
+      : stretched > 168
+        ? 255
+        : stretched < 92
+          ? 0
+          : stretched;
     data[i] = value;
     data[i + 1] = value;
     data[i + 2] = value;

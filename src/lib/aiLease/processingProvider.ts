@@ -110,7 +110,7 @@ export const AI_LEASE_LOCAL_PROCESSING_PROVIDER: AiLeaseProcessingProvider = {
       phase: 'extract',
       providerId: 'nexestate-local-extract',
       fixtureId,
-      messageHe: `המסמך נקרא במכשיר, בלי שליחה החוצה: ${fileName}`,
+      messageHe: `סריקת המסמך הסתיימה במכשיר, בלי שליחה החוצה: ${fileName}`,
     };
   },
 };

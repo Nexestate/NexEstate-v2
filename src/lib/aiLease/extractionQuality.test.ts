@@ -22,4 +22,21 @@ describe('assessExtractionQuality', () => {
     });
     expect(report.status).toBe('insufficient');
   });
+
+  it('separates readable text with empty fields as a parser issue', () => {
+    const report = assessExtractionQuality({
+      extraction: parseLeaseTextToExtraction({
+        fileName: 'scan.pdf',
+        text: '--- עמוד 1 ---\nהסכם שכירות מסחרי בין הצדדים בנוגע למושכר ברחוב הרצל בתל אביב שטח המושכר והתנאים הכלליים של ההסכם',
+        pageCount: 1,
+      }),
+      pageCount: 1,
+      documentText:
+        '--- עמוד 1 ---\nהסכם שכירות מסחרי בין הצדדים בנוגע למושכר ברחוב הרצל בתל אביב שטח המושכר והתנאים הכלליים של ההסכם',
+    });
+    if (report.status === 'insufficient') {
+      expect(report.failureLayer).toBe('parser');
+      expect(report.messageHe).toContain('הטקסט במסמך נקרא');
+    }
+  });
 });

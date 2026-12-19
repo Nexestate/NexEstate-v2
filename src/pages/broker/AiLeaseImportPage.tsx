@@ -32,7 +32,7 @@ export function AiLeaseImportPage() {
       <div className="p-6" dir="rtl">
         <EmptyState
           icon={Sparkles}
-          title="אין הרשאה לייבוא חוזים"
+          title="אין הרשאה לייבוא חוזה"
           description="המודול זמין למנהלים, מתווכים ואדמינים. פנו למנהל המערכת אם נדרשת גישה."
         />
         <p className="mt-6 text-center">
@@ -49,7 +49,7 @@ export function AiLeaseImportPage() {
       <div className="p-6" dir="rtl">
         <EmptyState
           icon={Sparkles}
-          title="ייבוא חוזים אינו זמין בסביבה זו"
+          title="ייבוא חוזה אינו זמין בסביבה זו"
           description="היכולת כבויה בהגדרות המוצר. לא בוצעה הפניה שקטה — ניתן לחזור ללוח הבקרה."
         />
         <p className="mt-6 text-center">

@@ -75,6 +75,8 @@ export interface NavItem {
   addNew?: string;
   /** aria-label לכפתור + (למשל מכרז) */
   addNewLabel?: string;
+  /** ניווט ישיר לטופס יצירה כשאין QuickAdd מתאים */
+  addNewTo?: string;
   adminOnly?: boolean;
   aiLeaseImportOnly?: boolean;
 }

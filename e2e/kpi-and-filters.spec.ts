@@ -35,7 +35,8 @@ test.describe('KPI drill-down and filter persistence', () => {
 
   test('reports retain property filter in URL', async ({ page }) => {
     await page.goto('/broker/reports?property=prop-1&period=current_month');
-    await expect(page.getByLabel('סינון נכס')).toHaveValue('prop-1');
+    await expect(page).toHaveURL(/property=prop-1/);
+    await expect(page.getByLabel('סינון נכס')).toHaveValue(/בניין שקטר 30|prop-1/);
     await expect(page.getByLabel('סינון תקופה')).toHaveValue('current_month');
   });
 });

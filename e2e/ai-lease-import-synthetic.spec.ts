@@ -21,5 +21,11 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
     await expect(page.getByText('סיכום איכות קריאה')).toBeVisible();
+
+    await page.getByRole('button', { name: 'העלאת מסמך חדש' }).click();
+    await expect(page.getByText('העלו חוזה אחד')).toBeVisible();
+    await expect(page.getByRole('button', { name: /1\.\s*העלאת מסמך/ })).toBeVisible();
+    await expect(page.getByText('טיוטות קודמות')).toBeVisible();
+    await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible();
   });
 });

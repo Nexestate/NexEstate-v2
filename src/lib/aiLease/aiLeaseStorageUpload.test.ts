@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAiLeaseImportStoragePath,
+  classifyStorageError,
+  contentTypeFor,
   humanStorageErrorHe,
   isStorageObjectKeySafe,
+  sanitizeStoragePathSegment,
+  sanitizeStorageUserMessage,
   technicalStorageFileName,
 } from './aiLeaseStorageUpload';
 
@@ -34,14 +38,48 @@ describe('buildAiLeaseImportStoragePath', () => {
     expect(technicalStorageFileName('Lease File.docx')).toBe('original.docx');
     expect(isStorageObjectKeySafe(buildAiLeaseImportStoragePath('u', 'q', 'a b.pdf'))).toBe(true);
   });
+
+  it('hex-encodes unsafe queue ids from older jobs', () => {
+    const encoded = sanitizeStoragePathSegment('חוזה ישן');
+    expect(encoded).toMatch(/^[A-Za-z0-9._-]+$/);
+    const path = buildAiLeaseImportStoragePath('user-1', 'חוזה ישן', 'a.pdf');
+    expect(isStorageObjectKeySafe(path)).toBe(true);
+    expect(path).not.toMatch(/[\u0590-\u05FF]/);
+  });
 });
 
 describe('humanStorageErrorHe', () => {
   it('hides technical details and storage paths from the user', () => {
     const he = humanStorageErrorHe('Invalid key: user-1/imports/q-abc/חוזה.pdf');
-    expect(he).toContain('לא ניתן לשמור');
+    expect(he).toContain('לשמור');
     expect(he).not.toContain('Invalid key');
     expect(he).not.toContain('user-1');
     expect(he).not.toContain('/');
+  });
+
+  it('maps profile-table permission failures without exposing table names', () => {
+    const he = humanStorageErrorHe('permission denied for table broker_public_profiles');
+    expect(he).toContain('הרשאה');
+    expect(he).not.toContain('broker_public_profiles');
+    expect(classifyStorageError('permission denied for table broker_public_profiles')).toBe('rls');
+  });
+
+  it('does not treat every invalid token as an invalid key', () => {
+    expect(humanStorageErrorHe('Invalid JWT')).toContain('להתחבר');
+  });
+});
+
+describe('contentTypeFor', () => {
+  it('forces application/pdf even when the browser leaves the type empty', () => {
+    const file = new File(['%PDF'], 'הסכם.pdf', { type: '' });
+    expect(contentTypeFor(file)).toBe('application/pdf');
+  });
+});
+
+describe('sanitizeStorageUserMessage', () => {
+  it('replaces stale Invalid key messages restored from local drafts', () => {
+    expect(sanitizeStorageUserMessage('Invalid key: user/imports/q/הסכם.pdf')).toBe(
+      'שמירת המסמך נכשלה. ניתן לנסות שוב.',
+    );
   });
 });

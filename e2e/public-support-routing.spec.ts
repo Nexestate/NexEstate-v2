@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 async function demoLoginViaNext(page: import('@playwright/test').Page, email: string, nextPath: string) {
   const next = encodeURIComponent(nextPath.startsWith('/') ? nextPath : `/${nextPath}`);
   await page.goto(`/login?next=${next}`);
-  await expect(page.getByText(/מצב Demo/)).toBeVisible();
+  await expect(page.getByText(/מצב הדגמה|מצב Demo/)).toBeVisible();
   await page.getByPlaceholder('your@email.com').fill(email);
   await page.locator('input[type="password"]').fill('demo-pass');
   await page.getByRole('button', { name: 'התחבר' }).click();
@@ -15,7 +15,7 @@ test.describe('public support routing (demo)', () => {
     await page.goto('/login');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await expect(page.getByText(/מצב Demo/)).toBeVisible();
+    await expect(page.getByText(/מצב הדגמה|מצב Demo/)).toBeVisible();
   });
 
   test('anonymous support entry uses contact or login with next', async ({ page }) => {
@@ -38,7 +38,7 @@ test.describe('public support routing (demo)', () => {
 
   test('admin lands on support inbox', async ({ page }) => {
     await demoLoginViaNext(page, 'admin@demo.test', '/admin/support');
-    await expect(page.getByText('פניות תמיכה').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /פניות ותמיכה|פניות תמיכה/ })).toBeVisible();
   });
 
   test('login preserves next to broker support', async ({ page }) => {

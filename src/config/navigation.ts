@@ -43,11 +43,11 @@ export const BROKER_NAV: NavSection[] = [
     items: [
       { to: '/broker/properties', label: 'נכסים מנוהלים', icon: Building2, addNew: 'property' },
       { to: '/broker/lease-import', label: 'ייבוא חוזה', icon: Sparkles, aiLeaseImportOnly: true },
-      { to: '/broker/lease-drafts', label: 'טיוטות חוזה', icon: FileSignature },
-      { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt },
+      { to: '/broker/lease-drafts', label: 'טיוטות חוזה', icon: FileSignature, addNewTo: '/broker/lease-drafts', addNewLabel: 'יצירת טיוטה' },
+      { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt, addNewTo: '/broker/invoices', addNewLabel: 'הוספת חשבונית' },
       { to: '/broker/assistant', label: 'עוזר תפעולי', icon: MessageSquare },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
-      { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench },
+      { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench, addNewTo: '/broker/vendors', addNewLabel: 'הוספת ספק' },
     ],
   },
   {

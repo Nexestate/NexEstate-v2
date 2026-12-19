@@ -30,9 +30,9 @@ export function stageLabelHe(stage: LeaseExtractStage): string {
     case 'render':
       return 'מכין עמוד לקריאה';
     case 'assets':
-      return 'טוען את רכיבי הקריאה בעברית';
+      return 'מכין את המסמך לסריקה';
     case 'ocr':
-      return 'קורא סריקה בעמוד';
+      return 'סורק עמוד';
     case 'merge':
       return 'מאחד את תוכן המסמך';
     case 'match':
