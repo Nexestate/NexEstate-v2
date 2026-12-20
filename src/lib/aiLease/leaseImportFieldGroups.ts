@@ -64,20 +64,26 @@ export const LEASE_IMPORT_FIELD_GROUPS: LeaseImportFieldGroup[] = [
   },
   {
     id: 'financial',
-    titleHe: 'דמי שכירות ותנאים כספיים',
+    titleHe: 'שטחים ודמי שכירות',
     keys: [
       { key: 'rent_per_sqm', labelHe: 'מחיר למ״ר' },
       { key: 'monthly_rent', labelHe: 'דמי שכירות חודשיים', critical: true },
       { key: 'annual_rent', labelHe: 'דמי שכירות שנתיים' },
       { key: 'deposit', labelHe: 'פיקדון' },
-      { key: 'vat_display', labelHe: 'מע״מ (תצוגה)' },
-      { key: 'include_vat', labelHe: 'כולל מע״מ' },
-      { key: 'vat_rate', labelHe: 'שיעור מע״מ' },
       { key: 'payment_day', labelHe: 'יום תשלום' },
       { key: 'payment_frequency', labelHe: 'תדירות תשלום' },
       { key: 'payment_terms', labelHe: 'מועדי תשלום' },
       { key: 'arnona', labelHe: 'ארנונה' },
       { key: 'utilities_notes', labelHe: 'חשמל ומים' },
+    ],
+  },
+  {
+    id: 'vat',
+    titleHe: 'מע״מ',
+    keys: [
+      { key: 'vat_display', labelHe: 'אופן חיוב המע״מ' },
+      { key: 'include_vat', labelHe: 'חיוב במע״מ' },
+      { key: 'vat_rate', labelHe: 'שיעור המע״מ' },
     ],
   },
   {

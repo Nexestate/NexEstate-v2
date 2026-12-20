@@ -1419,9 +1419,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       </div>
 
       {selected || processing ? (
-        <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
+        <div className="sticky bottom-0 z-10 mt-4 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/90">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 flex-wrap gap-2">
               {step > 1 ? (
                 <Button type="button" variant="outline" onClick={() => goToStep(Math.max(1, step - 1))}>
                   חזרה
@@ -1460,35 +1460,35 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </Button>
             ) : null}
             {selected && importReconcile.canReview && step === 3 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {(workbenchStats?.missingCritical ?? 0) > 0 ? (
+              <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end">
+                {(pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0) && (
+                  <p className="text-sm text-muted-foreground">
+                    {pendingCount > 0
+                      ? `נותרו ${pendingCount} החלטות לאישור לפני המעבר לשלב הבא.`
+                      : `נותרו ${workbenchStats?.missingCritical} שדות קריטיים לאימות.`}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {(pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0) ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    >
+                      מעבר להחלטות הנדרשות
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="min-w-[10rem]"
+                    onClick={() => goToStep(4)}
+                    disabled={pendingCount > 0}
                   >
-                    מעבר לשדות חסרים ({workbenchStats?.missingCritical})
+                    המשך לאישור
                   </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  onClick={() => goToStep(4)}
-                  disabled={pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0}
-                >
-                  המשך לאישור
-                </Button>
+                </div>
               </div>
-            ) : null}
-            {selected && importReconcile.canReview && step === 3 && pendingCount > 0 ? (
-              <p className="w-full text-end text-xs text-muted-foreground">
-                יש לסגור {pendingCount} אישורי שינוי לחוזה קיים לפני המשך.
-              </p>
-            ) : null}
-            {selected && importReconcile.canReview && step === 3 && (workbenchStats?.missingCritical ?? 0) > 0 ? (
-              <p className="w-full text-end text-xs text-destructive">
-                יש להשלים או לאשר {workbenchStats?.missingCritical} שדות קריטיים לפני אישור.
-              </p>
             ) : null}
           </div>
           {stalled ? (

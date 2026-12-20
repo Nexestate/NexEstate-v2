@@ -177,6 +177,41 @@ export function pickSignatureDate(text: string): { iso: string | null; index: nu
   return { iso: null, index: -1, confidence: 0.15 };
 }
 
+export function pickLeaseTermYears(text: string): { years: number | null; index: number } {
+  const primary =
+    text.match(
+      /(?:תקופ(?:ת|ה)\s*(?:ה)?שכירות|תקופת\s*החוזה|לתקופה\s*של)[^\n]{0,48}?(\d{1,2})\s*(?:שנ(?:ה|ים)|years?)/i,
+    ) ?? text.match(/(?:למשך|לתקופה\s*של)\s*(\d{1,2})\s*שנ(?:ה|ים)/i);
+  if (!primary) return { years: null, index: -1 };
+  const years = Number(primary[1]);
+  if (!Number.isFinite(years) || years <= 0 || years > 40) return { years: null, index: -1 };
+
+  const allTermHits = [
+    ...text.matchAll(
+      /(?:תקופ(?:ת|ה)\s*(?:ה)?שכירות|תקופת\s*החוזה|לתקופה\s*של|למשך)\s*[^\n]{0,48}?(\d{1,2})\s*שנ(?:ה|ים)/gi,
+    ),
+  ];
+  const distinct = new Set(
+    allTermHits.map((m) => Number(m[1])).filter((n) => Number.isFinite(n) && n > 0 && n <= 40),
+  );
+  if (distinct.size > 1) return { years: null, index: -1 };
+
+  return { years, index: primary.index ?? 0 };
+}
+
+export function addYearsToIsoDate(iso: string, years: number): string | null {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]) + years;
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!isValidYmd(y, month, day)) {
+    const last = new Date(Date.UTC(y, month, 0)).getUTCDate();
+    return `${y}-${m[2]}-${String(Math.min(day, last)).padStart(2, '0')}`;
+  }
+  return `${y}-${m[2]}-${m[3]}`;
+}
+
 /** Prefer explicit end / expiry; supports Hebrew ranges "מיום … ועד יום …". */
 export function pickLeaseEndDate(text: string): { iso: string | null; index: number; confidence: number } {
   const candidates: Array<{ iso: string; index: number; score: number }> = [];

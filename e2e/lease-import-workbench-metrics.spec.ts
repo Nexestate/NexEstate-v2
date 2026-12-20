@@ -5,6 +5,9 @@ import path from 'node:path';
 
 type Metrics = {
   viewport: string;
+  pageScrollHeight: number;
+  pageClientHeight: number;
+  pageScrollToFooter: number;
   dataPaneScrollHeight: number;
   dataPaneClientHeight: number;
   dataPaneScrollable: number;
@@ -30,8 +33,18 @@ async function collectMetrics(page: import('@playwright/test').Page): Promise<Me
     }).length;
     const selects = data ? data.querySelectorAll('select').length : 0;
     const openDetails = data ? data.querySelectorAll('details[open]').length : 0;
+    const footer = document.querySelector('button');
+    const footerBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('המשך לאישור'),
+    );
+    const pageScrollToFooter = footerBtn
+      ? Math.max(0, footerBtn.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.85)
+      : 0;
     return {
       viewport: `${window.innerWidth}x${window.innerHeight}`,
+      pageScrollHeight: document.documentElement.scrollHeight,
+      pageClientHeight: window.innerHeight,
+      pageScrollToFooter,
       dataPaneScrollHeight: data?.scrollHeight ?? 0,
       dataPaneClientHeight: data?.clientHeight ?? 0,
       dataPaneScrollable: data ? data.scrollHeight - data.clientHeight : 0,

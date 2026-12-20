@@ -34,7 +34,7 @@ const catalog: AiLeaseMatchCatalog = {
       monthly_rent: 4180,
       deposit: 10000,
       include_vat: false,
-      vat_rate: 0.17,
+      vat_rate: 17,
     },
   ],
 };

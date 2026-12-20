@@ -105,31 +105,38 @@ export function groupSummaryHe(
   groupId: string,
   rows: WorkbenchFieldRow[],
   mode: WorkbenchViewMode,
-): { visible: WorkbenchFieldRow[]; reviewCount: number; hidden: boolean; summaryLine: string } {
+): {
+  visible: WorkbenchFieldRow[];
+  reviewCount: number;
+  conflictCount: number;
+  missingCritical: number;
+  hidden: boolean;
+  summaryLine: string;
+} {
   const visible = rows.filter((r) => rowVisibleInMode(r, mode));
-  const reviewCount = visible.filter((r) => r.tier === 'C').length;
+  const reviewCount = visible.filter((r) => r.needsReview && !r.conflict).length;
+  const conflictCount = visible.filter((r) => r.conflict).length;
+  const missingCritical = visible.filter((r) => r.critical && r.empty).length;
   if (visible.length === 0) {
-    return { visible: [], reviewCount: 0, hidden: true, summaryLine: '' };
+    return { visible: [], reviewCount: 0, conflictCount: 0, missingCritical: 0, hidden: true, summaryLine: '' };
   }
-  const filled = visible.filter((r) => !r.empty).length;
+  const parts: string[] = [];
+  if (missingCritical > 0) parts.push(`${missingCritical} חסרים`);
+  if (conflictCount > 0) parts.push(`${conflictCount} סתירות`);
+  if (reviewCount > 0) parts.push(`${reviewCount} לאישור`);
   const summaryLine =
-    reviewCount > 0
-      ? `${filled} שדות · ${reviewCount} לבדיקה`
-      : `${filled} שדות מאושרים`;
+    parts.length > 0 ? parts.join(' · ') : 'אין פעולות נדרשות';
   void groupId;
-  return { visible, reviewCount, hidden: false, summaryLine };
+  return { visible, reviewCount, conflictCount, missingCritical, hidden: false, summaryLine };
 }
 
 export function shouldGroupOpenDefault(
-  groupId: string,
-  visible: WorkbenchFieldRow[],
-  reviewCount: number,
-  mode: WorkbenchViewMode,
+  _groupId: string,
+  _visible: WorkbenchFieldRow[],
+  _reviewCount: number,
+  _mode: WorkbenchViewMode,
 ): boolean {
-  if (mode === 'advanced' || mode === 'all') return reviewCount > 0;
-  if (groupId === 'financial' || groupId === 'term') return reviewCount > 0 || visible.some((r) => r.critical && !r.empty);
-  if (groupId === 'property' || groupId === 'tenant') return reviewCount > 0;
-  return reviewCount > 0;
+  return false;
 }
 
 export function buildFinancialSummaryLines(extraction: AiLeaseExtraction): Array<{

@@ -11,7 +11,9 @@ import { extractCadastralGush, extractCadastralPlots } from './leaseCadastral';
 import { extractParcelNotes, extractPropertyCityFromAddress } from './leaseLegalMeta';
 import {
   pickDateFromFileName,
+  addYearsToIsoDate,
   pickLeaseEndDate,
+  pickLeaseTermYears,
   pickLeaseStartDate,
   pickSignatureDate,
 } from './leaseDateHe';
@@ -275,6 +277,7 @@ function extractRentSchedule(text: string): AiLeaseExtractionFields['rent_schedu
       /(?:שכ["״']ד|דמי\s*שכירות|rent)\s*(?:לתקופה|בתקופה|from|החל מ)?\s*[:：\-]?\s*[^\n]{0,40}?₪\s*([\d,.]+)/gi,
     ),
     ...allMatches(text, /(?:year|שנה)\s*(\d)\s*[:：\-]?\s*₪\s*([\d,.]+)/gi),
+    ...allMatches(text, /(?:שנה\s*(?:ראשונה|שנייה|שלישית))[^\n]{0,80}?(\d{1,3})\s*₪\s*למ["״']?ר/gi),
   ];
   if (hits.length < 2) {
     return { value: null, source_page: 1, confidence: 0.15 };
@@ -526,6 +529,7 @@ export function parseLeaseTextToExtraction(input: {
     indexation: extractIndexation(text),
     renewal_options: textField(text, [
       /(?:אופצי(?:ה|ית)\s*הארכה|תקופת\s*אופציה|renewal\s*option|option\s*to\s*extend)\s*[:：\-]?\s*([^\n]{2,160})/i,
+      /(?:זכות\s*הארכה|אופציה\s*ל(?:הארכ|חידוש)|הארכ(?:ה|ת)\s*החוזה)\s*[:：\-]?\s*([^\n]{2,160})/i,
     ]),
     notice_period_days: extractNoticeDays(text),
     special_terms: textField(text, [/(?:תנאים\s*מיוחדים|special\s*terms)\s*[:：\-]\s*([^\n]{3,200})/i]),
@@ -538,7 +542,8 @@ export function parseLeaseTextToExtraction(input: {
     guarantee_amount: moneyField(
       text,
       [
-        /(?:ערבות\s*בנקאית|סכום\s*הערבות|ערבות|bank\s*guarantee|guarantee(?:\s*amount)?)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
+        /(?:ערבות\s*בנקאית|סכום\s*הערבות|ערבות\s*כלכלית|ערבות|בטוחה|bank\s*guarantee|guarantee(?:\s*amount)?)\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
+        /(?:ערבות|בטוחה)[^\n]{0,40}?בסך\s*של\s*₪?\s*([\d,.\s]+)/i,
       ],
       0.66,
       [/(?:ערבות\s*בנקאית|סכום\s*הערבות|bank\s*guarantee)/i],
@@ -760,6 +765,37 @@ export function parseLeaseTextToExtraction(input: {
       confidence: Math.max(0.72, filled.addenda_notes?.confidence ?? 0.72),
       value_kind: 'extracted',
     };
+  }
+  if (filled.end_date?.value == null && filled.start_date?.value) {
+    const term = pickLeaseTermYears(text);
+    const inferredEnd = addYearsToIsoDate(String(filled.start_date.value), term.years ?? 0);
+    if (term.years && inferredEnd) {
+      filled.end_date = {
+        value: inferredEnd,
+        source_page: pageAt(text, term.index),
+        confidence: 0.48,
+        value_kind: 'inferred',
+        source_snippet: `תקופה ${term.years} שנים מהתחלה — נדרש אימות מול המסמך`,
+      };
+    }
+  }
+  const sharedPctNum = text.match(/בתוספת\s*(\d{1,2})\s*%/i)?.[1];
+  if (
+    sharedPctNum &&
+    filled.net_area_sqm?.value != null &&
+    filled.shared_area_sqm?.value == null
+  ) {
+    const pct = Number(sharedPctNum);
+    const net = Number(filled.net_area_sqm.value);
+    if (pct > 0 && pct < 50 && Number.isFinite(net)) {
+      filled.shared_area_sqm = {
+        value: Math.round((net * pct) / 100),
+        source_page: filled.net_area_sqm.source_page ?? 1,
+        confidence: 0.45,
+        value_kind: 'inferred',
+        source_snippet: `חושב מ-${pct}% שטחים משותפים — לא שטח מפורש במסמך`,
+      };
+    }
   }
   const scheduleParts = [filled.rent_schedule?.value, sharedPct, escalation, arnonaNote].filter(Boolean);
   if (scheduleParts.length) {

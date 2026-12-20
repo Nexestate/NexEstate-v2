@@ -12,6 +12,9 @@ export function LeaseImportInlineField({
   needsReview,
   onSave,
   onSourceClick,
+  sourcePage,
+  sourceSnippet,
+  inferenceNote,
   compareSystem,
   compareDocument,
 }: {
@@ -22,6 +25,9 @@ export function LeaseImportInlineField({
   needsReview?: boolean;
   onSave: (next: string) => void;
   onSourceClick?: () => void;
+  sourcePage?: number;
+  sourceSnippet?: string;
+  inferenceNote?: string;
   compareSystem?: string | null;
   compareDocument?: string | null;
 }) {
@@ -50,15 +56,25 @@ export function LeaseImportInlineField({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-xs text-muted-foreground">{sourceLabelHe(source)}</span>
+        <span className="text-xs text-muted-foreground">
+          {sourceLabelHe(source)}
+          {inferenceNote ? ` · ${inferenceNote}` : null}
+        </span>
       </div>
       {!editing ? (
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className="font-medium text-foreground">{value === '—' ? 'לא זוהה' : value}</span>
-          {onSourceClick ? (
-            <button type="button" className="text-xs text-primary underline" onClick={onSourceClick}>
-              במסמך
+          {onSourceClick && sourcePage ? (
+            <button
+              type="button"
+              className="text-xs text-primary underline"
+              title={sourceSnippet}
+              onClick={onSourceClick}
+            >
+              במסמך · עמוד {sourcePage}
             </button>
+          ) : sourcePage ? (
+            <span className="text-xs text-muted-foreground">עמוד {sourcePage}</span>
           ) : null}
           <Button
             type="button"

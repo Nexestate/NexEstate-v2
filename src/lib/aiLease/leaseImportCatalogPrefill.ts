@@ -1,5 +1,7 @@
 import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 import type { AiLeaseMatchRefs, AiLeaseExtractionFields } from './types';
+import { formatIncludeVatForUser } from '../vatPresentation';
+import { formatVatRatePercentHe } from '../vatRates';
 
 export type CatalogPrefillSlice = {
   tenant?: ReturnType<typeof pickTenant>;
@@ -59,9 +61,9 @@ export function catalogSystemValueForField(
   if (key === 'monthly_rent' && lease?.monthly_rent != null) return String(lease.monthly_rent);
   if (key === 'deposit' && lease?.deposit != null) return String(lease.deposit);
   if (key === 'include_vat' && lease?.include_vat != null) {
-    return lease.include_vat ? 'כולל מע״מ' : 'בתוספת מע״מ';
+    return formatIncludeVatForUser(lease.include_vat);
   }
-  if (key === 'vat_rate' && lease?.vat_rate != null) return `${Math.round(lease.vat_rate * 100)}%`;
+  if (key === 'vat_rate' && lease?.vat_rate != null) return formatVatRatePercentHe(lease.vat_rate);
   if (tenant) {
     if (key === 'landlord_name') return null;
   }
