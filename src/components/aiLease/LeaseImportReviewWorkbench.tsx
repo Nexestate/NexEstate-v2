@@ -29,6 +29,9 @@ import { cn } from '../../lib/utils';
 import { LeaseImportInlineField } from './LeaseImportInlineField';
 import { LeaseImportFieldDecision } from './LeaseImportFieldDecision';
 import { buildVatPresentation } from '../../lib/vatPresentation';
+import { buildLeaseInferences } from '../../lib/aiLease/leaseInferenceEngine';
+import type { LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import { LeaseImportInferencePanel } from './LeaseImportInferencePanel';
 import { LeaseImportSplitPane } from './LeaseImportSplitPane';
 import { LeaseImportWorkbenchAnnexSection } from './LeaseImportWorkbenchAnnexSection';
 import { LeaseImportWorkbenchExtendedSection } from './LeaseImportWorkbenchExtendedSection';
@@ -53,6 +56,7 @@ export function LeaseImportReviewWorkbench({
   reconcileDecisions,
   onReconcileDecision,
   firstIssueRef,
+  importOperationKind,
 }: {
   item: AiLeaseQueueItem;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
@@ -72,6 +76,7 @@ export function LeaseImportReviewWorkbench({
   reconcileDecisions?: Record<string, AiLeaseFieldDecisionState>;
   onReconcileDecision?: (field: string, d: AiLeaseFieldDecisionState) => void;
   firstIssueRef?: React.RefObject<HTMLDivElement>;
+  importOperationKind?: LeaseImportOperationKind;
 }) {
   const [viewMode, setViewMode] = useState<WorkbenchViewMode>('focus');
   const extraction = item.extraction;
@@ -82,8 +87,13 @@ export function LeaseImportReviewWorkbench({
 
   const rows = useMemo(() => {
     if (!extraction) return [];
-    return buildWorkbenchRows({ extraction, existingLease, catalogSlice });
-  }, [catalogSlice, existingLease, extraction]);
+    return buildWorkbenchRows({ extraction, existingLease, catalogSlice, operationKind: importOperationKind });
+  }, [catalogSlice, existingLease, extraction, importOperationKind]);
+
+  const inferences = useMemo(
+    () => (extraction ? buildLeaseInferences(extraction, catalogSlice) : []),
+    [catalogSlice, extraction],
+  );
 
   const stats = useMemo(() => computeWorkbenchStats(rows, viewMode), [rows, viewMode]);
   const byGroup = useMemo(() => groupRowsBySection(rows), [rows]);
@@ -241,6 +251,8 @@ export function LeaseImportReviewWorkbench({
           </ul>
         </section>
       ) : null}
+
+      <LeaseImportInferencePanel lines={inferences} />
 
       {financialLines.length > 0 ? (
         <section className="rounded-lg border border-border/80 p-3">

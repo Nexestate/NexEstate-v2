@@ -120,7 +120,7 @@ export function LeasePdfViewer({
             <ChevronRight className="h-4 w-4" />
             עמוד קודם
           </Button>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground" data-testid="lease-pdf-current-page">
             עמוד {page} מתוך {Math.max(pageCount, 1)}
           </span>
           <Button

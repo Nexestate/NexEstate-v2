@@ -2,6 +2,7 @@ import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 import type { AiLeaseMatchRefs, AiLeaseExtractionFields } from './types';
 import { formatIncludeVatForUser } from '../vatPresentation';
 import { formatVatRatePercentHe } from '../vatRates';
+import { preservesActiveLeasePeriod, type LeaseImportOperationKind } from './leaseImportOperationKind';
 
 export type CatalogPrefillSlice = {
   tenant?: ReturnType<typeof pickTenant>;
@@ -47,6 +48,7 @@ export function buildCatalogPrefillSlice(
 export function catalogSystemValueForField(
   key: keyof AiLeaseExtractionFields,
   slice: CatalogPrefillSlice,
+  operationKind?: LeaseImportOperationKind,
 ): string | null {
   const { tenant, unit, property, lease } = slice;
   if (key === 'property_address' && property) {
@@ -56,8 +58,14 @@ export function catalogSystemValueForField(
   if (key === 'unit_number' && unit?.unit_number) return unit.unit_number;
   if (key === 'floor' && unit?.floor != null) return String(unit.floor);
   if (key === 'net_area_sqm' && unit?.area_sqm != null) return String(unit.area_sqm);
-  if (key === 'start_date' && lease?.start_date) return lease.start_date;
-  if (key === 'end_date' && lease?.end_date) return lease.end_date;
+  if (key === 'start_date' && lease?.start_date) {
+    if (operationKind && preservesActiveLeasePeriod(operationKind)) return null;
+    return lease.start_date;
+  }
+  if (key === 'end_date' && lease?.end_date) {
+    if (operationKind && preservesActiveLeasePeriod(operationKind)) return null;
+    return lease.end_date;
+  }
   if (key === 'monthly_rent' && lease?.monthly_rent != null) return String(lease.monthly_rent);
   if (key === 'deposit' && lease?.deposit != null) return String(lease.deposit);
   if (key === 'include_vat' && lease?.include_vat != null) {

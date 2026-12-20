@@ -43,10 +43,20 @@
 - **פרוד:** `index-Dg_H5mGn.js`.
 - **דוח:** `docs/WAVE_10C_OWNER_QA_HE.md`.
 
-## 20.12.2026 — גל 11 (**Bspace** · בפרסום)
+## 20.12.2026 — גל 10ד (**חישובים + סוג פעולה** · ענף `feature/wave-10d-calc-engine-qa`)
+
+- **מנוע הסקה:** `leaseInferenceEngine.ts` + פאנל בשלב 3 — נוסחה, מקור, דגל אישור.
+- **סוג פעולה בשלב 2:** `LeaseImportOperationPicker` — ללא החלפה אוטומטית של תקופה פעילה בהיסטורית.
+- **התאמה:** מועמדים לנכס/יחידה + אזהרת פער שטח; שמירת החלטות בטיוטה.
+- **מע״מ:** 0%/17%/18%, נטו מברוטו כשהמע״מ כלול; בדיקות רוחב `vatPresentation.test.ts`.
+- **OCR ב-Git:** דוח אמרטק מצומצם/מסונן · `docs/ocr-reports/README.md` להרצה מקומית.
+- **E2E:** `lease-import-10d-verification.spec.ts` + צילום אקורדיונים סגורים ב-`docs/wave-10c-screenshots/`.
+
+## 20.12.2026 — גל 11 (**Bspace** · **#198 MERGED** · `6fa5f3c`)
 
 - **משטחים:** `surface-bspace-card`, `kpi-card-bspace`, `WorkspacePageHeader`.
 - **דוח:** `docs/WAVE_11_BSPACE_SURFACE_HE.md`.
+- **פרוד:** `index-DYwXpEyU.js` (יחד עם #197).
 
 ## 20.12.2026 — גל 10ב (**Workbench** · **#196 MERGED** · `9bfa4d3`)
 

@@ -8,6 +8,7 @@ import {
   type LeaseImportReviewRow,
 } from './leaseImportReviewModel';
 import type { AiLeaseExtraction, AiLeaseExistingLeaseSnapshot } from './types';
+import type { LeaseImportOperationKind } from './leaseImportOperationKind';
 
 export type FieldTier = 'A' | 'B' | 'C' | 'D';
 
@@ -51,6 +52,7 @@ export function buildWorkbenchRows(input: {
   extraction: AiLeaseExtraction;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
   catalogSlice?: CatalogPrefillSlice;
+  operationKind?: LeaseImportOperationKind;
 }): WorkbenchFieldRow[] {
   const base = buildLeaseImportReviewRows({
     extraction: input.extraction,
@@ -59,7 +61,7 @@ export function buildWorkbenchRows(input: {
   const slice = input.catalogSlice ?? {};
 
   return base.map((row) => {
-    const catalogSystemValue = catalogSystemValueForField(row.key, slice);
+    const catalogSystemValue = catalogSystemValueForField(row.key, slice, input.operationKind);
     const tier = classifyFieldTier(row, catalogSystemValue);
     const hasDocumentValue = hasRealValue(row.documentValue) && row.documentValue !== '—';
     const displayValue = hasDocumentValue

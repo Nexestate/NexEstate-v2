@@ -29,6 +29,8 @@ export async function persistAiLeaseImportJobs(userId: string, items: AiLeaseQue
         extraction: item.extraction ?? {},
         match: item.match ?? {},
         matchOverrides: item.matchOverrides ?? {},
+        importOperationKind: item.importOperationKind ?? null,
+        reconcileDecisions: item.reconcileDecisions ?? {},
         wizardStep: item.wizardStep ?? 1,
         contentHash: item.contentHash ?? null,
         storageStatus: item.storageStatus ?? null,
