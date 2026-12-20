@@ -35,8 +35,8 @@ export type BrandKitTokens = {
 export const BRAND_KITS: BrandKitTokens[] = [
   {
     id: 'a',
-    titleHe: 'חלופה א׳ — מודרני ונקי',
-    subtitleHe: 'כחול עסקי בהיר, כרטיסים רכים וניגודיות גבוהה.',
+    titleHe: 'חלופה א׳ — מודרני וטכנולוגי',
+    subtitleHe: 'כחול עסקי, קווים חדים וממשק SaaS — אידיאלי לצוותים תפעוליים.',
     logoSvg: '/brand-alternatives/option-a-plot.svg',
     logoPng192: '/brand-alternatives/option-a-plot-192.png',
     favicon32: '/brand-alternatives/option-a-plot-32.png',
@@ -65,8 +65,8 @@ export const BRAND_KITS: BrandKitTokens[] = [
   },
   {
     id: 'b',
-    titleHe: 'חלופה ב׳ — פרימיום Bspace',
-    subtitleHe: 'רקע נקי, טיפוגרפיה חדה, היררכיה ברורה — בהשראת מקצועיות Bspace.',
+    titleHe: 'חלופה ב׳ — פרימיום נקי (השראת Bspace)',
+    subtitleHe: 'רקע בהיר, היררכיה חדה, כרטיסים דקים — מקצועי ללא העתקת מותג.',
     logoSvg: '/brand-alternatives/option-b-keystone.svg',
     logoPng192: '/brand-alternatives/option-b-keystone-192.png',
     favicon32: '/brand-alternatives/option-b-keystone-32.png',
@@ -95,8 +95,8 @@ export const BRAND_KITS: BrandKitTokens[] = [
   },
   {
     id: 'c',
-    titleHe: 'חלופה ג׳ — נדל״ן אלגנטי',
-    subtitleHe: 'גוונים טבעיים, אבן וירוק עדין — מתאים לנכסים ולניהול שטחים.',
+    titleHe: 'חלופה ג׳ — נדל״ן ונכסים',
+    subtitleHe: 'גוונים טבעיים ואמון — מותג המזוהה עם ניהול נכסים ושטחים.',
     logoSvg: '/brand-alternatives/option-c-floorplan.svg',
     logoPng192: '/brand-alternatives/option-c-floorplan-192.png',
     favicon32: '/brand-alternatives/option-c-floorplan-32.png',

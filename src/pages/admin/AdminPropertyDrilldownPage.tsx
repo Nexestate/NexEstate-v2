@@ -337,7 +337,7 @@ export function AdminPropertyDrilldownPage() {
                     <TableHead>יחידה</TableHead>
                     <TableHead>התחלה</TableHead>
                     <TableHead>סיום</TableHead>
-                    <TableHead>שכ״ד</TableHead>
+                    <TableHead>דמי שכירות</TableHead>
                     <TableHead>סטטוס</TableHead>
                   </TableRow>
                 </TableHeader>

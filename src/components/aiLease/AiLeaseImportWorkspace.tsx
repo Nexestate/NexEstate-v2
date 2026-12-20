@@ -353,7 +353,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     const merged = mergeReconcileDecisions(selected.reconcile.items, decisions);
     const preview = applyApprovedDiffs(selected.match.existingLease, merged);
     onApplyPreview?.(
-      `תצוגה מקדימה בלבד — החוזים במערכת לא השתנו.\nחוזה ${preview.id}: התחלה ${preview.start_date ?? '—'}, סוף ${preview.end_date ?? '—'}, שכ״ד ${preview.monthly_rent ?? '—'}`,
+      `תצוגה מקדימה בלבד — החוזים במערכת לא השתנו.\nחוזה ${preview.id}: התחלה ${preview.start_date ?? '—'}, סוף ${preview.end_date ?? '—'}, דמי שכירות ${preview.monthly_rent ?? '—'}`,
     );
   }, [applyGateMessage, decisions, onApplyPreview, selected]);
 
@@ -1186,6 +1186,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   <Card className="lg:sticky lg:top-4 lg:self-start">
                     <CardHeader>
                       <CardTitle className="text-base">המסמך המקורי</CardTitle>
+                      {selected.extraction?.document_meta.upload_filename_date_hint ? (
+                        <p className="text-xs text-muted-foreground">
+                          תאריך בשם הקובץ (לא אומת מגוף החוזה):{' '}
+                          {selected.extraction.document_meta.upload_filename_date_hint}
+                        </p>
+                      ) : null}
                     </CardHeader>
                     <CardContent>
                       <LeasePdfViewer
@@ -1243,6 +1249,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           tenantCandidates={selected.match?.tenantCandidates}
                           onChange={setMatchDraft}
                         />
+                        {effectiveMatch?.tenant_id && catalog ? (
+                          <SystemLinkedRecordSummary catalog={catalog} refs={effectiveMatch} />
+                        ) : null}
                       </CardContent>
                     </Card>
                     <Card>
@@ -1362,6 +1371,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                               keys: [
                                 ['monthly_rent', 'דמי שכירות חודשיים'],
                                 ['annual_rent', 'דמי שכירות שנתיים'],
+                                ['rent_schedule', 'מדרגות מחיר'],
+                                ['vat_display', 'מע״מ (ניסוח מהמסמך)'],
+                                ['include_vat', 'חיוב במע״מ (כן/לא)'],
                                 ['deposit', 'פיקדון'],
                                 ['vat_rate', 'שיעור מע״מ'],
                                 ['management_fee', 'דמי ניהול'],
@@ -1676,7 +1688,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     </div>
                     {isolated ? (
                       <p className="text-muted-foreground">
-                        גרסאות שמורות: {isolated.versions.length}. שכ״ד מבודד {isolated.current.monthly_rent ?? '—'}.
+                        גרסאות שמורות: {isolated.versions.length}. דמי שכירות מבודדים {isolated.current.monthly_rent ?? '—'}.
                       </p>
                     ) : null}
                   </CardContent>
@@ -1847,6 +1859,47 @@ function QueueRow({
         <p className="mt-1 text-xs text-destructive">{humanExtractErrorHe(item.errorMessage)}</p>
       ) : null}
     </button>
+  );
+}
+
+function SystemLinkedRecordSummary({
+  catalog,
+  refs,
+}: {
+  catalog: AiLeaseMatchCatalog;
+  refs: AiLeaseMatchRefs;
+}) {
+  const tenant = refs.tenant_id ? catalog.tenants.find((t) => t.id === refs.tenant_id) : null;
+  const property = refs.property_id ? catalog.properties.find((p) => p.id === refs.property_id) : null;
+  const unit = refs.unit_id ? catalog.units.find((u) => u.id === refs.unit_id) : null;
+  const lease = refs.lease_id ? catalog.leases.find((l) => l.id === refs.lease_id) : null;
+  if (!tenant && !property && !unit && !lease) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm">
+      <p className="font-medium text-foreground">פרטים מהמערכת (לא מהמסמך)</p>
+      <ul className="mt-2 space-y-1 text-muted-foreground">
+        {tenant ? (
+          <li>
+            שוכר: {tenant.full_name}
+            {tenant.phone ? ` · ${tenant.phone}` : ''}
+            {tenant.company_number ? ` · ח.פ. ${tenant.company_number}` : ''}
+          </li>
+        ) : null}
+        {property ? (
+          <li>
+            נכס: {property.title}
+            {property.address ? ` · ${property.address}` : ''}
+          </li>
+        ) : null}
+        {unit ? <li>יחידה: {unit.label}</li> : null}
+        {lease ? (
+          <li>
+            חוזה פעיל: {lease.label}
+            {lease.start_date ? ` · מ-${lease.start_date}` : ''}
+          </li>
+        ) : null}
+      </ul>
+    </div>
   );
 }
 

@@ -37,6 +37,8 @@ export type AiLeaseExtractionFields = {
   include_vat?: AiLeaseScalarField<boolean | null>;
   vat_rate?: AiLeaseScalarField<number | null>;
   monthly_rent_includes_vat?: AiLeaseScalarField<boolean | null>;
+  /** Human-readable VAT basis when boolean alone is ambiguous. */
+  vat_display?: AiLeaseScalarField<string | null>;
   indexation?: AiLeaseIndexationField;
   renewal_options?: AiLeaseScalarField<string | null>;
   notice_period_days?: AiLeaseScalarField<number | null>;
@@ -183,6 +185,8 @@ export type AiLeaseExtraction = {
     language: 'he' | 'en' | 'he-en';
     page_count: number;
     stand_in_file: string;
+    /** Date token parsed from upload filename only — not verified from contract body. */
+    upload_filename_date_hint?: string | null;
   };
   tenant_hint: AiLeaseTenantHint;
   fields: AiLeaseExtractionFields;

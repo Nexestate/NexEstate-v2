@@ -403,7 +403,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
                 value={rentBasis}
                 onChange={(e) => setRentBasis(e.target.value as 'net' | 'gross' | 'unknown')}
               >
-                <option value="unknown">בחרו פעם אחת — שכ״ד בחוזה כולל מע״מ?</option>
+                <option value="unknown">בחרו פעם אחת — דמי השכירות בחוזה כוללים מע״מ?</option>
                 <option value="net">לפני מע״מ (נטו)</option>
                 <option value="gross">כולל מע״מ (ברוטו)</option>
               </select>
