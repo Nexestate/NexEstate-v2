@@ -2,7 +2,13 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
-## 20.12.2026 — Document intelligence & reliability wave (מקומי, PR ממתין)
+## 20.12.2026 — Document intelligence & reliability wave (#187 MERGED)
+
+- **PR #187** MERGED · SHA `9cbc803` — שער איכות, documentIntelligence, brand-preview מורחב, תיקון confidence בסריקה מסחרית.
+- OCR מלא מקומי על PDF בעלים: PASS ~59s אחרי תיקון ולידציה; Playwright synthetic 3/3.
+- חבילת אישורים: `docs/APPROVAL_PACK_OWNER_HE.md`
+
+## 20.12.2026 — (ארכיון) לפני מיזוג
 
 - **שורש «לא זוהו מספיק פרטים» עם טקסט תקין:** `assessExtractionQuality` דרש `monthly_rent` בלבד; חוזים מסחריים עם דמי שכירות למ״ר סווגו כחסרי פרטים. תוקן + `hasUsableReviewData` מאפשר בדיקה כשהטקסט קריא והחילוץ חלקי.
 - **שרשרת מחודשת:** `documentIntelligence.ts` — נקודת כניסה אחת OCR→Parser→ולידציה→איכות; תיקון טקסט מפעיל חילוץ מחדש בלי סריקה מלאה (`saveRawText`).

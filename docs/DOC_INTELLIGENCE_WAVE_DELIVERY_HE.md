@@ -11,15 +11,15 @@
 
 ## 2. מה פורסם באתר החי
 
-**טרם פורסם בגל זה.** Baseline פרוד: merge #186 · SHA `668c2329753c67bf58de917388bb9a8c072000a5`.  
-פרסום מתוכנן לאחר מיזוג PR מענף `feature/doc-intelligence-reliability`.
+**[#187](https://github.com/Nexestate/NexEstate-v2/pull/187) MERGED** · squash SHA `9cbc803f10ec8aa5deb00e438d548dd3d57aa532` (20.12.2026).  
+כולל: שער איכות ₪/מ״ר, `documentIntelligence`, חילוץ מחדש מטקסט, OCR per-page, `/brand-preview` מורחב, תיקון confidence שגרם ל«סריקה נכשלה» על ההסכם המסחרי.
 
 ## 3. PR ו-Merge SHA
 
 | פריט | ערך |
 |------|-----|
-| קודם | [#186](https://github.com/Nexestate/NexEstate-v2/pull/186) MERGED `668c232` |
-| גל זה | PR ייפתח מ-`feature/doc-intelligence-reliability` |
+| קודם | [#186](https://github.com/Nexestate/NexEstate-v2/pull/186) `668c232` |
+| גל זה | [#187](https://github.com/Nexestate/NexEstate-v2/pull/187) `9cbc803` |
 
 ## 4. Vercel
 
@@ -29,7 +29,8 @@
 
 1. **שער איכות (`extractionQuality`):** קבוצת finance התבססה על `monthly_rent` בלבד → סטטוס `insufficient` + «לא זוהו מספיק פרטים» למרות טקסט גולמי עשיר וחילוץ חלקי תקין.
 2. **פער מצב:** `saveRawText` עדכן רק `documentText` בלי Parser → תצוגת טקסט סותרת שדות ישנים.
-3. **OCR (משני):** timeout הכנת עמוד 1 יכול לפיל סריקה שלמה; צמצום באמצעות המשך לעמודים אחרים.
+3. **ולידציה:** `start_date.confidence` יכולה לחרוג מ-1 ולגרום ל«סריקה נכשלה» למרות OCR מוצלח — תוקן (clamp + best-effort).
+4. **OCR (משני):** כשל בעמוד בודד — המשך לעמודים אחרים.
 
 ## 6. השוואה לפני/אחרי (הסכם בעלים — מקומי בלבד, ללא PII ב-Git)
 
@@ -52,7 +53,8 @@
 |--------|--------|
 | Vitest | **437/437** PASS |
 | `npm run build` | PASS |
-| Playwright מסחרי מקומי | לא הורץ בסשן זה (דורש PDF מקומי) |
+| Playwright מסחרי מקומי (PDF בעלים) | PASS ~59s · `canReview` · 8749 תווים OCR · שדות מרכזיים (שוכר, ח.פ., ₪/מ״ר, שטח, משכיר) — ללא PII ב-Git |
+| Playwright synthetic import | 3/3 PASS |
 
 ## 9. גיבוי ו-Storage
 
