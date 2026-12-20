@@ -1,4 +1,8 @@
-import { assessExtractionQuality, type ExtractionReadStatus } from './extractionQuality';
+import {
+  assessExtractionQuality,
+  readableDocumentText,
+  type ExtractionReadStatus,
+} from './extractionQuality';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
 
 export type LeaseImportDisplayState =
@@ -72,8 +76,17 @@ export function qualityForItem(item: AiLeaseQueueItem) {
 export function hasUsableReviewData(item: AiLeaseQueueItem, qualityStatus?: ExtractionReadStatus | null): boolean {
   if (!item.extraction) return false;
   if (manualContinue(item)) return true;
-  const status = qualityStatus ?? qualityForItem(item).status;
-  return status === 'success' || status === 'partial' || status === 'manual';
+  const quality = qualityForItem(item);
+  const status = qualityStatus ?? quality.status;
+  if (status === 'success' || status === 'partial' || status === 'manual') return true;
+  if (
+    status === 'insufficient' &&
+    readableDocumentText(item.documentText) &&
+    (quality.detectedGroups.length >= 3 || quality.failureLayer === 'parser')
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function reconcileLeaseImportItem(

@@ -36,6 +36,27 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible();
   });
 
+  test('saving edited raw text re-runs extraction without full rescan', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto('/broker/lease-import');
+    await page.getByLabel('בחירת קובץ').setInputFiles({
+      name: 'synthetic-lease-office-tlv-001.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+    });
+    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('button', { name: 'סריקה משופרת' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'הצגת הטקסט שזוהה במסמך' }).click();
+    const area = page.getByLabel('טקסט שזוהה בעמוד');
+    await area.waitFor({ state: 'visible' });
+    const appended = '\nהשוכר: חברת בדיקת טקסט בע״מ ח.פ. 123456789';
+    await area.fill((await area.inputValue()) + appended);
+    await page.getByRole('button', { name: 'שמירת תיקון הטקסט' }).click();
+    await expect(page.getByText('חברת בדיקת טקסט בע"מ', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
+  });
+
   test('blocks empty future steps and offers recovery for a broken draft', async ({ page }) => {
     await page.goto('/broker/lease-import');
     await page.evaluate(() => {

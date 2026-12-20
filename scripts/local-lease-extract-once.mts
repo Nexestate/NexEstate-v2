@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { extractLeaseDocumentLocally } from '../src/lib/aiLease/extractLeaseDocument.ts';
-import { parseLeaseTextToExtraction } from '../src/lib/aiLease/parseLeaseTextToExtraction.ts';
+import { runLeaseDocumentIntelligence } from '../src/lib/aiLease/documentIntelligence.ts';
 
 const pdfArg = process.argv[2];
 if (!pdfArg) {
@@ -11,7 +11,7 @@ const buf = readFileSync(pdfArg);
 const file = new File([buf], 'contract.pdf', { type: 'application/pdf' });
 const t0 = Date.now();
 const local = await extractLeaseDocumentLocally(file, { enhanced: false });
-const parsed = parseLeaseTextToExtraction({
+const { extraction: parsed, quality } = runLeaseDocumentIntelligence({
   fileName: file.name,
   text: local.text,
   pageCount: local.pageCount,
@@ -33,6 +33,8 @@ const report = {
   confidences: Object.fromEntries(
     Object.entries(f).map(([k, v]) => [k, (v as { confidence?: number })?.confidence ?? null]),
   ),
+  qualityStatus: quality.status,
+  detectedGroups: quality.detectedGroups,
 };
 const out =
   process.env.LEASE_EXTRACT_REPORT_OUT ??

@@ -8,15 +8,14 @@ import { resolveSyntheticFixtureId } from './fixtureId';
 import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
 import { createAttachmentStub } from './attachments';
 import { reconcileDiff } from './reconcileDiff';
+import { runLeaseDocumentIntelligence } from './documentIntelligence';
 import { extractLeaseDocumentLocally } from './extractLeaseDocument';
 import { stageLabelHe, type LeaseExtractProgress } from './extractProgress';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from './liveMatchCatalog';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
-import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
 import { loadStandInText } from './standInContent';
 import { getAiLeaseProcessingProvider, resolveProcessingProviderIdForFileName } from './processingProvider';
 import { isDemoMode } from '../services/serviceHelpers';
-import { validateAiLeaseExtraction } from './validateExtraction';
 import { createAddendumVersionMeta, createPrimaryVersionMeta } from './versioning';
 import { fileFingerprint } from './queueMetaStore';
 import type {
@@ -191,7 +190,13 @@ type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 async function parseUploadedFile(
   file: File,
   options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void; enhanced?: boolean },
-): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string; timingsMs?: Record<string, number> }> {
+): Promise<{
+  extraction: AiLeaseExtraction;
+  documentText: string;
+  methodHe?: string;
+  timingsMs?: Record<string, number>;
+  validationIssues?: import('./validateExtraction').AiLeaseValidationIssue[];
+}> {
   const fixtureId = resolveSyntheticFixtureId(file.name);
   if (file.name.toLowerCase().endsWith('.json')) {
     const text = await file.text();
@@ -208,21 +213,17 @@ async function parseUploadedFile(
     return { extraction, documentText };
   }
   const local = await extractLeaseDocumentLocally(file, options);
-  const extraction = parseLeaseTextToExtraction({
+  const { extraction, validation } = runLeaseDocumentIntelligence({
     fileName: file.name,
     text: local.text,
     pageCount: local.pageCount,
   });
-  const validated = validateAiLeaseExtraction(extraction);
-  if (!validated.ok) {
-    const detail = validated.issues.map((i) => `${i.path}: ${i.message}`).join('; ');
-    throw new Error(`חילוץ לא תקין: ${detail}`);
-  }
   return {
-    extraction: validated.data,
+    extraction,
     documentText: local.text,
     methodHe: local.methodHe,
     timingsMs: local.timingsMs,
+    validationIssues: validation.ok ? undefined : validation.issues,
   };
 }
 

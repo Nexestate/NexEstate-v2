@@ -213,28 +213,38 @@ async function ocrSources(
         pagesTotal: sources.length,
         percent: measurablePercent(idx, sources.length, 35, 60),
       });
-      let best = await withTimeout(
-        worker.recognize(row.source),
-        PAGE_OCR_TIMEOUT_MS,
-        `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
-        options.signal,
-      );
-      const compact = (best.data.text ?? '').replace(/\s+/g, '');
-      if ((best.data.confidence ?? 100) < (options.enhanced ? 62 : 45) && compact.length >= 20) {
-        for (const degrees of [90, 270]) {
-          throwIfAborted(options.signal);
-          const rotated = await withTimeout(
-            worker.recognize(rotateCanvas(row.source, degrees)),
-            PAGE_OCR_TIMEOUT_MS,
-            `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
-            options.signal,
-          );
-          if ((rotated.data.confidence ?? 0) > (best.data.confidence ?? 0) + 8) {
-            best = rotated;
+      let pageText = '';
+      try {
+        let best = await withTimeout(
+          worker.recognize(row.source),
+          PAGE_OCR_TIMEOUT_MS,
+          `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
+          options.signal,
+        );
+        const compact = (best.data.text ?? '').replace(/\s+/g, '');
+        if ((best.data.confidence ?? 100) < (options.enhanced ? 62 : 45) && compact.length >= 20) {
+          for (const degrees of [90, 270]) {
+            throwIfAborted(options.signal);
+            try {
+              const rotated = await withTimeout(
+                worker.recognize(rotateCanvas(row.source, degrees)),
+                PAGE_OCR_TIMEOUT_MS,
+                `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
+                options.signal,
+              );
+              if ((rotated.data.confidence ?? 0) > (best.data.confidence ?? 0) + 8) {
+                best = rotated;
+              }
+            } catch {
+              /* rotation attempt failed — keep best so far */
+            }
           }
         }
+        pageText = best.data.text.trim();
+      } catch {
+        pageText = '[קריאת עמוד זה לא הושלמה — ניתן לנסות סריקה משופרת או לתקן ידנית]';
       }
-      parts.push(`--- עמוד ${row.page} ---\n${best.data.text.trim()}`);
+      parts.push(`--- עמוד ${row.page} ---\n${pageText}`);
       emit(options.onProgress, 'ocr', {
         page: row.page,
         pageCount,
@@ -386,8 +396,12 @@ export async function extractLeaseDocumentLocally(
           pagesTotal: targets.length,
           percent: measurablePercent(idx, targets.length, 30, 10),
         });
-        const canvas = await renderPdfPage(pdf.doc, page, options.signal, Boolean(options.enhanced));
-        if (canvas) sources.push({ page, source: canvas });
+        try {
+          const canvas = await renderPdfPage(pdf.doc, page, options.signal, Boolean(options.enhanced));
+          if (canvas) sources.push({ page, source: canvas });
+        } catch {
+          /* keep text layer for this page; continue with other pages */
+        }
         await yieldToUi();
       }
       mark('render', t1);

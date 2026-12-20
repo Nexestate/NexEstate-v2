@@ -52,6 +52,18 @@ function nearName(a: string, b: string): boolean {
   return dist <= Math.max(1, Math.floor(Math.min(left.length, right.length) * 0.2));
 }
 
+function companyNumberNear(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  let mismatches = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) mismatches += 1;
+    if (mismatches > 1) return false;
+  }
+  return mismatches === 1;
+}
+
 export function rankTenantMatches(
   extraction: AiLeaseExtraction,
   tenants: AiLeaseCatalogTenant[],
@@ -72,9 +84,17 @@ export function rankTenantMatches(
         score += 50;
         reasons.push({ entity: 'tenant', score: 50, reasonHe: 'תעודת זהות תואמת' });
       }
-      if (companyNumber && digits(tenant.company_number) === companyNumber) {
+      const tenantHp = digits(tenant.company_number);
+      if (companyNumber && tenantHp === companyNumber) {
         score += 50;
         reasons.push({ entity: 'tenant', score: 50, reasonHe: 'ח.פ. תואם' });
+      } else if (companyNumber && tenantHp && companyNumberNear(companyNumber, tenantHp)) {
+        score += 38;
+        reasons.push({
+          entity: 'tenant',
+          score: 38,
+          reasonHe: 'ח.פ. קרוב (שגיאת ספרה אפשרית בקריאה)',
+        });
       }
       if (phone && (digits(tenant.phone) === phone || digits(tenant.mobile) === phone)) {
         score += 30;
@@ -108,6 +128,9 @@ export function rankTenantMatches(
       } else if (company && tenant.company_name && tokenOverlap(company, tenant.company_name).length > 0) {
         score += 14;
         reasons.push({ entity: 'tenant', score: 14, reasonHe: 'שם חברה חלקי' });
+      } else if (company && tenant.company_name && nearName(company, tenant.company_name)) {
+        score += 12;
+        reasons.push({ entity: 'tenant', score: 12, reasonHe: 'שם חברה דומה או עם שגיאת OCR' });
       } else if (!nameUnknown && tokenOverlap(name, tenant.company_name ?? '').length > 0) {
         score += 12;
         reasons.push({ entity: 'tenant', score: 12, reasonHe: 'שם החברה במערכת מופיע בחוזה' });

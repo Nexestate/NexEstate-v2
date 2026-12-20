@@ -112,7 +112,7 @@ export function pickLeaseStartDate(text: string): { iso: string | null; index: n
 
   candidates.sort((a, b) => b.score - a.score || a.index - b.index);
   const best = candidates[0]!;
-  return { iso: best.iso, index: best.index, confidence: best.score };
+  return { iso: best.iso, index: best.index, confidence: Math.min(1, Math.max(0, best.score)) };
 }
 
 export function pickSignatureDate(text: string): { iso: string | null; index: number; confidence: number } {
