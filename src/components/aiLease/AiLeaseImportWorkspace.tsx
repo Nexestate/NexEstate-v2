@@ -55,6 +55,7 @@ import {
   buildIsolatedTenantCard,
   compareTenantContacts,
 } from '../../lib/aiLease/isolatedTenantLease';
+import { LeaseImportApprovalSummary } from './LeaseImportApprovalSummary';
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
 import { reparseLeaseQueueItemFields } from '../../lib/aiLease/documentIntelligence';
@@ -1614,30 +1615,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
-                    <ul className="list-disc space-y-1 pe-5">
-                      <li>יתווסף/ייבחר שוכר: {effectiveMatch?.tenant_label ?? (effectiveMatch?.create_tenant ? 'יצירת שוכר חדש מהפרטים שחולצו' : 'לא נבחר')}</li>
-                      <li>נכס: {effectiveMatch?.property_label ?? 'לא נבחר'}</li>
-                      <li>יחידה: {effectiveMatch?.unit_label ?? (effectiveMatch?.create_unit ? 'הכנת יחידה חדשה' : 'לא נבחרה')}</li>
-                      <li>חוזה: {effectiveMatch?.lease_label ?? 'חוזה חדש לאחר אישור'}</li>
-                      <li>קובץ מקורי: {selected.storageStatus === 'saved' ? 'נשמר באחסון פרטי' : selected.storageMessageHe}</li>
-                      <li>שדות חוזה שישתנו: {pendingCount === 0 ? 'אין שינוי ממתין' : `${pendingCount} שדות ממתינים להחלטה`}</li>
-                      <li>
-                        פרטי קשר:{' '}
-                        {effectiveMatch?.tenant_id && selected.extraction && catalog
-                          ? compareTenantContacts(
-                              catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
-                                id: '',
-                                property_id: '',
-                                full_name: '',
-                              },
-                              selected.extraction,
-                            )
-                              .filter((row) => row.status === 'proposed')
-                              .map((row) => row.field)
-                              .join(', ') || 'ללא שינוי אוטומטי'
-                          : 'כרטיס חדש יוכן לאישור'}
-                      </li>
-                    </ul>
+                    <LeaseImportApprovalSummary
+                      match={effectiveMatch}
+                      extraction={selected.extraction ?? null}
+                      catalog={catalog}
+                      pendingFieldCount={pendingCount}
+                      existingLease={selected.match?.existingLease ?? null}
+                      storageLabel={
+                        selected.storageStatus === 'saved'
+                          ? 'נשמר באחסון פרטי'
+                          : (selected.storageMessageHe ?? 'ממתין לשמירה')
+                      }
+                    />
                     {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
                       <div className="space-y-2 rounded-xl border border-border p-3">
                         <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
