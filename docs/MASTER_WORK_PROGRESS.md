@@ -34,7 +34,14 @@
 - **Parser:** ח.פ. checksum; תאריך תחילה; הרכב שכירות שקוף; מילת מפתח בהתאמה.
 - **QA:** Vitest 460, Playwright (wave9 + import + nav), OCR אמרטק מקומי.
 
-## 20.12.2026 — גל 10 (**PR #195** · בפרסום)
+## 20.12.2026 — גל 10ב (**Workbench** · בפרסום)
+
+- **ייבוא שלב 3:** `LeaseImportReviewWorkbench` — split pane, inline edit, A–D tiers, prefill קטלוג, ללא שדות ריקים בממוקד.
+- **שלבים 2/4:** שיוך קומפקטי; אישור עם ספירות workbench.
+- **QA:** Vitest 469; Playwright synthetic + metrics; corpus אמרטק.
+- **דוח:** `docs/WAVE_10B_IMPORT_WORKBENCH_HE.md`.
+
+## 20.12.2026 — גל 10 (**PR #195** · מוזג)
 
 - **Pipeline:** `LEASE_EXTRACTION_PIPELINE_VERSION=10`, reparse מטקסט שמור + `mergeExtractionAfterReparse` (שומר תיקונים ידניים), `pipelineUpgradeVersion` ללא לולאה; OCR מחדש נפרד מ-parser.
 - **Parser:** `cadastral_gush` / `cadastral_plots`; גוש לא ב-`rent_schedule`.

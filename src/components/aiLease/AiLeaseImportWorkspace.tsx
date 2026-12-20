@@ -1,13 +1,4 @@
-import {
-  AlertTriangle,
-  Check,
-  FileUp,
-  GitBranch,
-  Loader2,
-  Play,
-  RefreshCw,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, FileUp, GitBranch, Loader2, Play, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Badge } from '../ui/Badge';
@@ -15,7 +6,6 @@ import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import {
-  AI_LEASE_EXTENDED_FIELD_LABELS,
   AI_LEASE_RECONCILE_FIELD_LABELS,
   applyApprovedDiffs,
   applyBlockedReasonHe,
@@ -28,14 +18,11 @@ import {
   mergeReconcileDecisions,
   versionRoleLabelHe,
   type AiLeaseDocumentVersionMeta,
-  type AiLeaseExtendedFieldKey,
-  type AiLeaseFieldDecisionState,
   type AiLeaseMatchRefs,
   type AiLeaseReconcileDecisions,
 } from '../../lib/aiLease';
 import { humanExtractErrorHe, type AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
-import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { correctExtractedField, correctTenantHint, type TenantHintKey } from '../../lib/aiLease/correctExtractedField';
@@ -67,17 +54,18 @@ import {
   leaseDocumentClassificationLabelHe,
   type LeaseDocumentClassification,
 } from '../../lib/aiLease/classifyLeaseDocument';
-import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annexCompare';
-import { canActivateFutureTerms } from '../../lib/aiLease/leaseEffectiveDating';
 import { canEnterImportStep, reconcileLeaseImportItem } from '../../lib/aiLease/leaseImportState';
 import { resolveCatalogLeaseSnapshot } from '../../lib/aiLease/resolveCatalogLeaseSnapshot';
-import { buildCommercialRentBreakdown } from '../../lib/aiLease/commercialRentBreakdown';
-import { RentChangeCalculator } from '../broker/RentChangeCalculator';
-import { businessTodayYmd } from '../../lib/datetimeIl';
+import { inferTenantEntityKind } from '../../lib/aiLease/tenantHintPresentation';
 import { buildLeaseImportReviewRows, countReviewStats } from '../../lib/aiLease/leaseImportReviewModel';
+import { buildCatalogPrefillSlice } from '../../lib/aiLease/leaseImportCatalogPrefill';
+import {
+  buildWorkbenchRows,
+  computeWorkbenchStats,
+} from '../../lib/aiLease/leaseImportWorkbenchModel';
 import { LeaseImportWizardHeader } from './LeaseImportWizardHeader';
 import { LeaseImportMatchStep } from './LeaseImportMatchStep';
-import { LeaseImportReviewStep } from './LeaseImportReviewStep';
+import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 const STEPS = [
   { id: 1, label: 'העלאת מסמך' },
@@ -135,14 +123,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
-  const [extendedDecisions, setExtendedDecisions] = useState<
-    Partial<Record<AiLeaseExtendedFieldKey, AiLeaseFieldDecisionState>>
-  >({});
   const [highlightPage, setHighlightPage] = useState(1);
   const [matchDraft, setMatchDraft] = useState<Partial<AiLeaseMatchRefs>>({});
   const [processing, setProcessing] = useState(false);
-  const [correctionDraft, setCorrectionDraft] = useState<Partial<Record<keyof AiLeaseExtractionFields, string>>>({});
-  const [tenantHintDraft, setTenantHintDraft] = useState<Partial<Record<TenantHintKey, string>>>({});
   const [rawTextDraft, setRawTextDraft] = useState('');
   const [isolated, setIsolated] = useState<IsolatedApplyRecord | null>(null);
   const [catalog, setCatalog] = useState<AiLeaseMatchCatalog | null>(null);
@@ -214,10 +197,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   useEffect(() => {
     setDecisions({});
-    setExtendedDecisions({});
     setMatchDraft(selected?.matchOverrides ?? {});
     setHighlightPage(1);
-    setCorrectionDraft({});
     const leaseId = selected?.match?.refs.lease_id;
     setIsolated(leaseId && userId ? loadIsolatedApplyRecord(userId, leaseId) : null);
   }, [selectedId, selected?.matchOverrides, selected?.match?.refs.lease_id, selected?.status, userId]);
@@ -230,7 +211,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     });
     setStep(reconciled.resumeStep);
     setStepBlockHe(null);
-    setTenantHintDraft({});
     setRawTextDraft('');
     // Resume only when the selected draft identity changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,9 +226,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setHighlightPage(1);
     setMatchDraft({});
     setDecisions({});
-    setExtendedDecisions({});
-    setCorrectionDraft({});
-    setTenantHintDraft({});
     setRawTextDraft('');
     autoStartedRef.current = null;
     setStepBlockHe(null);
@@ -381,19 +358,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
 
+  const workbenchStats = useMemo(() => {
+    if (!selected?.extraction) return null;
+    const catalogSlice = buildCatalogPrefillSlice(catalog, effectiveMatch);
+    const rows = buildWorkbenchRows({
+      extraction: selected.extraction,
+      existingLease: catalogExistingLease,
+      catalogSlice,
+    });
+    return computeWorkbenchStats(rows, 'focus');
+  }, [catalog, catalogExistingLease, effectiveMatch, selected?.extraction]);
+
+  const firstReviewIssueRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!selected) return;
     setDecisions(selected.reconcileDecisions ?? {});
-    setExtendedDecisions(selected.extendedFieldDecisions ?? {});
     setApprovedContacts(selected.approvedContactFields ?? []);
-    setCorrectionDraft({});
-    setTenantHintDraft({});
   }, [selected?.id]);
-
-  const mergedItems = useMemo(() => {
-    if (!selected?.reconcile) return [];
-    return mergeReconcileDecisions(selected.reconcile.items, decisions);
-  }, [selected?.reconcile, decisions]);
 
   const pendingCount = selected?.reconcile ? countPendingDecisions(selected.reconcile.items, decisions) : 0;
 
@@ -503,11 +485,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     }
   }, [isolated, onApplyPreview, selected?.match?.refs.lease_id, userId]);
 
-  const saveCorrection = useCallback(
-    (key: keyof AiLeaseExtractionFields) => {
+  const saveFieldDirect = useCallback(
+    (key: keyof AiLeaseExtractionFields, raw: string) => {
       if (!selected?.extraction) return;
-      const raw = correctionDraft[key];
-      if (raw == null) return;
       const extraction = correctExtractedField(selected.extraction, key, raw);
       const reconcile =
         selected.match?.existingLease != null
@@ -516,19 +496,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       updateItem(selected.id, { extraction, reconcile });
       void persistSession({ ...selected, extraction, reconcile });
     },
-    [correctionDraft, persistSession, selected, updateItem],
+    [persistSession, selected, updateItem],
   );
 
-  const saveTenantHint = useCallback(
-    (key: TenantHintKey) => {
+  const saveTenantHintDirect = useCallback(
+    (key: TenantHintKey, raw: string) => {
       if (!selected?.extraction) return;
-      const raw = tenantHintDraft[key];
-      if (raw == null) return;
       const extraction = correctTenantHint(selected.extraction, key, raw);
       updateItem(selected.id, { extraction });
       void persistSession({ ...selected, extraction });
     },
-    [persistSession, selected, tenantHintDraft, updateItem],
+    [persistSession, selected, updateItem],
   );
 
   const saveRawText = useCallback(
@@ -568,21 +546,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     },
     [annexLeaseId, catalog, persistSession, selected, updateItem],
   );
-
-  const extendedRows = useMemo(() => {
-    const fields = selected?.extraction?.fields;
-    if (!fields) return [];
-    const keys = Object.keys(AI_LEASE_EXTENDED_FIELD_LABELS) as AiLeaseExtendedFieldKey[];
-    return keys
-      .filter((key) => key in fields)
-      .map((key) => {
-        const field = fields[key];
-        if (!field) return null;
-        if (field.value == null || field.value === '') return null;
-        return { key, field };
-      })
-      .filter(Boolean) as Array<{ key: AiLeaseExtendedFieldKey; field: NonNullable<(typeof fields)[AiLeaseExtendedFieldKey]> }>;
-  }, [selected?.extraction?.fields]);
 
   const pageCount = selected?.extraction?.document_meta.page_count ?? selected?.pageCount ?? 1;
 
@@ -1253,7 +1216,20 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   step={step}
                   match={effectiveMatch}
                   documentKindHe={documentClassificationHe ?? undefined}
-                  reviewRows={step >= 3 ? reviewRows : undefined}
+                  workbenchStats={step >= 3 ? workbenchStats ?? undefined : undefined}
+                  tenantDisplayName={
+                    selected.extraction?.tenant_hint?.display_name?.trim() ||
+                    effectiveMatch?.tenant_label ||
+                    undefined
+                  }
+                  tenantEntityHe={
+                    selected.extraction
+                      ? inferTenantEntityKind(selected.extraction.tenant_hint) === 'company'
+                        ? 'חברה'
+                        : 'פרטי'
+                      : undefined
+                  }
+                  compact={step === 3}
                 />
               ) : null}
 
@@ -1272,21 +1248,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               )}
 
               {step >= 3 ? (
-                <div className="flex flex-col gap-4">
-                  <LeaseImportReviewStep
+                <div className="flex flex-col gap-3">
+                  <LeaseImportReviewWorkbench
                     item={selected}
                     existingLease={catalogExistingLease}
+                    catalog={catalog}
+                    match={effectiveMatch}
                     selectedFile={selectedFile}
                     pageCount={pageCount}
                     highlightPage={highlightPage}
                     onPageChange={setHighlightPage}
                     onOpenFullscreen={() => setPdfFullscreen(true)}
-                    correctionDraft={correctionDraft}
-                    setCorrectionDraft={setCorrectionDraft}
-                    onSaveField={saveCorrection}
-                    tenantHintDraft={tenantHintDraft}
-                    setTenantHintDraft={setTenantHintDraft}
-                    onSaveTenantHint={saveTenantHint}
+                    onSaveField={saveFieldDirect}
+                    onSaveTenantHint={saveTenantHintDirect}
                     showOcrRescanHint={Boolean(selected.suggestOcrRescanAfterReparse || selected.pipelineReparsedAt)}
                     onReparseFromText={() => void reparseFromStoredText(selected.id)}
                     onRequestOcrRescan={() => {
@@ -1294,36 +1268,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       autoStartedRef.current = null;
                       retryItem(selected.id, { enhanced: true });
                     }}
+                    reconcileLabels={AI_LEASE_RECONCILE_FIELD_LABELS}
+                    reconcileDecisions={decisions}
+                    onReconcileDecision={(field, d) => {
+                      setDecisions((prev) => {
+                        const next = { ...prev, [field]: d };
+                        updateItem(selected.id, { reconcileDecisions: next });
+                        return next;
+                      });
+                    }}
+                    firstIssueRef={firstReviewIssueRef}
                   />
-                  <button
-                    type="button"
-                    className="text-sm text-primary underline"
-                    onClick={() => setShowRawText((v) => !v)}
-                  >
-                    {showRawText ? 'הסתרת הטקסט הגולמי' : 'הצגת הטקסט הגולמי'}
-                  </button>
-                  {showRawText ? (
-                    <RawTextPanel
-                      documentText={selected.documentText}
-                      page={rawPage}
-                      query={rawQuery}
-                      onPageChange={(page) => {
-                        setRawPage(page);
-                        setHighlightPage(page);
-                      }}
-                      onQueryChange={setRawQuery}
-                      onRetryPage={() => {
-                        cancelProcessing();
-                        autoStartedRef.current = null;
-                        retryItem(selected.id, { enhanced: true });
-                      }}
-                      draft={rawTextDraft}
-                      onDraftChange={setRawTextDraft}
-                      onSaveText={saveRawText}
-                    />
-                  ) : null}
-                  <details className="rounded-xl border border-border p-3 text-sm">
-                    <summary className="cursor-pointer font-medium">שינוי שוכר / נכס / יחידה</summary>
+                  <details className="rounded-xl border border-border/60 p-3 text-sm">
+                    <summary className="cursor-pointer font-medium">שינוי שוכר / נכס / יחידה · טקסט גולמי</summary>
                     <div className="mt-3 space-y-3">
                       <MatchPanel
                         catalog={catalog}
@@ -1340,65 +1297,35 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       <Button type="button" size="sm" variant="outline" onClick={saveMatchOnly}>
                         שמירת בחירות שיוך
                       </Button>
+                      <button
+                        type="button"
+                        className="block text-sm text-primary underline"
+                        onClick={() => setShowRawText((v) => !v)}
+                      >
+                        {showRawText ? 'הסתרת הטקסט הגולמי' : 'הצגת הטקסט הגולמי'}
+                      </button>
+                      {showRawText ? (
+                        <RawTextPanel
+                          documentText={selected.documentText}
+                          page={rawPage}
+                          query={rawQuery}
+                          onPageChange={(page) => {
+                            setRawPage(page);
+                            setHighlightPage(page);
+                          }}
+                          onQueryChange={setRawQuery}
+                          onRetryPage={() => {
+                            cancelProcessing();
+                            autoStartedRef.current = null;
+                            retryItem(selected.id, { enhanced: true });
+                          }}
+                          draft={rawTextDraft}
+                          onDraftChange={setRawTextDraft}
+                          onSaveText={saveRawText}
+                        />
+                      ) : null}
                     </div>
                   </details>
-                  <CommercialRentBreakdown extraction={selected.extraction} />
-                  {selected.extraction && catalogExistingLease ? (
-                    <AnnexAndRentPanel extraction={selected.extraction} existing={catalogExistingLease} />
-                  ) : null}
-                  {selected.reconcile ? (
-                    <Card>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-base">התאמה לחוזה קיים</CardTitle>
-                        <p className="text-sm text-muted-foreground">ממתין לאישור: {pendingCount} שדות</p>
-                      </CardHeader>
-                      <CardContent className="flex flex-col gap-3">
-                        {mergedItems.map((row) => (
-                          <ReconcileFieldRow
-                            key={row.field}
-                            label={AI_LEASE_RECONCILE_FIELD_LABELS[row.field]}
-                            item={row}
-                            decision={decisions[row.field] ?? 'pending'}
-                            onDecision={(d) => {
-                              setDecisions((prev) => {
-                                const next = { ...prev, [row.field]: d };
-                                updateItem(selected.id, { reconcileDecisions: next });
-                                return next;
-                              });
-                            }}
-                            onShowSource={setHighlightPage}
-                          />
-                        ))}
-                      </CardContent>
-                    </Card>
-                  ) : null}
-                  {extendedRows.length > 0 ? (
-                    <Card>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-base">תנאים נוספים</CardTitle>
-                      </CardHeader>
-                      <CardContent className="flex flex-col gap-3">
-                        {extendedRows.map(({ key, field }) => (
-                          <ExtendedFieldRow
-                            key={key}
-                            label={AI_LEASE_EXTENDED_FIELD_LABELS[key]}
-                            value={field.value}
-                            sourcePage={field.source_page}
-                            snippet={field.source_snippet}
-                            decision={extendedDecisions[key] ?? 'pending'}
-                            onDecision={(d) => {
-                              setExtendedDecisions((p) => {
-                                const next = { ...p, [key]: d };
-                                updateItem(selected.id, { extendedFieldDecisions: next });
-                                return next;
-                              });
-                            }}
-                            onShowSource={setHighlightPage}
-                          />
-                        ))}
-                      </CardContent>
-                    </Card>
-                  ) : null}
                 </div>
               ) : null}
               {step === 4 ? (
@@ -1409,6 +1336,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   pendingFieldCount={pendingCount}
                   existingLease={catalogExistingLease}
                   conflictCount={reviewStats.conflicts}
+                  workbenchStats={workbenchStats}
                   childrenActions={
                     <>
                       {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
@@ -1532,13 +1460,35 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </Button>
             ) : null}
             {selected && importReconcile.canReview && step === 3 ? (
-              <Button
-                type="button"
-                onClick={() => goToStep(4)}
-                disabled={pendingCount > 0 || reviewStats.missingCritical > 3}
-              >
-                המשך לאישור
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {(workbenchStats?.missingCritical ?? 0) > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  >
+                    מעבר לשדות חסרים ({workbenchStats?.missingCritical})
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  onClick={() => goToStep(4)}
+                  disabled={pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0}
+                >
+                  המשך לאישור
+                </Button>
+              </div>
+            ) : null}
+            {selected && importReconcile.canReview && step === 3 && pendingCount > 0 ? (
+              <p className="w-full text-end text-xs text-muted-foreground">
+                יש לסגור {pendingCount} אישורי שינוי לחוזה קיים לפני המשך.
+              </p>
+            ) : null}
+            {selected && importReconcile.canReview && step === 3 && (workbenchStats?.missingCritical ?? 0) > 0 ? (
+              <p className="w-full text-end text-xs text-destructive">
+                יש להשלים או לאשר {workbenchStats?.missingCritical} שדות קריטיים לפני אישור.
+              </p>
             ) : null}
           </div>
           {stalled ? (
@@ -1555,31 +1505,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         fallbackText={selected?.documentText}
         onPageChange={setHighlightPage}
       />
-    </div>
-  );
-}
-
-function CommercialRentBreakdown({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
-  if (!extraction) return null;
-  const rows = buildCommercialRentBreakdown(extraction);
-  return (
-    <div className="rounded-xl border border-border p-3">
-      <p className="font-medium">הרכב דמי שכירות (שקוף)</p>
-      <p className="text-xs text-muted-foreground">מוצגים ערכים שחולצו או חושבו — לא סכום סופי ללא אימות במסמך.</p>
-      <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd>
-              {row.value}
-              {row.source === 'inferred' ? (
-                <span className="ms-1 text-xs text-warning">(מחושב)</span>
-              ) : null}
-              {row.source === 'missing' ? <span className="ms-1 text-xs text-muted-foreground">(נדרשת בדיקה)</span> : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }
@@ -1788,68 +1713,6 @@ function MatchPanel({
   );
 }
 
-function ReconcileFieldRow({
-  label,
-  item,
-  decision,
-  onDecision,
-  onShowSource,
-}: {
-  label: string;
-  item: ReturnType<typeof mergeReconcileDecisions>[number];
-  decision: AiLeaseFieldDecisionState;
-  onDecision: (d: AiLeaseFieldDecisionState) => void;
-  onShowSource: (page: number) => void;
-}) {
-  const disabled = item.status === 'unchanged' || item.status === 'missing_in_extraction';
-  return (
-    <div className="rounded-xl border border-border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{label}</span>
-        {item.source_page ? (
-          <button type="button" className="text-xs text-primary underline" onClick={() => onShowSource(item.source_page!)}>
-            מקור עמ׳ {item.source_page}
-          </button>
-        ) : null}
-      </div>
-      <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-        <div>
-          <span className="text-xs text-muted-foreground">במערכת</span>
-          <p>{formatAiLeaseDisplayValue(item.existingValue)}</p>
-        </div>
-        <div>
-          <span className="text-xs text-muted-foreground">מהמסמך</span>
-          <p>{formatAiLeaseDisplayValue(item.extractedValue)}</p>
-        </div>
-      </div>
-      {item.applyBlocked ? <p className="mt-2 text-xs text-warning">השדה נשמר כהיסטוריה ולא יעודכן אוטומטית.</p> : null}
-      {!disabled ? (
-        <div className="mt-3 flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={decision === 'approved' ? 'success' : 'outline'}
-            disabled={item.applyBlocked}
-            onClick={() => onDecision(decision === 'approved' ? 'pending' : 'approved')}
-          >
-            <Check className="ms-1 h-3 w-3" />
-            אישור
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={decision === 'rejected' ? 'destructive' : 'outline'}
-            onClick={() => onDecision(decision === 'rejected' ? 'pending' : 'rejected')}
-          >
-            <X className="ms-1 h-3 w-3" />
-            דחייה
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 function VersionMetaPanel({ meta, items }: { meta: AiLeaseDocumentVersionMeta; items: AiLeaseQueueItem[] }) {
   const parent = meta.parent_queue_item_id ? items.find((i) => i.id === meta.parent_queue_item_id) : null;
   return (
@@ -1863,139 +1726,6 @@ function VersionMetaPanel({ meta, items }: { meta: AiLeaseDocumentVersionMeta; i
       </p>
       {parent ? <p className="text-muted-foreground">נספח לחוזה: {parent.uploadFileName}</p> : null}
     </div>
-  );
-}
-
-function ExtendedFieldRow({
-  label,
-  value,
-  sourcePage,
-  snippet,
-  decision,
-  onDecision,
-  onShowSource,
-}: {
-  label: string;
-  value: unknown;
-  sourcePage: number;
-  snippet?: string;
-  decision: AiLeaseFieldDecisionState;
-  onDecision: (d: AiLeaseFieldDecisionState) => void;
-  onShowSource: (page: number) => void;
-}) {
-  return (
-    <div className="rounded-xl border border-border p-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{label}</span>
-        <button type="button" className="text-xs text-primary underline" onClick={() => onShowSource(sourcePage)}>
-          עמ׳ {sourcePage}
-        </button>
-      </div>
-      <p className="mt-2">{formatAiLeaseDisplayValue(value)}</p>
-      {snippet ? <p className="mt-1 text-xs text-muted-foreground">״{snippet}״</p> : null}
-      <div className="mt-2 flex gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={decision === 'approved' ? 'success' : 'outline'}
-          onClick={() => onDecision(decision === 'approved' ? 'pending' : 'approved')}
-        >
-          אישור
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={decision === 'rejected' ? 'destructive' : 'outline'}
-          onClick={() => onDecision(decision === 'rejected' ? 'pending' : 'rejected')}
-        >
-          דחייה
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function AnnexAndRentPanel({
-  extraction,
-  existing,
-}: {
-  extraction: NonNullable<AiLeaseQueueItem['extraction']>;
-  existing: NonNullable<NonNullable<AiLeaseQueueItem['match']>['existingLease']>;
-}) {
-  const comparison = compareAnnexToLease(extraction, existing);
-  const [effectiveFrom, setEffectiveFrom] = useState(extraction.fields.start_date?.value ?? '');
-  const [humanApproved, setHumanApproved] = useState(false);
-  const [retroAck, setRetroAck] = useState(false);
-  const activation = canActivateFutureTerms({
-    effectiveFrom,
-    humanApproved,
-    retroactiveAcknowledged: retroAck,
-    today: businessTodayYmd(),
-  });
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">השוואת נספח מול תנאים קיימים</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          סעיף שאינו מוזכר בנספח נשאר ללא שינוי. שינוי עתידי לא מופעל לפני אישור ומועד תחולה.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th className="py-2 text-start font-medium">שדה</th>
-                <th className="py-2 text-start font-medium">קודם</th>
-                <th className="py-2 text-start font-medium">חדש</th>
-                <th className="py-2 text-start font-medium">הפרש</th>
-                <th className="py-2 text-start font-medium">מקור</th>
-                <th className="py-2 text-start font-medium">מצב</th>
-              </tr>
-            </thead>
-            <tbody>
-              {comparison.rows.map((row) => (
-                <tr key={row.field} className="border-t border-border">
-                  <td className="py-2">{row.labelHe}</td>
-                  <td className="py-2">{row.previous}</td>
-                  <td className="py-2">{row.next}</td>
-                  <td className="py-2">{row.deltaHe}</td>
-                  <td className="py-2">{row.sourcePage ? `עמ׳ ${row.sourcePage}` : '—'}</td>
-                  <td className="py-2">{annexStatusLabelHe(row.status)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm">
-            מועד תחולה
-            <input
-              className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3"
-              value={effectiveFrom}
-              onChange={(e) => setEffectiveFrom(e.target.value)}
-              placeholder="YYYY-MM-DD"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} />
-            אישור אנושי לשינוי
-          </label>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <input type="checkbox" checked={retroAck} onChange={(e) => setRetroAck(e.target.checked)} />
-            אישרתי בדיקת השפעה למועד תחולה רטרואקטיבי, אם רלוונטי
-          </label>
-        </div>
-        <p className={activation.ok ? 'text-sm text-success' : 'text-sm text-warning'}>{activation.reasonHe}</p>
-        {existing.monthly_rent != null ? (
-          <RentChangeCalculator
-            previousRent={existing.monthly_rent}
-            previousIncludesVat={existing.monthly_rent_includes_vat}
-            monthsInTerm={12}
-          />
-        ) : null}
-      </CardContent>
-    </Card>
   );
 }
 

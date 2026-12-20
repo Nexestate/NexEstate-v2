@@ -24,8 +24,11 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByText('מוכן לבדיקה')).toHaveCount(0);
 
     await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
-    await expect(page.getByText('דורש בדיקה')).toBeVisible();
-    await expect(page.getByText('פרטי השוכר')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
+    const dataTab = page.getByRole('button', { name: 'נתוני חוזה', exact: true });
+    if (await dataTab.isVisible()) await dataTab.click();
+    await expect(page.getByRole('heading', { name: 'פרטי השוכר' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'תנאים כספיים' })).toBeVisible();
     await page.getByRole('button', { name: 'חזרה' }).click();
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
 
@@ -48,14 +51,16 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole('button', { name: 'סריקה משופרת' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /הצגת הטקסט/ }).first().click();
+    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await page.getByText('שינוי שוכר / נכס / יחידה · טקסט גולמי').click();
+    await page.getByRole('button', { name: /הצגת הטקסט/ }).click();
     const area = page.getByLabel('טקסט שזוהה בעמוד');
     await area.waitFor({ state: 'visible' });
     const appended = '\nהשוכר: חברת בדיקת טקסט בע״מ ח.פ. 123456789';
     await area.fill((await area.inputValue()) + appended);
     await page.getByRole('button', { name: 'שמירת תיקון הטקסט' }).click();
-    await expect(page.getByText('חברת בדיקת טקסט בע"מ', { exact: true })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
+    await expect(page.getByText('חברת בדיקת טקסט בע"מ').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
   });
 
   test('blocks empty future steps and offers recovery for a broken draft', async ({ page }) => {

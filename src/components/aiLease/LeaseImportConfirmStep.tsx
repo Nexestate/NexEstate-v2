@@ -5,6 +5,7 @@ import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { LeaseImportApprovalSummary } from './LeaseImportApprovalSummary';
 import { Badge } from '../ui/Badge';
+import type { WorkbenchStats } from '../../lib/aiLease/leaseImportWorkbenchModel';
 
 export function LeaseImportConfirmStep({
   item,
@@ -14,6 +15,7 @@ export function LeaseImportConfirmStep({
   existingLease,
   conflictCount,
   unchangedSummary,
+  workbenchStats,
   childrenActions,
 }: {
   item: AiLeaseQueueItem;
@@ -23,6 +25,7 @@ export function LeaseImportConfirmStep({
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
   conflictCount?: number;
   unchangedSummary?: string[];
+  workbenchStats?: WorkbenchStats | null;
   childrenActions?: ReactNode;
 }) {
   const storageLabel =
@@ -43,6 +46,15 @@ export function LeaseImportConfirmStep({
           {pendingFieldCount > 0 ? <Badge variant="warning">{pendingFieldCount} שדות ממתינים לאישור</Badge> : null}
           {conflictCount ? <Badge variant="outline">{conflictCount} סתירות פתוחות</Badge> : null}
           {item.storageStatus === 'failed' ? <Badge variant="destructive">שמירת מסמך נכשלה</Badge> : null}
+          {workbenchStats ? (
+            <>
+              <Badge variant="outline">זוהו במסמך: {workbenchStats.identifiedFromDocument}</Badge>
+              <Badge variant="outline">מהמערכת: {workbenchStats.filledFromSystem}</Badge>
+              {workbenchStats.missingCritical > 0 ? (
+                <Badge variant="destructive">חסרים קריטיים: {workbenchStats.missingCritical}</Badge>
+              ) : null}
+            </>
+          ) : null}
         </div>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
