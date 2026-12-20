@@ -66,7 +66,7 @@ export function BrokerDashboardHero({
   return (
     <section
       className={cn(
-        'dashboard-hero relative overflow-hidden rounded-3xl border border-primary/25 p-5 sm:p-7 lg:p-8',
+        'dashboard-hero surface-bspace-card relative overflow-hidden rounded-3xl border border-primary/25 p-5 sm:p-7 lg:p-8',
         className,
       )}
     >

@@ -217,6 +217,54 @@ html.dashboard-shell #root {
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
 
+  .surface-bspace-card {
+    background: linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--color-card) 96%, var(--color-primary) 4%) 0%,
+      var(--color-card) 55%
+    );
+    border: 1px solid color-mix(in oklab, var(--color-border) 88%, var(--color-primary) 12%);
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.05),
+      0 12px 32px rgb(37 99 235 / 0.06);
+  }
+
+  html.dark .surface-bspace-card {
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.25),
+      0 12px 28px rgb(37 99 235 / 0.12);
+  }
+
+  .kpi-card-bspace {
+    border-radius: 1rem;
+    transition-property: transform;
+    transition-duration: 200ms;
+    background: linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--color-card) 96%, var(--color-primary) 4%) 0%,
+      var(--color-card) 55%
+    );
+    border: 1px solid color-mix(in oklab, var(--color-border) 88%, var(--color-primary) 12%);
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.05),
+      0 12px 32px rgb(37 99 235 / 0.06);
+  }
+
+  html.dark .kpi-card-bspace {
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.25),
+      0 12px 28px rgb(37 99 235 / 0.12);
+  }
+
+  .kpi-card-bspace:hover {
+    transform: translateY(-2px);
+  }
+
+  .workspace-page-header {
+    @apply rounded-2xl border border-border/90 p-4 sm:p-5;
+    background-color: var(--color-card);
+  }
+
   .dashboard-section {
     @apply space-y-4 rounded-2xl border p-4 sm:p-5 lg:p-6;
     border-color: var(--color-border);
