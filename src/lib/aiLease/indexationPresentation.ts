@@ -1,3 +1,5 @@
+import { cleanupOcrDisplayText } from './ocrTextCleanup';
+
 type IndexationValue = {
   type?: string;
   frequency_months?: number | null;
@@ -25,7 +27,8 @@ export function formatIndexationValueHe(value: IndexationValue | null | undefine
     parts.push(`מדד בסיס: ${value.base_index.trim()}`);
   }
   if (value.notes?.trim()) {
-    parts.push(`הערות: ${value.notes.trim()}`);
+    const notes = cleanupOcrDisplayText(value.notes);
+    if (notes) parts.push(`הערות: ${notes}`);
   }
   return parts.join(' · ');
 }

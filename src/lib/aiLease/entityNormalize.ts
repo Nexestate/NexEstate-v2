@@ -88,7 +88,10 @@ export function resolveTenantDisplayName(input: {
   if (regex && signatory && regex === signatory && block?.name) {
     return { display_name: block.name, company_name: /בע"מ|בעמ/i.test(block.name) ? block.name : company };
   }
+  if (regex && signatory && regex.trim() === signatory.trim() && !company && !block?.name) {
+    return { display_name: 'לא זוהה שם שוכר', company_name: company };
+  }
   if (regex && !signatory) return { display_name: regex, company_name: company };
   if (block?.name) return { display_name: block.name, company_name: company };
-  return { display_name: regex || 'לא זוהה שם שוכר', company_name: company };
+  return { display_name: regex && regex !== signatory ? regex : 'לא זוהה שם שוכר', company_name: company };
 }

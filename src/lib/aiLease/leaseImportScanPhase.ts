@@ -77,17 +77,16 @@ export function presentScanPhase(item: AiLeaseQueueItem): ScanPhasePresentation 
             : (item.progressPercent ?? null),
         indeterminate: item.progressPercent == null && !(current && pageCount),
       };
-    case 'ocr_page':
+    case 'ocr_page': {
+      const completed = item.ocrPagesCompleted ?? (current ? Math.max(0, current - 1) : 0);
       return {
         phase,
-        labelHe: current ? `קורא כעת עמוד ${current}` : 'קורא סריקה (OCR)',
-        detailHe:
-          current && pageCount
-            ? `${Math.max(0, current - 1)} מתוך ${pageCount} עמודים הושלמו ב-OCR`
-            : null,
+        labelHe: current && pageCount ? `קורא עמוד ${current} מתוך ${pageCount}` : 'קורא סריקה (OCR)',
+        detailHe: pageCount ? `הושלמו ${completed} מתוך ${pageCount} עמודים` : null,
         percent: item.progressPercent ?? null,
         indeterminate: item.progressPercent == null,
       };
+    }
     case 'parsing':
       return { phase, labelHe: 'מנתח את הנתונים מהמסמך', detailHe: null, percent: item.progressPercent ?? 88, indeterminate: false };
     case 'matching':

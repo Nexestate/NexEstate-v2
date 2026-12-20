@@ -7,6 +7,11 @@ import {
 import { localTesseractWorkerOptions, verifyLocalOcrAssets } from './ocrLocalAssets';
 import { preprocessCanvasForOcr, rotateCanvas } from './ocrPreprocess';
 import { pageTextLooksWeak } from './pdfTextQuality';
+import {
+  getCachedOcrPageText,
+  ocrPageCacheKey,
+  setCachedOcrPageText,
+} from './ocrSessionCache';
 import { layoutPdfPageText, looksLikeFloorPlanPage, type PdfTextItemLike } from './pdfTextLayout';
 
 export type LocalExtractResult = {
@@ -21,6 +26,8 @@ export type ExtractLeaseOptions = {
   signal?: AbortSignal;
   onProgress?: (progress: LeaseExtractProgress) => void;
   enhanced?: boolean;
+  /** SHA-256 content hash — enables per-page OCR session cache. */
+  contentHash?: string;
 };
 
 const MIN_PDF_TEXT = 40;
@@ -32,6 +39,29 @@ const PAGE_RENDER_TIMEOUT_MS = 25_000;
 const PAGE_OCR_TIMEOUT_MS = 90_000;
 const ASSET_TIMEOUT_MS = 25_000;
 const WORKER_TIMEOUT_MS = 30_000;
+
+type OcrWorker = Awaited<ReturnType<typeof import('tesseract.js').createWorker>>;
+let sharedOcrWorker: OcrWorker | null = null;
+let sharedOcrWorkerInit: Promise<OcrWorker> | null = null;
+
+async function acquireOcrWorker(signal?: AbortSignal) {
+  throwIfAborted(signal);
+  if (sharedOcrWorker) return sharedOcrWorker;
+  if (!sharedOcrWorkerInit) {
+    sharedOcrWorkerInit = (async () => {
+      const { createWorker } = await import('tesseract.js');
+      const worker = await withTimeout(
+        createWorker('heb+eng', 1, localTesseractWorkerOptions()),
+        WORKER_TIMEOUT_MS,
+        'רכיב קריאת הסריקה לא עלה בזמן. אפשר לנסות שוב בלי לאבד את הקובץ.',
+        signal,
+      );
+      sharedOcrWorker = worker;
+      return worker;
+    })();
+  }
+  return sharedOcrWorkerInit;
+}
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
@@ -194,70 +224,87 @@ async function ocrSources(
     'הכנת המסמך לסריקה נמשכה יותר מדי זמן. אפשר לנסות שוב.',
     options.signal,
   );
-  const { createWorker } = await import('tesseract.js');
-  const worker = await withTimeout(
-    createWorker('heb+eng', 1, localTesseractWorkerOptions()),
-    WORKER_TIMEOUT_MS,
-    'רכיב קריאת הסריקה לא עלה בזמן. אפשר לנסות שוב בלי לאבד את הקובץ.',
-    options.signal,
-  );
-  try {
-    const parts: string[] = [];
-    for (let idx = 0; idx < sources.length; idx += 1) {
-      const row = sources[idx]!;
-      throwIfAborted(options.signal);
-      emit(options.onProgress, 'ocr', {
+  const worker = await acquireOcrWorker(options.signal);
+  const renderWidth = options.enhanced ? ENHANCED_RENDER_WIDTH : TARGET_RENDER_WIDTH;
+  const parts: string[] = [];
+  for (let idx = 0; idx < sources.length; idx += 1) {
+    const row = sources[idx]!;
+    throwIfAborted(options.signal);
+    emit(options.onProgress, 'ocr', {
+      page: row.page,
+      pageCount,
+      pagesDone: idx,
+      pagesTotal: sources.length,
+      percent: measurablePercent(idx, sources.length, 35, 60),
+    });
+    let pageText = '';
+    const cacheKey =
+      options.contentHash &&
+      ocrPageCacheKey({
+        contentHash: options.contentHash,
+        enhanced: Boolean(options.enhanced),
         page: row.page,
-        pageCount,
-        pagesDone: idx,
-        pagesTotal: sources.length,
-        percent: measurablePercent(idx, sources.length, 35, 60),
+        renderWidth,
       });
-      let pageText = '';
-      try {
-        let best = await withTimeout(
-          worker.recognize(row.source),
-          PAGE_OCR_TIMEOUT_MS,
-          `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
-          options.signal,
-        );
-        const compact = (best.data.text ?? '').replace(/\s+/g, '');
-        if ((best.data.confidence ?? 100) < (options.enhanced ? 62 : 45) && compact.length >= 20) {
-          for (const degrees of [90, 270]) {
-            throwIfAborted(options.signal);
-            try {
-              const rotated = await withTimeout(
-                worker.recognize(rotateCanvas(row.source, degrees)),
-                PAGE_OCR_TIMEOUT_MS,
-                `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
-                options.signal,
-              );
-              if ((rotated.data.confidence ?? 0) > (best.data.confidence ?? 0) + 8) {
-                best = rotated;
-              }
-            } catch {
-              /* rotation attempt failed — keep best so far */
+    if (cacheKey) {
+      const hit = getCachedOcrPageText(cacheKey);
+      if (hit) {
+        pageText = hit;
+        parts.push(`--- עמוד ${row.page} ---\n${pageText}`);
+        emit(options.onProgress, 'ocr', {
+          page: row.page,
+          pageCount,
+          pagesDone: idx + 1,
+          pagesTotal: sources.length,
+          percent: measurablePercent(idx + 1, sources.length, 35, 60),
+        });
+        await yieldToUi();
+        continue;
+      }
+    }
+    try {
+      let best = await withTimeout(
+        worker!.recognize(row.source),
+        PAGE_OCR_TIMEOUT_MS,
+        `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
+        options.signal,
+      );
+      const compact = (best.data.text ?? '').replace(/\s+/g, '');
+      const lowConf = (best.data.confidence ?? 100) < (options.enhanced ? 55 : 40);
+      if (lowConf && compact.length >= 30 && compact.length < 120) {
+        for (const degrees of [90, 270]) {
+          throwIfAborted(options.signal);
+          try {
+            const rotated = await withTimeout(
+              worker!.recognize(rotateCanvas(row.source, degrees)),
+              PAGE_OCR_TIMEOUT_MS,
+              `קריאת עמוד ${row.page} נמשכה יותר מדי זמן.`,
+              options.signal,
+            );
+            if ((rotated.data.confidence ?? 0) > (best.data.confidence ?? 0) + 10) {
+              best = rotated;
             }
+          } catch {
+            /* rotation attempt failed */
           }
         }
-        pageText = best.data.text.trim();
-      } catch {
-        pageText = '[קריאת עמוד זה לא הושלמה — ניתן לנסות סריקה משופרת או לתקן ידנית]';
       }
-      parts.push(`--- עמוד ${row.page} ---\n${pageText}`);
-      emit(options.onProgress, 'ocr', {
-        page: row.page,
-        pageCount,
-        pagesDone: idx + 1,
-        pagesTotal: sources.length,
-        percent: measurablePercent(idx + 1, sources.length, 35, 60),
-      });
-      await yieldToUi();
+      pageText = best.data.text.trim();
+      if (cacheKey && pageText) setCachedOcrPageText(cacheKey, pageText);
+    } catch {
+      pageText = '[קריאת עמוד זה לא הושלמה — ניתן לנסות סריקה משופרת או לתקן ידנית]';
     }
-    return parts.join('\n\n');
-  } finally {
-    await worker.terminate().catch(() => undefined);
+    parts.push(`--- עמוד ${row.page} ---\n${pageText}`);
+    emit(options.onProgress, 'ocr', {
+      page: row.page,
+      pageCount,
+      pagesDone: idx + 1,
+      pagesTotal: sources.length,
+      percent: measurablePercent(idx + 1, sources.length, 35, 60),
+    });
+    await yieldToUi();
   }
+  return parts.join('\n\n');
 }
 
 async function extractDocx(file: File): Promise<string> {

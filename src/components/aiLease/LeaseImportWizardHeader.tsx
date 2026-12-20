@@ -1,4 +1,3 @@
-import { Badge } from '../ui/Badge';
 import { cn } from '../../lib/utils';
 import type { AiLeaseMatchRefs } from '../../lib/aiLease/types';
 import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
@@ -9,7 +8,7 @@ export function LeaseImportWizardHeader({
   step,
   match,
   documentKindHe,
-  workbenchStats,
+  workbenchStats: _workbenchStats,
   tenantDisplayName,
   tenantEntityHe,
   compact,
@@ -70,21 +69,6 @@ export function LeaseImportWizardHeader({
             </div>
           ) : null}
         </dl>
-      ) : null}
-      {workbenchStats && step >= 3 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5 text-sm">
-          <Badge variant="outline">זוהו במסמך: {workbenchStats.identifiedFromDocument}</Badge>
-          <Badge variant="outline">מהמערכת: {workbenchStats.filledFromSystem}</Badge>
-          {workbenchStats.conflicts > 0 ? (
-            <Badge variant="outline">סתירות: {workbenchStats.conflicts}</Badge>
-          ) : null}
-          {workbenchStats.needsReview > 0 ? (
-            <Badge variant="warning">לבדיקה: {workbenchStats.needsReview}</Badge>
-          ) : null}
-          {workbenchStats.missingCritical > 0 ? (
-            <Badge variant="destructive">חסרים קריטיים: {workbenchStats.missingCritical}</Badge>
-          ) : null}
-        </div>
       ) : null}
     </div>
   );

@@ -1,6 +1,6 @@
 import type { AiLeaseExtraction, AiLeaseExtractionFields } from './types';
 
-function fieldWasUserEdited(field: AiLeaseExtractionFields[keyof AiLeaseExtractionFields] | undefined): boolean {
+export function fieldWasUserEdited(field: AiLeaseExtractionFields[keyof AiLeaseExtractionFields] | undefined): boolean {
   if (!field || typeof field !== 'object') return false;
   if ('value_kind' in field && field.value_kind === 'corrected') return true;
   if ('correction_history' in field && Array.isArray(field.correction_history) && field.correction_history.length > 0) {
