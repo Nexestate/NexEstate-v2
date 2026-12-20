@@ -145,6 +145,21 @@ export function rankTenantMatches(
         score += 12;
         reasons.push({ entity: 'tenant', score: 12, reasonHe: 'שם החברה במערכת מופיע בחוזה' });
       }
+      const distinctive = significantNameTokens(company || name).filter((token) => token.length >= 4);
+      for (const token of distinctive) {
+        const inCompany = normalizePartyName(tenant.company_name ?? '').includes(token);
+        const inName = normalizePartyName(tenant.full_name).includes(token);
+        if (inCompany || inName) {
+          const add = inCompany ? 16 : 12;
+          score += add;
+          reasons.push({
+            entity: 'tenant',
+            score: add,
+            reasonHe: `מילת מפתח בשם: ${token}`,
+          });
+          break;
+        }
+      }
       return { row: tenant, score, reasons };
     })
     .filter((row) => row.score > 0)

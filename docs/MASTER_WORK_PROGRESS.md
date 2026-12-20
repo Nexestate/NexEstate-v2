@@ -21,6 +21,25 @@
 - **פורסם:** שישה כיווני מיתוג ב-`/brand-preview` בלבד; מסך אישור ייבוא מקוצר; revenueVariance + businessRuleScanner; מדריך גיבוי Dashboard/pg_dump.
 - **פרוד:** באנדל `index-DbMVbhlT.js` · אימות `/brand-preview` גל 2026.
 
+## 20.12.2026 — אימות פתיחה גל 9–12
+
+- **GitHub `origin/main`:** `4bffbe6` — PR **#193 MERGED** (Wave 7–8).
+- **פרוד (20.12):** באנדל `index-W_3iFkl6.js` — ירוק אחרי מיזוג #193.
+- **ענף פיתוח:** `feature/wave-9-12-product-completion`.
+- **גיבוי:** `pg_dump` עדיין לא ב-PATH; `check-pg-dump-env.mjs` מחפש ב-`Program Files\PostgreSQL`. דורש `.env.backup.local` עם URI **Direct :5432**.
+
+## 20.12.2026 — גל 9 (**#194** · פרסום)
+
+- **תפריט:** חוזים תחת נכס; פעולות מהירות; קריאות; PDF מלא; הקשר URL.
+- **Parser:** ח.פ. checksum; תאריך תחילה; הרכב שכירות שקוף; מילת מפתח בהתאמה.
+- **QA:** Vitest 460, Playwright (wave9 + import + nav), OCR אמרטק מקומי.
+
+## 20.12.2026 — גל 9 (בפיתוח — ארכיון)
+
+- **תפריט:** ייבוא/טיוטות תחת «חוזים» לכל נכס; הסרת לשוניות ראשיות; פעולות מהירות ב-`/broker/actions`.
+- **ייבוא:** הפרדת שוכר/משכיר/מורשה חתימה; אזהרת ח.פ.; תצוגת PDF בגודל מלא; הקשר נכס/יחידה/שוכר ב-URL.
+- **Parser:** חישוב דמי שכירות ממחיר למ״ר (מסומן כמחושב); תיקון תאריך תחילה בשנת שכירות ראשונה; ביטול שדה מורשה כפול.
+
 ## 20.12.2026 — גל 7–8 (פיתוח `feature/wave-7-8-business-completion`)
 
 - **גיבוי:** `run-full-logical-backup.mjs`, `verify-backup-bundle.mjs`, היקף + מגבלות ב-`BACKUP_FULL_SCOPE_AND_LIMITATIONS_HE.md`.

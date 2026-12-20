@@ -4,7 +4,8 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, FileSignature, Sparkles } from 'lucide-react';
+import { canAccessAiLeaseImport } from '../../lib/roles';
 import { daysUntilDate, overduePayments, pendingPayments } from '../../lib/brokerDashboardInsights';
 import { fetchLeases, fetchPayments, fetchTasks } from '../../lib/services';
 import { businessTodayYmd, formatBusinessDate } from '../../lib/datetimeIl';
@@ -126,8 +127,35 @@ export function BrokerActionsPage() {
     return item.bucket !== 'month';
   });
 
+  const quickLinks =
+    user && canAccessAiLeaseImport(user.role)
+      ? [
+          { to: '/broker/lease-import', label: 'ייבוא חוזה חכם', icon: Sparkles },
+          { to: '/broker/lease-drafts', label: 'טיוטות חוזים', icon: FileSignature },
+        ]
+      : [];
+
   return (
     <div className="space-y-4">
+      {quickLinks.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>פעולות מהירות</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {quickLinks.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted"
+              >
+                <link.icon className="h-4 w-4 text-primary" />
+                {link.label}
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>לוח החודש</CardTitle>

@@ -140,6 +140,8 @@ export function Sidebar({
   const isManagedSectionActive =
     location.pathname.startsWith('/broker/properties') ||
     location.pathname.startsWith('/broker/reports') ||
+    (location.pathname.startsWith('/broker/lease-import') && Boolean(new URLSearchParams(location.search).get('property'))) ||
+    (location.pathname.startsWith('/broker/lease-drafts') && Boolean(new URLSearchParams(location.search).get('property'))) ||
     ['/broker/units', '/broker/tenants', '/broker/leases', '/broker/payments', '/broker/documents'].some(
       (path) => location.pathname.startsWith(path),
     );

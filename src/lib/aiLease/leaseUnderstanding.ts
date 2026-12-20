@@ -253,6 +253,27 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   next.evacuation_terms = fillText(next.evacuation_terms, text, [
     /(?:בתום\s*תקופת\s*השכירות[^\n]{0,40}פינוי|יפנה\s*את\s*המושכר)\s*([^\n]{0,120})/i,
   ]) as AiLeaseExtractionFields['evacuation_terms'];
+  if (!next.end_date?.value && next.start_date?.value) {
+    const years = firstHit(text, /לתקופה\s*של\s*(\d{1,2})\s*שנים/i);
+    if (years) {
+      const y = Number(years.value);
+      const start = new Date(`${next.start_date.value}T12:00:00Z`);
+      if (Number.isFinite(y) && y > 0 && !Number.isNaN(start.getTime())) {
+        const end = new Date(start);
+        end.setUTCFullYear(end.getUTCFullYear() + y);
+        end.setUTCDate(end.getUTCDate() - 1);
+        const iso = end.toISOString().slice(0, 10);
+        next.end_date = {
+          value: iso,
+          source_page: years.index,
+          confidence: Math.min(0.62, next.start_date.confidence),
+          value_kind: 'inferred',
+          source_snippet: 'חושב מתקופה של שנים שזוהתה במסמך',
+        };
+      }
+    }
+  }
+
   if (!next.lease_duration?.value && next.start_date?.value && next.end_date?.value) {
     next.lease_duration = {
       value: `${next.start_date.value} עד ${next.end_date.value}`,
