@@ -71,6 +71,7 @@ import {
 import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annexCompare';
 import { canActivateFutureTerms } from '../../lib/aiLease/leaseEffectiveDating';
 import { canEnterImportStep, reconcileLeaseImportItem } from '../../lib/aiLease/leaseImportState';
+import { resolveCatalogLeaseSnapshot } from '../../lib/aiLease/resolveCatalogLeaseSnapshot';
 import { RentChangeCalculator } from '../broker/RentChangeCalculator';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 const STEPS = [
@@ -324,6 +325,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       create_unit: matchDraft.create_unit ?? base.create_unit,
     };
   }, [catalog, matchDraft, selected?.match]);
+
+  const catalogExistingLease = useMemo(() => {
+    const fromCatalog = resolveCatalogLeaseSnapshot(catalog, effectiveMatch?.lease_id);
+    if (fromCatalog) return fromCatalog;
+    return selected?.match?.existingLease ?? null;
+  }, [catalog, effectiveMatch?.lease_id, selected?.match?.existingLease]);
 
   const mergedItems = useMemo(() => {
     if (!selected?.reconcile) return [];
@@ -1553,10 +1560,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       </CardContent>
                     </Card>
 
-                    {selected.extraction && selected.match?.existingLease ? (
+                    {selected.extraction && catalogExistingLease ? (
                       <AnnexAndRentPanel
                         extraction={selected.extraction}
-                        existing={selected.match.existingLease}
+                        existing={catalogExistingLease}
                       />
                     ) : null}
 
@@ -1620,7 +1627,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       extraction={selected.extraction ?? null}
                       catalog={catalog}
                       pendingFieldCount={pendingCount}
-                      existingLease={selected.match?.existingLease ?? null}
+                      existingLease={catalogExistingLease}
                       storageLabel={
                         selected.storageStatus === 'saved'
                           ? 'נשמר באחסון פרטי'

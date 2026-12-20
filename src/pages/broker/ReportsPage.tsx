@@ -44,6 +44,7 @@ import {
 } from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
+import { RevenueForecastPanel } from '../../components/finance/RevenueForecastPanel';
 import { RevenueVariancePanel } from '../../components/finance/RevenueVariancePanel';
 import { buildMonthlyVariancePoints } from '../../lib/finance/revenueVariance';
 import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
@@ -342,6 +343,28 @@ export function ReportsPage() {
     <div className="workspace-page-stack">
       <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
       <RevenueVariancePanel points={variancePoints} />
+      <RevenueForecastPanel
+        leases={scopedLeases.map((l) => ({
+          id: l.id,
+          monthly_rent: l.monthly_rent,
+          start_date: l.start_date,
+          end_date: l.end_date,
+          is_active: l.is_active,
+          property_id: l.property_id,
+          tenant_id: l.tenant_id,
+          unit_id: l.unit_id,
+        }))}
+        payments={scopedPayments.map((p) => ({
+          status: p.status,
+          amount: p.amount,
+          due_date: p.due_date,
+          paid_at: p.paid_at,
+          payment_date: p.payment_date,
+          property_id: p.property_id,
+          lease_id: p.lease_id,
+        }))}
+        propertyId={propertyFilter || undefined}
+      />
       {!loading && incomeForecast.some((p) => p.projectedIncome > 0) ? (
         <Card>
           <CardHeader>

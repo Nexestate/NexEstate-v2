@@ -21,6 +21,17 @@
 - **פורסם:** שישה כיווני מיתוג ב-`/brand-preview` בלבד; מסך אישור ייבוא מקוצר; revenueVariance + businessRuleScanner; מדריך גיבוי Dashboard/pg_dump.
 - **פרוד:** באנדל `index-DbMVbhlT.js` · אימות `/brand-preview` גל 2026.
 
+## 20.12.2026 — גל 7–8 (פיתוח `feature/wave-7-8-business-completion`)
+
+- **גיבוי:** `run-full-logical-backup.mjs`, `verify-backup-bundle.mjs`, היקף + מגבלות ב-`BACKUP_FULL_SCOPE_AND_LIMITATIONS_HE.md`.
+- **שוכרים P0:** `local-tenant-portal-auth-uid-security.mjs`, `TENANT_PORTAL_P0_APPROVAL_HE.md`.
+- **מסמכים:** `documentEvaluationMatrix` — מטריצה + מדדי OCR/Parser נפרדים.
+- **ייבוא:** שיוך חוזה קטלוג → `catalogExistingLease` לנספח/אישור.
+- **תחזוקה:** `/broker/maintenance` — מרכז קריאות (DEV localStorage).
+- **כספים:** `RevenueForecastPanel` 3/6/12 חודשים.
+- **חוזים:** `isolatedContractVersionStore` (local) + מיגרציה held קיימת.
+- **התראות:** קריאות שירות באיחור; עוזר — "מה דורש תשומת ליבי".
+
 ## 20.12.2026 — Wave 6 (פיתוח / #192)
 - **UI:** workspace stack, סרגל מסננים, טבלאות, דשבורד ומרכז התראות.
 - **כספים:** `RevenueVariancePanel` בדוחות.

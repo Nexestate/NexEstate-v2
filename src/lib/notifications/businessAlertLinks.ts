@@ -13,6 +13,7 @@ export function businessAlertDeepLink(kind: BusinessAlertKind, entityId: string)
     case 'payment_overdue':
       return `/broker/payments?overdue=1&lease=${encodeURIComponent(entityId)}`;
     case 'maintenance_due':
+      return `/broker/maintenance?highlight=${encodeURIComponent(entityId)}`;
     case 'open_task':
       return `/broker/tasks?highlight=${encodeURIComponent(entityId)}`;
     default:

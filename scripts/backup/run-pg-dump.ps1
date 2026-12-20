@@ -29,25 +29,11 @@ New-Item -ItemType Directory -Path $dest -Force | Out-Null
 
 Write-Host "[backup] Writing to $dest"
 
-& pg_dump $uri --schema=public --schema=auth --schema=storage --no-owner --no-privileges `
-  -f (Join-Path $dest 'schema-public-auth-storage.sql')
-
-& pg_dump $uri --schema=public --data-only --no-owner --no-privileges `
-  --exclude-table=auth.schema_migrations `
-  -f (Join-Path $dest 'data-public.sql')
-
-$schemaFile = Join-Path $dest 'schema-public-auth-storage.sql'
-$dataFile = Join-Path $dest 'data-public.sql'
-if ((Get-Item $schemaFile).Length -lt 1024) {
-  Write-Host '[backup] WARN: schema file suspiciously small — verify connection and permissions.'
-  exit 1
+Write-Host '[backup] Delegating to run-full-logical-backup.mjs (MANIFEST + SHA-256 + auth + storage meta)'
+node scripts/backup/run-full-logical-backup.mjs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$latest = Get-ChildItem (Join-Path $env:USERPROFILE 'NexEstate-prod-backups') | Sort-Object Name -Descending | Select-Object -First 1
+if ($latest) {
+  node scripts/backup/verify-backup-bundle.mjs $latest.Name
+  exit $LASTEXITCODE
 }
-
-@"
-backup_at=$(Get-Date -Format 'o')
-project_ref=ynpdtbgmbunntckqmcaf
-schema_bytes=$((Get-Item $schemaFile).Length)
-data_bytes=$((Get-Item $dataFile).Length)
-"@ | Set-Content (Join-Path $dest 'manifest-local.txt')
-
-Write-Host '[backup] OK — verify restore on isolated Supabase project or local Postgres only.'
