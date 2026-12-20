@@ -4,6 +4,7 @@ import {
   type ExtractionReadStatus,
 } from './extractionQuality';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
+import { scanBlocksReview } from './leaseImportScanPhase';
 
 export type LeaseImportDisplayState =
   | 'new_document'
@@ -114,7 +115,7 @@ export function reconcileLeaseImportItem(
 
   const fileMissing = options?.fileAvailable === false;
   const quality = qualityForItem(item);
-  const reviewable = hasUsableReviewData(item, quality.status);
+  const reviewable = !scanBlocksReview(item) && hasUsableReviewData(item, quality.status);
   const wizardStep = options?.wizardStep ?? item.wizardStep ?? 1;
 
   let displayState: LeaseImportDisplayState = 'waiting_scan';

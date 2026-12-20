@@ -22,6 +22,8 @@ import {
   type AiLeaseReconcileDecisions,
 } from '../../lib/aiLease';
 import { humanExtractErrorHe, type AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
+import { presentScanPhase } from '../../lib/aiLease/leaseImportScanPhase';
+import { storageUserLineHe } from '../../lib/aiLease/storageUserMessage';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
@@ -122,6 +124,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     pipelineRefreshNoticeHe,
     dismissPipelineRefreshNotice,
     reparseFromStoredText,
+    restoreScanArchive,
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
@@ -612,6 +615,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     selected?.status === 'processing' &&
     Boolean(selected.lastProgressAt && now - selected.lastProgressAt > 40_000);
   const isScanning = Boolean(selected?.status === 'processing' || processing);
+  const scanPresentation = useMemo(
+    () => (selected ? presentScanPhase(selected) : null),
+    [selected],
+  );
+  const storageLineHe = useMemo(() => (selected ? storageUserLineHe(selected) : null), [selected]);
+  const documentTenantName = useMemo(() => {
+    const n = selected?.extraction?.tenant_hint?.display_name?.trim();
+    if (!n || n === 'לא זוהה שם שוכר') return undefined;
+    return n;
+  }, [selected?.extraction?.tenant_hint?.display_name]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -1027,27 +1040,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
       {selected && selected.status !== 'ready' ? (
         <div className="space-y-3">
-          {selected.status === 'processing' ? (
+          {selected.status === 'processing' && scanPresentation ? (
             <div className="sticky top-2 z-10 space-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm" role="status">
               <p className="text-sm font-medium text-foreground">{selected.uploadFileName}</p>
-              <p className="text-sm font-medium text-foreground">{selected.stageHe || 'מכין את המסמך לסריקה'}</p>
-              <p className="text-sm text-muted-foreground">
-                {selected.pageCount ? `${selected.pageCount} עמודים` : 'סופר עמודים'}
-                {selected.currentPage && selected.pageCount
-                  ? ` · עמוד ${selected.currentPage} מתוך ${selected.pageCount}`
-                  : ''}
-                {' · '}
-                זמן שחלף {formatElapsed(elapsedMs)}
-              </p>
+              <p className="text-sm font-medium text-foreground">{scanPresentation.labelHe}</p>
+              {scanPresentation.detailHe ? (
+                <p className="text-sm text-muted-foreground">{scanPresentation.detailHe}</p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">זמן שחלף {formatElapsed(elapsedMs)}</p>
+              {storageLineHe ? <p className="text-xs text-muted-foreground">{storageLineHe}</p> : null}
               <div className="h-2 overflow-hidden rounded-full bg-muted">
-                {selected.progressPercent != null ? (
-                  <div className="h-full bg-primary transition-all" style={{ width: `${selected.progressPercent}%` }} />
-                ) : (
+                {scanPresentation.indeterminate ? (
                   <div className="h-full w-2/5 animate-pulse rounded-full bg-primary/70" />
-                )}
+                ) : scanPresentation.percent != null ? (
+                  <div
+                    className="h-full bg-primary transition-all"
+                    style={{ width: `${Math.min(100, scanPresentation.percent)}%` }}
+                  />
+                ) : null}
               </div>
-              {selected.progressPercent != null ? (
-                <p className="text-xs text-muted-foreground">{selected.progressPercent}%</p>
+              {scanPresentation.percent != null && !scanPresentation.indeterminate ? (
+                <p className="text-xs text-muted-foreground">{scanPresentation.percent}% מהתהליך הכולל</p>
               ) : null}
               <Button type="button" variant="outline" size="sm" onClick={cancelProcessing}>
                 עצירת סריקה
@@ -1085,10 +1098,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             </Card>
           ) : !importReconcile.canReview ? null : (
             <>
-              {selected.storageMessageHe ? (
-                <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-success/40'}>
+              {storageLineHe && !isScanning ? (
+                <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-border'}>
                   <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                    <span>{selected.storageMessageHe}</span>
+                    <span>{storageLineHe}</span>
                     {selected.storageStatus === 'failed' ? (
                       <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
                         נסה לשמור שוב
@@ -1098,7 +1111,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              {qualityReport && selected.status === 'ready' && step < 3 ? (
+              {selected.scanRestoreOffer && selected.scanArchive ? (
+                <Card className="border-warning/50 bg-warning/5">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                    <span>הסריקה החדשה זיהתה פחות פרטים מהסריקה הקודמת.</span>
+                    <Button type="button" size="sm" variant="outline" onClick={() => restoreScanArchive(selected.id)}>
+                      חזרה לתוצאה הקודמת
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {qualityReport && selected.status === 'ready' && step < 3 && !isScanning ? (
                 <Card className="border-border">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base">סיכום איכות קריאה</CardTitle>
@@ -1191,7 +1215,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              {qualityReport && selected.status !== 'ready' && selected.status !== 'duplicate_blocked' ? (
+              {qualityReport && selected.status !== 'ready' && selected.status !== 'duplicate_blocked' && !isScanning ? (
                 <Card className="border-warning/40 bg-warning/5">
                   <CardContent className="py-3 text-sm">
                     <p className="font-medium text-foreground">{qualityReport.titleHe}</p>
@@ -1219,11 +1243,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   match={effectiveMatch}
                   documentKindHe={documentClassificationHe ?? undefined}
                   workbenchStats={step >= 3 ? workbenchStats ?? undefined : undefined}
-                  tenantDisplayName={
-                    selected.extraction?.tenant_hint?.display_name?.trim() ||
-                    effectiveMatch?.tenant_label ||
-                    undefined
-                  }
+                  tenantDisplayName={documentTenantName ?? effectiveMatch?.tenant_label ?? undefined}
                   tenantEntityHe={
                     selected.extraction
                       ? inferTenantEntityKind(selected.extraction.tenant_hint) === 'company'
@@ -1475,7 +1495,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 התחלת קריאת החוזים
               </Button>
             ) : null}
-            {selected && importReconcile.canReview && step === 2 ? (
+            {selected && isScanning && step === 2 ? (
+              <p className="text-sm text-muted-foreground">הסריקה פעילה — המשך לבדיקה ייפתח בסיום או אחרי עצירה מפורשת.</p>
+            ) : null}
+            {selected && importReconcile.canReview && step === 2 && !isScanning ? (
               <Button type="button" onClick={saveMatchOverrides}>
                 המשך לבדיקת הנתונים
               </Button>

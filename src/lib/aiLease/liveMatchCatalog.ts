@@ -125,20 +125,18 @@ export function suggestMatchFromCatalog(
   const preferredTenant = preferredLease?.tenant_id
     ? catalog.tenants.find((row) => row.id === preferredLease.tenant_id)
     : undefined;
-  const matchedTenant = tenantAuto?.row ?? preferredTenant;
-  const docAddress = String(extraction.fields.property_address?.value ?? '').trim();
+  const matchedTenant = tenantAuto?.row ?? (options?.preferLeaseId ? preferredTenant ?? null : null);
+  const leaseStrong = leaseHit && leaseHit.score >= 40;
   const propertyFromLease =
-    leaseHit?.row.property_id ? catalog.properties.find((p) => p.id === leaseHit.row.property_id) : undefined;
+    leaseStrong && leaseHit?.row.property_id
+      ? catalog.properties.find((p) => p.id === leaseHit.row.property_id)
+      : undefined;
   const propertyFromDoc =
     propertyHit && propertyHit.score >= 28 ? propertyHit.row : undefined;
-  const propertyFromTenant =
-    !docAddress && matchedTenant?.property_id
-      ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
-      : undefined;
-  const property = propertyFromLease ?? propertyFromDoc ?? propertyFromTenant;
+  const property = propertyFromLease ?? propertyFromDoc;
 
   const unitFromLease =
-    leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined;
+    leaseStrong && leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined;
   const unitFromDoc =
     unitHit && unitHit.score >= 25 && !unitHit.reasons.some((r) => r.reasonHe.includes('נדרש אימות'))
       ? unitHit.row
@@ -153,22 +151,23 @@ export function suggestMatchFromCatalog(
     unit_label: unit?.label ?? null,
     tenant_id: matchedTenant?.id ?? null,
     tenant_label: matchedTenant?.full_name ?? null,
-    lease_id: leaseHit?.row.id ?? null,
-    lease_label: leaseHit?.row.label ?? null,
+    lease_id: leaseStrong || preferredLease ? (leaseHit?.row.id ?? null) : null,
+    lease_label: leaseStrong || preferredLease ? (leaseHit?.row.label ?? null) : null,
   };
 
-  const existingLease: AiLeaseExistingLeaseSnapshot | null = leaseHit
-    ? {
-        id: leaseHit.row.id,
-        start_date: leaseHit.row.start_date,
-        end_date: leaseHit.row.end_date,
-        monthly_rent: leaseHit.row.monthly_rent,
-        deposit: leaseHit.row.deposit,
-        include_vat: leaseHit.row.include_vat,
-        vat_rate: leaseHit.row.vat_rate,
-        monthly_rent_includes_vat: leaseHit.row.monthly_rent_includes_vat,
-      }
-    : null;
+  const existingLease: AiLeaseExistingLeaseSnapshot | null =
+    (leaseStrong || preferredLease) && leaseHit
+      ? {
+          id: leaseHit.row.id,
+          start_date: leaseHit.row.start_date,
+          end_date: leaseHit.row.end_date,
+          monthly_rent: leaseHit.row.monthly_rent,
+          deposit: leaseHit.row.deposit,
+          include_vat: leaseHit.row.include_vat,
+          vat_rate: leaseHit.row.vat_rate,
+          monthly_rent_includes_vat: leaseHit.row.monthly_rent_includes_vat,
+        }
+      : null;
 
   return {
     refs,

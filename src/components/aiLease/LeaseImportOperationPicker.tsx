@@ -2,7 +2,15 @@ import {
   LEASE_IMPORT_OPERATION_OPTIONS,
   type LeaseImportOperationKind,
 } from '../../lib/aiLease/leaseImportOperationKind';
-import { cn } from '../../lib/utils';
+
+const NEW_ONLY: LeaseImportOperationKind[] = ['new_lease'];
+const WITH_LEASE: LeaseImportOperationKind[] = [
+  'attach_original_agreement',
+  'enrich_existing',
+  'import_annex',
+  'lease_extension',
+  'terms_change',
+];
 
 export function LeaseImportOperationPicker({
   value,
@@ -13,34 +21,37 @@ export function LeaseImportOperationPicker({
   onChange: (k: LeaseImportOperationKind) => void;
   hasExistingLease: boolean;
 }) {
+  const ids = hasExistingLease ? WITH_LEASE : NEW_ONLY;
+  const options = LEASE_IMPORT_OPERATION_OPTIONS.filter((o) => ids.includes(o.id));
+  const active = options.find((o) => o.id === value) ?? options[0]!;
+
   return (
-    <fieldset className="space-y-2 rounded-xl border border-border bg-card p-4" data-testid="lease-import-operation-kind">
-      <legend className="px-1 text-base font-semibold">סוג הפעולה</legend>
-      <p className="text-sm text-muted-foreground">
+    <div className="rounded-xl border border-border bg-card p-3" data-testid="lease-import-operation-kind">
+      <label className="block text-sm font-medium" htmlFor="lease-import-operation-select">
+        סוג הפעולה
+      </label>
+      <p className="mt-1 text-xs text-muted-foreground">
         {hasExistingLease
-          ? 'זוהה חוזה/שיוך קיים — בחרו כיצד לפרש את המסמך מול התקופה הפעילה.'
-          : 'אין חוזה פעיל מקושר — ייבוא כחוזה חדש או השלמה לפי בחירתכם.'}
+          ? 'זוהה קשר אפשרי לחוזה קיים — בחרו כיצד לפרש את המסמך.'
+          : 'לא זוהה חוזה פעיל מקושר — ייבוא כחוזה חדש.'}
       </p>
-      <h3 className="sr-only">Lease import operation</h3>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {LEASE_IMPORT_OPERATION_OPTIONS.map((opt) => (
-          <li key={opt.id}>
-            <button
-              type="button"
-              className={cn(
-                'w-full rounded-lg border px-3 py-2 text-start text-sm transition-colors',
-                value === opt.id
-                  ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                  : 'border-border hover:bg-muted/40',
-              )}
-              onClick={() => onChange(opt.id)}
-            >
-              <span className="font-medium">{opt.labelHe}</span>
-              <span className="mt-1 block text-xs text-muted-foreground">{opt.descriptionHe}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
+      {hasExistingLease ? (
+        <select
+          id="lease-import-operation-select"
+          className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          value={active.id}
+          onChange={(e) => onChange(e.target.value as LeaseImportOperationKind)}
+        >
+          {options.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.labelHe}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <p className="mt-2 text-sm font-medium">{active.labelHe}</p>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">{active.descriptionHe}</p>
+    </div>
   );
 }

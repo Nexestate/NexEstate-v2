@@ -1,6 +1,7 @@
 import type { AiLeaseExistingLeaseSnapshot, AiLeaseExtraction, AiLeaseExtractionFields } from './types';
 import { LEASE_IMPORT_CRITICAL_KEYS, LEASE_IMPORT_FIELD_GROUPS } from './leaseImportFieldGroups';
 import { monetaryRentScheduleText } from './commercialRentBreakdown';
+import { formatIndexationValueHe } from './indexationPresentation';
 import { formatIncludeVatForUser } from '../vatPresentation';
 import { formatVatRatePercentHe } from '../vatRates';
 
@@ -30,7 +31,7 @@ function formatFieldValue(
   if (key === 'vat_rate' && typeof value === 'number') return formatVatRatePercentHe(value);
   if (key === 'include_vat' && typeof value === 'boolean') return formatIncludeVatForUser(value);
   if (key === 'indexation' && typeof value === 'object' && value !== null) {
-    return JSON.stringify(value);
+    return formatIndexationValueHe(value as Parameters<typeof formatIndexationValueHe>[0]) || '';
   }
   if (key === 'rent_schedule') {
     return monetaryRentScheduleText(String(value)) ?? String(value);

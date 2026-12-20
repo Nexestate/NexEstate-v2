@@ -1,5 +1,6 @@
 import { reparseLeaseQueueItemFields } from './documentIntelligence';
 import { mergeExtractionAfterReparse } from './extractionMerge';
+import { extractionRichnessScore } from './extractionRichness';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
 import type { AiLeaseExtraction } from './types';
 
@@ -45,10 +46,25 @@ function runReparseOnItem(item: AiLeaseQueueItem, mode: 'pipeline_upgrade' | 'ma
     storageStatus: item.storageStatus,
     queueStatus: item.status,
   });
-  const extraction =
+  let extraction =
     previous && mode === 'pipeline_upgrade'
       ? stampExtractionPipelineVersion(mergeExtractionAfterReparse(previous, raw))
       : stampExtractionPipelineVersion(raw);
+  if (previous && mode === 'pipeline_upgrade') {
+    const prevScore = extractionRichnessScore(previous);
+    const nextScore = extractionRichnessScore(extraction);
+    if (nextScore < prevScore - 1) {
+      return {
+        item: {
+          ...item,
+          pipelineUpgradeVersion: LEASE_EXTRACTION_PIPELINE_VERSION,
+          stageHe: 'שודרג מנוע הקריאה — נשמרו התוצאות הקודמות (העיבוד מחדש החליש את החילוץ)',
+        },
+        upgraded: false,
+        suggestOcrRescan: true,
+      };
+    }
+  }
   const suggestOcrRescan =
     quality.failureLayer === 'ocr' ||
     (quality.status === 'failed' && quality.failureLayer !== 'parser') ||

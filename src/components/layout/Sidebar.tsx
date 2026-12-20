@@ -283,21 +283,15 @@ export function Sidebar({
             {!collapsed && (
               <span
                 className={cn(
-                  'min-w-0 flex-1 truncate whitespace-nowrap leading-tight',
-                  isManagedPropertiesItem ? 'text-[13px]' : 'text-sm',
+                  'min-w-0 flex-1 leading-snug',
+                  isManagedPropertiesItem
+                    ? 'whitespace-normal text-[13px] leading-tight'
+                    : 'truncate whitespace-nowrap text-sm',
                 )}
-                title={
-                  isManagedPropertiesItem && managedProperties.length > 0
-                    ? `${item.label} (${managedProperties.length})`
-                    : item.label
-                }
               >
-                {item.label}
-                {isManagedPropertiesItem && managedProperties.length > 0 ? (
-                  <span className="ms-1 tabular-nums text-[11px] text-muted-foreground">
-                    ({managedProperties.length})
-                  </span>
-                ) : null}
+                {isManagedPropertiesItem && managedProperties.length > 0
+                  ? `${item.label} (${managedProperties.length})`
+                  : item.label}
               </span>
             )}
           </NavLink>

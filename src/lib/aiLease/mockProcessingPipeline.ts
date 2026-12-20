@@ -10,7 +10,8 @@ import { createAttachmentStub } from './attachments';
 import { reconcileDiff } from './reconcileDiff';
 import { runLeaseDocumentIntelligence } from './documentIntelligence';
 import { extractLeaseDocumentLocally } from './extractLeaseDocument';
-import { stageLabelHe, type LeaseExtractProgress } from './extractProgress';
+import { measurablePercent, stageLabelHe, type LeaseExtractProgress } from './extractProgress';
+import { extractionRichnessScore, isRicherExtraction } from './extractionRichness';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from './liveMatchCatalog';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { loadStandInText } from './standInContent';
@@ -74,7 +75,35 @@ export type AiLeaseQueueItem = {
   approvedContactFields?: string[];
   suggestOcrRescanAfterReparse?: boolean;
   importOperationKind?: LeaseImportOperationKind;
+  /** Frozen prior scan while a new OCR run is in progress (rescan). */
+  scanArchive?: ScanResultArchive;
+  /** User can roll back when the latest scan is poorer than the archive. */
+  scanRestoreOffer?: boolean;
 };
+
+export type ScanResultArchive = {
+  extraction: AiLeaseExtraction;
+  match?: AiLeaseMatchSuggestion;
+  documentText?: string;
+  reconcile?: AiLeaseReconcileResult;
+  savedAt: number;
+  richness: number;
+};
+
+function overallPercentFromExtractProgress(progress: LeaseExtractProgress): number | null {
+  const total = progress.pagesTotal ?? progress.pageCount;
+  if (progress.stage === 'text' && total) {
+    return measurablePercent(progress.pagesDone || progress.page || 0, total, 12, 32);
+  }
+  if (progress.stage === 'ocr' && total) {
+    const done = progress.pagesDone > 0 ? progress.pagesDone : Math.max(0, (progress.page ?? 1) - 1);
+    return measurablePercent(done, total, 33, 78);
+  }
+  if (progress.stage === 'merge') return 84;
+  if (progress.stage === 'open') return 8;
+  if (progress.stage === 'render' || progress.stage === 'assets') return 10;
+  return progress.percent;
+}
 
 export { resolveSyntheticFixtureId } from './fixtureId';
 
@@ -322,11 +351,12 @@ export async function processQueueItem(
       signal: options?.signal,
       enhanced: Boolean(item.enhancedScan),
       onProgress: (progress) => {
+        const overall = overallPercentFromExtractProgress(progress);
         publish({
-          progress: progress.percent ?? working.progress,
-          progressPercent: progress.percent,
+          progress: overall ?? working.progress,
+          progressPercent: overall,
           stageHe: progress.page
-            ? `${progress.stageHe} ${progress.page}${progress.pageCount ? ` מתוך ${progress.pageCount}` : ''}`
+            ? `${progress.stageHe} · עמוד ${progress.page}${progress.pageCount ? ` מתוך ${progress.pageCount}` : ''}`
             : progress.stageHe,
           currentPage: progress.page,
           pageCount: progress.pageCount ?? working.pageCount,
@@ -357,12 +387,19 @@ export async function processQueueItem(
       versionMeta: item.versionMeta,
       leaseId: match.refs.lease_id,
     });
+    const archive = item.scanArchive;
+    const poorerThanArchive =
+      archive?.extraction && extraction
+        ? !isRicherExtraction(extraction, archive.extraction) &&
+          extractionRichnessScore(extraction) < archive.richness - 1
+        : false;
+
     const ready: AiLeaseQueueItem = {
       ...stripInternal(working),
       status: 'ready',
       progress: 100,
       progressPercent: 100,
-      stageHe: 'מכין את הנתונים לבדיקה',
+      stageHe: poorerThanArchive ? 'הסריקה הסתיימה — התוצאה החדשה חלשה מהקודמת' : 'הסריקה הושלמה',
       currentPage: readyPageCount(working),
       match,
       reconcile,
@@ -371,6 +408,8 @@ export async function processQueueItem(
       storageStatus: working.storageStatus,
       storageMessageHe: working.storageMessageHe,
       attachmentStub,
+      scanRestoreOffer: poorerThanArchive,
+      scanArchive: poorerThanArchive ? archive : undefined,
     };
     if (options?.userId && ready.storageStatus === 'saved') {
       await uploadAiLeaseSessionJson({
