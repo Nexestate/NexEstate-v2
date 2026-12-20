@@ -2,6 +2,13 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 20.12.2026 — Document intelligence wave 2 (ענף `feature/doc-intelligence-wave-2`)
+
+- **בפיתוח (מקומי):** שכבת `entityNormalize` (ח.פ./p.m., כתובת מובנית, שוכר חברה מול מורשה חתימה), תיקון תאריך תחילה מול «שנה שנייה», תאריך חתימה מורכב, התאמת שוכרים ללא שיוך למורשה בלבד, ניסוחי התקדמות בעברית עסקית, הודעת Storage מרוכזת אחת, תוויות «דמי שכירות» בייבוא.
+- **בדיקות:** Vitest **443/443** · `tsc -b` + Vite build PASS.
+- **לא פורסם עדיין:** מיזוג PR, אימות חי, OCR מלא חוזר על PDF בעלים (מקומי בלבד).
+- **חסום ללא שינוי:** Storage RLS (`20261219130000` held), גיבוי (`database_write`), `ai_lease_import_jobs`, tenant RPC (`20261219140000` held).
+
 ## 20.12.2026 — Document intelligence & reliability wave (#187 MERGED)
 
 - **PR #187** MERGED · SHA `9cbc803` — שער איכות, documentIntelligence, brand-preview מורחב, תיקון confidence בסריקה מסחרית.

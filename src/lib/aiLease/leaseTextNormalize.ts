@@ -1,6 +1,9 @@
+import { repairOcrBusinessMarkers } from './entityNormalize';
+
 /** Normalize OCR/legal lease text without inventing missing content. */
 export function normalizeLeaseText(raw: string): string {
-  return raw
+  return repairOcrBusinessMarkers(
+    raw
     .replace(/\r/g, '')
     .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
     .replace(/[״”]/g, '"')
@@ -15,7 +18,8 @@ export function normalizeLeaseText(raw: string): string {
     .replace(/דמישכירות/g, 'דמי שכירות')
     .replace(/שכירותחודשית/g, 'שכירות חודשית')
     .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n');
+    .replace(/\n{3,}/g, '\n\n'),
+  );
 }
 
 export function normalizePartyName(value: string | null | undefined): string {

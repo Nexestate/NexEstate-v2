@@ -102,33 +102,69 @@ export function pickLeaseStartDate(text: string): { iso: string | null; index: n
 
   if (candidates.length === 0) return { iso: null, index: -1, confidence: 0.15 };
 
-  const headerYear = text.slice(0, 800).match(/בשנת\s*(20\d{2})/i)?.[1];
-  if (headerYear) {
+  const contractYear =
+    text.slice(0, 1200).match(/(?:שנערך|נחתם)[^\n]{0,80}?בשנת\s*(20\d{2})/i)?.[1] ??
+    text.slice(0, 800).match(/בשנת\s*(20\d{2})/i)?.[1];
+  if (contractYear) {
     for (const row of candidates) {
-      if (row.iso.startsWith(headerYear)) row.score += 0.2;
-      else if (row.iso.startsWith('2020') && headerYear === '2021') row.score -= 0.3;
+      if (row.iso.startsWith(contractYear)) row.score += 0.22;
+      const y = Number(row.iso.slice(0, 4));
+      const cy = Number(contractYear);
+      if (y === cy + 1) {
+        const window = text.slice(Math.max(0, row.index - 100), row.index + 100);
+        if (/שנה\s*שני|השנה\s*השני|מיום.*שנה|תקופה\s*שני|יועלו/i.test(window)) row.score -= 0.45;
+        else row.score -= 0.18;
+      }
+      if (row.iso.startsWith('2020') && contractYear === '2021') row.score -= 0.3;
+      if (row.iso.endsWith('-07-01') && row.iso.startsWith(contractYear)) row.score += 0.12;
     }
   }
 
   candidates.sort((a, b) => b.score - a.score || a.index - b.index);
-  const best = candidates[0]!;
+  let best = candidates[0]!;
+  if (contractYear) {
+    const cy = Number(contractYear);
+    const suffix = best.iso.slice(4);
+    const sameMonthDay = (a: { iso: string }, b: { iso: string }) => a.iso.slice(4) === b.iso.slice(4);
+    if (best.iso.startsWith(String(cy + 1)) && suffix === '-07-01') {
+      const firstYear = candidates.find(
+        (c) => c.iso.startsWith(contractYear) && sameMonthDay(c, best) && c.score >= best.score - 0.5,
+      );
+      if (firstYear) best = firstYear;
+    }
+  }
   return { iso: best.iso, index: best.index, confidence: Math.min(1, Math.max(0, best.score)) };
 }
 
 export function pickSignatureDate(text: string): { iso: string | null; index: number; confidence: number } {
+  const header = text.slice(0, 900);
+  const composed = header.match(
+    /(?:נחתם|נערך|שנערך)[^\n]{0,50}?ביום\s*(\d{1,2})\s*(?:בחודש|ב)\s*(\d{1,2})\s*בשנת\s*(20\d{2})/i,
+  );
+  if (composed) {
+    const iso = toIsoDate(`${composed[1]}.${composed[2]}.${composed[3]}`);
+    if (iso) return { iso, index: composed.index ?? 0, confidence: 0.86 };
+  }
+  const monthYearOnly = header.match(
+    /(?:נחתם|נערך|שנערך)[^\n]{0,60}?בחודש\s*(\d{1,2})\s*בשנת\s*(20\d{2})/i,
+  );
+  if (monthYearOnly) {
+    const iso = toIsoDate(`1.${monthYearOnly[1]}.${monthYearOnly[2]}`);
+    if (iso) return { iso, index: monthYearOnly.index ?? 0, confidence: 0.72 };
+  }
   const explicit = [
+    ...header.matchAll(/תאריך\s*חתימה\s*[:：\-]?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/gi),
+    ...header.matchAll(/(?:נחתם|נערך)\s+(?:ביום|ב-)?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/gi),
     ...text.matchAll(/תאריך\s*חתימה\s*[:：\-]?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/gi),
-    ...text.matchAll(/(?:נחתם|נערך)\s+(?:ביום|ב-)?\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/gi),
   ];
   for (const m of explicit) {
     const iso = toIsoDate(m[1]!);
     if (iso) return { iso, index: m.index ?? 0, confidence: 0.8 };
   }
-  const header = text.slice(0, 600);
-  const monthYear = header.match(/בחודש\s*(\d{1,2})\s*בשנת\s*(20\d{2})/i);
-  if (monthYear) {
-    const iso = toIsoDate(`01.${monthYear[1]}.${monthYear[2]}`);
-    if (iso) return { iso, index: monthYear.index ?? 0, confidence: 0.52 };
+  const nearSigned = header.match(/(?:נחתם|נערך|שנערך)[^\n]{0,140}?(\d{1,2}[./]\d{1,2}[./]20\d{2})/i);
+  if (nearSigned) {
+    const iso = toIsoDate(nearSigned[1]!);
+    if (iso) return { iso, index: nearSigned.index ?? 0, confidence: 0.74 };
   }
   return { iso: null, index: -1, confidence: 0.15 };
 }

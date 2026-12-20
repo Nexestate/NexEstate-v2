@@ -28,15 +28,15 @@ export function stageLabelHe(stage: LeaseExtractStage): string {
     case 'text':
       return 'קורא טקסט מהעמודים';
     case 'render':
-      return 'מכין עמוד לקריאה';
+      return 'מכין את המסמך לקריאה';
     case 'assets':
-      return 'מכין את המסמך לסריקה';
+      return 'מכין את המסמך לקריאה';
     case 'ocr':
-      return 'סורק עמוד';
+      return 'קורא עמוד';
     case 'merge':
-      return 'מאחד את תוכן המסמך';
+      return 'מזהה את פרטי ההסכם';
     case 'match':
-      return 'מתאים שוכר, נכס ויחידה';
+      return 'מחפש התאמות במערכת';
     default:
       return 'מעבד את המסמך';
   }

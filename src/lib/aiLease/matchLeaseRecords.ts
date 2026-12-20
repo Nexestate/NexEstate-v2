@@ -74,12 +74,22 @@ export function rankTenantMatches(
   const phone = digits(extraction.tenant_hint.phone || extraction.tenant_hint.fake_phone);
   const email = (extraction.tenant_hint.email ?? '').trim().toLowerCase();
   const companyNumber = digits(extraction.tenant_hint.company_number);
+  const signatoryName = extraction.tenant_hint.signatory_name;
+  const signatoryNorm = signatoryName ? normalizePartyName(signatoryName) : '';
   const nameUnknown = !name || name === 'לא זוהה שם שוכר';
 
   return tenants
     .map((tenant) => {
       const reasons: MatchReason[] = [];
       let score = 0;
+      const tenantNameNorm = normalizePartyName(tenant.full_name);
+      if (
+        signatoryNorm &&
+        tenantNameNorm === signatoryNorm &&
+        !(companyNumber && digits(tenant.company_number) === companyNumber)
+      ) {
+        return { row: tenant, score: 0, reasons: [] };
+      }
       if (idNumber && digits(tenant.id_number) === idNumber) {
         score += 50;
         reasons.push({ entity: 'tenant', score: 50, reasonHe: 'תעודת זהות תואמת' });

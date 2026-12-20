@@ -38,11 +38,11 @@ const LABELS: Record<LeaseImportDisplayState, string> = {
   waiting_scan: 'ממתין לסריקה',
   scanning: 'סריקה בתהליך',
   scan_stopped: 'סריקה הופסקה',
-  scan_failed: 'סריקה נכשלה',
+  scan_failed: 'לא הצלחנו לקרוא את המסמך במלואו',
   partial_details: 'זוהו פרטים חלקיים',
   insufficient_details: 'לא זוהו מספיק פרטים',
   waiting_user_review: 'ממתין לבדיקת המשתמש',
-  source_save_failed: 'שמירת מקור נכשלה',
+  source_save_failed: 'לא הצלחנו לשמור את המסמך בשרת',
   source_local_only: 'מקור זמין במכשיר בלבד',
   source_saved_verified: 'מקור נשמר ואומת בשרת',
   waiting_approval: 'ממתין לאישור',
@@ -162,7 +162,10 @@ export function reconcileLeaseImportItem(
   if (fileMissing) {
     recoveryHe = 'הקובץ המקורי אינו זמין בטיוטה. צרפו את אותו מסמך מחדש כדי להמשיך, בלי למחוק את העבודה שכבר נשמרה.';
   } else if (item.status === 'error') {
-    recoveryHe = item.errorMessage || 'הסריקה נכשלה. אפשר לנסות שוב, לסרוק מחדש או להמשיך ידנית.';
+    recoveryHe =
+      item.errorMessage && /[\u0590-\u05FF]/.test(item.errorMessage)
+        ? item.errorMessage
+        : 'לא הצלחנו לקרוא את המסמך במלואו. אפשר לנסות שוב, לסרוק מחדש או להמשיך ידנית.';
   } else if (scanStopped(item) && item.status === 'queued') {
     recoveryHe = 'הסריקה הופסקה. אפשר לנסות שוב או להמשיך ידנית.';
   } else if (item.status === 'ready' && !reviewable) {

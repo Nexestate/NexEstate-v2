@@ -17,6 +17,11 @@ import {
   partyRoleBefore,
 } from './partyContext';
 import { normalizeLeaseText } from './leaseTextNormalize';
+import {
+  parsePropertyLocationFromText,
+  resolveTenantDisplayName,
+  stripCompanyNumberFromName,
+} from './entityNormalize';
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
@@ -380,25 +385,29 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     /(?:מורשה\s*חתימה(?:\s*השוכר)?|authorized\s*signatory)\s*[:：\-]\s*([^\n]{2,80})/i,
   ]);
   const blockName = tenantBlock.name ? cleanPartyName(tenantBlock.name) : '';
-  const display = tenantHit
-    ? cleanPartyName(tenantHit.value)
-    : blockName || 'לא זוהה שם שוכר';
-  const company =
-    companyHit?.value ||
-    (blockName && /בע["״'׳]?מ|בעיימ|ltd|llc/i.test(blockName) ? blockName : undefined) ||
-    (/בע["״'׳]?מ|בעיימ|ltd|llc/i.test(display) ? display : undefined);
+  const signatoryName = tenantSignatoryHit ? cleanPartyName(tenantSignatoryHit.value) : undefined;
+  const resolved = resolveTenantDisplayName({
+    blockName,
+    companyName: companyHit?.value ? cleanPartyName(companyHit.value) : undefined,
+    regexName: tenantHit ? cleanPartyName(tenantHit.value) : undefined,
+    signatoryName,
+  });
+  const blockHp = blockName ? stripCompanyNumberFromName(blockName).companyNumber : undefined;
   return {
-    display_name: display || 'לא זוהה שם שוכר',
-    company_name: company ? cleanPartyName(company) : undefined,
-    company_number: tenantBlock.companyNumber ?? tenantHpHit?.value,
-    id_number: tenantPersonalId?.value,
+    display_name: resolved.display_name,
+    company_name: resolved.company_name ? cleanPartyName(resolved.company_name) : undefined,
+    company_number: tenantBlock.companyNumber ?? blockHp ?? tenantHpHit?.value,
+    id_number:
+      resolved.company_name || (blockName && /בע["״'׳]?מ|בעמ|ltd/i.test(blockName))
+        ? undefined
+        : tenantPersonalId?.value,
     phone: phoneHit?.value,
     extra_phone: extraPhone && extraPhone !== phoneHit?.value ? extraPhone : undefined,
     email: emailHit?.value.toLowerCase(),
     address: addressHit?.value,
     business_address: businessAddressHit?.value,
     contact_name: contactHit ? cleanPartyName(contactHit.value) : undefined,
-    signatory_name: tenantSignatoryHit ? cleanPartyName(tenantSignatoryHit.value) : undefined,
+    signatory_name: signatoryName,
     signatory_id_number: signatoryPersonalId?.value && signatoryPersonalId !== tenantPersonalId ? signatoryPersonalId.value : undefined,
   };
 }
@@ -723,9 +732,34 @@ export function parseLeaseTextToExtraction(input: {
       confidence: 0.64,
     };
   }
-  const city = extractPropertyCityFromAddress(filled.property_address?.value ?? null);
-  if (city && !filled.property_city?.value) {
-    filled.property_city = { value: city, source_page: filled.property_address?.source_page ?? 1, confidence: 0.55 };
+  const buildingLine = filled.building_name?.value ? String(filled.building_name.value) : '';
+  let location = parsePropertyLocationFromText(text);
+  if (!location.formattedAddress && buildingLine) {
+    location = parsePropertyLocationFromText(buildingLine);
+  }
+  if (location.formattedAddress) {
+    filled.property_address = {
+      value: location.formattedAddress,
+      source_page: filled.property_address?.source_page ?? 1,
+      confidence: Math.max(0.62, filled.property_address?.confidence ?? 0.55),
+    };
+    filled.property_city = {
+      value: location.city ?? filled.property_city?.value ?? null,
+      source_page: filled.property_address.source_page,
+      confidence: 0.68,
+    };
+    if (location.floor != null && filled.floor?.value == null) {
+      filled.floor = {
+        value: location.floor,
+        source_page: filled.property_address.source_page,
+        confidence: 0.66,
+      };
+    }
+  } else {
+    const city = extractPropertyCityFromAddress(filled.property_address?.value ?? null);
+    if (city && !filled.property_city?.value) {
+      filled.property_city = { value: city, source_page: filled.property_address?.source_page ?? 1, confidence: 0.55 };
+    }
   }
   const jurisdiction = text.match(/מחוז\s*([א-ת][א-ת\s-]{2,18})/i)?.[1]?.trim();
   if (jurisdiction && !filled.special_terms?.value) {
