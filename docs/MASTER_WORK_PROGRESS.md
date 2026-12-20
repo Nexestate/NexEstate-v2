@@ -59,7 +59,13 @@
 - **דוחות:** `docs/WAVE_10F_OCR_STABILITY_HE.md` · `docs/WAVE_10F_DELIVERY_REPORT_HE.md` · מטריצת QA `docs/WAVE_10F_ACCEPTANCE_FIELD_ACCURACY_HE.md`.
 - **פרוד:** `index-C994iffq.js` (אימות 20.12 אחרי #203).
 - **מודול ייבוא:** לא מסומן מושלם — נדרש QA אמרטek×3 + Storage P0.
-- **המשך UI:** ענף `feature/wave-10f-delivery` — תפריט צד, סיכום workbench, שוכר מול איש קשר.
+- **המשך UI:** PR #204 — תפריט צד, סיכום workbench, שוכר מול איש קשר.
+
+## 20.12.2026 — גל 10ז (**הבנת מסמכים בעברית** · `feature/wave-10g-hebrew-understanding`)
+
+- **Parser pipeline v12:** סעיפים בעברית, אותות טקסט מול חילוץ, תיקון צדדים/מע״מ/גוש, אבחון מקומי.
+- **דוח:** `docs/WAVE_10G_HEBREW_UNDERSTANDING_HE.md`.
+- **ייבוא:** לא מסומן מושלם — אימות פרוד + Storage.
 
 ## 20.12.2026 — גל 10ה (**רגרסיית ייבוא P0** · **#202 MERGED**)
 

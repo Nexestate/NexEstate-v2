@@ -37,6 +37,7 @@ import {
 import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
 import { resolveTenantDisplayName } from '../../lib/aiLease/entityNormalize';
+import { measureLeaseTextSignals, textSuggestsParserGap } from '../../lib/aiLease/documentTextSignals';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
 import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
@@ -605,11 +606,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         setStepBlockHe(gate.reasonHe);
         return;
       }
+      if (target === 4 && (workbenchStats?.missingCritical ?? 0) > 0) {
+        setStepBlockHe(
+          `לא ניתן לאשר לפני אימות ${workbenchStats!.missingCritical} שדות קריטיים חסרים. השתמשו ב«מעבר להחלטות הנדרשות».`,
+        );
+        firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       setStepBlockHe(null);
       if (selected && target >= 3) updateItem(selected.id, { reviewReached: true, wizardStep: target as 1 | 2 | 3 | 4 });
       setStep(target);
     },
-    [importReconcile, selected, updateItem],
+    [importReconcile, selected, updateItem, workbenchStats],
   );
 
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
@@ -1316,7 +1324,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     onOpenFullscreen={() => setPdfFullscreen(true)}
                     onSaveField={saveFieldDirect}
                     onSaveTenantHint={saveTenantHintDirect}
-                    showOcrRescanHint={Boolean(selected.suggestOcrRescanAfterReparse || selected.pipelineReparsedAt)}
+                    showOcrRescanHint={Boolean(
+                      selected.suggestOcrRescanAfterReparse &&
+                        !textSuggestsParserGap(measureLeaseTextSignals(selected.documentText)),
+                    )}
                     onReparseFromText={() => void reparseFromStoredText(selected.id)}
                     onRequestOcrRescan={() => {
                       cancelProcessing();
@@ -1543,7 +1554,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     type="button"
                     className="min-w-[10rem]"
                     onClick={() => goToStep(4)}
-                    disabled={pendingCount > 0}
+                    disabled={pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0}
                   >
                     המשך לאישור
                   </Button>

@@ -398,10 +398,19 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
   ]);
   const blockName = tenantBlock.name ? cleanPartyName(tenantBlock.name) : '';
   const signatoryName = tenantSignatoryHit ? cleanPartyName(tenantSignatoryHit.value) : undefined;
+  const contactName = contactHit ? cleanPartyName(contactHit.value) : undefined;
+  let regexName = tenantHit ? cleanPartyName(tenantHit.value) : undefined;
+  if (regexName && contactName && regexName === contactName) regexName = undefined;
+  if (regexName && signatoryName && regexName === signatoryName) regexName = undefined;
+  if (!regexName && blockName && /בע["״'׳]?מ|ltd/i.test(blockName)) regexName = undefined;
   const resolved = resolveTenantDisplayName({
-    blockName,
-    companyName: companyHit?.value ? cleanPartyName(companyHit.value) : undefined,
-    regexName: tenantHit ? cleanPartyName(tenantHit.value) : undefined,
+    blockName: blockName || undefined,
+    companyName: companyHit?.value
+      ? cleanPartyName(companyHit.value)
+      : blockName && /בע["״'׳]?מ|ltd/i.test(blockName)
+        ? blockName
+        : undefined,
+    regexName,
     signatoryName,
   });
   const blockHp = blockName ? stripCompanyNumberFromName(blockName).companyNumber : undefined;

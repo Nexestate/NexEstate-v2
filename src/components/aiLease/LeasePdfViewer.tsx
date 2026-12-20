@@ -82,6 +82,8 @@ export function LeasePdfViewer({
           await doc.destroy().catch(() => undefined);
           return;
         }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         await pdfPage.render({ canvasContext: ctx, viewport }).promise;
         await doc.destroy().catch(() => undefined);
       } catch {
@@ -156,7 +158,7 @@ export function LeasePdfViewer({
       {error ? <p className="text-sm text-warning">{error}</p> : null}
       <div
         className={cn(
-          'overflow-auto rounded-xl border border-border bg-muted/20 p-2',
+          'overflow-auto rounded-xl border border-border bg-white p-2 dark:bg-zinc-900',
           compact ? 'max-h-56' : panel ? 'min-h-[min(68vh,calc(100dvh-13rem))] max-h-[min(78vh,calc(100dvh-11rem))]' : 'max-h-[min(70vh,42rem)]',
         )}
       >

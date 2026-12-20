@@ -81,7 +81,9 @@ export function extractRentEscalationNotes(text: string): string | null {
 export function extractVatInclusion(
   text: string,
 ): { value: boolean | null; source_page: number; confidence: number; note?: string } {
-  const added = text.match(/(?:יצורף|בתוספת|עם)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*כדין/i);
+  const added = text.match(
+    /(?:יצורף|בתוספת|עם)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*(?:בתוספת|כדין)/i,
+  );
   const included = text.match(/(?:כולל|כוללים|משולם\s*עם)\s*מע["״'׳]?י{0,2}מ/i);
   const excluding = text.match(/(?:לא\s*כולל|לפני)\s*מע["״'׳]?י{0,2}מ/i);
   if (added && !included) {
