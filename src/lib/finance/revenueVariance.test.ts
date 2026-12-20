@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { annualForecastFromLeases, summarizeRevenueVariance } from './revenueVariance';
+import {
+  annualForecastFromLeases,
+  buildMonthlyVariancePoints,
+  summarizeRevenueVariance,
+} from './revenueVariance';
 
 describe('summarizeRevenueVariance', () => {
   it('flags shortfall months without inflating actuals', () => {
@@ -9,6 +13,18 @@ describe('summarizeRevenueVariance', () => {
     ]);
     expect(out.delta).toBe(-500);
     expect(out.shortfallMonths).toEqual(['2026-02']);
+  });
+});
+
+describe('buildMonthlyVariancePoints', () => {
+  it('does not treat expected as actual', () => {
+    const points = buildMonthlyVariancePoints(
+      [{ monthly_rent: 1000, start_date: '2026-01-01', end_date: '2026-12-31', is_active: true }],
+      [{ status: 'paid', amount: 400, due_date: '2026-01-10', paid_at: '2026-01-12' }],
+      { start: new Date('2026-01-01'), end: new Date('2026-01-31') },
+    );
+    expect(points[0].expected).toBe(1000);
+    expect(points[0].actual).toBe(400);
   });
 });
 

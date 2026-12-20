@@ -24,8 +24,23 @@ export type LeaseAlertInput = {
   end_date: string | null;
   option_notice_deadline?: string | null;
   annex_effective_date?: string | null;
+  future_rent_effective_date?: string | null;
   guarantee_expiry?: string | null;
   insurance_expiry?: string | null;
+};
+
+export type PaymentAlertInput = {
+  id: string;
+  lease_id: string | null;
+  due_date: string;
+  status: string;
+};
+
+export type TaskAlertInput = {
+  id: string;
+  due_date: string | null;
+  status: string;
+  title: string;
 };
 
 export type ScannerPrefs = {
@@ -58,6 +73,15 @@ export function scanLeaseBusinessAlerts(leases: LeaseAlertInput[], prefs: Scanne
         titleHe: 'סיום חוזה מתקרב',
         dueDate: lease.end_date,
         dedupeKey: `lease_end:${lease.id}:${lease.end_date}`,
+      });
+    }
+    if (lease.future_rent_effective_date && withinLead(lease.future_rent_effective_date, today, lead + 14)) {
+      out.push({
+        kind: 'rent_change_future',
+        entityId: lease.id,
+        titleHe: 'שינוי עתידי בדמי שכירות',
+        dueDate: lease.future_rent_effective_date,
+        dedupeKey: `rent_future:${lease.id}:${lease.future_rent_effective_date}`,
       });
     }
     if (lease.annex_effective_date && withinLead(lease.annex_effective_date, today, lead + 30)) {
@@ -99,6 +123,46 @@ export function scanLeaseBusinessAlerts(leases: LeaseAlertInput[], prefs: Scanne
   }
 
   return out;
+}
+
+export function scanOverduePayments(payments: PaymentAlertInput[], prefs: ScannerPrefs): BusinessAlertCandidate[] {
+  const today = prefs.today ?? businessTodayYmd();
+  return payments
+    .filter((p) => p.status !== 'paid' && p.status !== 'cancelled' && p.due_date < today)
+    .map((p) => ({
+      kind: 'payment_overdue' as const,
+      entityId: p.lease_id ?? p.id,
+      titleHe: 'תשלום באיחור',
+      dueDate: p.due_date,
+      dedupeKey: `payment_overdue:${p.id}`,
+    }));
+}
+
+export function scanMaintenanceTasks(tasks: TaskAlertInput[], prefs: ScannerPrefs): BusinessAlertCandidate[] {
+  const today = prefs.today ?? businessTodayYmd();
+  const lead = prefs.leadDays;
+  return tasks
+    .filter((t) => t.status !== 'done' && t.due_date && withinLead(t.due_date, today, lead))
+    .map((t) => ({
+      kind: t.title.includes('תחזוק') ? ('maintenance_due' as const) : ('open_task' as const),
+      entityId: t.id,
+      titleHe: t.title,
+      dueDate: t.due_date!,
+      dedupeKey: `task:${t.id}:${t.due_date}`,
+    }));
+}
+
+export function scanAllBusinessAlerts(input: {
+  leases: LeaseAlertInput[];
+  payments: PaymentAlertInput[];
+  tasks: TaskAlertInput[];
+  prefs: ScannerPrefs;
+}): BusinessAlertCandidate[] {
+  return dedupeBusinessAlerts([
+    ...scanLeaseBusinessAlerts(input.leases, input.prefs),
+    ...scanOverduePayments(input.payments, input.prefs),
+    ...scanMaintenanceTasks(input.tasks, input.prefs),
+  ]);
 }
 
 export function dedupeBusinessAlerts(candidates: BusinessAlertCandidate[]): BusinessAlertCandidate[] {

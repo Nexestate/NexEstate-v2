@@ -8,7 +8,8 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { Badge } from '../../components/ui/Badge';
@@ -37,9 +38,12 @@ import {
   snoozeLeaseAlert,
   visibleLeaseAlert,
 } from '../../lib/leaseAlertPrefs';
-import { fetchPayments } from '../../lib/services';
+import { fetchPayments, fetchTasks } from '../../lib/services';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 import type { Payment } from '../../types/domain';
+import { scanAllBusinessAlerts } from '../../lib/notifications/businessRuleScanner';
+import { businessAlertDeepLink } from '../../lib/notifications/businessAlertLinks';
+import type { Task } from '../../types/domain';
 
 const TYPE_ICONS: Record<string, typeof Building2> = {
   lease: Building2,
@@ -70,6 +74,7 @@ export function NotificationsPage() {
   const [filter, setFilter] = useState('all');
   const [leases, setLeases] = useState<Lease[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [alertPrefs, setAlertPrefs] = useState(() => loadLeaseAlertPrefs(user?.id ?? ''));
   const [leadDays, setLeadDays] = useState(() => loadLeaseAlertLeadDays(user?.id ?? ''));
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
@@ -81,6 +86,7 @@ export function NotificationsPage() {
     if (!user?.id) return;
     void fetchLeases(user.id).then(setLeases).catch(() => setLeases([]));
     void fetchPayments().then(setPayments).catch(() => setPayments([]));
+    void fetchTasks(user.id).then(setTasks).catch(() => setTasks([]));
     setAlertPrefs(loadLeaseAlertPrefs(user.id));
     setLeadDays(loadLeaseAlertLeadDays(user.id));
   }, [user?.id]);
@@ -88,6 +94,30 @@ export function NotificationsPage() {
   const today = businessTodayYmd();
   const leaseAlerts = buildLeaseAlerts({ leases, payments, horizonDays: leadDays }).filter((alert) =>
     visibleLeaseAlert(alert.id, alert.dueDate, today, alertPrefs, alert.daysUntil, leadDays),
+  );
+
+  const businessScan = useMemo(
+    () =>
+      scanAllBusinessAlerts({
+        leases: leases.map((l) => ({
+          id: l.id,
+          end_date: l.end_date,
+        })),
+        payments: payments.map((p) => ({
+          id: p.id,
+          lease_id: p.lease_id ?? null,
+          due_date: p.due_date,
+          status: p.status,
+        })),
+        tasks: tasks.map((t) => ({
+          id: t.id,
+          due_date: t.due_date ?? null,
+          status: t.status,
+          title: t.title,
+        })),
+        prefs: { leadDays, today },
+      }),
+    [leases, payments, tasks, leadDays, today],
   );
 
   if (loading) return <PageLoader />;
@@ -128,7 +158,7 @@ export function NotificationsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page-stack">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {unread > 0 && <Badge variant="destructive">{unread} חדשות</Badge>}
         <Button variant="outline" size="sm" onClick={handleMarkAll}>
@@ -137,7 +167,7 @@ export function NotificationsPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="workspace-kpi-rail">
         {[
           { label: 'חוזים', value: stats.lease, icon: Building2 },
           { label: 'תשלומים', value: stats.payment, icon: Banknote },
@@ -155,6 +185,34 @@ export function NotificationsPage() {
           </Card>
         ))}
       </div>
+
+      {businessScan.length > 0 ? (
+        <Card className="border-primary/20">
+          <CardContent className="space-y-2 py-4">
+            <p className="font-medium">סריקת התראות עסקיות (dry-run)</p>
+            <p className="text-sm text-muted-foreground">
+              מנוע מרכזי — ללא שליחה, cron או מייל. לאחר אישור גיבוי יחובר לשרת.
+            </p>
+            {businessScan.slice(0, 6).map((row) => (
+              <div
+                key={row.dedupeKey}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2"
+              >
+                <div>
+                  <p className="text-sm font-medium">{row.titleHe}</p>
+                  <p className="text-xs text-muted-foreground">מועד {row.dueDate}</p>
+                </div>
+                <Link
+                  to={businessAlertDeepLink(row.kind, row.entityId)}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  פתיחת רשומה
+                </Link>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {leaseAlerts.length > 0 ? (
         <Card>

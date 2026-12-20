@@ -164,7 +164,7 @@ export function LeasesPage() {
 
   return (
     <>
-    <div className="space-y-4">
+    <div className="workspace-page-stack">
     <ExpiredActiveLeaseBanner count={expiredActive.length} onFilterExpired={() => applyFilter('expired')} />
     <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
     {!loading && incomeForecast.some((point) => point.projectedIncome > 0) ? (

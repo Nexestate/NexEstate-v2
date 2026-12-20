@@ -8,6 +8,8 @@ interface FilterBarProps {
   placeholder?: string;
   children?: React.ReactNode;
   className?: string;
+  /** Bspace-style grouped toolbar */
+  variant?: 'default' | 'workspace';
 }
 
 export function FilterBar({
@@ -16,9 +18,16 @@ export function FilterBar({
   placeholder = 'חיפוש...',
   children,
   className,
+  variant = 'workspace',
 }: FilterBarProps) {
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
+    <div
+      className={cn(
+        'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between',
+        variant === 'workspace' && 'workspace-filter-shell',
+        className,
+      )}
+    >
       <div className="relative flex-1 sm:max-w-xs">
         <Search className="pointer-events-none absolute inset-y-0 end-3 h-4 w-4 self-center text-muted-foreground" />
         <Input

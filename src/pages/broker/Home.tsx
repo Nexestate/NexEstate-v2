@@ -375,7 +375,7 @@ export function BrokerHome() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="workspace-page-stack">
       {isTenantPortalEnabled() ? (
         <p className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm">
           תצוגה מקדימה:{' '}
@@ -449,7 +449,7 @@ export function BrokerHome() {
         }))}
       />
 
-      <div className="flex flex-wrap gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+      <div className="dashboard-section flex flex-wrap gap-3 px-3 py-3 text-sm section-flat-mobile">
         <span className="text-muted-foreground">רכיבי דשבורד:</span>
         {(
           [
