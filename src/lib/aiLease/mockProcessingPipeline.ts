@@ -190,7 +190,13 @@ type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 async function parseUploadedFile(
   file: File,
   options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void; enhanced?: boolean },
-): Promise<{ extraction: AiLeaseExtraction; documentText: string; methodHe?: string; timingsMs?: Record<string, number> }> {
+): Promise<{
+  extraction: AiLeaseExtraction;
+  documentText: string;
+  methodHe?: string;
+  timingsMs?: Record<string, number>;
+  validationIssues?: import('./validateExtraction').AiLeaseValidationIssue[];
+}> {
   const fixtureId = resolveSyntheticFixtureId(file.name);
   if (file.name.toLowerCase().endsWith('.json')) {
     const text = await file.text();
@@ -212,15 +218,12 @@ async function parseUploadedFile(
     text: local.text,
     pageCount: local.pageCount,
   });
-  if (!validation.ok) {
-    const detail = validation.issues.map((i) => `${i.path}: ${i.message}`).join('; ');
-    throw new Error(`חילוץ לא תקין: ${detail}`);
-  }
   return {
     extraction,
     documentText: local.text,
     methodHe: local.methodHe,
     timingsMs: local.timingsMs,
+    validationIssues: validation.ok ? undefined : validation.issues,
   };
 }
 
