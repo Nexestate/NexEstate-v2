@@ -23,6 +23,17 @@ describe('assessExtractionQuality', () => {
     expect(report.status).toBe('insufficient');
   });
 
+  it('treats commercial rent per sqm as finance for partial review', () => {
+    const extraction = parseLeaseTextToExtraction({
+      fileName: 'commercial.pdf',
+      text: 'השוכר: אמרטק אלקטרוניקה בע״מ ח.פ. 516136066\nתחילת השכירות: 01/07/2021\nסיום השכירות: 30/06/2026\nדמי שכירות למ"ר: 22\nשטח נטו: 190',
+      pageCount: 12,
+    });
+    const report = assessExtractionQuality({ extraction, pageCount: 12 });
+    expect(report.detectedGroups).toContain('finance');
+    expect(['success', 'partial']).toContain(report.status);
+  });
+
   it('separates readable text with empty fields as a parser issue', () => {
     const report = assessExtractionQuality({
       extraction: parseLeaseTextToExtraction({

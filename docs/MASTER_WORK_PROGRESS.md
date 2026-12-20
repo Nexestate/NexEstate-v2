@@ -2,10 +2,20 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
-## 19.12.2026 — Lease Intelligence wave (בביצוע)
+## 20.12.2026 — Document intelligence & reliability wave (מקומי, PR ממתין)
 
-- ענף: `feature/lease-intelligence-wave` — חילוץ צדדים/כספים משופר, תהליך ייבוא (טיוטות ⋮, סריקה ללא כפתורים כפולים, הסרת קישור bulk ב-UI), מדידה מקומית על PDF בעלים (לא ב-Git).
-- מיתוג: `docs/product/BRANDING_OPTIONS_BSPACE_HE.md` — חלופות A/B/C **לבחירה**; אין החלפת לוגו/פביקון בפרוד עד אישור.
+- **שורש «לא זוהו מספיק פרטים» עם טקסט תקין:** `assessExtractionQuality` דרש `monthly_rent` בלבד; חוזים מסחריים עם דמי שכירות למ״ר סווגו כחסרי פרטים. תוקן + `hasUsableReviewData` מאפשר בדיקה כשהטקסט קריא והחילוץ חלקי.
+- **שרשרת מחודשת:** `documentIntelligence.ts` — נקודת כניסה אחת OCR→Parser→ולידציה→איכות; תיקון טקסט מפעיל חילוץ מחדש בלי סריקה מלאה (`saveRawText`).
+- **OCR:** כשל בעמוד בודד לא מבטל עמודים אחרים (render/OCR per-page try/catch); תצוגת PDF קומפקטית בסריקה ובבדיקה.
+- **התאמה:** ח.פ. עם ספרה שגויה אפשרית; שם חברה דומה (OCR).
+- **PR #186** פורסם ב-`668c232`; ענף המשך: `feature/doc-intelligence-reliability`.
+- מיתוג: `/brand-preview` + קבצים ב-`public/brand-alternatives/` — לא בפרוד חי.
+- Storage / גיבוי / tenant RPC / `ai_lease_import_jobs` — **חסום** עד גיבוי מאומת ואישור (מיגרציות held ללא שינוי).
+
+## 19.12.2026 — Lease Intelligence wave (#186 פורסם)
+
+- **MERGED** PR #186 · SHA `668c232` — חילוץ צדדים/כספים, ייבוא (טיוטות, bulk מוסתר ב-UI), סריקה ללא כפילויות בסיסיות, סיידבר.
+- מיתוג טקסטואלי: `docs/product/BRANDING_OPTIONS_BSPACE_HE.md`.
 - Storage / גיבוי / tenant RPC — ללא שינוי SQL בפרוד; חבילת אישור קיימת.
 
 ## 19.12.2026 — Production Stabilization wave

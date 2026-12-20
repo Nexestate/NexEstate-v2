@@ -34,6 +34,21 @@ describe('reconcileLeaseImportItem', () => {
     expect(canEnterImportStep(3, reconciled).ok).toBe(false);
   });
 
+  it('allows review for commercial rent-per-sqm when text exists', () => {
+    const documentText =
+      '--- עמוד 1 ---\nהשוכר: אמרטק אלקטרוניקה בע״מ ח.פ. 516136066\nתחילת השכירות: 01/07/2021\nסיום השכירות: 30/06/2026\nדמי שכירות למ"ר: 22\nשטח נטו: 190';
+    const extraction = parseLeaseTextToExtraction({
+      fileName: 'commercial.pdf',
+      text: documentText,
+      pageCount: 12,
+    });
+    const reconciled = reconcileLeaseImportItem(item({ extraction, documentText, pageCount: 12 }), {
+      fileAvailable: true,
+    });
+    expect(reconciled.canReview).toBe(true);
+    expect(reconciled.displayState).not.toBe('insufficient_details');
+  });
+
   it('allows review only when usable fields exist', () => {
     const extraction = parseLeaseTextToExtraction({
       fileName: 'lease.pdf',

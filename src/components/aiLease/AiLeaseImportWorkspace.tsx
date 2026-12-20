@@ -57,7 +57,7 @@ import {
 } from '../../lib/aiLease/isolatedTenantLease';
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
-import { parseLeaseTextToExtraction } from '../../lib/aiLease/parseLeaseTextToExtraction';
+import { reparseLeaseQueueItemFields } from '../../lib/aiLease/documentIntelligence';
 import {
   assessExtractionQuality,
   extractionGroupLabelHe,
@@ -250,10 +250,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const continueManually = useCallback(() => {
     if (!selected) return;
     cancelProcessing();
-    const extraction = parseLeaseTextToExtraction({
+    const { extraction } = reparseLeaseQueueItemFields({
       fileName: selected.uploadFileName,
       text: selected.documentText ?? '',
-      pageCount: selected.pageCount ?? 1,
+      pageCount: selected.pageCount ?? selected.extraction?.document_meta.page_count ?? 1,
+      storageStatus: selected.storageStatus,
+      queueStatus: 'ready',
     });
     const match = catalog ? suggestMatchFromCatalog(extraction, catalog, { preferLeaseId: annexLeaseId }) : selected.match;
     updateItem(selected.id, {
@@ -459,10 +461,39 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const saveRawText = useCallback(
     (text: string) => {
       if (!selected) return;
-      updateItem(selected.id, { documentText: text });
-      void persistSession({ ...selected, documentText: text });
+      const pageCount =
+        selected.pageCount ?? selected.extraction?.document_meta.page_count ?? Math.max(1, text.split('--- עמוד').length - 1);
+      const { extraction, quality } = reparseLeaseQueueItemFields({
+        fileName: selected.uploadFileName,
+        text,
+        pageCount,
+        storageStatus: selected.storageStatus,
+        queueStatus: selected.status,
+      });
+      const match = catalog
+        ? suggestMatchFromCatalog(extraction, catalog, { preferLeaseId: annexLeaseId })
+        : selected.match;
+      const reconcile =
+        match?.existingLease != null ? reconcileDiff(match.existingLease, extraction) : selected.reconcile;
+      const patch: Partial<AiLeaseQueueItem> = {
+        documentText: text,
+        extraction,
+        match,
+        reconcile,
+        pageCount,
+        progress: 100,
+        progressPercent: 100,
+        errorMessage: undefined,
+        stalled: false,
+        stageHe:
+          quality.status === 'success' || quality.status === 'partial'
+            ? 'נתונים עודכנו מהטקסט — יש לבדוק לפני שמירה'
+            : 'הטקסט עודכן — יש להשלים פרטים חסרים',
+      };
+      updateItem(selected.id, patch);
+      void persistSession({ ...selected, ...patch });
     },
-    [persistSession, selected, updateItem],
+    [annexLeaseId, catalog, persistSession, selected, updateItem],
   );
 
   const extendedRows = useMemo(() => {
@@ -842,8 +873,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </div>
             ) : null}
           </div>
-          {step < 3 && (!importReconcile.canReview || selected.status !== 'ready') ? (
+          {step < 3 && isScanning ? (
             <LeasePdfViewer
+              compact
               file={selectedFile}
               page={highlightPage}
               pageCount={pageCount}
@@ -1082,7 +1114,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     {qualityReport.failureLayer === 'ocr' ? (
                       <p>הקריאה עצמה חלשה או לא הושלמה.</p>
                     ) : null}
-                    {qualityReport.status !== 'success' ? (
+                    {qualityReport.status !== 'success' && !importReconcile.canReview ? (
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                           type="button"
@@ -1161,6 +1193,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     </CardHeader>
                     <CardContent>
                       <LeasePdfViewer
+                        compact
                         file={selectedFile}
                         page={highlightPage}
                         pageCount={pageCount}
@@ -1650,18 +1683,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             {selected && importReconcile.canReview && step === 3 ? (
               <Button type="button" onClick={() => goToStep(4)} disabled={pendingCount > 0}>
                 המשך לאישור
-              </Button>
-            ) : null}
-            {selected && !importReconcile.canReview && !processing && selected.status !== 'processing' ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  cancelProcessing();
-                  autoStartedRef.current = null;
-                  retryItem(selected.id, { enhanced: selected.status === 'ready' });
-                }}
-              >
-                {selected.status === 'ready' ? 'סריקה משופרת' : 'ניסיון חוזר'}
               </Button>
             ) : null}
           </div>

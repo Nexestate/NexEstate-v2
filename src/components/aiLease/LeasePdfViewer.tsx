@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 
 type Props = {
@@ -8,13 +9,15 @@ type Props = {
   pageCount: number;
   fallbackText?: string | null;
   onPageChange: (page: number) => void;
+  /** Compact toolbar + capped canvas height for wizard steps while scanning. */
+  compact?: boolean;
 };
 
-export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChange }: Props) {
+export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChange, compact = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [scale, setScale] = useState(1.25);
+  const [scale, setScale] = useState(compact ? 0.95 : 1.25);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +125,12 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
       </div>
       {busy ? <p className="text-sm text-muted-foreground">טוען את המסמך...</p> : null}
       {error ? <p className="text-sm text-warning">{error}</p> : null}
-      <div className="overflow-auto rounded-xl border border-border bg-muted/20 p-2">
+      <div
+        className={cn(
+          'overflow-auto rounded-xl border border-border bg-muted/20 p-2',
+          compact ? 'max-h-56' : 'max-h-[min(70vh,42rem)]',
+        )}
+      >
         <canvas ref={canvasRef} className="mx-auto max-w-full" />
         {error && fallbackText ? (
           <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap p-3 text-base leading-7 text-foreground">

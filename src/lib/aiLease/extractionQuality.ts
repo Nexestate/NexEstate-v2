@@ -55,7 +55,12 @@ function groupPresent(extraction: AiLeaseExtraction, group: ExtractionQualityGro
     case 'dates':
       return Boolean(f.start_date?.value || f.end_date?.value);
     case 'finance':
-      return Boolean(f.monthly_rent?.value != null);
+      return Boolean(
+        f.monthly_rent?.value != null ||
+          f.rent_per_sqm?.value != null ||
+          f.annual_rent?.value != null ||
+          (typeof f.rent_schedule?.value === 'string' && f.rent_schedule.value.length > 8),
+      );
     case 'contact':
       return Boolean(h.phone || h.email || h.company_number || h.id_number);
     case 'guarantees':
@@ -149,10 +154,10 @@ export function assessExtractionQuality(input: {
     .map(([key]) => key)
     .slice(0, 12);
 
-  const coreOk =
-    detectedGroups.includes('tenant') &&
-    detectedGroups.includes('dates') &&
-    detectedGroups.includes('finance');
+  const hasFinance = detectedGroups.includes('finance');
+  const hasTenant = detectedGroups.includes('tenant');
+  const hasDates = detectedGroups.includes('dates');
+  const coreOk = hasTenant && hasDates && hasFinance;
   const status: ExtractionReadStatus = coreOk
     ? missingGroups.length <= 2
       ? 'success'
@@ -199,7 +204,7 @@ export function assessExtractionQuality(input: {
   };
 }
 
-function readableDocumentText(text?: string | null): boolean {
+export function readableDocumentText(text?: string | null): boolean {
   const compact = (text ?? '')
     .replace(/--- עמוד \d+ ---/g, '')
     .replace(/\[עמוד תשריט[^\]]*\]/g, '')
