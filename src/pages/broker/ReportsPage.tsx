@@ -44,6 +44,8 @@ import {
 } from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
+import { RevenueVariancePanel } from '../../components/finance/RevenueVariancePanel';
+import { buildMonthlyVariancePoints } from '../../lib/finance/revenueVariance';
 import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecast';
 import { buildPortfolioRentInsights } from '../../lib/reports/rentChangeReport';
 import { projectCashflowForecast, projectOccupancyForecast } from '../../lib/reports/occupancyCashflowForecast';
@@ -315,9 +317,31 @@ export function ReportsPage() {
     [scopedLeases, scopedProperties],
   );
 
+  const variancePoints = useMemo(
+    () =>
+      buildMonthlyVariancePoints(
+        scopedLeases.map((l) => ({
+          monthly_rent: l.monthly_rent,
+          start_date: l.start_date,
+          end_date: l.end_date,
+          is_active: l.is_active,
+        })),
+        scopedPayments.map((p) => ({
+          status: p.status,
+          amount: p.amount,
+          due_date: p.due_date,
+          paid_at: p.paid_at,
+          payment_date: p.payment_date,
+        })),
+        periodRange,
+      ),
+    [scopedLeases, scopedPayments, periodRange],
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="workspace-page-stack">
       <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
+      <RevenueVariancePanel points={variancePoints} />
       {!loading && incomeForecast.some((p) => p.projectedIncome > 0) ? (
         <Card>
           <CardHeader>

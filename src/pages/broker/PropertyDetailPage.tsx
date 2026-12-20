@@ -261,7 +261,7 @@ export function PropertyDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page-stack">
       <WorkspaceBreadcrumb
         items={[
           { label: 'נכסים מנוהלים', to: '/broker/properties' },

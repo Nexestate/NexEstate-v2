@@ -16,13 +16,16 @@
 - **פורסם:** יחידה מול סיומת טלפון; `vat_display`; תאריך בשם קובץ ≠ חתימה; סיכום רשומות מהמערכת; שפה רוחבית; מדריכי גיבוי/worktree; `APPROVAL_PACK_SENSITIVE_INFRA_HE.md`.
 - **פרוד:** באנדל `index-Dx4G9tLy.js` (אימות 20.12).
 
-## 20.12.2026 — Wave 5 (פיתוח מקומי / preview)
+## 20.12.2026 — Wave 5 (**#191 MERGED** · `17b928a`)
 
-- **מיתוג:** שישה כיוונים חדשים ב-`public/brand-alternatives/wave-2026/` + `/brand-preview` (ללא שינוי פרוד).
-- **ייבוא:** מסך אישור מקוצר `LeaseImportApprovalSummary`.
-- **כספים:** `revenueVariance` — צפוי מול בפועל ותחזית שנתית (לוגיקה מבודדת).
-- **התראות:** `businessRuleScanner` — סריקת חוזים טהורה (ללא cron בפרוד).
-- **גיבוי:** `docs/BACKUP_DASHBOARD_STEP_BY_STEP_HE.md` + `scripts/backup/check-pg-dump-env.mjs`.
+- **פורסם:** שישה כיווני מיתוג ב-`/brand-preview` בלבד; מסך אישור ייבוא מקוצר; revenueVariance + businessRuleScanner; מדריך גיבוי Dashboard/pg_dump.
+- **פרוד:** באנדל `index-DbMVbhlT.js` · אימות `/brand-preview` גל 2026.
+
+## 20.12.2026 — Wave 6 (פיתוח / #192)
+- **UI:** workspace stack, סרגל מסננים, טבלאות, דשבורד ומרכז התראות.
+- **כספים:** `RevenueVariancePanel` בדוחות.
+- **התראות:** dry-run `scanAllBusinessAlerts` + קישורים.
+- **חוזים:** מיגרציה held `contract_versions_held` (לא בפרוד).
 
 ## 20.12.2026 — גיבוי / worktree
 

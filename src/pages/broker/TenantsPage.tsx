@@ -44,7 +44,7 @@ export function TenantsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="workspace-page-stack">
       <GlobalPortfolioBanner moduleLabel="שוכרים" globalPath="/broker/tenants" />
       <PropertyTenantsSection />
     </div>

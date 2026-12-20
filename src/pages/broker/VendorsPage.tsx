@@ -59,7 +59,7 @@ export function VendorsPage() {
   }
 
   return (
-    <div className="space-y-4" dir="rtl" data-testid="vendors-page">
+    <div className="workspace-page-stack" dir="rtl" data-testid="vendors-page">
       <GlobalPortfolioBanner moduleLabel="ספקים" globalPath="/broker/vendors" />
       <BrokerWorkspaceShell
         scope="global"

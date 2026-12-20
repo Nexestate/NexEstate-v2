@@ -218,10 +218,22 @@ html.dashboard-shell #root {
   }
 
   .dashboard-section {
-    @apply space-y-4 rounded-2xl border p-5 lg:p-6;
+    @apply space-y-4 rounded-2xl border p-4 sm:p-5 lg:p-6;
     border-color: var(--color-border);
     background-color: var(--color-card);
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+
+  .workspace-filter-shell {
+    @apply rounded-2xl border border-border/80 bg-muted/25 p-3 sm:p-4;
+  }
+
+  .workspace-page-stack {
+    @apply min-w-0 space-y-5 sm:space-y-6;
+  }
+
+  .workspace-kpi-rail {
+    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
   }
 
   @media (width < 40rem) {
