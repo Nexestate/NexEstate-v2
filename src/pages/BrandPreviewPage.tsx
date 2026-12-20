@@ -1,89 +1,56 @@
-const OPTIONS = [
-  {
-    id: 'a',
-    title: 'חלופה א׳ — גושי מבנה ואות N',
-    body: 'שני נפחי מבנה גאומטריים עם פתח כניסה. מזוהה עם נכסים וניהול, בלי אייקון בית גנרי.',
-    src: '/brand-alternatives/option-a-plot.svg',
-    png: '/brand-alternatives/option-a-plot-192.png',
-    favicon: '/brand-alternatives/option-a-plot-32.png',
-  },
-  {
-    id: 'b',
-    title: 'חלופה ב׳ — אבן ראשה ואות N',
-    body: 'משושה אדריכלי עם אות N פנימית. נקי בקטן, מתאים לאייקון אפליקציה ול־Favicon.',
-    src: '/brand-alternatives/option-b-keystone.svg',
-    png: '/brand-alternatives/option-b-keystone-192.png',
-    favicon: '/brand-alternatives/option-b-keystone-32.png',
-  },
-  {
-    id: 'c',
-    title: 'חלופה ג׳ — תוכנית קומה',
-    body: 'קווי תוכנית עם נקודת מיקום. מדגיש ניהול שטחים ויחידות, בלי מראה של מערכת אנליטיקה.',
-    src: '/brand-alternatives/option-c-floorplan.svg',
-    png: '/brand-alternatives/option-c-floorplan-192.png',
-    favicon: '/brand-alternatives/option-c-floorplan-32.png',
-  },
-] as const;
+import { useMemo, useState } from 'react';
+import { BrandUiShowcase } from '../components/brandPreview/BrandUiShowcase';
+import { BRAND_KITS, brandKitById, type BrandKitId, type BrandKitTokens } from '../components/brandPreview/brandKits';
+import { cn } from '../lib/utils';
 
-function PreviewCard({
-  title,
-  src,
-  dark,
-}: {
-  title: string;
-  src: string;
-  dark?: boolean;
-}) {
+export function BrandPreviewPage() {
+  const [kitId, setKitId] = useState<BrandKitId>('b');
+  const [mode, setMode] = useState<'light' | 'dark'>('light');
+  const kit = useMemo(() => brandKitById(kitId), [kitId]);
+
   return (
-    <div
-      className={`rounded-2xl border p-4 ${dark ? 'border-slate-700 bg-slate-950 text-slate-50' : 'border-border bg-white text-slate-900'}`}
-    >
-      <p className="mb-3 text-xs font-semibold">{dark ? 'רקע כהה' : 'רקע בהיר'}</p>
-      <div className="flex items-center gap-3">
-        <img src={src} alt="" className="h-12 w-12 rounded-xl" />
-        <div>
-          <p className="text-lg font-extrabold">
-            Nex<span className="text-primary">Estate</span>
-          </p>
-          <p className={`text-xs ${dark ? 'text-slate-400' : 'text-slate-500'}`}>{title}</p>
+    <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6" dir="rtl">
+      <header className="space-y-2 rounded-2xl border border-border bg-card p-5">
+        <p className="text-sm text-muted-foreground">
+          סביבת Preview למודרניזציה ומיתוג —{' '}
+          <strong className="text-foreground">האתר החי לא הוחלף</strong>
+        </p>
+        <h1 className="text-page-title">בחירת מיתוג ועיצוב מערכת</h1>
+        <p className="text-meta max-w-3xl">
+          שלוש חלופות ויזואליות עם לוגו, אייקון, פביקון, דשבורד, תפריט, טבלאות, טפסים, חוזים ומסך התחברות — במצב בהיר
+          וכהה. בחרו חלופה להשוואה מלאה.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          {BRAND_KITS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={cn(
+                'flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors',
+                kitId === option.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background',
+              )}
+              onClick={() => setKitId(option.id)}
+            >
+              <img src={option.favicon32} alt="" className="h-7 w-7 rounded-md" />
+              <span>{option.titleHe}</span>
+            </button>
+          ))}
         </div>
-      </div>
-      <div className={`mt-4 rounded-xl p-3 ${dark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        <p className="mb-2 text-[11px] font-semibold">תצוגת תפריט</p>
-        <div className="flex items-center gap-2 text-sm">
-          <img src={src} alt="" className="h-8 w-8 rounded-lg" />
-          <span>לוח בקרה</span>
-        </div>
-      </div>
-    </div>
+        <BrandAssetRow kit={kit} />
+      </header>
+
+      <BrandUiShowcase kit={kit} mode={mode} onModeChange={setMode} />
+    </main>
   );
 }
 
-export function BrandPreviewPage() {
+function BrandAssetRow({ kit }: { kit: BrandKitTokens }) {
   return (
-    <main className="mx-auto max-w-5xl space-y-8 p-6" dir="rtl">
-      <header className="space-y-2">
-        <p className="text-sm text-muted-foreground">תצוגה לבחירת הבעלים — המיתוג החי לא הוחלף</p>
-        <h1 className="text-page-title">שלוש חלופות מיתוג מקוריות</h1>
-        <p className="text-meta">
-          החלופות מוצגות על רקע בהיר וכהה ובתוך תפריט. הבחירה הסופית תחליף לוגו, אייקון ו־Favicon רק לאחר אישור.
-        </p>
-      </header>
-      {OPTIONS.map((option) => (
-        <section key={option.id} className="space-y-3">
-          <h2 className="text-section-title">{option.title}</h2>
-          <p className="text-sm text-muted-foreground">{option.body}</p>
-          <div className="mb-3 flex items-center gap-3 text-xs text-muted-foreground">
-            <img src={option.png} alt="" className="h-12 w-12 rounded-xl" />
-            <img src={option.favicon} alt="" className="h-8 w-8 rounded-md" />
-            <span>PNG 192 ו־Favicon 32</span>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <PreviewCard title={option.title} src={option.src} />
-            <PreviewCard title={option.title} src={option.src} dark />
-          </div>
-        </section>
-      ))}
-    </main>
+    <div className="flex flex-wrap items-center gap-4 pt-3 text-xs text-muted-foreground">
+      <img src={kit.logoSvg} alt="" className="h-16 w-16 rounded-xl border border-border bg-background p-2" />
+      <img src={kit.logoPng192} alt="" className="h-16 w-16 rounded-xl" />
+      <img src={kit.favicon32} alt="" className="h-10 w-10 rounded-md" />
+      <span>SVG · PNG 192 · Favicon 32</span>
+    </div>
   );
 }
