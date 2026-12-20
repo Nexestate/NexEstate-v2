@@ -21,6 +21,8 @@
 | פריסה / dump | PAT נפרד ב-`supabase/.env.deploy.local` | `database_write` (ומיגרציות), לפי הצורך `edge_functions_write` |
 | **אין** לערבב | לא להגדיר PAT כתיבה ב-`SUPABASE_ACCESS_TOKEN` גלובלי ל-Windows |
 
+מדריך מפורט שלב-אחר-שלב: **`docs/BACKUP_DASHBOARD_STEP_BY_STEP_HE.md`**.
+
 ## אפשרות א׳ — Supabase Dashboard (ללא CLI)
 
 1. https://supabase.com/dashboard/project/ynpdtbgmbunntckqmcaf

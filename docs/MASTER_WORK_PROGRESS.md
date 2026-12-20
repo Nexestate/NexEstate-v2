@@ -11,9 +11,18 @@
 
 - **פרוד:** GitHub main = `b1eb1e8` · באנדל `index-DLMJMIE6.js`.
 
-## 20.12.2026 — Wave 4 (PR #190 בדרך)
+## 20.12.2026 — Wave 4 (**#190 MERGED** · `a60d648`)
 
-- יחידה מול סיומת טלפון; `vat_display`; תאריך בשם קובץ ≠ חתימה; סיכום רשומות מהמערכת; שפה רוחבית; מדריכי גיבוי/worktree; `APPROVAL_PACK_SENSITIVE_INFRA_HE.md`.
+- **פורסם:** יחידה מול סיומת טלפון; `vat_display`; תאריך בשם קובץ ≠ חתימה; סיכום רשומות מהמערכת; שפה רוחבית; מדריכי גיבוי/worktree; `APPROVAL_PACK_SENSITIVE_INFRA_HE.md`.
+- **פרוד:** באנדל `index-Dx4G9tLy.js` (אימות 20.12).
+
+## 20.12.2026 — Wave 5 (פיתוח מקומי / preview)
+
+- **מיתוג:** שישה כיוונים חדשים ב-`public/brand-alternatives/wave-2026/` + `/brand-preview` (ללא שינוי פרוד).
+- **ייבוא:** מסך אישור מקוצר `LeaseImportApprovalSummary`.
+- **כספים:** `revenueVariance` — צפוי מול בפועל ותחזית שנתית (לוגיקה מבודדת).
+- **התראות:** `businessRuleScanner` — סריקת חוזים טהורה (ללא cron בפרוד).
+- **גיבוי:** `docs/BACKUP_DASHBOARD_STEP_BY_STEP_HE.md` + `scripts/backup/check-pg-dump-env.mjs`.
 
 ## 20.12.2026 — גיבוי / worktree
 

@@ -72,7 +72,7 @@ export function BrandUiShowcase({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img src={kit.logoPng192} alt="" className="h-11 w-11 rounded-xl" />
+          <img src={kit.logoMarkSvg} alt="" className="h-11 w-11 rounded-xl object-contain" />
           <div>
             <p className="font-bold">{kit.titleHe}</p>
             <p className="text-xs" style={{ color: t.muted }}>
@@ -88,7 +88,7 @@ export function BrandUiShowcase({
           <div className="grid min-h-[420px] grid-cols-[220px_1fr]">
             <aside className="border-e p-3" style={{ borderColor: t.border, background: t.surface }}>
               <div className="mb-4 flex items-center gap-2">
-                <img src={kit.favicon32} alt="" className="h-8 w-8 rounded-lg" />
+                <img src={kit.faviconSvg} alt="" className="h-8 w-8 rounded-lg object-contain" />
                 <span className="text-sm font-bold">
                   Nex<span style={{ color: t.primary }}>Estate</span>
                 </span>
