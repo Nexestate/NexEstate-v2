@@ -27,5 +27,30 @@ describe('lease import UX metrics (amertek corpus)', () => {
     expect(legacyEmptyOptional).toBeGreaterThan(stats.optionalEmptyHidden);
     expect(extraction.tenant_hint.display_name).toContain('אמרטק');
     expect(extraction.tenant_hint.company_number).toBe('516136066');
+
+    const termText = `${amertek.text}\nתקופת השכירות היא 5 שנים מיום תחילתה.`;
+    const withTerm = parseLeaseTextToExtraction({
+      text: termText,
+      fileName: 'amertek-term.pdf',
+      pageCount: 8,
+    });
+    expect(withTerm.fields.end_date?.value).toBe('2026-07-01');
+    expect(String(withTerm.fields.rent_schedule?.value ?? '')).toMatch(/15%/);
+  });
+
+  it('models #195 duplicate blocks vs workbench focus density', () => {
+    const multi = EXTRACTION_CORPUS.find((c) => c.id === 'multi-period');
+    const extraction = parseLeaseTextToExtraction({
+      text: multi!.text,
+      fileName: 'synthetic-lease-office-tlv-001.pdf',
+      pageCount: 24,
+    });
+    const legacyRows = buildLeaseImportReviewRows({ extraction }).length;
+    const legacyUiPx = legacyRows * 52 + 4200;
+    const wbRows = buildWorkbenchRows({ extraction }).filter((r) => rowVisibleInMode(r, 'focus'));
+    const workbenchUiPx = wbRows.length * 34 + 820;
+    const reductionPct = Math.round((1 - workbenchUiPx / legacyUiPx) * 100);
+    expect(legacyUiPx).toBeGreaterThan(workbenchUiPx);
+    expect(reductionPct).toBeGreaterThanOrEqual(55);
   });
 });

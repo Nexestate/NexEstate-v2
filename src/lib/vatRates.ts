@@ -68,3 +68,23 @@ export function resolveVatRateForCharge(input: {
 export function vatRateAsFraction(ratePercent: number): number {
   return ratePercent > 1 ? ratePercent / 100 : ratePercent;
 }
+
+/** DB leases store percent (18); extraction may use fraction (0.18). */
+export function normalizeVatRateToPercent(rate: number | null | undefined): number | null {
+  if (rate == null || !Number.isFinite(rate) || rate <= 0) return null;
+  if (rate > 1) return rate;
+  return rate * 100;
+}
+
+export function normalizeVatRateToFraction(rate: number | null | undefined): number | null {
+  const pct = normalizeVatRateToPercent(rate);
+  if (pct == null) return null;
+  return pct / 100;
+}
+
+export function formatVatRatePercentHe(rate: number | null | undefined): string {
+  const pct = normalizeVatRateToPercent(rate);
+  if (pct == null) return '—';
+  const rounded = pct % 1 === 0 ? Math.round(pct) : Math.round(pct * 100) / 100;
+  return `${rounded}%`;
+}

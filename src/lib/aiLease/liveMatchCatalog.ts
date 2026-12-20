@@ -126,15 +126,24 @@ export function suggestMatchFromCatalog(
     ? catalog.tenants.find((row) => row.id === preferredLease.tenant_id)
     : undefined;
   const matchedTenant = tenantAuto?.row ?? preferredTenant;
-  const unit = unitHit?.row ?? (leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined);
-  const property =
-    (leaseHit?.row.property_id
-      ? catalog.properties.find((p) => p.id === leaseHit.row.property_id)
-      : undefined) ??
-    propertyHit?.row ??
-    (matchedTenant?.property_id
+  const docAddress = String(extraction.fields.property_address?.value ?? '').trim();
+  const propertyFromLease =
+    leaseHit?.row.property_id ? catalog.properties.find((p) => p.id === leaseHit.row.property_id) : undefined;
+  const propertyFromDoc =
+    propertyHit && propertyHit.score >= 28 ? propertyHit.row : undefined;
+  const propertyFromTenant =
+    !docAddress && matchedTenant?.property_id
       ? catalog.properties.find((p) => p.id === matchedTenant.property_id)
-      : undefined);
+      : undefined;
+  const property = propertyFromLease ?? propertyFromDoc ?? propertyFromTenant;
+
+  const unitFromLease =
+    leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined;
+  const unitFromDoc =
+    unitHit && unitHit.score >= 25 && !unitHit.reasons.some((r) => r.reasonHe.includes('נדרש אימות'))
+      ? unitHit.row
+      : undefined;
+  const unit = unitFromLease ?? unitFromDoc ?? undefined;
 
   const ambiguous = !preferredLease && tenantRanked.length > 1 && !tenantAuto;
   const refs: AiLeaseMatchRefs = {

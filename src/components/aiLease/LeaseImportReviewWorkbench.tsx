@@ -27,6 +27,8 @@ import { inferTenantEntityKind, tenantCompanyNumberWarning } from '../../lib/aiL
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
 import { LeaseImportInlineField } from './LeaseImportInlineField';
+import { LeaseImportFieldDecision } from './LeaseImportFieldDecision';
+import { buildVatPresentation } from '../../lib/vatPresentation';
 import { LeaseImportSplitPane } from './LeaseImportSplitPane';
 import { LeaseImportWorkbenchAnnexSection } from './LeaseImportWorkbenchAnnexSection';
 import { LeaseImportWorkbenchExtendedSection } from './LeaseImportWorkbenchExtendedSection';
@@ -87,6 +89,10 @@ export function LeaseImportReviewWorkbench({
   const byGroup = useMemo(() => groupRowsBySection(rows), [rows]);
   const financialLines = useMemo(
     () => (extraction ? buildFinancialSummaryLines(extraction) : []),
+    [extraction],
+  );
+  const vatBlock = useMemo(
+    () => (extraction ? buildVatPresentation(extraction.fields) : null),
     [extraction],
   );
 
@@ -202,6 +208,40 @@ export function LeaseImportReviewWorkbench({
         </div>
       ) : null}
 
+      {vatBlock ? (
+        <section className="rounded-lg border border-border/80 p-3">
+          <h3 className="text-base font-semibold">סיכום מע״מ</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            <li className="flex justify-between gap-2">
+              <span className="text-muted-foreground">אופן חיוב</span>
+              <span>{vatBlock.chargeModeLabelHe}</span>
+            </li>
+            <li className="flex justify-between gap-2">
+              <span className="text-muted-foreground">שיעור</span>
+              <span>{vatBlock.rateLabelHe}</span>
+            </li>
+            {vatBlock.rentNet != null ? (
+              <li className="flex justify-between gap-2">
+                <span className="text-muted-foreground">לפני מע״מ</span>
+                <span>₪{vatBlock.rentNet.toLocaleString('he-IL')}</span>
+              </li>
+            ) : null}
+            {vatBlock.vatAmount != null ? (
+              <li className="flex justify-between gap-2">
+                <span className="text-muted-foreground">סכום מע״מ</span>
+                <span>₪{vatBlock.vatAmount.toLocaleString('he-IL')}</span>
+              </li>
+            ) : null}
+            {vatBlock.rentGross != null ? (
+              <li className="flex justify-between gap-2">
+                <span className="text-muted-foreground">כולל מע״מ</span>
+                <span>₪{vatBlock.rentGross.toLocaleString('he-IL')}</span>
+              </li>
+            ) : null}
+          </ul>
+        </section>
+      ) : null}
+
       {financialLines.length > 0 ? (
         <section className="rounded-lg border border-border/80 p-3">
           <h3 className="text-base font-semibold">תנאים כספיים</h3>
@@ -221,8 +261,13 @@ export function LeaseImportReviewWorkbench({
         </section>
       ) : null}
 
-      <section className="rounded-lg border border-border/80 p-3">
-        <h3 className="text-base font-semibold">פרטי השוכר</h3>
+      <details className="rounded-lg border border-border/80 p-2" open={false}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1">
+          <span className="text-base font-semibold">פרטי השוכר</span>
+          <span className="text-xs text-muted-foreground">אין פעולות נדרשות</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </summary>
+        <div className="mt-2 border-t border-border/60 pt-2">
         {tenantCompanyNumberWarning(extraction.tenant_hint) ? (
           <p className="mt-1 text-sm text-warning">{tenantCompanyNumberWarning(extraction.tenant_hint)}</p>
         ) : null}
@@ -237,12 +282,14 @@ export function LeaseImportReviewWorkbench({
                 label={f.label}
                 value={val}
                 source={source}
+                sourcePage={undefined}
                 onSave={(raw) => onSaveTenantHint(f.key, raw)}
               />
             );
           })}
         </div>
-      </section>
+        </div>
+      </details>
 
       {LEASE_IMPORT_FIELD_GROUPS.filter((g) => g.id !== 'tenant').map((group) => {
         const sectionRows = byGroup.get(group.id) ?? [];
@@ -281,6 +328,11 @@ export function LeaseImportReviewWorkbench({
                   needsReview={row.tier === 'C'}
                   compareDocument={row.conflict ? row.documentValue : undefined}
                   compareSystem={row.conflict ? row.systemValue : undefined}
+                  sourcePage={row.sourcePage}
+                  sourceSnippet={row.sourceSnippet}
+                  inferenceNote={
+                    row.source === 'inferred' && row.sourceSnippet ? row.sourceSnippet : undefined
+                  }
                   onSourceClick={
                     row.sourcePage ? () => onPageChange(row.sourcePage!) : undefined
                   }
@@ -307,27 +359,20 @@ export function LeaseImportReviewWorkbench({
       />
 
       {reconcileLabels && onReconcileDecision && item.reconcile && item.reconcile.items.length > 0 ? (
-        <details className="rounded-lg border border-border/80 p-2" open={stats.needsReview > 0}>
-          <summary className="cursor-pointer text-base font-semibold">אישור שינוי בחוזה קיים</summary>
+        <details className="rounded-lg border border-border/80 p-2" open={false}>
+          <summary className="cursor-pointer text-base font-semibold">החלטות לחוזה קיים</summary>
           <div className="mt-2 space-y-2 text-sm">
             {item.reconcile.items
               .filter((it) => it.status !== 'unchanged' && it.status !== 'missing_in_extraction')
               .map((it) => (
-                <label key={it.field} className="block space-y-1 rounded-md border border-border/60 p-2">
-                  <span className="font-medium">{reconcileLabels[it.field] ?? it.field}</span>
-                  <p className="text-xs text-muted-foreground">
-                    במערכת: {String(it.existingValue ?? '—')} · במסמך: {String(it.extractedValue ?? '—')}
-                  </p>
-                  <select
-                    className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2"
-                    value={reconcileDecisions?.[it.field] ?? 'pending'}
-                    onChange={(e) => onReconcileDecision(it.field, e.target.value as AiLeaseFieldDecisionState)}
-                  >
-                    <option value="pending">ממתין</option>
-                    <option value="approved">אשר מהמסמך</option>
-                    <option value="rejected">שמור במערכת</option>
-                  </select>
-                </label>
+                <LeaseImportFieldDecision
+                  key={it.field}
+                  label={reconcileLabels[it.field] ?? it.field}
+                  documentValue={String(it.extractedValue ?? '—')}
+                  systemValue={String(it.existingValue ?? '—')}
+                  value={reconcileDecisions?.[it.field] ?? 'pending'}
+                  onChange={(d) => onReconcileDecision(it.field, d)}
+                />
               ))}
           </div>
         </details>

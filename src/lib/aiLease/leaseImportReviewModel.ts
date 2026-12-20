@@ -1,6 +1,8 @@
 import type { AiLeaseExistingLeaseSnapshot, AiLeaseExtraction, AiLeaseExtractionFields } from './types';
 import { LEASE_IMPORT_CRITICAL_KEYS, LEASE_IMPORT_FIELD_GROUPS } from './leaseImportFieldGroups';
 import { monetaryRentScheduleText } from './commercialRentBreakdown';
+import { formatIncludeVatForUser } from '../vatPresentation';
+import { formatVatRatePercentHe } from '../vatRates';
 
 export type FieldValueSource = 'document' | 'system' | 'inferred' | 'manual' | 'missing' | 'computed';
 
@@ -25,7 +27,8 @@ function formatFieldValue(
   value: unknown,
 ): string {
   if (value == null || value === '') return '';
-  if (key === 'vat_rate' && typeof value === 'number') return `${Math.round(value * 100)}%`;
+  if (key === 'vat_rate' && typeof value === 'number') return formatVatRatePercentHe(value);
+  if (key === 'include_vat' && typeof value === 'boolean') return formatIncludeVatForUser(value);
   if (key === 'indexation' && typeof value === 'object' && value !== null) {
     return JSON.stringify(value);
   }
@@ -58,8 +61,9 @@ function systemValueForKey(
   if (key === 'monthly_rent') return existing.monthly_rent != null ? String(existing.monthly_rent) : null;
   if (key === 'deposit') return existing.deposit != null ? String(existing.deposit) : null;
   if (key === 'include_vat' && existing.include_vat != null) {
-    return existing.include_vat ? 'כולל מע״מ' : 'בתוספת מע״מ';
+    return formatIncludeVatForUser(existing.include_vat);
   }
+  if (key === 'vat_rate' && existing.vat_rate != null) return formatVatRatePercentHe(existing.vat_rate);
   return null;
 }
 

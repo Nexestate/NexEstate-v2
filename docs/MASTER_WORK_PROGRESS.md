@@ -34,12 +34,28 @@
 - **Parser:** ח.פ. checksum; תאריך תחילה; הרכב שכירות שקוף; מילת מפתח בהתאמה.
 - **QA:** Vitest 460, Playwright (wave9 + import + nav), OCR אמרטק מקומי.
 
-## 20.12.2026 — גל 10ב (**Workbench** · בפרסום)
+## 20.12.2026 — גל 10ג (**Owner QA** · בפרסום)
+
+- **P0 מע״מ:** תיקון 1800% — אחידות אחוזים (DB) מול שבר (חילוץ); `vatPresentation.ts`.
+- **Workbench:** אקורדיון סגור, החלטות עסקיות, קישור «במסמך · עמוד», פס תחתון.
+- **התאמה:** נכס/יחידה — בלי שיוך אוטומטי שגוי; סתירת שטח.
+- **Pipeline:** גרסה **11** + OCR אמרטק ב-`docs/ocr-reports/`.
+- **דוח:** `docs/WAVE_10C_OWNER_QA_HE.md`.
+
+## 20.12.2026 — גל 10ב (**Workbench** · **#196 MERGED** · `9bfa4d3`)
 
 - **ייבוא שלב 3:** `LeaseImportReviewWorkbench` — split pane, inline edit, A–D tiers, prefill קטלוג, ללא שדות ריקים בממוקד.
-- **שלבים 2/4:** שיוך קומפקטי; אישור עם ספירות workbench.
-- **QA:** Vitest 469; Playwright synthetic + metrics; corpus אמרטק.
+- **שלבים 2/4:** `LeaseImportMatchStep` / `LeaseImportConfirmStep` — סיכום, לא טופס כפול.
+- **פרוד:** `index-BwqPmG1J.js` · `AiLeaseImportPage-BSznPb44.js` (אימות ממוקד + data-pane בפרוד).
+- **מדדים:** `docs/wave-10b-metrics/` · לפני/אחרי `docs/wave-10b-screenshots/` (#195 worktree `1cf89fd`).
+- **Parser (מקומי):** תאריך סיום ממונח תקופה; מדרגות/ערבויות/אופציות — שיפור מתמשך.
+- **QA:** Vitest **470**; Playwright synthetic + workbench metrics + legacy snapshot.
 - **דוח:** `docs/WAVE_10B_IMPORT_WORKBENCH_HE.md`.
+
+## 20.12.2026 — גל 11 (**Bspace surfaces** · פיתוח מקומי)
+
+- **עיצוב:** `surface-bspace-card`, `kpi-card-bspace` ב-`theme.css`; `StatCard` + `BrokerDashboardHero`.
+- **דוח:** `docs/WAVE_11_BSPACE_SURFACE_HE.md` · המשך workspaces (נכסים, חוזים, כספים…).
 
 ## 20.12.2026 — גל 10 (**PR #195** · מוזג)
 

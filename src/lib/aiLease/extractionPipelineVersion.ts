@@ -4,7 +4,7 @@ import type { AiLeaseQueueItem } from './mockProcessingPipeline';
 import type { AiLeaseExtraction } from './types';
 
 /** Bump when parser/normalization logic changes; stale localStorage drafts re-parse from saved OCR text. */
-export const LEASE_EXTRACTION_PIPELINE_VERSION = 10;
+export const LEASE_EXTRACTION_PIPELINE_VERSION = 11;
 
 export function stampExtractionPipelineVersion(extraction: AiLeaseExtraction): AiLeaseExtraction {
   return {

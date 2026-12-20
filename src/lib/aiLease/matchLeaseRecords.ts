@@ -244,9 +244,19 @@ export function rankUnitMatches(
         score += 15;
         reasons.push({ entity: 'unit', score: 15, reasonHe: 'קומה תואמת' });
       }
-      if (area != null && unit.area_sqm != null && Math.abs(Number(unit.area_sqm) - Number(area)) < 0.6) {
-        score += 15;
-        reasons.push({ entity: 'unit', score: 15, reasonHe: 'שטח תואם' });
+      if (area != null && unit.area_sqm != null) {
+        const diff = Math.abs(Number(unit.area_sqm) - Number(area));
+        if (diff < 0.6) {
+          score += 15;
+          reasons.push({ entity: 'unit', score: 15, reasonHe: 'שטח תואם' });
+        } else if (diff >= 3) {
+          score = Math.min(score, 8);
+          reasons.push({
+            entity: 'unit',
+            score: 0,
+            reasonHe: `שטח במערכת: ${unit.area_sqm} מ״ר · במסמך: ${area} — נדרש אימות`,
+          });
+        }
       }
       return { row: unit, score, reasons };
     })

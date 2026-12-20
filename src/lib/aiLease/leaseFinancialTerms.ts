@@ -63,6 +63,12 @@ export function extractRentEscalationNotes(text: string): string | null {
   const annualBump = text.match(/(?:יועלו|תעלה|יעלו)[^\n]{0,60}?(\d)\s*₪\s*למ["״']?ר[^\n]{0,40}(?:שנה|לשנה|משנה)/i);
   if (annualBump) parts.push(`עלייה שנתית: ${annualBump[1]} ₪ למ"ר`);
 
+  for (const m of text.matchAll(
+    /(?:שנה\s*(?:ראשונה|שנייה|שלישית|רביעית|חמישית)|השנה\s*(?:הראשונה|השנייה|השלישית))[^\n]{0,100}?(\d{1,3})\s*₪\s*למ["״']?ר/gi,
+  )) {
+    parts.push(`${m[0].split(/\d/)[0]?.trim().slice(0, 24) ?? 'שנה'}: ${m[1]} ₪ למ"ר`);
+  }
+
   const hits = [...text.matchAll(/(?:מיום|מהיום)\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})[\s\S]{0,80}?(\d{1,3})\s*₪\s*למ["״']?ר/gi)];
   for (const m of hits.slice(0, 4)) parts.push(`מ-${m[1]}: ${m[2]} ₪ למ"ר`);
 
