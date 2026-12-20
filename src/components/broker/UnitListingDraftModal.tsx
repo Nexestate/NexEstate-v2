@@ -222,7 +222,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
     setDraft(next);
     toast({
       title: toastTitle,
-      description: 'המודעה נשמרה. שכ״ד ניהולי ופרטי הבניין לא השתנו.',
+      description: 'המודעה נשמרה. דמי השכירות הניהוליים ופרטי הבניין לא השתנו.',
       variant: 'success',
     });
     return row.id;
@@ -234,7 +234,7 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
       setDraft(next);
       toast({
         title: toastTitle,
-        description: 'נשמר מקומית (דמו) — לא משנה שכ״ד ניהולי.',
+        description: 'נשמר מקומית (דמו) — לא משנה דמי שכירות ניהוליים.',
         variant: 'success',
       });
       return;
@@ -333,8 +333,8 @@ export function UnitListingDraftModal({ open, onClose, property, unit }: Props) 
 
   const rentHint =
     unit.monthly_rent != null
-      ? `שכ״ד ניהולי: ${unit.monthly_rent.toLocaleString('he-IL')} ₪ — לא יעודכן מכאן`
-      : 'אין שכ״ד ניהולי רשום';
+      ? `דמי שכירות ניהוליים: ${unit.monthly_rent.toLocaleString('he-IL')} ₪ — לא יעודכן מכאן`
+      : 'אין דמי שכירות ניהוליים רשומים';
 
   return (
     <>

@@ -7,11 +7,18 @@
 - **פורסם:** PR #188 — `entityNormalize`, תאריכים, התאמת שוכרים, UX ייבוא, הודעות Storage.
 - **פרוד:** `https://www.nexestate.co` · באנדל `index-1tFsxcqU.js` (אימות 20.12).
 
-## 20.12.2026 — Document intelligence wave 3 (ענף `feature/doc-intelligence-wave-3`)
+## 20.12.2026 — Document intelligence wave 3 (**#189 MERGED** · `b1eb1e8`)
 
-- **בפיתוח:** כתובות (`propertyAddressHe`), תאריך סיום/חתימה מקובץ, יחידה ללא רעש OCR, מדרגות מחיר נקיות, ממשק בדיקה (סתירות, שדות לבדיקה, שיוך בשלב 3), corpus מסחרי, שכ״ד→דמי שכירות רוחבי (חלקי).
-- **בדיקות:** Vitest **448/448** · build PASS.
-- **גיבוי:** dump אחרון מאומת `2026-12-18T06-33-15` · אין `database_write` · **נדרשת פעולת בעלים** לפני SQL Storage (ראה `docs/APPROVAL_PACK_OWNER_HE.md`).
+- **פרוד:** GitHub main = `b1eb1e8` · באנדל `index-DLMJMIE6.js`.
+
+## 20.12.2026 — Wave 4 (PR #190 בדרך)
+
+- יחידה מול סיומת טלפון; `vat_display`; תאריך בשם קובץ ≠ חתימה; סיכום רשומות מהמערכת; שפה רוחבית; מדריכי גיבוי/worktree; `APPROVAL_PACK_SENSITIVE_INFRA_HE.md`.
+
+## 20.12.2026 — גיבוי / worktree
+
+- גיבוי מאומת: `2026-12-18T06-33-15`. ניסיון 20.12: **401 token** — ראה `docs/BACKUP_OWNER_ACTIONS_HE.md`.
+- פיתוח: `C:\Users\User\nx-product-completion` · `main` ב-worktree נפרד — `docs/WORKTREE_AND_DEV_SETUP_HE.md`.
 
 ## 20.12.2026 — Document intelligence & reliability wave (#187 MERGED)
 

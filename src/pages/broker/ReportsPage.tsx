@@ -325,7 +325,7 @@ export function ReportsPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-xs text-muted-foreground">
-              חישוב קריאה בלבד משכ״ד חוזי פעיל — ללא שינוי מע״מ היסטורי וללא תחזית AI. זו הכנסה חוזית מאושרת, לא
+              חישוב קריאה בלבד מדמי שכירות חוזיים פעילים — ללא שינוי מע״מ היסטורי וללא תחזית AI. זו הכנסה חוזית מאושרת, לא
               תקבול בפועל ולא תחזית מחידוש משוער.
             </p>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -452,19 +452,8 @@ export function parseLeaseTextToExtraction(input: {
 
   const commencement = pickLeaseStartDate(text);
   const endPick = pickLeaseEndDate(text);
-  let signaturePick = pickSignatureDate(text);
+  const signaturePick = pickSignatureDate(text);
   const fileDateHint = pickDateFromFileName(input.fileName);
-  if (
-    fileDateHint.iso &&
-    (!signaturePick.iso || signaturePick.confidence < 0.78) &&
-    signaturePick.confidence <= fileDateHint.confidence + 0.3
-  ) {
-    signaturePick = {
-      iso: fileDateHint.iso,
-      index: 0,
-      confidence: Math.max(signaturePick.confidence, fileDateHint.confidence),
-    };
-  }
   const vatInclusion = extractVatInclusion(text);
   const fields: AiLeaseExtractionFields = {
     start_date:
@@ -736,6 +725,19 @@ export function parseLeaseTextToExtraction(input: {
     };
     filled.monthly_rent_includes_vat = { ...filled.include_vat };
   }
+  const vatDisplayLabel =
+    vatInclusion.note ??
+    (vatInclusion.value === true
+      ? 'כולל מע״מ'
+      : vatInclusion.value === false
+        ? 'מע״מ בתוספת'
+        : 'מע״מ — לא זוהה במסמך');
+  filled.vat_display = {
+    value: vatDisplayLabel,
+    source_page: vatInclusion.source_page,
+    confidence: vatInclusion.confidence,
+    value_kind: vatInclusion.value == null ? 'inferred' : 'extracted',
+  };
   const rentSqm = extractRentPerSqm(text);
   if (rentSqm?.value != null) filled.rent_per_sqm = rentSqm;
   const netArea = extractNetAreaSqm(text);
@@ -814,7 +816,15 @@ export function parseLeaseTextToExtraction(input: {
     ) {
       delete filled.unit_number;
     } else {
-      const cleanUnit = sanitizeExtractedUnitNumber(rawUnit);
+      const escaped = rawUnit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const hadUnitLabel = new RegExp(
+        `(?:מספר\\s*יחידה|יחידה|משרד|דירה|unit)\\s*[:：]?\\s*${escaped}`,
+        'i',
+      ).test(text);
+      const cleanUnit = sanitizeExtractedUnitNumber(rawUnit, {
+        tenantPhone: tenantHint.phone,
+        hadUnitLabel,
+      });
       if (!cleanUnit) {
         delete filled.unit_number;
       } else if (cleanUnit !== filled.unit_number.value) {
@@ -833,6 +843,7 @@ export function parseLeaseTextToExtraction(input: {
       language: detectLanguage(text),
       page_count: Math.max(1, input.pageCount),
       stand_in_file: '',
+      upload_filename_date_hint: fileDateHint.iso ?? null,
     },
     tenant_hint: tenantHint,
     fields: filled,

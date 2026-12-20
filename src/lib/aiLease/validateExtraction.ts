@@ -100,6 +100,7 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'include_vat',
     'vat_rate',
     'monthly_rent_includes_vat',
+    'vat_display',
     'indexation',
     'renewal_options',
     'notice_period_days',
@@ -190,6 +191,9 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
   if ('promissory_note' in fields) validateMoneyField(issues, 'promissory_note', fields.promissory_note);
   if ('include_vat' in fields) {
     validateScalarField(issues, 'include_vat', fields.include_vat, (v) => v === null || typeof v === 'boolean');
+  }
+  if ('vat_display' in fields) {
+    validateScalarField(issues, 'vat_display', fields.vat_display, (v) => v === null || typeof v === 'string');
   }
   if ('vat_rate' in fields) {
     validateScalarField(issues, 'vat_rate', fields.vat_rate, (v) => {

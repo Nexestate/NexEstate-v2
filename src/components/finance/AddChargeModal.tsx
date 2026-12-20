@@ -92,7 +92,7 @@ export function AddChargeModal({ open, onClose, onSaved, managerId, tenantId, le
   return (
     <Modal open={open} onClose={onClose} title="הוספת חיוב" size="lg">
       <div className="space-y-4" dir="rtl">
-        <p className="text-meta text-xs">חיוב הוא סכום לתשלום — לא כסף שהתקבל. אינו משנה את שכ״ד בחוזה.</p>
+        <p className="text-meta text-xs">חיוב הוא סכום לתשלום — לא כסף שהתקבל. אינו משנה את דמי השכירות בחוזה.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm">
             <span>סוג חיוב</span>
