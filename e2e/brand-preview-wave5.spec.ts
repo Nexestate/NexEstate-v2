@@ -18,8 +18,8 @@ test.describe('Brand preview wave 2026', () => {
   for (const [id, pattern] of Object.entries(KIT_LABELS)) {
     test(`kit ${id} renders assets and login mock`, async ({ page }) => {
       await page.getByRole('button', { name: pattern }).click();
-      await expect(page.getByText('מסך התחברות')).toBeVisible();
-      await expect(page.getByText('לוח בקרה')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'כניסה' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 3, name: 'לוח בקרה' })).toBeVisible();
     });
   }
 
