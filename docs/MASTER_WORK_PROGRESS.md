@@ -43,7 +43,17 @@
 - **פרוד:** `index-Dg_H5mGn.js`.
 - **דוח:** `docs/WAVE_10C_OWNER_QA_HE.md`.
 
-## 20.12.2026 — גל 10ד (**חישובים + סוג פעולה** · ענף `feature/wave-10d-calc-engine-qa`)
+## 20.12.2026 — גל 10ד (**חישובים + סוג פעולה** · **#199 MERGED** · `867ddd7`)
+
+- **מנוע הסקה:** `leaseInferenceEngine.ts` + פאנל בשלב 3 — נוסחה, מקור, דגל אישור.
+- **סוג פעולה בשלב 2:** `LeaseImportOperationPicker` — ללא החלפה אוטומטית של תקופה פעילה בהיסטורית.
+- **התאמה:** מועמדים לנכס/יחידה + אזהרת פער שטח; שמירת החלטות בטיוטה.
+- **מע״מ:** 0%/17%/18%, נטו מברוטו כשהמע״מ כלול; בדיקות רוחב `vatPresentation.test.ts`.
+- **OCR ב-Git:** דוח אמרטק מצומצם/מסונן · `docs/ocr-reports/README.md` להרצה מקומית.
+- **E2E:** `lease-import-10d-verification.spec.ts` · צילום אקורדיונים סגורים `docs/wave-10c-screenshots/step3-accordions-closed-1920.png`.
+- **פרוד:** `index-C7Nkv5vp.js`.
+
+## 20.12.2026 — גל 10ד (טיוטה — ארכיון)
 
 - **מנוע הסקה:** `leaseInferenceEngine.ts` + פאנל בשלב 3 — נוסחה, מקור, דגל אישור.
 - **סוג פעולה בשלב 2:** `LeaseImportOperationPicker` — ללא החלפה אוטומטית של תקופה פעילה בהיסטורית.

@@ -158,6 +158,11 @@ export function PropertiesPage() {
   return (
     <BrokerWorkspaceShell
       scope="global"
+      pageHeader={{
+        title: 'נכסים מנוהלים',
+        titleEn: 'Properties',
+        description: 'מרכז הניהול התפעולי — יחידות, שוכרים, חוזים ותשלומים בתוך כל נכס',
+      }}
       loading={loading}
       actions={
         <>

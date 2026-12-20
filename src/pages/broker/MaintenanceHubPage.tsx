@@ -74,11 +74,13 @@ export function MaintenanceHubPage() {
   return (
     <BrokerWorkspaceShell
       scope="global"
-      scopeDescription={
-        isDemoMode()
-          ? 'נתונים נשמרים ב-localStorage בסשן — לא סנכרון לפרוד'
-          : 'טבלת service_requests בפרוד דורשת אישור אחרי גיבוי'
-      }
+      pageHeader={{
+        title: 'מרכז תחזוקה',
+        titleEn: 'Maintenance',
+        description: isDemoMode()
+          ? 'קריאות שירות וספקים — נתונים מקומיים (localStorage) עד חיבור שרת'
+          : 'קריאות שירות, ספקים ותזמון — טבלת service_requests בפרוד דורשת אישור אחרי גיבוי',
+      }}
       kpis={
         <StatCardGrid className="workspace-kpi-rail">
           <StatCard label="קריאות פתוחות" value={kpis.open} icon={Wrench} color="#2563eb" />
