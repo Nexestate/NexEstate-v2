@@ -36,10 +36,10 @@ export function StatCard({
   const content = (
     <Card
       className={cn(
-        'h-full min-h-[5.75rem] border-border/90 transition-all sm:min-h-[6.25rem]',
+        'kpi-card-bspace h-full min-h-[5.75rem] border-border/90 transition-all sm:min-h-[6.25rem]',
         active && 'border-primary/55 bg-primary/5 ring-1 ring-primary/35',
         isInteractive &&
-          'cursor-pointer hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15 focus-within:ring-2 focus-within:ring-primary/40',
+          'cursor-pointer hover:border-primary/45 hover:shadow-lg hover:shadow-primary/15 focus-within:ring-2 focus-within:ring-primary/40',
       )}
     >
       <CardContent className="flex h-full items-center gap-3 py-4 max-[399px]:flex-col max-[399px]:items-start max-[399px]:gap-2 sm:gap-4 sm:py-5 lg:py-6">

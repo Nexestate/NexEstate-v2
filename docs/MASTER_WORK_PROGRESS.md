@@ -34,13 +34,19 @@
 - **Parser:** ח.פ. checksum; תאריך תחילה; הרכב שכירות שקוף; מילת מפתח בהתאמה.
 - **QA:** Vitest 460, Playwright (wave9 + import + nav), OCR אמרטק מקומי.
 
-## 20.12.2026 — גל 10ג (**Owner QA** · בפרסום)
+## 20.12.2026 — גל 10ג (**Owner QA** · **#197 MERGED** · `401324c`)
 
-- **P0 מע״מ:** תיקון 1800% — אחידות אחוזים (DB) מול שבר (חילוץ); `vatPresentation.ts`.
+- **P0 מע״מ:** תיקון 1800% — `normalizeVatRateToPercent` + `vatPresentation.ts`.
 - **Workbench:** אקורדיון סגור, החלטות עסקיות, קישור «במסמך · עמוד», פס תחתון.
 - **התאמה:** נכס/יחידה — בלי שיוך אוטומטי שגוי; סתירת שטח.
 - **Pipeline:** גרסה **11** + OCR אמרטק ב-`docs/ocr-reports/`.
+- **פרוד:** `index-Dg_H5mGn.js`.
 - **דוח:** `docs/WAVE_10C_OWNER_QA_HE.md`.
+
+## 20.12.2026 — גל 11 (**Bspace** · בפרסום)
+
+- **משטחים:** `surface-bspace-card`, `kpi-card-bspace`, `WorkspacePageHeader`.
+- **דוח:** `docs/WAVE_11_BSPACE_SURFACE_HE.md`.
 
 ## 20.12.2026 — גל 10ב (**Workbench** · **#196 MERGED** · `9bfa4d3`)
 
@@ -51,11 +57,6 @@
 - **Parser (מקומי):** תאריך סיום ממונח תקופה; מדרגות/ערבויות/אופציות — שיפור מתמשך.
 - **QA:** Vitest **470**; Playwright synthetic + workbench metrics + legacy snapshot.
 - **דוח:** `docs/WAVE_10B_IMPORT_WORKBENCH_HE.md`.
-
-## 20.12.2026 — גל 11 (**Bspace surfaces** · פיתוח מקומי)
-
-- **עיצוב:** `surface-bspace-card`, `kpi-card-bspace` ב-`theme.css`; `StatCard` + `BrokerDashboardHero`.
-- **דוח:** `docs/WAVE_11_BSPACE_SURFACE_HE.md` · המשך workspaces (נכסים, חוזים, כספים…).
 
 ## 20.12.2026 — גל 10 (**PR #195** · מוזג)
 
