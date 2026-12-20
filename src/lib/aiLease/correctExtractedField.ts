@@ -88,7 +88,7 @@ export type TenantHintKey = keyof Pick<
 /** Manual tenant-hint correction stays on the local extraction payload. */
 export function correctTenantHint(extraction: AiLeaseExtraction, key: TenantHintKey, raw: string): AiLeaseExtraction {
   const trimmed = raw.trim();
-  return {
+  const next = {
     ...extraction,
     tenant_hint: {
       ...extraction.tenant_hint,
@@ -96,4 +96,9 @@ export function correctTenantHint(extraction: AiLeaseExtraction, key: TenantHint
       ...(key === 'display_name' ? { display_name: trimmed || 'לא זוהה שם שוכר' } : {}),
     },
   };
+  const manual = (next.document_meta as { manual_tenant_hint_keys?: string[] }).manual_tenant_hint_keys ?? [];
+  if (!manual.includes(key)) {
+    next.document_meta = { ...next.document_meta, manual_tenant_hint_keys: [...manual, key] };
+  }
+  return next;
 }

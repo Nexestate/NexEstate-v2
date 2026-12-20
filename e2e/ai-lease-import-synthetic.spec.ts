@@ -24,7 +24,8 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByText('מוכן לבדיקה')).toHaveCount(0);
 
     await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
-    await expect(page.getByText('בדיקת נתונים')).toBeVisible();
+    await expect(page.getByText('דורש בדיקה')).toBeVisible();
+    await expect(page.getByText('פרטי השוכר')).toBeVisible();
     await page.getByRole('button', { name: 'חזרה' }).click();
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
 
@@ -47,7 +48,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole('button', { name: 'סריקה משופרת' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'הצגת הטקסט שזוהה במסמך' }).click();
+    await page.getByRole('button', { name: /הצגת הטקסט/ }).first().click();
     const area = page.getByLabel('טקסט שזוהה בעמוד');
     await area.waitFor({ state: 'visible' });
     const appended = '\nהשוכר: חברת בדיקת טקסט בע״מ ח.פ. 123456789';

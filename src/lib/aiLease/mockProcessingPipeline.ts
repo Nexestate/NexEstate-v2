@@ -64,6 +64,14 @@ export type AiLeaseQueueItem = {
   stalled?: boolean;
   extractTimingsMs?: Record<string, number>;
   enhancedScan?: boolean;
+  /** Set when extraction was re-parsed from cached OCR after a pipeline version bump. */
+  pipelineReparsedAt?: number;
+  /** Prevents repeat auto-upgrade loops for the same pipeline generation. */
+  pipelineUpgradeVersion?: number;
+  reconcileDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
+  extendedFieldDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
+  approvedContactFields?: string[];
+  suggestOcrRescanAfterReparse?: boolean;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';

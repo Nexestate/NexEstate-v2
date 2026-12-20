@@ -55,11 +55,8 @@ import {
   buildIsolatedTenantCard,
   compareTenantContacts,
 } from '../../lib/aiLease/isolatedTenantLease';
-import { LeaseImportApprovalSummary } from './LeaseImportApprovalSummary';
 import { LeasePdfFullscreenModal } from './LeasePdfFullscreenModal';
 import { LeasePdfViewer } from './LeasePdfViewer';
-import { inferTenantEntityKind, tenantCompanyNumberWarning } from '../../lib/aiLease/tenantHintPresentation';
-import { confidenceLabelHe } from '../../lib/aiLease/confidence';
 import { reparseLeaseQueueItemFields } from '../../lib/aiLease/documentIntelligence';
 import {
   assessExtractionQuality,
@@ -77,6 +74,11 @@ import { resolveCatalogLeaseSnapshot } from '../../lib/aiLease/resolveCatalogLea
 import { buildCommercialRentBreakdown } from '../../lib/aiLease/commercialRentBreakdown';
 import { RentChangeCalculator } from '../broker/RentChangeCalculator';
 import { businessTodayYmd } from '../../lib/datetimeIl';
+import { buildLeaseImportReviewRows, countReviewStats } from '../../lib/aiLease/leaseImportReviewModel';
+import { LeaseImportWizardHeader } from './LeaseImportWizardHeader';
+import { LeaseImportMatchStep } from './LeaseImportMatchStep';
+import { LeaseImportReviewStep } from './LeaseImportReviewStep';
+import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 const STEPS = [
   { id: 1, label: 'העלאת מסמך' },
   { id: 2, label: 'סריקה וזיהוי שוכר ונכס' },
@@ -127,6 +129,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     reattachFile,
     removeDraft,
     fileAvailability,
+    pipelineRefreshNoticeHe,
+    dismissPipelineRefreshNotice,
+    reparseFromStoredText,
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
@@ -145,8 +150,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [rawQuery, setRawQuery] = useState('');
   const [showRawText, setShowRawText] = useState(false);
   const [rawPage, setRawPage] = useState(1);
-  const [showMissingFields, setShowMissingFields] = useState(false);
-  const [reviewNeedsAttentionOnly, setReviewNeedsAttentionOnly] = useState(true);
   const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
@@ -310,7 +313,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       stageHe: 'המשך ידני — יש לבדוק ולמלא רק פרטים שמופיעים במסמך',
     });
     updateItem(selected.id, { wizardStep: 2 });
-    setShowMissingFields(true);
     setStepBlockHe(null);
     setStep(2);
   }, [annexLeaseId, cancelProcessing, catalog, selected, updateItem]);
@@ -369,6 +371,25 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     return selected?.match?.existingLease ?? null;
   }, [catalog, effectiveMatch?.lease_id, selected?.match?.existingLease]);
 
+  const reviewRows = useMemo(() => {
+    if (!selected?.extraction) return [];
+    return buildLeaseImportReviewRows({
+      extraction: selected.extraction,
+      existingLease: catalogExistingLease,
+    });
+  }, [catalogExistingLease, selected?.extraction]);
+
+  const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
+
+  useEffect(() => {
+    if (!selected) return;
+    setDecisions(selected.reconcileDecisions ?? {});
+    setExtendedDecisions(selected.extendedFieldDecisions ?? {});
+    setApprovedContacts(selected.approvedContactFields ?? []);
+    setCorrectionDraft({});
+    setTenantHintDraft({});
+  }, [selected?.id]);
+
   const mergedItems = useMemo(() => {
     if (!selected?.reconcile) return [];
     return mergeReconcileDecisions(selected.reconcile.items, decisions);
@@ -382,6 +403,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     void persistSession({ ...selected, matchOverrides: matchDraft });
     setStepBlockHe(null);
     setStep(3);
+  }, [matchDraft, persistSession, selected, updateItem]);
+
+  const saveMatchOnly = useCallback(() => {
+    if (!selected) return;
+    updateItem(selected.id, { matchOverrides: matchDraft });
+    void persistSession({ ...selected, matchOverrides: matchDraft });
   }, [matchDraft, persistSession, selected, updateItem]);
 
   const applyGateMessage = useMemo(
@@ -755,6 +782,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         />
       ) : null}
 
+      {pipelineRefreshNoticeHe ? (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span>{pipelineRefreshNoticeHe}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => dismissPipelineRefreshNotice()}>
+              הבנתי
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {selected?.pipelineReparsedAt ? (
+        <p className="text-sm text-muted-foreground">
+          מנוע הקריאה עודכן — הנתונים המוצגים נבנו מחדש מהטקסט השמור של המסמך.
+        </p>
+      ) : null}
+
       {duplicateConflict ? (
         <Card className="border-primary/40">
           <CardHeader>
@@ -1089,7 +1133,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              {qualityReport && selected.status === 'ready' ? (
+              {qualityReport && selected.status === 'ready' && step < 3 ? (
                 <Card className="border-border">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base">סיכום איכות קריאה</CardTitle>
@@ -1203,551 +1247,243 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
+              {selected && step >= 2 ? (
+                <LeaseImportWizardHeader
+                  item={selected}
+                  step={step}
+                  match={effectiveMatch}
+                  documentKindHe={documentClassificationHe ?? undefined}
+                  reviewRows={step >= 3 ? reviewRows : undefined}
+                />
+              ) : null}
+
               {selected.status === 'ready' && step === 2 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">זיהוי שוכר, נכס ויחידה</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      {selected.match?.reasonHe || 'בחרו שוכר, נכס ויחידה. אין שיוך אוטומטי כשיש כמה אפשרויות דומות.'}
-                    </p>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <PartySummary extraction={selected.extraction} />
-                    <ExtractedTermsSummary extraction={selected.extraction} />
-                    <CommercialRentBreakdown extraction={selected.extraction} />
-                    <MatchPanel
-                      catalog={catalog}
-                      match={effectiveMatch}
-                      draft={matchDraft}
-                      createTenantProposed={selected.match?.createTenantProposed}
-                      createUnitProposed={selected.match?.createUnitProposed}
-                      tenantCandidates={selected.match?.tenantCandidates}
-                      onChange={setMatchDraft}
-                    />
-                  </CardContent>
-                </Card>
+                <LeaseImportMatchStep item={selected} reasonHe={selected.match?.reasonHe}>
+                  <MatchPanel
+                    catalog={catalog}
+                    match={effectiveMatch}
+                    draft={matchDraft}
+                    createTenantProposed={selected.match?.createTenantProposed}
+                    createUnitProposed={selected.match?.createUnitProposed}
+                    tenantCandidates={selected.match?.tenantCandidates}
+                    onChange={setMatchDraft}
+                  />
+                </LeaseImportMatchStep>
               )}
 
               {step >= 3 ? (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <Card className="lg:sticky lg:top-4 lg:self-start">
-                    <CardHeader>
-                      <CardTitle className="text-base">המסמך המקורי</CardTitle>
-                      {selected.extraction?.document_meta.upload_filename_date_hint ? (
-                        <p className="text-xs text-muted-foreground">
-                          תאריך בשם הקובץ (לא אומת מגוף החוזה):{' '}
-                          {selected.extraction.document_meta.upload_filename_date_hint}
-                        </p>
-                      ) : null}
-                    </CardHeader>
-                    <CardContent>
-                      <LeasePdfViewer
-                        compact
-                        file={selectedFile}
-                        page={highlightPage}
-                        pageCount={pageCount}
-                        fallbackText={selected.documentText}
-                        onPageChange={setHighlightPage}
-                        onOpenFullscreen={() => setPdfFullscreen(true)}
-                      />
-                      <button
-                        type="button"
-                        className="mt-3 text-sm text-primary underline"
-                        onClick={() => setShowRawText((v) => !v)}
-                      >
-                        {showRawText ? 'הסתרת הטקסט שזוהה במסמך' : 'הצגת הטקסט שזוהה במסמך'}
-                      </button>
-                      {showRawText ? (
-                        <RawTextPanel
-                          documentText={selected.documentText}
-                          page={rawPage}
-                          query={rawQuery}
-                          onPageChange={(page) => {
-                            setRawPage(page);
-                            setHighlightPage(page);
-                          }}
-                          onQueryChange={setRawQuery}
-                          onRetryPage={() => {
-                            cancelProcessing();
-                            autoStartedRef.current = null;
-                            retryItem(selected.id, { enhanced: true });
-                          }}
-                          draft={rawTextDraft}
-                          onDraftChange={setRawTextDraft}
-                          onSaveText={saveRawText}
-                        />
-                      ) : null}
-                    </CardContent>
-                  </Card>
-                  <div className="flex flex-col gap-4">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-base">שיוך לשוכר, נכס ויחידה במערכת</CardTitle>
-                        <p className="text-sm text-muted-foreground">
-                          {selected.match?.reasonHe || 'בחרו רשומות קיימות כדי למלא פרטים מורשים מהמערכת.'}
-                        </p>
-                      </CardHeader>
-                      <CardContent>
-                        <MatchPanel
-                          catalog={catalog}
-                          match={effectiveMatch}
-                          draft={matchDraft}
-                          createTenantProposed={selected.match?.createTenantProposed}
-                          createUnitProposed={selected.match?.createUnitProposed}
-                          tenantCandidates={selected.match?.tenantCandidates}
-                          onChange={setMatchDraft}
-                        />
-                        {effectiveMatch?.tenant_id && catalog ? (
-                          <SystemLinkedRecordSummary catalog={catalog} refs={effectiveMatch} />
-                        ) : null}
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-base">בדיקת נתונים</CardTitle>
-                        <p className="text-sm text-muted-foreground">
-                          מוצגים שדות שזוהו או ששונים מהמערכת. שדות זהים וריקים מוסתרים כברירת מחדל.
-                        </p>
-                        <div className="flex flex-wrap gap-3 text-sm">
-                          <button
-                            type="button"
-                            className="text-primary underline"
-                            onClick={() => setReviewNeedsAttentionOnly((v) => !v)}
-                          >
-                            {reviewNeedsAttentionOnly
-                              ? 'הצגת כל השדות שזוהו'
-                              : 'הצגת שדות שדורשים בדיקה בלבד'}
-                          </button>
-                          <button
-                            type="button"
-                            className="text-primary underline"
-                            onClick={() => setShowMissingFields((v) => !v)}
-                          >
-                            {showMissingFields ? 'הסתרת שדות זהים וריקים' : 'הצגת שדות זהים וריקים'}
-                          </button>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="grid gap-3">
-                        {selected.extraction ? (
-                          <div className="rounded-xl border border-border p-3">
-                            <p className="font-medium">פרטי שוכר שזוהו</p>
-                            <PartySummary extraction={selected.extraction} />
-                            {selected.extraction
-                              ? tenantCompanyNumberWarning(selected.extraction.tenant_hint) ? (
-                                  <p className="mt-2 text-sm text-warning">
-                                    {tenantCompanyNumberWarning(selected.extraction.tenant_hint)}
-                                  </p>
-                                ) : null
-                              : null}
-                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                              {(
-                                (() => {
-                                  const kind = selected.extraction
-                                    ? inferTenantEntityKind(selected.extraction.tenant_hint)
-                                    : 'unknown';
-                                  const base: Array<[TenantHintKey, string]> = [
-                                    ['display_name', kind === 'company' ? 'שם החברה (שוכר)' : 'שם השוכר'],
-                                    ['contact_name', 'איש קשר'],
-                                    ['phone', 'טלפון'],
-                                    ['extra_phone', 'טלפון נוסף'],
-                                    ['email', 'דוא״ל'],
-                                    ['address', 'כתובת למשלוח הודעות'],
-                                    ['business_address', 'כתובת עסקית'],
-                                    ['signatory_name', 'מורשה חתימה (שוכר)'],
-                                    ['signatory_id_number', 'ת.ז. מורשה חתימה'],
-                                  ];
-                                  if (kind === 'company') {
-                                    return [
-                                      base[0]!,
-                                      ['company_number', 'מספר ח.פ.'],
-                                      ...base.slice(1),
-                                    ] as Array<[TenantHintKey, string]>;
-                                  }
-                                  return [['display_name', 'שם השוכר'], ['id_number', 'תעודת זהות'], ...base.slice(1)] as Array<
-                                    [TenantHintKey, string]
-                                  >;
-                                })()
-                              ).map(([key, label]) => (
-                                <label key={key} className="flex flex-col gap-1 text-sm">
-                                  <span className="text-muted-foreground">{label}</span>
-                                  <div className="flex gap-2">
-                                    <input
-                                      className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3"
-                                      value={tenantHintDraft[key] ?? selected.extraction?.tenant_hint[key] ?? ''}
-                                      onChange={(e) => setTenantHintDraft((prev) => ({ ...prev, [key]: e.target.value }))}
-                                    />
-                                    <Button type="button" size="sm" variant="outline" onClick={() => saveTenantHint(key)}>
-                                      תיקון
-                                    </Button>
-                                  </div>
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-                        {(
-                          [
-                            {
-                              title: 'פרטי המשכיר ומורשי חתימה',
-                              keys: [
-                                ['landlord_name', 'משכיר'],
-                                ['guarantor_name', 'ערב'],
-                                ['landlord_company_number', 'ח.פ. משכיר'],
-                                ['landlord_phone', 'טלפון משכיר'],
-                                ['landlord_email', 'דוא״ל משכיר'],
-                                ['landlord_address', 'כתובת משכיר'],
-                                ['landlord_contact_name', 'איש קשר משכיר'],
-                                ['landlord_signatory_name', 'מורשה חתימה משכיר'],
-                              ],
-                            },
-                            {
-                              title: 'נכס ויחידה',
-                              keys: [
-                                ['property_address', 'כתובת הנכס'],
-                                ['property_city', 'עיר'],
-                                ['building_name', 'בניין'],
-                                ['unit_number', 'מספר יחידה'],
-                                ['floor', 'קומה'],
-                                ['net_area_sqm', 'שטח נטו'],
-                                ['gross_area_sqm', 'שטח ברוטו'],
-                                ['shared_area_sqm', 'שטחים משותפים'],
-                                ['rent_area_sqm', 'שטח לחישוב שכירות'],
-                                ['lease_purpose', 'מטרת השכירות'],
-                                ['parking_notes', 'חניות'],
-                                ['storage_notes', 'מחסן'],
-                              ],
-                            },
-                            {
-                              title: 'תקופות ואופציות',
-                              keys: [
-                                ['start_date', 'תאריך תחילה'],
-                                ['end_date', 'תאריך סיום'],
-                                ['signature_date', 'תאריך חתימה'],
-                                ['handover_date', 'מועד מסירה'],
-                                ['notice_period_days', 'הודעה מוקדמת'],
-                                ['renewal_options', 'אופציית הארכה'],
-                                ['option_conditions', 'תנאי מימוש אופציה'],
-                                ['option_notice_deadline', 'מועד אחרון למימוש אופציה'],
-                                ['renewal_deadline', 'מועד אחרון לחידוש'],
-                                ['annex_effective_date', 'תחולת נספח'],
-                                ['lease_duration', 'משך התקופה'],
-                              ],
-                            },
-                            {
-                              title: 'כספים ותשלומים',
-                              keys: [
-                                ['monthly_rent', 'דמי שכירות חודשיים'],
-                                ['annual_rent', 'דמי שכירות שנתיים'],
-                                ['rent_schedule', 'מדרגות מחיר'],
-                                ['vat_display', 'מע״מ (ניסוח מהמסמך)'],
-                                ['include_vat', 'חיוב במע״מ (כן/לא)'],
-                                ['deposit', 'פיקדון'],
-                                ['vat_rate', 'שיעור מע״מ'],
-                                ['management_fee', 'דמי ניהול'],
-                                ['arnona', 'ארנונה'],
-                                ['rent_per_sqm', 'מחיר למ״ר'],
-                                ['payment_terms', 'מועדי תשלום'],
-                                ['payment_day', 'יום תשלום בחודש'],
-                                ['payment_frequency', 'תדירות תשלום'],
-                                ['grace_period', 'תקופת גרייס'],
-                                ['late_interest', 'ריבית פיגורים'],
-                                ['utilities_notes', 'חשמל, מים והוצאות'],
-                                ['index_base', 'מדד בסיס'],
-                                ['discounts', 'הנחות'],
-                                ['special_payment_dates', 'מועדי תשלום מיוחדים'],
-                              ],
-                            },
-                            {
-                              title: 'ערבויות וביטוח',
-                              keys: [
-                                ['guarantee_amount', 'ערבות'],
-                                ['guarantee_expiry', 'תוקף ערבות'],
-                                ['promissory_note', 'שטר חוב'],
-                                ['insurance_notes', 'ביטוח'],
-                                ['insurance_expiry', 'תוקף ביטוח'],
-                                ['personal_guarantee', 'ערבות אישית'],
-                                ['guarantee_terms', 'תנאי חידוש ושחרור ערבות'],
-                                ['insurance_certificate_deadline', 'מועד המצאת אישורי ביטוח'],
-                              ],
-                            },
-                            {
-                              title: 'תנאים מיוחדים',
-                              keys: [
-                                ['special_terms', 'תנאים מיוחדים'],
-                                ['maintenance_terms', 'תחזוקה ותיקונים'],
-                                ['early_exit_terms', 'יציאה מוקדמת'],
-                                ['party_liability', 'אחריות הצדדים'],
-                                ['evacuation_terms', 'תנאי פינוי'],
-                                ['usage_restrictions', 'מגבלות שימוש'],
-                                ['tracking_obligations', 'התחייבויות למעקב'],
-                              ],
-                            },
-                            {
-                              title: 'מסמכים ונספחים',
-                              keys: [['addenda_notes', 'נספחים']],
-                            },
-                          ] as Array<{ title: string; keys: Array<[keyof AiLeaseExtractionFields, string]> }>
-                        ).map((group) => {
-                          const visible = group.keys.filter(([key]) => {
-                            const field = selected.extraction?.fields[key];
-                            const value = field && typeof field === 'object' && 'value' in field ? field.value : null;
-                            const existing =
-                              key === 'start_date'
-                                ? selected.match?.existingLease?.start_date
-                                : key === 'end_date'
-                                  ? selected.match?.existingLease?.end_date
-                                  : key === 'monthly_rent'
-                                    ? selected.match?.existingLease?.monthly_rent
-                                    : key === 'deposit'
-                                      ? selected.match?.existingLease?.deposit
-                                      : undefined;
-                            const identical = existing != null && value != null && String(existing) === String(value);
-                            const fieldObj =
-                              field && typeof field === 'object' && 'confidence' in field
-                                ? (field as { confidence?: number })
-                                : null;
-                            const lowConfidence = fieldObj?.confidence != null && fieldObj.confidence < 0.62;
-                            const needsAttention = !identical && existing != null && value != null;
-                            if (showMissingFields) return true;
-                            if (reviewNeedsAttentionOnly) {
-                              if (value == null || value === '') return lowConfidence;
-                              return needsAttention || lowConfidence;
-                            }
-                            if (identical) return false;
-                            return value != null && value !== '';
-                          });
-                          if (visible.length === 0) return null;
-                          return (
-                            <details key={group.title} open className="rounded-xl border border-border p-3">
-                              <summary className="cursor-pointer font-medium">{group.title}</summary>
-                              <div className="mt-3 grid gap-3">
-                                {visible.map(([key, label]) => {
-                                  const field = selected.extraction?.fields[key];
-                                  const current =
-                                    field && typeof field === 'object' && 'value' in field
-                                      ? key === 'vat_rate' && typeof field.value === 'number'
-                                        ? `${Math.round(field.value * 100)}%`
-                                        : String(field.value ?? '')
-                                      : '';
-                                  const existing =
-                                    key === 'start_date'
-                                      ? selected.match?.existingLease?.start_date
-                                      : key === 'end_date'
-                                        ? selected.match?.existingLease?.end_date
-                                        : key === 'monthly_rent'
-                                          ? selected.match?.existingLease?.monthly_rent
-                                          : key === 'deposit'
-                                            ? selected.match?.existingLease?.deposit
-                                            : undefined;
-                                  return (
-                                    <label
-                                      key={key}
-                                      className={`flex flex-col gap-1 rounded-lg p-2 text-sm ${
-                                        existing != null && current && String(existing) !== current
-                                          ? 'border border-warning/50 bg-warning/5'
-                                          : ''
-                                      }`}
-                                    >
-                                      <span className="text-muted-foreground">
-                                        {label}
-                                        {field && 'source_page' in field ? ` · עמ׳ ${field.source_page}` : ''}
-                                        {field && 'confidence' in field ? ` · ${confidenceLabelHe(field.confidence)}` : ''}
-                                      </span>
-                                      {existing != null ? (
-                                        <span className="text-xs">
-                                          ערך קיים במערכת: {String(existing)} · ערך שזוהה במסמך: {current || 'לא זוהה'}
-                                          {String(existing) !== current && current
-                                            ? ` · ערך מוצע לעדכון: ${current}`
-                                            : String(existing) === current
-                                              ? ' · ללא שינוי'
-                                              : ''}
-                                        </span>
-                                      ) : (
-                                        <span className="text-xs text-muted-foreground">
-                                          ערך שזוהה במסמך: {current || 'לא זוהה'}
-                                          {current ? ` · ערך מוצע: ${current}` : ''}
-                                        </span>
-                                      )}
-                                      <span className="text-xs text-muted-foreground">
-                                        מקור הערך:{' '}
-                                        {field && 'value_kind' in field && field.value_kind === 'corrected'
-                                          ? 'הזנה ידנית'
-                                          : field && 'value_kind' in field && field.value_kind === 'inferred'
-                                            ? 'חישוב או ברירת מחדל'
-                                            : current
-                                              ? 'מסמך'
-                                              : 'לא זוהה'}
-                                      </span>
-                                      {field && 'original_value' in field && field.original_value != null ? (
-                                        <span className="text-xs text-muted-foreground">
-                                          ערך מקורי: {String(field.original_value)} · ערך מאושר/מתוקן: {current || 'ריק'}
-                                        </span>
-                                      ) : null}
-                                      {field && 'correction_history' in field && Array.isArray(field.correction_history) && field.correction_history.length > 0 ? (
-                                        <span className="text-xs text-muted-foreground">
-                                          היסטוריית תיקונים: {field.correction_history.length}
-                                        </span>
-                                      ) : null}
-                                      {field && 'source_snippet' in field && field.source_snippet ? (
-                                        <button
-                                          type="button"
-                                          className="text-start text-xs text-primary underline"
-                                          onClick={() => setHighlightPage(field.source_page)}
-                                        >
-                                          מקור: ״{field.source_snippet}״
-                                        </button>
-                                      ) : (
-                                        <span className="text-xs text-muted-foreground">לא זוהה במסמך</span>
-                                      )}
-                                      <div className="flex gap-2">
-                                        <input
-                                          className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base text-foreground"
-                                          value={correctionDraft[key] ?? current}
-                                          onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
-                                        />
-                                        <Button type="button" size="sm" variant="outline" onClick={() => saveCorrection(key)}>
-                                          תיקון
-                                        </Button>
-                                      </div>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </details>
-                          );
-                        })}
-                      </CardContent>
-                    </Card>
-
-                    {selected.extraction && catalogExistingLease ? (
-                      <AnnexAndRentPanel
-                        extraction={selected.extraction}
-                        existing={catalogExistingLease}
-                      />
-                    ) : null}
-
-                    {selected.reconcile ? (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-base">התאמה לחוזה קיים</CardTitle>
-                          <p className="text-sm text-muted-foreground">ממתין לבדיקה: {pendingCount} שדות</p>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-3">
-                          {mergedItems.map((item) => (
-                            <ReconcileFieldRow
-                              key={item.field}
-                              label={AI_LEASE_RECONCILE_FIELD_LABELS[item.field]}
-                              item={item}
-                              decision={decisions[item.field] ?? 'pending'}
-                              onDecision={(d) => setDecisions((prev) => ({ ...prev, [item.field]: d }))}
-                              onShowSource={setHighlightPage}
-                            />
-                          ))}
-                        </CardContent>
-                      </Card>
-                    ) : null}
-
-                    {extendedRows.length > 0 ? (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-base">תנאים נוספים בחוזה</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-3">
-                          {extendedRows.map(({ key, field }) => (
-                            <ExtendedFieldRow
-                              key={key}
-                              label={AI_LEASE_EXTENDED_FIELD_LABELS[key]}
-                              value={field.value}
-                              sourcePage={field.source_page}
-                              snippet={field.source_snippet}
-                              decision={extendedDecisions[key] ?? 'pending'}
-                              onDecision={(d) => setExtendedDecisions((p) => ({ ...p, [key]: d }))}
-                              onShowSource={setHighlightPage}
-                            />
-                          ))}
-                        </CardContent>
-                      </Card>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              {step === 4 ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">בדיקה ואישור</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      אלה הפעולות שיאושרו בסביבה מבודדת בלבד. אין יצירה או עדכון של רשומות אמיתיות בשלב זה.
-                    </p>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-sm">
-                    <LeaseImportApprovalSummary
-                      match={effectiveMatch}
-                      extraction={selected.extraction ?? null}
-                      catalog={catalog}
-                      pendingFieldCount={pendingCount}
-                      existingLease={catalogExistingLease}
-                      storageLabel={
-                        selected.storageStatus === 'saved'
-                          ? 'נשמר באחסון פרטי'
-                          : (selected.storageMessageHe ?? 'ממתין לשמירה')
-                      }
+                <div className="flex flex-col gap-4">
+                  <LeaseImportReviewStep
+                    item={selected}
+                    existingLease={catalogExistingLease}
+                    selectedFile={selectedFile}
+                    pageCount={pageCount}
+                    highlightPage={highlightPage}
+                    onPageChange={setHighlightPage}
+                    onOpenFullscreen={() => setPdfFullscreen(true)}
+                    correctionDraft={correctionDraft}
+                    setCorrectionDraft={setCorrectionDraft}
+                    onSaveField={saveCorrection}
+                    tenantHintDraft={tenantHintDraft}
+                    setTenantHintDraft={setTenantHintDraft}
+                    onSaveTenantHint={saveTenantHint}
+                    showOcrRescanHint={Boolean(selected.suggestOcrRescanAfterReparse || selected.pipelineReparsedAt)}
+                    onReparseFromText={() => void reparseFromStoredText(selected.id)}
+                    onRequestOcrRescan={() => {
+                      cancelProcessing();
+                      autoStartedRef.current = null;
+                      retryItem(selected.id, { enhanced: true });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="text-sm text-primary underline"
+                    onClick={() => setShowRawText((v) => !v)}
+                  >
+                    {showRawText ? 'הסתרת הטקסט הגולמי' : 'הצגת הטקסט הגולמי'}
+                  </button>
+                  {showRawText ? (
+                    <RawTextPanel
+                      documentText={selected.documentText}
+                      page={rawPage}
+                      query={rawQuery}
+                      onPageChange={(page) => {
+                        setRawPage(page);
+                        setHighlightPage(page);
+                      }}
+                      onQueryChange={setRawQuery}
+                      onRetryPage={() => {
+                        cancelProcessing();
+                        autoStartedRef.current = null;
+                        retryItem(selected.id, { enhanced: true });
+                      }}
+                      draft={rawTextDraft}
+                      onDraftChange={setRawTextDraft}
+                      onSaveText={saveRawText}
                     />
-                    {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
-                      <div className="space-y-2 rounded-xl border border-border p-3">
-                        <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
-                        <p className="text-xs text-muted-foreground">אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.</p>
-                        {compareTenantContacts(
-                          catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
-                            id: '',
-                            property_id: '',
-                            full_name: '',
-                          },
-                          selected.extraction,
-                        )
-                          .filter((row) => row.status === 'proposed')
-                          .map((row) => (
-                            <label key={row.field} className="flex items-start gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={approvedContacts.includes(row.field)}
-                                onChange={(e) =>
-                                  setApprovedContacts((cur) =>
-                                    e.target.checked ? [...cur, row.field] : cur.filter((field) => field !== row.field),
-                                  )
-                                }
-                              />
-                              <span>
-                                {row.field}: במערכת {row.existing ?? 'ריק'} · מהמסמך {row.extracted ?? 'ריק'}
-                              </span>
-                            </label>
-                          ))}
-                      </div>
-                    ) : null}
-                    <VersionMetaPanel meta={selected.versionMeta} items={items} />
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" onClick={previewApply} disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}>
-                        תצוגת השינויים
-                      </Button>
-                      <Button type="button" onClick={applyIsolated} disabled={selected.storageStatus === 'failed'}>
-                        שמירת חוזה בסביבה מבודדת
-                      </Button>
-                      {selected.storageStatus === 'failed' ? (
-                        <p className="text-sm text-destructive">
-                          לא ניתן לסמן ייבוא כהצלחה — שמירת המסמך המקורי נכשלה. אפשר להמשיך בטיוטה לאחר תיקון השמירה.
-                        </p>
+                  ) : null}
+                  <details className="rounded-xl border border-border p-3 text-sm">
+                    <summary className="cursor-pointer font-medium">שינוי שוכר / נכס / יחידה</summary>
+                    <div className="mt-3 space-y-3">
+                      <MatchPanel
+                        catalog={catalog}
+                        match={effectiveMatch}
+                        draft={matchDraft}
+                        createTenantProposed={selected.match?.createTenantProposed}
+                        createUnitProposed={selected.match?.createUnitProposed}
+                        tenantCandidates={selected.match?.tenantCandidates}
+                        onChange={setMatchDraft}
+                      />
+                      {effectiveMatch?.tenant_id && catalog ? (
+                        <SystemLinkedRecordSummary catalog={catalog} refs={effectiveMatch} />
                       ) : null}
-                      <Button type="button" variant="outline" onClick={restoreIsolated} disabled={!isolated || isolated.versions.length < 2}>
-                        שחזור גרסה
+                      <Button type="button" size="sm" variant="outline" onClick={saveMatchOnly}>
+                        שמירת בחירות שיוך
                       </Button>
                     </div>
-                    {isolated ? (
-                      <p className="text-muted-foreground">
-                        גרסאות שמורות: {isolated.versions.length}. דמי שכירות מבודדים {isolated.current.monthly_rent ?? '—'}.
-                      </p>
-                    ) : null}
-                  </CardContent>
-                </Card>
+                  </details>
+                  <CommercialRentBreakdown extraction={selected.extraction} />
+                  {selected.extraction && catalogExistingLease ? (
+                    <AnnexAndRentPanel extraction={selected.extraction} existing={catalogExistingLease} />
+                  ) : null}
+                  {selected.reconcile ? (
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base">התאמה לחוזה קיים</CardTitle>
+                        <p className="text-sm text-muted-foreground">ממתין לאישור: {pendingCount} שדות</p>
+                      </CardHeader>
+                      <CardContent className="flex flex-col gap-3">
+                        {mergedItems.map((row) => (
+                          <ReconcileFieldRow
+                            key={row.field}
+                            label={AI_LEASE_RECONCILE_FIELD_LABELS[row.field]}
+                            item={row}
+                            decision={decisions[row.field] ?? 'pending'}
+                            onDecision={(d) => {
+                              setDecisions((prev) => {
+                                const next = { ...prev, [row.field]: d };
+                                updateItem(selected.id, { reconcileDecisions: next });
+                                return next;
+                              });
+                            }}
+                            onShowSource={setHighlightPage}
+                          />
+                        ))}
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                  {extendedRows.length > 0 ? (
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base">תנאים נוספים</CardTitle>
+                      </CardHeader>
+                      <CardContent className="flex flex-col gap-3">
+                        {extendedRows.map(({ key, field }) => (
+                          <ExtendedFieldRow
+                            key={key}
+                            label={AI_LEASE_EXTENDED_FIELD_LABELS[key]}
+                            value={field.value}
+                            sourcePage={field.source_page}
+                            snippet={field.source_snippet}
+                            decision={extendedDecisions[key] ?? 'pending'}
+                            onDecision={(d) => {
+                              setExtendedDecisions((p) => {
+                                const next = { ...p, [key]: d };
+                                updateItem(selected.id, { extendedFieldDecisions: next });
+                                return next;
+                              });
+                            }}
+                            onShowSource={setHighlightPage}
+                          />
+                        ))}
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                </div>
+              ) : null}
+              {step === 4 ? (
+                <LeaseImportConfirmStep
+                  item={selected}
+                  match={effectiveMatch}
+                  catalog={catalog}
+                  pendingFieldCount={pendingCount}
+                  existingLease={catalogExistingLease}
+                  conflictCount={reviewStats.conflicts}
+                  childrenActions={
+                    <>
+                      {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
+                        <div className="space-y-2 rounded-xl border border-border p-3">
+                          <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
+                          <p className="text-xs text-muted-foreground">
+                            אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.
+                          </p>
+                          {compareTenantContacts(
+                            catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
+                              id: '',
+                              property_id: '',
+                              full_name: '',
+                            },
+                            selected.extraction,
+                          )
+                            .filter((row) => row.status === 'proposed')
+                            .map((row) => (
+                              <label key={row.field} className="flex items-start gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={approvedContacts.includes(row.field)}
+                                  onChange={(e) =>
+                                    setApprovedContacts((cur) => {
+                                      const next = e.target.checked
+                                        ? [...cur, row.field]
+                                        : cur.filter((field) => field !== row.field);
+                                      updateItem(selected.id, { approvedContactFields: next });
+                                      return next;
+                                    })
+                                  }
+                                />
+                                <span>
+                                  {row.field}: במערכת {row.existing ?? 'ריק'} · מהמסמך {row.extracted ?? 'ריק'}
+                                </span>
+                              </label>
+                            ))}
+                        </div>
+                      ) : null}
+                      <VersionMetaPanel meta={selected.versionMeta} items={items} />
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={previewApply}
+                          disabled={!canPreviewApplyToLease(selected.match?.refs.lease_id ?? null)}
+                        >
+                          תצוגת השינויים
+                        </Button>
+                        <Button type="button" onClick={applyIsolated} disabled={selected.storageStatus === 'failed'}>
+                          שמירת חוזה בסביבה מבודדת
+                        </Button>
+                        {selected.storageStatus === 'failed' ? (
+                          <p className="text-sm text-destructive">
+                            לא ניתן לסמן ייבוא כהצלחה — שמירת המסמך המקורי נכשלה.
+                          </p>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={restoreIsolated}
+                          disabled={!isolated || isolated.versions.length < 2}
+                        >
+                          שחזור גרסה
+                        </Button>
+                      </div>
+                      {isolated ? (
+                        <p className="text-muted-foreground">
+                          גרסאות שמורות: {isolated.versions.length}. דמי שכירות מבודדים{' '}
+                          {isolated.current.monthly_rent ?? '—'}.
+                        </p>
+                      ) : null}
+                    </>
+                  }
+                />
               ) : null}
 
             </>
@@ -1791,7 +1527,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </Button>
             ) : null}
             {selected && importReconcile.canReview && step === 3 ? (
-              <Button type="button" onClick={() => goToStep(4)} disabled={pendingCount > 0}>
+              <Button type="button" variant="outline" onClick={saveMatchOnly}>
+                שמירה כטיוטה
+              </Button>
+            ) : null}
+            {selected && importReconcile.canReview && step === 3 ? (
+              <Button
+                type="button"
+                onClick={() => goToStep(4)}
+                disabled={pendingCount > 0 || reviewStats.missingCritical > 3}
+              >
                 המשך לאישור
               </Button>
             ) : null}
@@ -1812,11 +1557,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       />
     </div>
   );
-}
-
-function extractedDisplay(value: unknown): string {
-  if (value == null || value === '') return 'לא זוהה במסמך';
-  return String(value);
 }
 
 function CommercialRentBreakdown({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
@@ -1841,86 +1581,6 @@ function CommercialRentBreakdown({ extraction }: { extraction?: AiLeaseQueueItem
         ))}
       </dl>
     </div>
-  );
-}
-
-function ExtractedTermsSummary({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
-  if (!extraction) return null;
-  const vat = extraction.fields.vat_rate?.value;
-  const rows: Array<[string, string]> = [
-    ['תחילה', extractedDisplay(extraction.fields.start_date?.value)],
-    ['סיום', extractedDisplay(extraction.fields.end_date?.value)],
-    ['דמי שכירות', extractedDisplay(extraction.fields.monthly_rent?.value)],
-    ['פיקדון', extractedDisplay(extraction.fields.deposit?.value)],
-    ['מע״מ', vat == null ? 'לא זוהה במסמך' : `${Math.round(vat * 100)}%`],
-    ['כתובת', extractedDisplay(extraction.fields.property_address?.value)],
-    ['יחידה', extractedDisplay(extraction.fields.unit_number?.value)],
-  ];
-  return (
-    <dl className="grid gap-2 text-sm sm:grid-cols-2">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function PartySummary({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
-  if (!extraction) return null;
-  const hint = extraction.tenant_hint;
-  const kind = inferTenantEntityKind(hint);
-  const hpWarning = tenantCompanyNumberWarning(hint);
-  return (
-    <dl className="grid gap-3 text-sm sm:grid-cols-2">
-      <div>
-        <dt className="text-muted-foreground">שוכר</dt>
-        <dd className="font-medium">{hint.display_name || 'לא זוהה במסמך'}</dd>
-        <dd className="text-xs text-muted-foreground">{kind === 'company' ? 'חברה' : kind === 'individual' ? 'אדם פרטי' : 'סוג לא זוהה'}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">{kind === 'company' ? 'מספר ח.פ.' : 'תעודת זהות'}</dt>
-        <dd>
-          {kind === 'company'
-            ? hint.company_number || 'לא זוהה במסמך'
-            : hint.id_number || hint.fake_id_number || 'לא זוהה במסמך'}
-        </dd>
-        {hpWarning ? <dd className="text-xs text-warning">{hpWarning}</dd> : null}
-      </div>
-      {kind === 'company' && hint.signatory_name ? (
-        <div>
-          <dt className="text-muted-foreground">מורשה חתימה (שוכר)</dt>
-          <dd>
-            {[hint.signatory_name, hint.signatory_id_number].filter(Boolean).join(' · ')}
-          </dd>
-        </div>
-      ) : null}
-      <div>
-        <dt className="text-muted-foreground">קשר</dt>
-        <dd>
-          {[hint.phone || hint.fake_phone, hint.extra_phone, hint.email, hint.contact_name, hint.address]
-            .filter(Boolean)
-            .join(' · ') || 'לא זוהה במסמך'}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">משכיר</dt>
-        <dd>{extractedDisplay(extraction.fields.landlord_name?.value)}</dd>
-        <dd className="text-xs text-muted-foreground">
-          ח.פ. {extractedDisplay(extraction.fields.landlord_company_number?.value)}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">מורשה חתימה / ערב (משכיר)</dt>
-        <dd>
-          {[extraction.fields.landlord_signatory_name?.value, extraction.fields.guarantor_name?.value]
-            .filter(Boolean)
-            .join(' · ') || 'לא זוהה במסמך'}
-        </dd>
-      </div>
-    </dl>
   );
 }
 

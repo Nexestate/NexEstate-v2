@@ -7,6 +7,7 @@ import {
   extractUtilitiesNotes,
   extractVatInclusion,
 } from './leaseFinancialTerms';
+import { extractCadastralGush, extractCadastralPlots } from './leaseCadastral';
 import { extractParcelNotes, extractPropertyCityFromAddress } from './leaseLegalMeta';
 import {
   pickDateFromFileName,
@@ -746,8 +747,21 @@ export function parseLeaseTextToExtraction(input: {
   const escalation = extractRentEscalationNotes(text);
   const arnonaNote = extractArnonaIncludedNote(text);
   const utilityNote = extractUtilitiesNotes(text);
+  const gushField = extractCadastralGush(text);
+  if (gushField) filled.cadastral_gush = gushField;
+  const plotsField = extractCadastralPlots(text);
+  if (plotsField) filled.cadastral_plots = plotsField;
   const parcelNote = extractParcelNotes(text);
-  const scheduleParts = [filled.rent_schedule?.value, sharedPct, escalation, arnonaNote, parcelNote].filter(Boolean);
+  if (parcelNote) {
+    const prevAddenda = filled.addenda_notes?.value ? String(filled.addenda_notes.value) : '';
+    filled.addenda_notes = {
+      value: [prevAddenda, parcelNote].filter(Boolean).join(' · ') || parcelNote,
+      source_page: filled.addenda_notes?.source_page ?? 1,
+      confidence: Math.max(0.72, filled.addenda_notes?.confidence ?? 0.72),
+      value_kind: 'extracted',
+    };
+  }
+  const scheduleParts = [filled.rent_schedule?.value, sharedPct, escalation, arnonaNote].filter(Boolean);
   if (scheduleParts.length) {
     filled.rent_schedule = {
       value: scheduleParts.join(' · ') || null,

@@ -1,5 +1,15 @@
 import type { AiLeaseExtraction } from './types';
 
+/** Parcel / block metadata must not appear as monetary escalation lines. */
+export function monetaryRentScheduleText(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const kept = String(value)
+    .split('·')
+    .map((part) => part.trim())
+    .filter((part) => part && !/^גוש\s+\d{3,6}/i.test(part) && !/^חלקות?\s+/i.test(part));
+  return kept.length ? kept.join(' · ') : null;
+}
+
 export type RentBreakdownRow = {
   label: string;
   value: string;
@@ -31,9 +41,10 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
   if (f.shared_area_sqm?.value != null) {
     push('שטחים משותפים (מ"ר)', f.shared_area_sqm);
   } else if (f.rent_schedule?.value && /%/.test(String(f.rent_schedule.value))) {
+    const scheduleText = monetaryRentScheduleText(String(f.rent_schedule.value)) ?? String(f.rent_schedule.value);
     rows.push({
       label: 'תוספת שטחים משותפים',
-      value: String(f.rent_schedule.value).split('·')[0]?.trim() || String(f.rent_schedule.value),
+      value: scheduleText.split('·')[0]?.trim() || scheduleText,
       source: 'document',
     });
   } else {
@@ -55,10 +66,13 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
     rows.push({ label: 'דמי שכירות חודשיים', value: 'לא זוהה במסמך', source: 'missing' });
   }
 
-  if (f.rent_schedule?.value) {
+  const scheduleMonetary = monetaryRentScheduleText(
+    f.rent_schedule?.value != null ? String(f.rent_schedule.value) : null,
+  );
+  if (scheduleMonetary) {
     rows.push({
       label: 'מדרגות מחיר / הצמדות',
-      value: String(f.rent_schedule.value),
+      value: scheduleMonetary,
       source: 'document',
     });
   } else if (f.indexation?.value) {
@@ -70,6 +84,11 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
           : String(f.indexation.value),
       source: 'document',
     });
+  }
+
+  const addenda = f.addenda_notes?.value ? String(f.addenda_notes.value) : '';
+  if (/גוש\s*\d/i.test(addenda)) {
+    rows.push({ label: 'גוש וחלקה (מטא-דאטה)', value: addenda, source: 'document' });
   }
 
   if (f.vat_display?.value) {

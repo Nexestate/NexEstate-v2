@@ -1,0 +1,158 @@
+import type { AiLeaseExistingLeaseSnapshot, AiLeaseExtraction, AiLeaseExtractionFields } from './types';
+import { LEASE_IMPORT_CRITICAL_KEYS, LEASE_IMPORT_FIELD_GROUPS } from './leaseImportFieldGroups';
+import { monetaryRentScheduleText } from './commercialRentBreakdown';
+
+export type FieldValueSource = 'document' | 'system' | 'inferred' | 'manual' | 'missing' | 'computed';
+
+export type LeaseImportReviewRow = {
+  key: keyof AiLeaseExtractionFields;
+  labelHe: string;
+  documentValue: string;
+  systemValue: string | null;
+  proposedValue: string;
+  source: FieldValueSource;
+  conflict: boolean;
+  needsReview: boolean;
+  critical: boolean;
+  sourcePage?: number;
+  sourceSnippet?: string;
+};
+
+export type ReviewFilter = 'needs_review' | 'conflicts' | 'missing' | 'extracted' | 'all';
+
+function formatFieldValue(
+  key: keyof AiLeaseExtractionFields,
+  value: unknown,
+): string {
+  if (value == null || value === '') return '';
+  if (key === 'vat_rate' && typeof value === 'number') return `${Math.round(value * 100)}%`;
+  if (key === 'indexation' && typeof value === 'object' && value !== null) {
+    return JSON.stringify(value);
+  }
+  if (key === 'rent_schedule') {
+    return monetaryRentScheduleText(String(value)) ?? String(value);
+  }
+  return String(value);
+}
+
+function fieldSource(
+  field: AiLeaseExtractionFields[keyof AiLeaseExtractionFields] | undefined,
+  display: string,
+): FieldValueSource {
+  if (!display) return 'missing';
+  if (!field || typeof field !== 'object') return 'document';
+  if ('value_kind' in field) {
+    if (field.value_kind === 'corrected') return 'manual';
+    if (field.value_kind === 'inferred') return 'inferred';
+  }
+  return 'document';
+}
+
+function systemValueForKey(
+  key: keyof AiLeaseExtractionFields,
+  existing: AiLeaseExistingLeaseSnapshot | null | undefined,
+): string | null {
+  if (!existing) return null;
+  if (key === 'start_date') return existing.start_date ?? null;
+  if (key === 'end_date') return existing.end_date ?? null;
+  if (key === 'monthly_rent') return existing.monthly_rent != null ? String(existing.monthly_rent) : null;
+  if (key === 'deposit') return existing.deposit != null ? String(existing.deposit) : null;
+  if (key === 'include_vat' && existing.include_vat != null) {
+    return existing.include_vat ? 'כולל מע״מ' : 'בתוספת מע״מ';
+  }
+  return null;
+}
+
+export function buildLeaseImportReviewRows(input: {
+  extraction: AiLeaseExtraction;
+  existingLease?: AiLeaseExistingLeaseSnapshot | null;
+}): LeaseImportReviewRow[] {
+  const { extraction, existingLease } = input;
+  const rows: LeaseImportReviewRow[] = [];
+
+  for (const group of LEASE_IMPORT_FIELD_GROUPS) {
+    for (const { key, labelHe, critical } of group.keys) {
+      const field = extraction.fields[key];
+      const raw =
+        field && typeof field === 'object' && 'value' in field ? field.value : null;
+      const documentValue = formatFieldValue(key, raw);
+      const systemValue = systemValueForKey(key, existingLease);
+      const source = fieldSource(field, documentValue);
+      const conflict =
+        Boolean(systemValue && documentValue && systemValue !== documentValue);
+      const lowConfidence =
+        field && typeof field === 'object' && 'confidence' in field
+          ? (field.confidence ?? 1) < 0.62
+          : false;
+      const isCritical = critical ?? LEASE_IMPORT_CRITICAL_KEYS.includes(key);
+      const needsReview =
+        source === 'inferred' ||
+        lowConfidence ||
+        conflict ||
+        (isCritical && !documentValue);
+
+      rows.push({
+        key,
+        labelHe,
+        documentValue: documentValue || '—',
+        systemValue,
+        proposedValue: documentValue || systemValue || '',
+        source,
+        conflict,
+        needsReview,
+        critical: isCritical,
+        sourcePage: field && 'source_page' in field ? field.source_page : undefined,
+        sourceSnippet:
+          field && 'source_snippet' in field ? field.source_snippet : undefined,
+      });
+    }
+  }
+  return rows;
+}
+
+export function filterReviewRows(rows: LeaseImportReviewRow[], filter: ReviewFilter): LeaseImportReviewRow[] {
+  switch (filter) {
+    case 'needs_review':
+      return rows.filter((r) => r.needsReview);
+    case 'conflicts':
+      return rows.filter((r) => r.conflict);
+    case 'missing':
+      return rows.filter((r) => r.source === 'missing' && r.critical);
+    case 'extracted':
+      return rows.filter((r) => r.source === 'document' || r.source === 'manual');
+    case 'all':
+    default:
+      return rows;
+  }
+}
+
+export function countReviewStats(rows: LeaseImportReviewRow[]): {
+  needsReview: number;
+  missingCritical: number;
+  conflicts: number;
+} {
+  return {
+    needsReview: rows.filter((r) => r.needsReview).length,
+    missingCritical: rows.filter((r) => r.critical && r.source === 'missing').length,
+    conflicts: rows.filter((r) => r.conflict).length,
+  };
+}
+
+export function sourceLabelHe(source: FieldValueSource): string {
+  switch (source) {
+    case 'document':
+      return 'מהמסמך';
+    case 'system':
+      return 'מהמערכת';
+    case 'inferred':
+      return 'מחושב';
+    case 'manual':
+      return 'הוזן ידנית';
+    case 'computed':
+      return 'מחושב';
+    case 'missing':
+      return 'דורש אימות';
+    default:
+      return '—';
+  }
+}

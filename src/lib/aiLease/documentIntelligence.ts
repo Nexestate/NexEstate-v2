@@ -1,4 +1,5 @@
 import { assessExtractionQuality, type ExtractionQualityReport } from './extractionQuality';
+import { stampExtractionPipelineVersion } from './extractionPipelineVersion';
 import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
 import { normalizeLeaseText } from './leaseTextNormalize';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
@@ -34,7 +35,7 @@ export function runLeaseDocumentIntelligence(input: {
     storageStatus: input.storageStatus,
     documentText: normalized,
   });
-  return { extraction: data, validation, quality };
+  return { extraction: stampExtractionPipelineVersion(data), validation, quality };
 }
 
 export function reparseLeaseQueueItemFields(input: {
