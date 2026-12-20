@@ -14,6 +14,8 @@ type Props = {
   /** Inside fullscreen modal — skip outer chrome. */
   embedded?: boolean;
   onOpenFullscreen?: () => void;
+  /** Fill parent column in review workbench (taller canvas). */
+  panel?: boolean;
 };
 
 export function LeasePdfViewer({
@@ -25,11 +27,12 @@ export function LeasePdfViewer({
   compact = false,
   embedded = false,
   onOpenFullscreen,
+  panel = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [scale, setScale] = useState(compact ? 0.95 : 1.25);
+  const [scale, setScale] = useState(compact ? 0.95 : panel ? 1.15 : 1.25);
 
   useEffect(() => {
     let cancelled = false;
@@ -154,7 +157,7 @@ export function LeasePdfViewer({
       <div
         className={cn(
           'overflow-auto rounded-xl border border-border bg-muted/20 p-2',
-          compact ? 'max-h-56' : 'max-h-[min(70vh,42rem)]',
+          compact ? 'max-h-56' : panel ? 'min-h-[min(68vh,calc(100dvh-13rem))] max-h-[min(78vh,calc(100dvh-11rem))]' : 'max-h-[min(70vh,42rem)]',
         )}
       >
         <div

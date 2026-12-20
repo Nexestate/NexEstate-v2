@@ -1,0 +1,118 @@
+import { Check, Pencil, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { sourceLabelHe, type FieldValueSource } from '../../lib/aiLease/leaseImportReviewModel';
+import { Button } from '../ui/Button';
+import { cn } from '../../lib/utils';
+
+export function LeaseImportInlineField({
+  label,
+  value,
+  source,
+  conflict,
+  needsReview,
+  onSave,
+  onSourceClick,
+  compareSystem,
+  compareDocument,
+}: {
+  label: string;
+  value: string;
+  source: FieldValueSource;
+  conflict?: boolean;
+  needsReview?: boolean;
+  onSave: (next: string) => void;
+  onSourceClick?: () => void;
+  compareSystem?: string | null;
+  compareDocument?: string | null;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [editing, value]);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  const showCompare =
+    conflict && compareSystem && compareDocument && compareSystem !== compareDocument;
+
+  return (
+    <div
+      className={cn(
+        'rounded-lg border border-transparent px-2 py-2 text-[15px] leading-snug',
+        conflict && 'border-warning/40 bg-warning/5',
+        needsReview && !conflict && 'bg-muted/40',
+      )}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span className="text-xs text-muted-foreground">{sourceLabelHe(source)}</span>
+      </div>
+      {!editing ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="font-medium text-foreground">{value === '—' ? 'לא זוהה' : value}</span>
+          {onSourceClick ? (
+            <button type="button" className="text-xs text-primary underline" onClick={onSourceClick}>
+              במסמך
+            </button>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-8 px-2 text-xs"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="ms-1 h-3.5 w-3.5" />
+            עריכה
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            ref={inputRef}
+            className="h-10 min-w-[12rem] flex-1 rounded-lg border border-border bg-background px-3 text-base"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setEditing(false);
+              if (e.key === 'Enter') {
+                onSave(draft);
+                setEditing(false);
+              }
+            }}
+          />
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              onSave(draft);
+              setEditing(false);
+            }}
+          >
+            <Check className="h-4 w-4" />
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+      {showCompare ? (
+        <div className="mt-2 grid gap-1 border-t border-border/60 pt-2 text-sm">
+          <p>
+            <span className="text-muted-foreground">במסמך: </span>
+            {compareDocument}
+          </p>
+          <p>
+            <span className="text-muted-foreground">במערכת: </span>
+            {compareSystem}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

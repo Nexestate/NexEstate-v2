@@ -1,5 +1,4 @@
 import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import type { ReactNode } from 'react';
 import { inferTenantEntityKind, tenantCompanyNumberWarning } from '../../lib/aiLease/tenantHintPresentation';
 import { buildCommercialRentBreakdown } from '../../lib/aiLease/commercialRentBreakdown';
@@ -48,17 +47,15 @@ export function LeaseImportMatchStep({
 }) {
   const extraction = item.extraction;
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">שיוך לנתונים במערכת</CardTitle>
+    <section className="space-y-4 rounded-xl border border-border/80 p-4">
+      <div>
+        <h2 className="text-base font-semibold">שיוך שוכר, נכס ויחידה</h2>
         <p className="text-sm text-muted-foreground">
-          {reasonHe || 'בחרו שוכר, נכס ויחידה. אין שיוך אוטומטי כשיש כמה אפשרויות דומות.'}
+          {reasonHe || 'בחרו רשומות במערכת. נתוני השלמה יופיעו בשלב הבדיקה כ«מערכת» בלבד.'}
         </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {extraction ? <ScanSummary extraction={extraction} /> : null}
-        {children}
-      </CardContent>
-    </Card>
+      </div>
+      {extraction ? <ScanSummary extraction={extraction} /> : null}
+      {children}
+    </section>
   );
 }
