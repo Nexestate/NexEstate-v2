@@ -26,6 +26,7 @@ import type {
   AiLeaseReconcileResult,
 } from './types';
 import type { AiLeaseMatchSuggestion } from './mockMatchCatalog';
+import type { LeaseImportOperationKind } from './leaseImportOperationKind';
 
 export type AiLeaseQueueItem = {
   id: string;
@@ -72,6 +73,7 @@ export type AiLeaseQueueItem = {
   extendedFieldDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
   approvedContactFields?: string[];
   suggestOcrRescanAfterReparse?: boolean;
+  importOperationKind?: LeaseImportOperationKind;
 };
 
 export { resolveSyntheticFixtureId } from './fixtureId';

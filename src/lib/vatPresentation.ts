@@ -1,6 +1,6 @@
 import { formatVatRatePercentHe, normalizeVatRateToPercent } from './vatRates';
 import type { AiLeaseExtractionFields } from './aiLease/types';
-import { grossFromNet, roundMoney } from './rentVat';
+import { grossFromNet, netFromGross, roundMoney } from './rentVat';
 
 export type VatChargeMode =
   | 'added_on_top'
@@ -53,20 +53,31 @@ export function buildVatPresentation(fields: AiLeaseExtractionFields): VatPresen
   let rentGross: number | null = null;
   let vatAmount: number | null = null;
 
-  if (monthly != null && ratePercent != null && chargeMode !== 'not_charged') {
+  const effectiveMode =
+    ratePercent === 0 && monthly != null ? 'not_charged' : chargeMode;
+
+  if (monthly != null && ratePercent != null && effectiveMode !== 'not_charged') {
     const rate = ratePercent;
-    if (chargeMode === 'added_on_top') {
+    if (effectiveMode === 'added_on_top') {
       rentNet = roundMoney(monthly);
       rentGross = grossFromNet(monthly, rate);
       vatAmount = roundMoney(rentGross - rentNet);
-    } else if (chargeMode === 'included_in_rent') {
+    } else if (effectiveMode === 'included_in_rent') {
       rentGross = roundMoney(monthly);
+      rentNet = netFromGross(monthly, rate);
+      vatAmount = roundMoney(rentGross - (rentNet ?? 0));
     }
+  } else if (monthly != null && ratePercent === 0) {
+    rentNet = roundMoney(monthly);
+    rentGross = roundMoney(monthly);
+    vatAmount = 0;
   }
 
+  const outMode = ratePercent === 0 ? 'not_charged' : chargeMode;
+
   return {
-    chargeMode,
-    chargeModeLabelHe: vatChargeModeLabelHe(chargeMode),
+    chargeMode: outMode,
+    chargeModeLabelHe: vatChargeModeLabelHe(outMode),
     ratePercent,
     rateLabelHe: ratePercent != null ? formatVatRatePercentHe(ratePercent) : '—',
     rentNet,

@@ -186,6 +186,26 @@ export function suggestMatchFromCatalog(
       reasonHe: row.reasons.map((r) => r.reasonHe).join(', '),
       score: row.score,
     })),
+    propertyCandidates: rankPropertyMatches(extraction, catalog.properties)
+      .slice(0, 5)
+      .map((row) => ({
+        id: row.row.id,
+        label: row.row.title,
+        reasonHe: row.reasons.map((r) => r.reasonHe).join(', ') || 'התאמה חלשה — יש לאמת',
+        score: row.score,
+      })),
+    unitCandidates: rankUnitMatches(
+      extraction,
+      catalog.units,
+      property?.id ?? tenantAuto?.row.property_id,
+    )
+      .slice(0, 5)
+      .map((row) => ({
+        id: row.row.id,
+        label: row.row.label,
+        reasonHe: row.reasons.map((r) => r.reasonHe).join(', '),
+        score: row.score,
+      })),
     createUnitProposed: !unit,
     ambiguous,
   };

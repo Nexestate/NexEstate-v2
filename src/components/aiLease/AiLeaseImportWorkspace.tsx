@@ -67,6 +67,8 @@ import { LeaseImportWizardHeader } from './LeaseImportWizardHeader';
 import { LeaseImportMatchStep } from './LeaseImportMatchStep';
 import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
+import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
+import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
 const STEPS = [
   { id: 1, label: 'העלאת מסמך' },
   { id: 2, label: 'סריקה וזיהוי שוכר ונכס' },
@@ -1234,23 +1236,43 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               ) : null}
 
               {selected.status === 'ready' && step === 2 && (
-                <LeaseImportMatchStep item={selected} reasonHe={selected.match?.reasonHe}>
-                  <MatchPanel
-                    catalog={catalog}
-                    match={effectiveMatch}
-                    draft={matchDraft}
-                    createTenantProposed={selected.match?.createTenantProposed}
-                    createUnitProposed={selected.match?.createUnitProposed}
-                    tenantCandidates={selected.match?.tenantCandidates}
-                    onChange={setMatchDraft}
+                <>
+                  <LeaseImportOperationPicker
+                    value={
+                      selected.importOperationKind ??
+                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
+                    }
+                    hasExistingLease={Boolean(effectiveMatch?.lease_id)}
+                    onChange={(kind) => {
+                      updateItem(selected.id, { importOperationKind: kind });
+                      void persistSession({ ...selected, importOperationKind: kind });
+                    }}
                   />
-                </LeaseImportMatchStep>
+                  <LeaseImportMatchStep item={selected} reasonHe={selected.match?.reasonHe}>
+                    <MatchPanel
+                      catalog={catalog}
+                      match={effectiveMatch}
+                      draft={matchDraft}
+                      createTenantProposed={selected.match?.createTenantProposed}
+                      createUnitProposed={selected.match?.createUnitProposed}
+                      tenantCandidates={selected.match?.tenantCandidates}
+                      propertyCandidates={selected.match?.propertyCandidates}
+                      unitCandidates={selected.match?.unitCandidates}
+                      documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
+                      onChange={setMatchDraft}
+                    />
+                  </LeaseImportMatchStep>
+                </>
               )}
 
               {step >= 3 ? (
                 <div className="flex flex-col gap-3">
                   <LeaseImportReviewWorkbench
                     item={selected}
+                    importOperationKind={
+                      selected.importOperationKind ??
+                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
+                    }
                     existingLease={catalogExistingLease}
                     catalog={catalog}
                     match={effectiveMatch}
@@ -1274,6 +1296,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       setDecisions((prev) => {
                         const next = { ...prev, [field]: d };
                         updateItem(selected.id, { reconcileDecisions: next });
+                        void persistSession({ ...selected, reconcileDecisions: next });
                         return next;
                       });
                     }}
@@ -1289,6 +1312,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         createTenantProposed={selected.match?.createTenantProposed}
                         createUnitProposed={selected.match?.createUnitProposed}
                         tenantCandidates={selected.match?.tenantCandidates}
+                        propertyCandidates={selected.match?.propertyCandidates}
+                        unitCandidates={selected.match?.unitCandidates}
+                        documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
                         onChange={setMatchDraft}
                       />
                       {effectiveMatch?.tenant_id && catalog ? (
@@ -1593,6 +1619,36 @@ function SystemLinkedRecordSummary({
   );
 }
 
+function CandidateList({
+  title,
+  rows,
+  onPick,
+}: {
+  title: string;
+  rows: Array<{ id: string; label: string; reasonHe: string; score: number }>;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-warning/40 bg-warning/5 p-3">
+      <p className="font-medium">{title}</p>
+      <ul className="mt-2 space-y-2">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              className="w-full rounded-lg border border-border px-3 py-2 text-start hover:bg-muted"
+              onClick={() => onPick(row.id)}
+            >
+              <span className="font-medium">{row.label}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{row.reasonHe}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MatchPanel({
   catalog,
   match,
@@ -1600,6 +1656,9 @@ function MatchPanel({
   createTenantProposed,
   createUnitProposed,
   tenantCandidates,
+  propertyCandidates,
+  unitCandidates,
+  documentNetAreaSqm,
   onChange,
 }: {
   catalog: AiLeaseMatchCatalog | null;
@@ -1608,6 +1667,9 @@ function MatchPanel({
   createTenantProposed?: boolean;
   createUnitProposed?: boolean;
   tenantCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
+  propertyCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
+  unitCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
+  documentNetAreaSqm?: number | null;
   onChange: (d: Partial<AiLeaseMatchRefs>) => void;
 }) {
   if (!match) return null;
@@ -1621,6 +1683,9 @@ function MatchPanel({
 
   return (
     <div className="flex flex-col gap-3 text-sm">
+      {propertyCandidates && propertyCandidates.length > 0 ? (
+        <CandidateList title="נכסים מוצעים" rows={propertyCandidates} onPick={(id) => onChange({ ...draft, property_id: id })} />
+      ) : null}
       <SearchableSelect
         label="נכס"
         value={selectedPropertyId ?? null}
@@ -1649,10 +1714,20 @@ function MatchPanel({
         onCreate={createUnitProposed ? () => onChange({ ...draft, create_unit: true, unit_id: null }) : undefined}
         onChange={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
       />
+      {unitCandidates && unitCandidates.length > 0 ? (
+        <CandidateList title="יחידות מוצעות" rows={unitCandidates} onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })} />
+      ) : null}
       {selectedUnit ? (
         <div className="rounded-xl border border-border bg-muted/20 p-3">
           <p className="text-xs text-muted-foreground">יחידה שנבחרה במערכת</p>
           <p className="font-medium">{selectedUnit.label}</p>
+          {documentNetAreaSqm != null &&
+          selectedUnit.area_sqm != null &&
+          Math.abs(Number(selectedUnit.area_sqm) - Number(documentNetAreaSqm)) >= 3 ? (
+            <p className="mt-2 text-xs text-warning">
+              שטח במסמך: {documentNetAreaSqm} מ״ר · במערכת: {selectedUnit.area_sqm} מ״ר — נדרש אימות התאמה
+            </p>
+          ) : null}
         </div>
       ) : null}
       <SearchableSelect
@@ -1670,23 +1745,11 @@ function MatchPanel({
         onChange={(id) => onChange({ ...draft, tenant_id: id, create_tenant: false })}
       />
       {tenantCandidates && tenantCandidates.length > 0 ? (
-        <div className="rounded-xl border border-warning/40 bg-warning/5 p-3">
-          <p className="font-medium">מועמדים לבדיקה ואישור</p>
-          <ul className="mt-2 space-y-2">
-            {tenantCandidates.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  className="w-full rounded-lg border border-border px-3 py-2 text-start hover:bg-muted"
-                  onClick={() => onChange({ ...draft, tenant_id: row.id, create_tenant: false })}
-                >
-                  <span className="font-medium">{row.label}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{row.reasonHe}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <CandidateList
+          title="שוכרים מוצעים"
+          rows={tenantCandidates}
+          onPick={(id) => onChange({ ...draft, tenant_id: id, create_tenant: false })}
+        />
       ) : null}
       {selectedTenant ? (
         <div className="rounded-xl border border-border bg-muted/20 p-3">

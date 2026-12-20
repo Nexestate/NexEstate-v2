@@ -71,7 +71,9 @@ export function vatRateAsFraction(ratePercent: number): number {
 
 /** DB leases store percent (18); extraction may use fraction (0.18). */
 export function normalizeVatRateToPercent(rate: number | null | undefined): number | null {
-  if (rate == null || !Number.isFinite(rate) || rate <= 0) return null;
+  if (rate == null || !Number.isFinite(rate)) return null;
+  if (rate === 0) return 0;
+  if (rate < 0) return null;
   if (rate > 1) return rate;
   return rate * 100;
 }
