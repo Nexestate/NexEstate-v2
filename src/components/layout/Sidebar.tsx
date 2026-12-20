@@ -283,14 +283,20 @@ export function Sidebar({
             {!collapsed && (
               <span
                 className={cn(
-                  'min-w-0 flex-1 leading-tight',
-                  isManagedPropertiesItem ? 'line-clamp-2 whitespace-normal text-[13px]' : 'truncate whitespace-nowrap',
+                  'min-w-0 flex-1 truncate whitespace-nowrap leading-tight',
+                  isManagedPropertiesItem ? 'text-[13px]' : 'text-sm',
                 )}
-                title={item.label}
+                title={
+                  isManagedPropertiesItem && managedProperties.length > 0
+                    ? `${item.label} (${managedProperties.length})`
+                    : item.label
+                }
               >
                 {item.label}
                 {isManagedPropertiesItem && managedProperties.length > 0 ? (
-                  <span className="ms-1 text-[10px] text-muted-foreground">({managedProperties.length})</span>
+                  <span className="ms-1 tabular-nums text-[11px] text-muted-foreground">
+                    ({managedProperties.length})
+                  </span>
                 ) : null}
               </span>
             )}
@@ -368,33 +374,27 @@ export function Sidebar({
         collapsed ? 'w-[4.75rem]' : 'w-[17.5rem]',
       )}
     >
-      <div className={cn('border-b border-sidebar-border p-4', collapsed && 'px-2')}>
+      <div
+        className={cn(
+          'flex items-center gap-2 border-b border-sidebar-border px-3 py-2.5',
+          collapsed && 'justify-center px-2',
+        )}
+      >
         {collapsed ? (
           <Logo size="sm" showBeta={false} className="justify-center [&_span]:hidden" />
         ) : (
-          <Logo size="sm" className="[&_.text-foreground]:text-sidebar-foreground" />
+          <Logo size="sm" className="min-w-0 flex-1 [&_.text-foreground]:text-sidebar-foreground" />
         )}
         {!isMobileDrawer && (
           <button
             type="button"
-            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={() => persist({ ...safePrefs, sidebarCollapsed: !safePrefs.sidebarCollapsed })}
             aria-pressed={safePrefs.sidebarCollapsed}
             aria-label={safePrefs.sidebarCollapsed ? 'הרחבת התפריט' : 'כיווץ התפריט'}
             title={safePrefs.sidebarCollapsed ? 'הרחבת התפריט' : 'כיווץ התפריט'}
           >
             {safePrefs.sidebarCollapsed ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
-            {!collapsed && <span>כיווץ תפריט</span>}
-          </button>
-        )}
-        {!collapsed && (
-          <button
-            type="button"
-            className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-            onClick={() => setNavEditMode((open) => !open)}
-            aria-pressed={navEditMode}
-          >
-            {navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
           </button>
         )}
       </div>
@@ -513,9 +513,34 @@ export function Sidebar({
             </>
           )}
           {!collapsed && (
-            <Button variant="outline" size="sm" className="mb-2 w-full" onClick={() => resetPrefs()}>
-              <RotateCcw className="h-4 w-4" />
-              איפוס תפריט
+            <div className="mb-2 flex flex-col gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setNavEditMode((open) => !open)}
+                aria-pressed={navEditMode}
+                title={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
+              >
+                <Pencil className="h-4 w-4" />
+                {navEditMode ? 'סיום עריכה' : 'עריכת תפריט'}
+              </Button>
+              <Button variant="outline" size="sm" className="w-full" onClick={() => resetPrefs()}>
+                <RotateCcw className="h-4 w-4" />
+                איפוס תפריט
+              </Button>
+            </div>
+          )}
+          {collapsed && !isMobileDrawer && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mb-2 w-full"
+              title={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
+              aria-label={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
+              onClick={() => setNavEditMode((open) => !open)}
+            >
+              <Pencil className="h-4 w-4" />
             </Button>
           )}
           <Button

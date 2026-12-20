@@ -24,6 +24,10 @@ import {
   loadAiLeaseQueueMeta,
   saveAiLeaseQueueMeta,
 } from '../lib/aiLease/queueMetaStore';
+import { applyPipelineVersionUpgrade, reparseQueueItemFromStoredText } from '../lib/aiLease/extractionPipelineVersion';
+import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from '../lib/aiLease/liveMatchCatalog';
+import { suggestMatchForExtraction } from '../lib/aiLease/mockMatchCatalog';
+import { reconcileDiff } from '../lib/aiLease/reconcileDiff';
 
 type InternalItem = AiLeaseQueueItem & { _file?: File };
 const memoryFiles = new Map<string, File>();
@@ -49,6 +53,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [blankSelection, setBlankSelection] = useState(false);
   const [duplicateConflict, setDuplicateConflict] = useState<DuplicateImportConflict | null>(null);
   const [fileAvailability, setFileAvailability] = useState<Record<string, boolean>>({});
+  const [pipelineRefreshNoticeHe, setPipelineRefreshNoticeHe] = useState<string | null>(null);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -58,10 +63,32 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     }
   }, [items, uid]);
 
+  const refreshMatchAfterReparse = useCallback(async (item: AiLeaseQueueItem): Promise<AiLeaseQueueItem> => {
+    if (!item.extraction) return item;
+    const catalog = await loadAiLeaseMatchCatalog();
+    const match = item.extraction.synthetic
+      ? suggestMatchForExtraction(item.extraction)
+      : suggestMatchFromCatalog(item.extraction, catalog);
+    const reconcile =
+      match.existingLease != null ? reconcileDiff(match.existingLease, item.extraction) : undefined;
+    return { ...item, match, reconcile };
+  }, []);
+
   useEffect(() => {
-    const restored = loadAiLeaseQueueMeta(uid) as InternalItem[];
+    const raw = loadAiLeaseQueueMeta(uid) as InternalItem[];
     restoredRef.current = true;
-    if (restored.length === 0) return;
+    if (raw.length === 0) return;
+    let upgradedCount = 0;
+    const restored = raw.map((row) => {
+      const { item, upgraded } = applyPipelineVersionUpgrade(row);
+      if (upgraded) upgradedCount += 1;
+      return item;
+    });
+    if (upgradedCount > 0) {
+      setPipelineRefreshNoticeHe(
+        `עודכן מנוע קריאת החוזה — ${upgradedCount} מסמך/ים רועננו מהטקסט השמור (ללא העלאה מחדש).`,
+      );
+    }
     setItems(restored);
     setDraftPending(true);
     setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
@@ -94,7 +121,15 @@ export function useAiLeaseImportQueue(userId?: string | null) {
       setFileAvailability(availability);
       setFileEpoch((n) => n + 1);
     })();
-  }, [uid]);
+    if (upgradedCount > 0) {
+      void (async () => {
+        const catalogReady = await loadAiLeaseMatchCatalog();
+        void catalogReady;
+        const next = await Promise.all(restored.map((row) => refreshMatchAfterReparse(row)));
+        setItems(next);
+      })();
+    }
+  }, [refreshMatchAfterReparse, uid]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
     memoryFiles.set(queueId, file);
@@ -391,9 +426,42 @@ export function useAiLeaseImportQueue(userId?: string | null) {
         retryItem(existing.id);
       } else if (action === 'retry_save') {
         await retryStorageSave(existing.id);
+      } else if (action === 'continue') {
+        const { item: upgraded, upgraded: didUpgrade } = applyPipelineVersionUpgrade(existing);
+        if (didUpgrade) {
+          const withMatch = await refreshMatchAfterReparse(upgraded);
+          setItems((prev) => prev.map((row) => (row.id === withMatch.id ? withMatch : row)));
+          setPipelineRefreshNoticeHe('עודכן מנוע קריאת החוזה — הנתונים רועננו מהטקסט השמור.');
+        }
       }
     },
-    [duplicateConflict, enqueueAcceptedFiles, persistFile, removeDraft, retryItem, retryStorageSave],
+    [
+      duplicateConflict,
+      enqueueAcceptedFiles,
+      persistFile,
+      refreshMatchAfterReparse,
+      removeDraft,
+      retryItem,
+      retryStorageSave,
+    ],
+  );
+
+  const reparseFromStoredText = useCallback(
+    async (id: string) => {
+      const item = itemsRef.current.find((row) => row.id === id);
+      if (!item) return null;
+      const result = reparseQueueItemFromStoredText(item);
+      if (!result.upgraded) return result;
+      const withMatch = await refreshMatchAfterReparse(result.item);
+      setItems((prev) => prev.map((row) => (row.id === id ? withMatch : row)));
+      if (result.suggestOcrRescan) {
+        setPipelineRefreshNoticeHe(
+          'העיבוד מחדש הושלם. אם הנתונים עדיין שגויים — ייתכן שצריך סריקת OCR מחדש.',
+        );
+      }
+      return result;
+    },
+    [refreshMatchAfterReparse],
   );
 
   const loadFixturesByName = useCallback(
@@ -460,5 +528,8 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     reattachFile,
     removeDraft,
     fileAvailability,
+    pipelineRefreshNoticeHe,
+    dismissPipelineRefreshNotice: () => setPipelineRefreshNoticeHe(null),
+    reparseFromStoredText,
   };
 }

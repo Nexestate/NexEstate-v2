@@ -7,6 +7,7 @@ import type {
 import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 import type { AiLeaseExtraction } from './types';
 import { normalizePartyName, significantNameTokens } from './leaseTextNormalize';
+import { inferTenantEntityKind } from './tenantHintPresentation';
 
 export type MatchReason = {
   entity: 'tenant' | 'property' | 'unit' | 'lease';
@@ -77,6 +78,8 @@ export function rankTenantMatches(
   const signatoryName = extraction.tenant_hint.signatory_name;
   const signatoryNorm = signatoryName ? normalizePartyName(signatoryName) : '';
   const nameUnknown = !name || name === 'לא זוהה שם שוכר';
+  const extractedKind = inferTenantEntityKind(extraction.tenant_hint);
+  const companyNorm = company ? normalizePartyName(company) : '';
 
   return tenants
     .map((tenant) => {
@@ -130,6 +133,33 @@ export function rankTenantMatches(
         } else if (nearName(name, tenant.full_name)) {
           score += 10;
           reasons.push({ entity: 'tenant', score: 10, reasonHe: 'שם דומה או עם שגיאת כתיב' });
+        }
+      }
+      if (extractedKind === 'company' && companyNorm) {
+        const recordCompanyNorm = normalizePartyName(tenant.company_name ?? '');
+        const companyAligned =
+          (recordCompanyNorm && (recordCompanyNorm === companyNorm || tokenOverlap(company!, tenant.company_name ?? '').length > 0)) ||
+          (companyNumber && tenantHp === companyNumber);
+        if (!companyAligned && signatoryNorm && tenantNameNorm === signatoryNorm) {
+          return { row: tenant, score: 0, reasons: [] };
+        }
+        if (!tenant.company_name && !companyAligned && signatoryNorm && tenantNameNorm === signatoryNorm) {
+          return { row: tenant, score: 0, reasons: [] };
+        }
+        if (companyAligned && tenant.company_name && tenant.full_name && tenantNameNorm !== companyNorm) {
+          reasons.push({
+            entity: 'tenant',
+            score: 0,
+            reasonHe: `חברה במערכת: ${tenant.company_name} · איש קשר: ${tenant.full_name}`,
+          });
+        }
+        if (companyAligned && tenant.company_name) {
+          score += 8;
+          reasons.push({ entity: 'tenant', score: 8, reasonHe: 'התאמה לרשומת חברה במערכת' });
+        }
+        if (!companyAligned && !tenant.company_name && score > 0 && score < 40) {
+          score = Math.min(score, 12);
+          reasons.push({ entity: 'tenant', score: 0, reasonHe: 'ייתכן איש קשר בלבד — לא שם החברה מהמסמך' });
         }
       }
       if (company && tenant.company_name && normalizePartyName(tenant.company_name) === normalizePartyName(company)) {

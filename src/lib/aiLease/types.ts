@@ -50,6 +50,10 @@ export type AiLeaseExtractionFields = {
   rent_per_sqm?: AiLeaseMoneyField;
   rent_schedule?: AiLeaseScalarField<string | null>;
   addenda_notes?: AiLeaseScalarField<string | null>;
+  /** מספר גוש — מטא-דאטה משפטית, לא סכום כספי. */
+  cadastral_gush?: AiLeaseScalarField<string | null>;
+  /** חלקות (מופרדות בפסיקים) */
+  cadastral_plots?: AiLeaseScalarField<string | null>;
   property_address?: AiLeaseScalarField<string | null>;
   unit_number?: AiLeaseScalarField<string | null>;
   floor?: AiLeaseScalarField<number | null>;
@@ -187,6 +191,10 @@ export type AiLeaseExtraction = {
     stand_in_file: string;
     /** Date token parsed from upload filename only — not verified from contract body. */
     upload_filename_date_hint?: string | null;
+    /** Parser pipeline generation; used to refresh extractions from cached OCR text. */
+    extraction_pipeline_version?: number;
+    /** Tenant hint keys corrected manually — preserved across re-parse. */
+    manual_tenant_hint_keys?: string[];
   };
   tenant_hint: AiLeaseTenantHint;
   fields: AiLeaseExtractionFields;

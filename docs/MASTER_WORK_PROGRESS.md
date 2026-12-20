@@ -34,6 +34,15 @@
 - **Parser:** ח.פ. checksum; תאריך תחילה; הרכב שכירות שקוף; מילת מפתח בהתאמה.
 - **QA:** Vitest 460, Playwright (wave9 + import + nav), OCR אמרטק מקומי.
 
+## 20.12.2026 — גל 10 (**PR #195** · בפרסום)
+
+- **Pipeline:** `LEASE_EXTRACTION_PIPELINE_VERSION=10`, reparse מטקסט שמור + `mergeExtractionAfterReparse` (שומר תיקונים ידניים), `pipelineUpgradeVersion` ללא לולאה; OCR מחדש נפרד מ-parser.
+- **Parser:** `cadastral_gush` / `cadastral_plots`; גוש לא ב-`rent_schedule`.
+- **ייבוא UI:** שלב 2 קומפקטי; שלב 3 — מסננים, קבוצות, טבלת השוואה, PDF דביק; שלב 4 — `LeaseImportConfirmStep`.
+- **תפריט:** כיווץ באייקון; עריכה בתחתית; «נכסים מנוהלים (N)» בשורה אחת.
+- **QA:** Vitest 464+, Build PASS; אימות חי E2E — חשבון מורשה נדרש.
+- **שורש פער מקומי↔פרוד:** `docs/PROD_VS_LOCAL_OCR_ROOT_CAUSE_HE.md`.
+
 ## 20.12.2026 — גל 9 (בפיתוח — ארכיון)
 
 - **תפריט:** ייבוא/טיוטות תחת «חוזים» לכל נכס; הסרת לשוניות ראשיות; פעולות מהירות ב-`/broker/actions`.

@@ -8,8 +8,13 @@ test.describe('Wave 9 — property lease nav & import shell', () => {
 
   test('managed properties nav has no top-level lease import/drafts duplicates', async ({ page }) => {
     await page.goto('/broker/properties');
-    await expect(page.getByRole('link', { name: 'נכסים מנוהלים' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'נכסים מנוהלים' })).toBeVisible();
+    const menuBtn = page.getByRole('button', { name: 'תפריט' });
+    if (await menuBtn.isVisible().catch(() => false)) {
+      await menuBtn.click();
+    }
     const sidebar = page.locator('aside');
+    await expect(sidebar.getByRole('link', { name: /נכסים מנוהלים/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^ייבוא חוזה$/ })).toHaveCount(0);
     await expect(sidebar.getByRole('link', { name: /^טיוטות חוזה$/ })).toHaveCount(0);
   });

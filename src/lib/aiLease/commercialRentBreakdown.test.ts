@@ -17,4 +17,16 @@ describe('commercialRentBreakdown', () => {
     const finalRow = rows.find((r) => r.label.includes('סופי'));
     expect(finalRow?.source).toBe('missing');
   });
+
+  it('does not treat parcel block numbers as price tiers', () => {
+    const text = `--- עמוד 1 ---
+גוש 19159 חלקה 8
+דמי שכירות 22 ₪ למ"ר
+שטח נטו 190 מ"ר`;
+    const extraction = parseLeaseTextToExtraction({ fileName: 'generic.pdf', text, pageCount: 1 });
+    const tiers = buildCommercialRentBreakdown(extraction).find((r) => r.label.includes('מדרגות'));
+    expect(tiers?.value ?? '').not.toMatch(/19159/);
+    const parcel = buildCommercialRentBreakdown(extraction).find((r) => r.label.includes('גוש'));
+    expect(parcel?.value).toMatch(/19159/);
+  });
 });

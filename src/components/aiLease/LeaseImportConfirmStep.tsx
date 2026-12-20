@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import type { AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
+import type { AiLeaseMatchRefs, AiLeaseExistingLeaseSnapshot } from '../../lib/aiLease/types';
+import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
+import { LeaseImportApprovalSummary } from './LeaseImportApprovalSummary';
+import { Badge } from '../ui/Badge';
+
+export function LeaseImportConfirmStep({
+  item,
+  match,
+  catalog,
+  pendingFieldCount,
+  existingLease,
+  conflictCount,
+  unchangedSummary,
+  childrenActions,
+}: {
+  item: AiLeaseQueueItem;
+  match: AiLeaseMatchRefs | null;
+  catalog: AiLeaseMatchCatalog | null;
+  pendingFieldCount: number;
+  existingLease?: AiLeaseExistingLeaseSnapshot | null;
+  conflictCount?: number;
+  unchangedSummary?: string[];
+  childrenActions?: ReactNode;
+}) {
+  const storageLabel =
+    item.storageStatus === 'saved'
+      ? 'נשמר באחסון פרטי'
+      : item.storageStatus === 'local_only'
+        ? 'נשמר במכשיר בלבד'
+        : (item.storageMessageHe ?? 'ממתין לשמירה');
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">אישור לפני שמירה</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          סיכום הפעולה בסביבה מבודדת — אין עדכון אוטומטי של רשומות אמיתיות ללא אישורכם.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {pendingFieldCount > 0 ? <Badge variant="warning">{pendingFieldCount} שדות ממתינים לאישור</Badge> : null}
+          {conflictCount ? <Badge variant="outline">{conflictCount} סתירות פתוחות</Badge> : null}
+          {item.storageStatus === 'failed' ? <Badge variant="destructive">שמירת מסמך נכשלה</Badge> : null}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <LeaseImportApprovalSummary
+          match={match}
+          extraction={item.extraction ?? null}
+          catalog={catalog}
+          pendingFieldCount={pendingFieldCount}
+          existingLease={existingLease}
+          storageLabel={storageLabel}
+        />
+        {unchangedSummary && unchangedSummary.length > 0 ? (
+          <div className="rounded-lg border border-border p-3">
+            <p className="font-medium">ללא שינוי במערכת</p>
+            <p className="text-muted-foreground">{unchangedSummary.join(' · ')}</p>
+          </div>
+        ) : null}
+        {childrenActions}
+      </CardContent>
+    </Card>
+  );
+}
