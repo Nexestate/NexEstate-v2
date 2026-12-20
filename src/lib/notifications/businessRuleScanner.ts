@@ -43,6 +43,14 @@ export type TaskAlertInput = {
   title: string;
 };
 
+export type ServiceRequestAlertInput = {
+  id: string;
+  property_id: string;
+  due_date: string | null;
+  status: string;
+  title: string;
+};
+
 export type ScannerPrefs = {
   leadDays: number;
   today?: string;
@@ -138,6 +146,22 @@ export function scanOverduePayments(payments: PaymentAlertInput[], prefs: Scanne
     }));
 }
 
+export function scanServiceRequestsOverdue(
+  requests: ServiceRequestAlertInput[],
+  prefs: ScannerPrefs,
+): BusinessAlertCandidate[] {
+  const today = prefs.today ?? businessTodayYmd();
+  return requests
+    .filter((r) => r.status !== 'done' && r.status !== 'cancelled' && r.due_date && r.due_date < today)
+    .map((r) => ({
+      kind: 'maintenance_due' as const,
+      entityId: r.id,
+      titleHe: `קריאת שירות באיחור: ${r.title}`,
+      dueDate: r.due_date!,
+      dedupeKey: `service_overdue:${r.id}`,
+    }));
+}
+
 export function scanMaintenanceTasks(tasks: TaskAlertInput[], prefs: ScannerPrefs): BusinessAlertCandidate[] {
   const today = prefs.today ?? businessTodayYmd();
   const lead = prefs.leadDays;
@@ -156,12 +180,14 @@ export function scanAllBusinessAlerts(input: {
   leases: LeaseAlertInput[];
   payments: PaymentAlertInput[];
   tasks: TaskAlertInput[];
+  serviceRequests?: ServiceRequestAlertInput[];
   prefs: ScannerPrefs;
 }): BusinessAlertCandidate[] {
   return dedupeBusinessAlerts([
     ...scanLeaseBusinessAlerts(input.leases, input.prefs),
     ...scanOverduePayments(input.payments, input.prefs),
     ...scanMaintenanceTasks(input.tasks, input.prefs),
+    ...scanServiceRequestsOverdue(input.serviceRequests ?? [], input.prefs),
   ]);
 }
 

@@ -30,6 +30,12 @@ export type OpsServiceRequestRecord = ServiceRequestRow & {
   unit_label: string;
   org_id: string;
   documentation: OpsWorkOrderDocument[];
+  category?: string | null;
+  due_date?: string | null;
+  quote_amount?: number | null;
+  expected_cost?: number | null;
+  actual_cost?: number | null;
+  change_log?: Array<{ at: string; note: string }>;
 };
 
 export type VendorRow = {

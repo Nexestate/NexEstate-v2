@@ -65,6 +65,9 @@ export const LazyFinanceAutomationsSettingsPage = lazy(() =>
 export const LazyVendorsPage = lazy(() =>
   import('./pages/broker/VendorsPage').then((m) => ({ default: m.VendorsPage })),
 );
+export const LazyMaintenanceHubPage = lazy(() =>
+  import('./pages/broker/MaintenanceHubPage').then((m) => ({ default: m.MaintenanceHubPage })),
+);
 export const LazyLeasesPage = lazy(() =>
   import('./pages/broker/LeasesPage').then((m) => ({ default: m.LeasesPage })),
 );

@@ -187,6 +187,12 @@ export function devTenantFixturesForEmail(email: string | null | undefined): Ops
   return OPS_DEV_TENANT_FIXTURES.filter((t) => t.email === needle);
 }
 
+export function listAllDevServiceRequests(): OpsServiceRequestRecord[] {
+  return readSnapshot().serviceRequests.slice().sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+}
+
 export function listDevServiceRequestsForProperty(propertyId: string): OpsServiceRequestRecord[] {
   return readSnapshot()
     .serviceRequests.filter((r) => r.property_id === propertyId)
@@ -220,6 +226,12 @@ function stripDevFields(record: OpsServiceRequestRecord): ServiceRequestRow {
     unit_label: _u,
     org_id: _o,
     documentation: _d,
+    category: _c,
+    due_date: _dd,
+    quote_amount: _q,
+    expected_cost: _e,
+    actual_cost: _a,
+    change_log: _l,
     ...row
   } = record;
   return row;
@@ -229,10 +241,16 @@ export function createDevServiceRequest(input: {
   userId: string;
   propertyId: string;
   unitId?: string | null;
-  tenantId: string;
+  tenantId?: string | null;
   notes: string;
   orgId: string;
   unitLabel?: string;
+  category?: string;
+  priority?: OpsServiceRequestRecord['priority'];
+  due_date?: string | null;
+  vendor_id?: string | null;
+  expected_cost?: number | null;
+  quote_amount?: number | null;
 }): ServiceRequestRow {
   const snapshot = readSnapshot();
   const ts = nowIso();
@@ -240,19 +258,25 @@ export function createDevServiceRequest(input: {
     id: newId('sr'),
     property_id: input.propertyId,
     unit_id: input.unitId ?? null,
-    tenant_id: input.tenantId,
+    tenant_id: input.tenantId ?? null,
     status: 'open',
     assignee: null,
-    vendor_id: null,
+    vendor_id: input.vendor_id ?? null,
     notes: input.notes.trim(),
-    cost: null,
+    cost: input.expected_cost ?? null,
     created_by: input.userId,
     created_at: ts,
     updated_at: ts,
-    priority: 'normal',
+    priority: input.priority ?? 'normal',
     unit_label: input.unitLabel ?? '—',
     org_id: input.orgId,
     documentation: [],
+    category: input.category ?? null,
+    due_date: input.due_date ?? null,
+    quote_amount: input.quote_amount ?? null,
+    expected_cost: input.expected_cost ?? null,
+    actual_cost: null,
+    change_log: [{ at: ts, note: 'נפתחה קריאת שירות' }],
   };
   snapshot.serviceRequests = [record, ...snapshot.serviceRequests];
   writeSnapshot(snapshot);

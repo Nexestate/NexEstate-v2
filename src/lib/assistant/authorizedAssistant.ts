@@ -34,6 +34,22 @@ export function answerAuthorizedQuestion(question: string, facts: AssistantFacts
       usedFacts: [],
     };
   }
+  if (/attention|what needs|requires attention/.test(q) || /מה דורש|תשומת ליבי|דורש טיפול היום/.test(q)) {
+    const parts: string[] = [];
+    if (facts.expiringLeases > 0) parts.push(`${facts.expiringLeases} חוזים מסתיימים`);
+    if (facts.overduePayments > 0) parts.push(`${facts.overduePayments} תשלומים באיחור`);
+    if (facts.openMaintenance > 0) parts.push(`${facts.openMaintenance} קריאות שירות`);
+    if (facts.openTasks > 0) parts.push(`${facts.openTasks} משימות`);
+    return {
+      answerHe:
+        parts.length > 0
+          ? `היום כדאי לטפל ב: ${parts.join(' · ')}.`
+          : 'אין סעיפים דחופים בנתונים המורשים — בדקו דוחות לפרטים.',
+      usedFacts: ['expiringLeases', 'overduePayments', 'openMaintenance', 'openTasks'],
+      href: '/broker/actions',
+      hrefLabel: 'מרכז פעולות',
+    };
+  }
   if (/חוז(ים|ה).*פעיל|active lease/.test(q) || /כמה חוזים/.test(q)) {
     return {
       answerHe: `יש ${facts.activeLeases} חוזים פעילים בנתונים שהחשבון מורשה לראות.`,
