@@ -26,7 +26,7 @@
 | Sprint E Users | COMPLETED | `admin-manage-user` · Owner Principal · ban gates | — |
 | Admin Users UX | DEPLOYED | PR #146 MERGED | — |
 | Admin Properties | DEVELOPMENT | PR #151 drill-down FE (`/admin/properties/:id`) | RLS grants + Audit server |
-| Leases | STRONG | 29 leases prod · renew · VAT · agreements/signing | AI import Stage 1.5+ |
+| Leases | STRONG | 29 leases prod · renew · VAT · agreements/signing · #187 בפרוד | AI import גל 2: נרמול/תאריכים/התאמה — ענף `feature/doc-intelligence-wave-2` · Storage/jobs **חסום** |
 | Finance | DEVELOPMENT | ledger flag · Reports · automations prefs (local) PR #154 | חובות · server automations · AI invoices |
 | Tenants | DISCOVERY→DEVELOPMENT | messaging/docs flags | פורטל שוכרים MVP |
 | Maintenance | DISCOVERY→DEVELOPMENT | `MaintenancePanel` | work orders · vendors |

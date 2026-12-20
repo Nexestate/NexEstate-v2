@@ -79,7 +79,7 @@ describe('contentTypeFor', () => {
 describe('sanitizeStorageUserMessage', () => {
   it('replaces stale Invalid key messages restored from local drafts', () => {
     expect(sanitizeStorageUserMessage('Invalid key: user/imports/q/הסכם.pdf')).toBe(
-      'שמירת המסמך נכשלה. ניתן לנסות שוב.',
+      'לא הצלחנו לשמור את המסמך בשרת. ניתן להמשיך בבדיקת הנתונים ולנסות לשמור שוב בהמשך.',
     );
   });
 });

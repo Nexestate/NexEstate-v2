@@ -840,18 +840,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {importReconcile.labelHe}
               {importReconcile.secondaryHe ? ` · ${importReconcile.secondaryHe}` : ''}
             </p>
-            {selected.storageMessageHe && step < 3 && !isScanning ? (
-              <p className={selected.storageStatus === 'saved' ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>
-                {selected.storageMessageHe}
-              </p>
+            {selected.storageStatus === 'saved' && selected.storageMessageHe && step < 3 && !isScanning ? (
+              <p className="text-sm text-success">{selected.storageMessageHe}</p>
             ) : null}
-            {selected.storageStatus === 'failed' && !isScanning ? (
+            {selected.storageStatus === 'failed' && !isScanning && step < 2 ? (
               <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
                 נסה לשמור שוב
               </Button>
-            ) : null}
-            {selected.storageStatus === 'failed' && isScanning ? (
-              <p className="text-sm text-muted-foreground">שמירת המקור נכשלה — אפשר לנסות שוב אחרי הסריקה.</p>
             ) : null}
             {importReconcile.fileMissing ? (
               <div className="w-full rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
@@ -988,13 +983,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 {' · '}
                 זמן שחלף {formatElapsed(elapsedMs)}
               </p>
-              {selected.progressPercent != null ? (
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                {selected.progressPercent != null ? (
                   <div className="h-full bg-primary transition-all" style={{ width: `${selected.progressPercent}%` }} />
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">ההתקדמות מוצגת לפי שלב העיבוד, בלי אחוז מדומה.</p>
-              )}
+                ) : (
+                  <div className="h-full w-2/5 animate-pulse rounded-full bg-primary/70" />
+                )}
+              </div>
               {selected.progressPercent != null ? (
                 <p className="text-xs text-muted-foreground">{selected.progressPercent}%</p>
               ) : null}
@@ -1334,8 +1329,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             {
                               title: 'כספים ותשלומים',
                               keys: [
-                                ['monthly_rent', 'שכ״ד חודשי'],
-                                ['annual_rent', 'שכ״ד שנתי'],
+                                ['monthly_rent', 'דמי שכירות חודשיים'],
+                                ['annual_rent', 'דמי שכירות שנתיים'],
                                 ['deposit', 'פיקדון'],
                                 ['vat_rate', 'שיעור מע״מ'],
                                 ['management_fee', 'דמי ניהול'],
@@ -1706,7 +1701,7 @@ function ExtractedTermsSummary({ extraction }: { extraction?: AiLeaseQueueItem['
   const rows: Array<[string, string]> = [
     ['תחילה', extractedDisplay(extraction.fields.start_date?.value)],
     ['סיום', extractedDisplay(extraction.fields.end_date?.value)],
-    ['שכ״ד', extractedDisplay(extraction.fields.monthly_rent?.value)],
+    ['דמי שכירות', extractedDisplay(extraction.fields.monthly_rent?.value)],
     ['פיקדון', extractedDisplay(extraction.fields.deposit?.value)],
     ['מע״מ', vat == null ? 'לא זוהה במסמך' : `${Math.round(vat * 100)}%`],
     ['כתובת', extractedDisplay(extraction.fields.property_address?.value)],

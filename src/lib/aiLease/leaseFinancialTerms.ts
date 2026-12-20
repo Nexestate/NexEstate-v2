@@ -17,7 +17,11 @@ export function extractRentPerSqm(text: string): AiLeaseExtractionFields['rent_p
   const section = text.match(/(?:8\s*דמי\s*(?:ה)?שכירות|דמי\s*השפירות|דמי\s*השכירות)[\s\S]{0,900}/i);
   const haystack = section?.[0] ?? text;
   const offset = section?.index ?? 0;
-  const hit = haystack.match(/(\d{1,3})\s*₪\s*למ["״']?ר/i);
+  const hit =
+    haystack.match(/(\d{1,3})\s*₪\s*למ["״']?ר/i) ??
+    haystack.match(/יעמדו\s*על\s*(\d{1,3})\s*₪\s*למ/i) ??
+    text.match(/(?:שנה\s*הראשונה|בשנה\s*הראשונה)[\s\S]{0,240}?(\d{1,3})\s*₪\s*למ["״']?ר/i) ??
+    text.match(/(\d{1,3})\s*₪\s*למ["״']?ר[^\n]{0,40}(?:נטו|לחודש|לשנה)/i);
   if (!hit) {
     return { value: null, currency: 'ILS', source_page: 1, confidence: 0.15 };
   }

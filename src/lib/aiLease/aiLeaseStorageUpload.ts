@@ -113,14 +113,14 @@ export function humanStorageErrorHe(raw: string | undefined, status?: number): s
   if (message.includes('duplicate') || message.includes('already exists') || message.includes('resource already')) {
     return 'המסמך כבר שמור באחסון הפרטי.';
   }
-  return 'שמירת המסמך נכשלה. ניתן לנסות שוב.';
+  return 'לא הצלחנו לשמור את המסמך בשרת. ניתן להמשיך בבדיקת הנתונים ולנסות לשמור שוב בהמשך.';
 }
 
 export function sanitizeStorageUserMessage(raw: string | undefined): string {
   const text = raw ?? '';
   if (!text) return 'המסמך ממתין לשמירה.';
   if (/invalid key|uuid|storage|bucket|ai-lease|\/imports\//i.test(text) || /[\u0590-\u05FF].*\.pdf/i.test(text)) {
-    return 'שמירת המסמך נכשלה. ניתן לנסות שוב.';
+    return 'לא הצלחנו לשמור את המסמך בשרת. ניתן להמשיך בבדיקת הנתונים ולנסות לשמור שוב בהמשך.';
   }
   return text;
 }

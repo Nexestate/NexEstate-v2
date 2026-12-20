@@ -331,7 +331,7 @@ export async function processQueueItem(
       extraction,
       extractTimingsMs: parsed.timingsMs,
       pageCount: parsed.extraction.document_meta.page_count,
-      stageHe: 'מחלץ פרטי שכירות מהמסמך',
+      stageHe: 'מזהה את פרטי ההסכם',
     });
     const documentText = parsed.documentText;
     publish({ progress: 92, progressPercent: 92, documentText, stageHe: stageLabelHe('match') });
@@ -352,7 +352,7 @@ export async function processQueueItem(
       status: 'ready',
       progress: 100,
       progressPercent: 100,
-      stageHe: 'סריקת המסמך הסתיימה',
+      stageHe: 'מכין את הנתונים לבדיקה',
       currentPage: readyPageCount(working),
       match,
       reconcile,
@@ -391,7 +391,7 @@ export async function processQueueItem(
       progress: aborted ? 0 : working.progress,
       progressPercent: aborted ? null : working.progressPercent,
       errorMessage: aborted ? undefined : message,
-      stageHe: aborted ? 'הסריקה נעצרה' : 'הסריקה נכשלה',
+      stageHe: aborted ? 'הסריקה נעצרה' : 'לא הצלחנו לקרוא את המסמך במלואו',
     };
   }
 }

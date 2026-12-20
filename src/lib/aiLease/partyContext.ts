@@ -51,19 +51,26 @@ export function isCompanyIdLabelNear(text: string, index: number): boolean {
 }
 
 export function extractTenantPartyBlock(text: string): { name?: string; companyNumber?: string; lineIndex: number } {
-  const between = text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]+)/i);
+  const between =
+    text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
+    text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]+)/i) ??
+    text.match(/מצד\s*שני[^\n]{0,40}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i);
   if (!between?.[1]) return { lineIndex: -1 };
   const line = between[1].replace(/\s+/g, ' ').trim();
   const namePart = line
     .replace(/\s*(?:ח\.?\s*[פףם]\.?|ח\.ם\.?)\s*[:：]?\s*\d{5,9}.*$/i, '')
     .replace(/\s*ע"י.*$/i, '')
     .trim();
-  const hpMatch = line.match(/(?:ח\.?\s*[פףם]\.?|ח\.ם\.?)\s*[:：]?\s*(\d{8,9})/i) ?? line.match(/(\d{8,9})/);
-  let companyNumber = hpMatch?.[1];
-  if (companyNumber && companyNumber.length === 9 && companyNumber.startsWith('31')) {
+  const hpLabeled = line.match(/(?:ח\.?\s*[פףם]\.?|ח\.ם\.?|p\.?\s*m\.?)\s*[:：]?\s*(\d{8,9})/i);
+  let companyNumber = hpLabeled?.[1];
+  if (companyNumber && companyNumber.length === 9 && companyNumber.startsWith('31') && hpLabeled) {
     companyNumber = `5${companyNumber.slice(1)}`;
-  } else if (companyNumber && companyNumber.length === 8 && companyNumber.startsWith('3')) {
+  } else if (companyNumber && companyNumber.length === 8 && companyNumber.startsWith('3') && hpLabeled) {
     companyNumber = `5${companyNumber}`;
+  }
+  if (!companyNumber) {
+    const bare = line.match(/\b([345]\d{8})\b/);
+    companyNumber = bare?.[1];
   }
   return {
     name: namePart.length > 2 ? namePart : undefined,
