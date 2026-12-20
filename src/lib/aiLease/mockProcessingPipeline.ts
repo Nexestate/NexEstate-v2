@@ -12,6 +12,11 @@ import { runLeaseDocumentIntelligence } from './documentIntelligence';
 import { extractLeaseDocumentLocally } from './extractLeaseDocument';
 import { measurablePercent, stageLabelHe, type LeaseExtractProgress } from './extractProgress';
 import { extractionRichnessScore, isRicherExtraction } from './extractionRichness';
+import {
+  mergeDocumentTexts,
+  mergeScanExtractions,
+  type ScanMergeSummary,
+} from './mergeScanExtractions';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog } from './liveMatchCatalog';
 import { suggestMatchForExtraction } from './mockMatchCatalog';
 import { loadStandInText } from './standInContent';
@@ -79,6 +84,8 @@ export type AiLeaseQueueItem = {
   scanArchive?: ScanResultArchive;
   /** User can roll back when the latest scan is poorer than the archive. */
   scanRestoreOffer?: boolean;
+  scanMergeSummary?: ScanMergeSummary;
+  ocrPagesCompleted?: number;
 };
 
 export type ScanResultArchive = {
@@ -228,7 +235,12 @@ type InternalQueueItem = AiLeaseQueueItem & { _file?: File };
 
 async function parseUploadedFile(
   file: File,
-  options?: { signal?: AbortSignal; onProgress?: (progress: LeaseExtractProgress) => void; enhanced?: boolean },
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (progress: LeaseExtractProgress) => void;
+    enhanced?: boolean;
+    contentHash?: string;
+  },
 ): Promise<{
   extraction: AiLeaseExtraction;
   documentText: string;
@@ -251,7 +263,12 @@ async function parseUploadedFile(
     const documentText = await loadStandInText(extraction.document_meta.stand_in_file);
     return { extraction, documentText };
   }
-  const local = await extractLeaseDocumentLocally(file, options);
+  const local = await extractLeaseDocumentLocally(file, {
+    signal: options?.signal,
+    enhanced: options?.enhanced,
+    contentHash: options?.contentHash,
+    onProgress: options?.onProgress,
+  });
   const { extraction, validation } = runLeaseDocumentIntelligence({
     fileName: file.name,
     text: local.text,
@@ -350,8 +367,11 @@ export async function processQueueItem(
     const parsed = await parseUploadedFile(file, {
       signal: options?.signal,
       enhanced: Boolean(item.enhancedScan),
+      contentHash: item.contentHash,
       onProgress: (progress) => {
         const overall = overallPercentFromExtractProgress(progress);
+        const ocrPagesCompleted =
+          progress.stage === 'ocr' ? progress.pagesDone : working.ocrPagesCompleted ?? 0;
         publish({
           progress: overall ?? working.progress,
           progressPercent: overall,
@@ -360,11 +380,21 @@ export async function processQueueItem(
             : progress.stageHe,
           currentPage: progress.page,
           pageCount: progress.pageCount ?? working.pageCount,
+          ocrPagesCompleted,
         });
       },
     });
     if (parsed.methodHe) providerTrace.push(parsed.methodHe);
-    const extraction = parsed.extraction;
+    let extraction = parsed.extraction;
+    let documentText = parsed.documentText;
+    let scanMergeSummary: ScanMergeSummary | undefined;
+    const archive = item.scanArchive;
+    if (archive?.extraction) {
+      const merged = mergeScanExtractions(archive.extraction, extraction);
+      extraction = merged.extraction;
+      documentText = mergeDocumentTexts(archive.documentText ?? '', documentText);
+      scanMergeSummary = merged.summary;
+    }
     publish({
       progress: 88,
       progressPercent: 88,
@@ -373,8 +403,7 @@ export async function processQueueItem(
       pageCount: parsed.extraction.document_meta.page_count,
       stageHe: 'מזהה את פרטי ההסכם',
     });
-    const documentText = parsed.documentText;
-    publish({ progress: 92, progressPercent: 92, documentText, stageHe: stageLabelHe('match') });
+    publish({ progress: 92, progressPercent: 92, documentText, extraction, stageHe: stageLabelHe('match') });
     const catalog = await loadAiLeaseMatchCatalog();
     const match = extraction.synthetic
       ? suggestMatchForExtraction(extraction)
@@ -387,20 +416,27 @@ export async function processQueueItem(
       versionMeta: item.versionMeta,
       leaseId: match.refs.lease_id,
     });
-    const archive = item.scanArchive;
     const poorerThanArchive =
-      archive?.extraction && extraction
+      archive?.extraction && !scanMergeSummary
         ? !isRicherExtraction(extraction, archive.extraction) &&
           extractionRichnessScore(extraction) < archive.richness - 1
-        : false;
+        : scanMergeSummary
+          ? scanMergeSummary.mergedRichness < archive!.richness - 1
+          : false;
 
     const ready: AiLeaseQueueItem = {
       ...stripInternal(working),
       status: 'ready',
       progress: 100,
       progressPercent: 100,
-      stageHe: poorerThanArchive ? 'הסריקה הסתיימה — התוצאה החדשה חלשה מהקודמת' : 'הסריקה הושלמה',
+      stageHe: scanMergeSummary
+        ? 'הסריקה הושלמה — אוחדו נתונים מהסריקה הנוכחית והקודמת'
+        : poorerThanArchive
+          ? 'הסריקה הסתיימה — התוצאה החדשה חלשה מהקודמת'
+          : 'הסריקה הושלמה',
       currentPage: readyPageCount(working),
+      extraction,
+      documentText,
       match,
       reconcile,
       providerTrace: [...providerTrace],
@@ -410,6 +446,8 @@ export async function processQueueItem(
       attachmentStub,
       scanRestoreOffer: poorerThanArchive,
       scanArchive: poorerThanArchive ? archive : undefined,
+      scanMergeSummary,
+      extractTimingsMs: parsed.timingsMs,
     };
     if (options?.userId && ready.storageStatus === 'saved') {
       await uploadAiLeaseSessionJson({

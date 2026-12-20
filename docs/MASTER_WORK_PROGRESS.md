@@ -53,7 +53,12 @@
 - **E2E:** `lease-import-10d-verification.spec.ts` · צילום אקורדיונים סגורים `docs/wave-10c-screenshots/step3-accordions-closed-1920.png`.
 - **פרוד:** `index-C7Nkv5vp.js`.
 
-## 20.12.2026 — גל 10ה (**רגרסיית ייבוא P0** · ענף `feature/wave-10e-import-regression-p0`)
+## 20.12.2026 — גל 10ו (**יציבות OCR** · `feature/wave-10f-ocr-stability`)
+
+- איחוד סריקות ברמת שדה, מטמון OCR, worker משותף, סקריפט triple-scan מקומי.
+- ראה `docs/WAVE_10F_OCR_STABILITY_HE.md`.
+
+## 20.12.2026 — גל 10ה (**רגרסיית ייבוא P0** · **#202 MERGED**)
 
 - **שורש:** reparse טיוטות + UI במהלך סריקה + התאמות אגרסיביות + אחוז OCR מטעה.
 - **תיקון:** ארכיון סריקה, חסימת שלב 3, שדרוג pipeline לפי `extractionRichness`, התאמה מחמירה, שלבי סריקה, JSON הצמדה → עברית.

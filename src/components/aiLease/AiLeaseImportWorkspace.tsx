@@ -70,6 +70,7 @@ import { LeaseImportMatchStep } from './LeaseImportMatchStep';
 import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
+import { LeaseImportScanMergeSummary } from './LeaseImportScanMergeSummary';
 import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
 const STEPS = [
   { id: 1, label: 'העלאת מסמך' },
@@ -1060,7 +1061,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 ) : null}
               </div>
               {scanPresentation.percent != null && !scanPresentation.indeterminate ? (
-                <p className="text-xs text-muted-foreground">{scanPresentation.percent}% מהתהליך הכולל</p>
+                <p className="text-xs text-muted-foreground">אומדן התקדמות: {scanPresentation.percent}%</p>
               ) : null}
               <Button type="button" variant="outline" size="sm" onClick={cancelProcessing}>
                 עצירת סריקה
@@ -1120,6 +1121,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     </Button>
                   </CardContent>
                 </Card>
+              ) : null}
+
+              {selected.scanMergeSummary ? (
+                <LeaseImportScanMergeSummary summary={selected.scanMergeSummary} />
               ) : null}
 
               {qualityReport && selected.status === 'ready' && step < 3 && !isScanning ? (

@@ -271,7 +271,7 @@ export function Sidebar({
             onClick={onClose}
             className={() =>
               cn(
-                'flex h-11 min-h-11 flex-1 items-center gap-3 overflow-hidden rounded-lg px-3 text-sm font-medium transition-colors',
+                'flex h-11 min-h-11 flex-1 items-center gap-2 overflow-hidden rounded-lg px-2.5 text-sm font-medium transition-colors',
                 collapsed && 'justify-center px-2',
                 active
                   ? 'bg-primary/10 font-semibold text-primary'
@@ -283,10 +283,8 @@ export function Sidebar({
             {!collapsed && (
               <span
                 className={cn(
-                  'min-w-0 flex-1 leading-snug',
-                  isManagedPropertiesItem
-                    ? 'whitespace-normal text-[13px] leading-tight'
-                    : 'truncate whitespace-nowrap text-sm',
+                  'min-w-0 flex-1 truncate whitespace-nowrap',
+                  isManagedPropertiesItem ? 'text-[11px] sm:text-xs' : 'text-sm',
                 )}
               >
                 {isManagedPropertiesItem && managedProperties.length > 0

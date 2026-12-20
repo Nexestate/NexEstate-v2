@@ -307,10 +307,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
           storageMessageHe: row.storageStatus === 'failed' ? 'המסמך ממתין לשמירה.' : row.storageMessageHe,
           scanArchive,
           scanRestoreOffer: false,
-          extraction: scanArchive ? undefined : row.extraction,
-          match: scanArchive ? undefined : row.match,
-          documentText: scanArchive ? undefined : row.documentText,
-          reconcile: scanArchive ? undefined : row.reconcile,
+          scanMergeSummary: undefined,
         };
       });
       itemsRef.current = next;
