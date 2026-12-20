@@ -53,10 +53,13 @@
 - **E2E:** `lease-import-10d-verification.spec.ts` · צילום אקורדיונים סגורים `docs/wave-10c-screenshots/step3-accordions-closed-1920.png`.
 - **פרוד:** `index-C7Nkv5vp.js`.
 
-## 20.12.2026 — גל 10ו (**יציבות OCR** · `feature/wave-10f-ocr-stability`)
+## 20.12.2026 — גל 10ו (**יציבות OCR** · **#203 MERGED** · `f320fba`)
 
-- איחוד סריקות ברמת שדה, מטמון OCR, worker משותף, סקריפט triple-scan מקומי.
-- ראה `docs/WAVE_10F_OCR_STABILITY_HE.md`.
+- **פורסם:** איחוד סריקות ברמת שדה (`mergeScanExtractions`), מטמון OCR + worker משותף, סיכום merge, התקדמות סריקה מדויקת יותר.
+- **דוחות:** `docs/WAVE_10F_OCR_STABILITY_HE.md` · `docs/WAVE_10F_DELIVERY_REPORT_HE.md` · מטריצת QA `docs/WAVE_10F_ACCEPTANCE_FIELD_ACCURACY_HE.md`.
+- **פרוד:** `index-C994iffq.js` (אימות 20.12 אחרי #203).
+- **מודול ייבוא:** לא מסומן מושלם — נדרש QA אמרטek×3 + Storage P0.
+- **המשך UI:** ענף `feature/wave-10f-delivery` — תפריט צד, סיכום workbench, שוכר מול איש קשר.
 
 ## 20.12.2026 — גל 10ה (**רגרסיית ייבוא P0** · **#202 MERGED**)
 

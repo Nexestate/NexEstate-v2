@@ -1,4 +1,5 @@
 import { isDemoMode, requireSupabase } from '../services/serviceHelpers';
+import { resolveTenantDisplayName } from './entityNormalize';
 import { detectPossibleDuplicateTenants } from './duplicateTenantDetection';
 import {
   explainMatch,
@@ -174,11 +175,17 @@ export function suggestMatchFromCatalog(
     existingLease,
     duplicateDetection: detectPossibleDuplicateTenants(catalog.tenants, extraction.tenant_hint),
     reasonHe: explainMatch(catalog, extraction),
-    createTenantProposed:
-      !matchedTenant &&
-      !ambiguous &&
-      tenantRanked.length === 0 &&
-      extraction.tenant_hint.display_name !== 'לא זוהה שם שוכר',
+    createTenantProposed: (() => {
+      if (matchedTenant || ambiguous || tenantRanked.length > 0) return false;
+      const h = extraction.tenant_hint;
+      const resolved = resolveTenantDisplayName({
+        blockName: h.display_name,
+        companyName: h.company_name,
+        regexName: h.display_name,
+        signatoryName: h.signatory_name ?? h.contact_name,
+      });
+      return resolved.display_name !== 'לא זוהה שם שוכר';
+    })(),
     tenantCandidates: tenantRanked.slice(0, 5).map((row) => ({
       id: row.row.id,
       label: row.row.full_name,
