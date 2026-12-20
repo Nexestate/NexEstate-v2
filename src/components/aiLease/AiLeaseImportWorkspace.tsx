@@ -56,7 +56,9 @@ import {
   compareTenantContacts,
 } from '../../lib/aiLease/isolatedTenantLease';
 import { LeaseImportApprovalSummary } from './LeaseImportApprovalSummary';
+import { LeasePdfFullscreenModal } from './LeasePdfFullscreenModal';
 import { LeasePdfViewer } from './LeasePdfViewer';
+import { inferTenantEntityKind, tenantCompanyNumberWarning } from '../../lib/aiLease/tenantHintPresentation';
 import { confidenceLabelHe } from '../../lib/aiLease/confidence';
 import { reparseLeaseQueueItemFields } from '../../lib/aiLease/documentIntelligence';
 import {
@@ -72,6 +74,7 @@ import { annexStatusLabelHe, compareAnnexToLease } from '../../lib/aiLease/annex
 import { canActivateFutureTerms } from '../../lib/aiLease/leaseEffectiveDating';
 import { canEnterImportStep, reconcileLeaseImportItem } from '../../lib/aiLease/leaseImportState';
 import { resolveCatalogLeaseSnapshot } from '../../lib/aiLease/resolveCatalogLeaseSnapshot';
+import { buildCommercialRentBreakdown } from '../../lib/aiLease/commercialRentBreakdown';
 import { RentChangeCalculator } from '../broker/RentChangeCalculator';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 const STEPS = [
@@ -149,6 +152,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const autoStartedRef = useRef<string | null>(null);
   const [searchParams] = useSearchParams();
   const annexLeaseId = searchParams.get('annexFor');
+  const contextPropertyId = searchParams.get('property');
+  const contextUnitId = searchParams.get('unit');
+  const contextTenantId = searchParams.get('tenant');
+  const [pdfFullscreen, setPdfFullscreen] = useState(false);
   const [classificationOverride, setClassificationOverride] = useState<LeaseDocumentClassification | null>(null);
   const [stepBlockHe, setStepBlockHe] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'new' | 'delete' | 'replace' | null>(null);
@@ -171,6 +178,36 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       .then(setCatalog)
       .catch(() => setCatalog({ properties: [], units: [], tenants: [], leases: [] }));
   }, []);
+
+  useEffect(() => {
+    if (!catalog || selected?.matchOverrides) return;
+    const patch: Partial<AiLeaseMatchRefs> = {};
+    if (contextPropertyId && catalog.properties.some((p) => p.id === contextPropertyId)) {
+      patch.property_id = contextPropertyId;
+      patch.property_label = catalog.properties.find((p) => p.id === contextPropertyId)?.title;
+    }
+    if (contextTenantId && catalog.tenants.some((t) => t.id === contextTenantId)) {
+      const tenant = catalog.tenants.find((t) => t.id === contextTenantId)!;
+      patch.tenant_id = tenant.id;
+      patch.tenant_label = tenant.full_name;
+      if (!patch.property_id && tenant.property_id) {
+        patch.property_id = tenant.property_id;
+        patch.property_label = catalog.properties.find((p) => p.id === tenant.property_id)?.title;
+      }
+    }
+    if (contextUnitId && catalog.units.some((u) => u.id === contextUnitId)) {
+      const unit = catalog.units.find((u) => u.id === contextUnitId)!;
+      patch.unit_id = unit.id;
+      patch.unit_label = unit.label;
+      if (!patch.property_id) {
+        patch.property_id = unit.property_id;
+        patch.property_label = catalog.properties.find((p) => p.id === unit.property_id)?.title;
+      }
+    }
+    if (Object.keys(patch).length > 0) {
+      setMatchDraft((prev) => ({ ...patch, ...prev }));
+    }
+  }, [catalog, contextPropertyId, contextTenantId, contextUnitId, selected?.matchOverrides]);
 
   useEffect(() => {
     setDecisions({});
@@ -885,6 +922,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               pageCount={pageCount}
               fallbackText={selected.documentText}
               onPageChange={setHighlightPage}
+              onOpenFullscreen={() => setPdfFullscreen(true)}
             />
           ) : null}
           {selected.status === 'ready' && step === 2 && importReconcile.canReview ? (
@@ -1176,6 +1214,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   <CardContent className="space-y-4">
                     <PartySummary extraction={selected.extraction} />
                     <ExtractedTermsSummary extraction={selected.extraction} />
+                    <CommercialRentBreakdown extraction={selected.extraction} />
                     <MatchPanel
                       catalog={catalog}
                       match={effectiveMatch}
@@ -1209,6 +1248,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         pageCount={pageCount}
                         fallbackText={selected.documentText}
                         onPageChange={setHighlightPage}
+                        onOpenFullscreen={() => setPdfFullscreen(true)}
                       />
                       <button
                         type="button"
@@ -1292,21 +1332,41 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           <div className="rounded-xl border border-border p-3">
                             <p className="font-medium">פרטי שוכר שזוהו</p>
                             <PartySummary extraction={selected.extraction} />
+                            {selected.extraction
+                              ? tenantCompanyNumberWarning(selected.extraction.tenant_hint) ? (
+                                  <p className="mt-2 text-sm text-warning">
+                                    {tenantCompanyNumberWarning(selected.extraction.tenant_hint)}
+                                  </p>
+                                ) : null
+                              : null}
                             <div className="mt-3 grid gap-2 sm:grid-cols-2">
                               {(
-                                [
-                                  ['display_name', 'שם השוכר'],
-                                  ['company_name', 'שם חברה'],
-                                  ['company_number', 'ח.פ.'],
-                                  ['id_number', 'ת.ז.'],
-                                  ['contact_name', 'איש קשר'],
-                                  ['phone', 'טלפון'],
-                                  ['extra_phone', 'טלפון נוסף'],
-                                  ['email', 'דוא״ל'],
-                                  ['address', 'כתובת למשלוח הודעות'],
-                                  ['business_address', 'כתובת עסקית'],
-                                  ['signatory_name', 'מורשה חתימה'],
-                                ] as Array<[TenantHintKey, string]>
+                                (() => {
+                                  const kind = selected.extraction
+                                    ? inferTenantEntityKind(selected.extraction.tenant_hint)
+                                    : 'unknown';
+                                  const base: Array<[TenantHintKey, string]> = [
+                                    ['display_name', kind === 'company' ? 'שם החברה (שוכר)' : 'שם השוכר'],
+                                    ['contact_name', 'איש קשר'],
+                                    ['phone', 'טלפון'],
+                                    ['extra_phone', 'טלפון נוסף'],
+                                    ['email', 'דוא״ל'],
+                                    ['address', 'כתובת למשלוח הודעות'],
+                                    ['business_address', 'כתובת עסקית'],
+                                    ['signatory_name', 'מורשה חתימה (שוכר)'],
+                                    ['signatory_id_number', 'ת.ז. מורשה חתימה'],
+                                  ];
+                                  if (kind === 'company') {
+                                    return [
+                                      base[0]!,
+                                      ['company_number', 'מספר ח.פ.'],
+                                      ...base.slice(1),
+                                    ] as Array<[TenantHintKey, string]>;
+                                  }
+                                  return [['display_name', 'שם השוכר'], ['id_number', 'תעודת זהות'], ...base.slice(1)] as Array<
+                                    [TenantHintKey, string]
+                                  >;
+                                })()
                               ).map(([key, label]) => (
                                 <label key={key} className="flex flex-col gap-1 text-sm">
                                   <span className="text-muted-foreground">{label}</span>
@@ -1328,10 +1388,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         {(
                           [
                             {
-                              title: 'פרטי שוכר ומשכיר',
+                              title: 'פרטי המשכיר ומורשי חתימה',
                               keys: [
                                 ['landlord_name', 'משכיר'],
-                                ['signatory_name', 'מורשה חתימה'],
                                 ['guarantor_name', 'ערב'],
                                 ['landlord_company_number', 'ח.פ. משכיר'],
                                 ['landlord_phone', 'טלפון משכיר'],
@@ -1742,6 +1801,15 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           ) : null}
         </div>
       ) : null}
+      <LeasePdfFullscreenModal
+        open={pdfFullscreen}
+        onClose={() => setPdfFullscreen(false)}
+        file={selectedFile}
+        page={highlightPage}
+        pageCount={pageCount}
+        fallbackText={selected?.documentText}
+        onPageChange={setHighlightPage}
+      />
     </div>
   );
 }
@@ -1749,6 +1817,31 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 function extractedDisplay(value: unknown): string {
   if (value == null || value === '') return 'לא זוהה במסמך';
   return String(value);
+}
+
+function CommercialRentBreakdown({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
+  if (!extraction) return null;
+  const rows = buildCommercialRentBreakdown(extraction);
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <p className="font-medium">הרכב דמי שכירות (שקוף)</p>
+      <p className="text-xs text-muted-foreground">מוצגים ערכים שחולצו או חושבו — לא סכום סופי ללא אימות במסמך.</p>
+      <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+        {rows.map((row) => (
+          <div key={row.label}>
+            <dt className="text-muted-foreground">{row.label}</dt>
+            <dd>
+              {row.value}
+              {row.source === 'inferred' ? (
+                <span className="ms-1 text-xs text-warning">(מחושב)</span>
+              ) : null}
+              {row.source === 'missing' ? <span className="ms-1 text-xs text-muted-foreground">(נדרשת בדיקה)</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 function ExtractedTermsSummary({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
@@ -1778,37 +1871,53 @@ function ExtractedTermsSummary({ extraction }: { extraction?: AiLeaseQueueItem['
 function PartySummary({ extraction }: { extraction?: AiLeaseQueueItem['extraction'] }) {
   if (!extraction) return null;
   const hint = extraction.tenant_hint;
+  const kind = inferTenantEntityKind(hint);
+  const hpWarning = tenantCompanyNumberWarning(hint);
   return (
-    <dl className="grid gap-2 text-sm sm:grid-cols-2">
+    <dl className="grid gap-3 text-sm sm:grid-cols-2">
       <div>
-        <dt className="text-muted-foreground">פרטי השוכר</dt>
-        <dd>{hint.display_name}</dd>
+        <dt className="text-muted-foreground">שוכר</dt>
+        <dd className="font-medium">{hint.display_name || 'לא זוהה במסמך'}</dd>
+        <dd className="text-xs text-muted-foreground">{kind === 'company' ? 'חברה' : kind === 'individual' ? 'אדם פרטי' : 'סוג לא זוהה'}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">חברה / ח.פ. / ת.ז.</dt>
+        <dt className="text-muted-foreground">{kind === 'company' ? 'מספר ח.פ.' : 'תעודת זהות'}</dt>
         <dd>
-          {[hint.company_name, hint.company_number, hint.id_number || hint.fake_id_number].filter(Boolean).join(' · ') ||
-            'לא זוהה'}
+          {kind === 'company'
+            ? hint.company_number || 'לא זוהה במסמך'
+            : hint.id_number || hint.fake_id_number || 'לא זוהה במסמך'}
         </dd>
+        {hpWarning ? <dd className="text-xs text-warning">{hpWarning}</dd> : null}
       </div>
+      {kind === 'company' && hint.signatory_name ? (
+        <div>
+          <dt className="text-muted-foreground">מורשה חתימה (שוכר)</dt>
+          <dd>
+            {[hint.signatory_name, hint.signatory_id_number].filter(Boolean).join(' · ')}
+          </dd>
+        </div>
+      ) : null}
       <div>
-        <dt className="text-muted-foreground">טלפון ודוא״ל</dt>
+        <dt className="text-muted-foreground">קשר</dt>
         <dd>
           {[hint.phone || hint.fake_phone, hint.extra_phone, hint.email, hint.contact_name, hint.address]
             .filter(Boolean)
-            .join(' · ') || 'לא זוהה'}
+            .join(' · ') || 'לא זוהה במסמך'}
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">משכיר / מורשה חתימה / ערב</dt>
+        <dt className="text-muted-foreground">משכיר</dt>
+        <dd>{extractedDisplay(extraction.fields.landlord_name?.value)}</dd>
+        <dd className="text-xs text-muted-foreground">
+          ח.פ. {extractedDisplay(extraction.fields.landlord_company_number?.value)}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground">מורשה חתימה / ערב (משכיר)</dt>
         <dd>
-          {[
-            extraction.fields.landlord_name?.value,
-            extraction.fields.signatory_name?.value,
-            extraction.fields.guarantor_name?.value,
-          ]
+          {[extraction.fields.landlord_signatory_name?.value, extraction.fields.guarantor_name?.value]
             .filter(Boolean)
-            .join(' · ') || 'לא זוהה'}
+            .join(' · ') || 'לא זוהה במסמך'}
         </dd>
       </div>
     </dl>

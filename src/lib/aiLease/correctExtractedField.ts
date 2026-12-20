@@ -82,6 +82,7 @@ export type TenantHintKey = keyof Pick<
   | 'business_address'
   | 'contact_name'
   | 'signatory_name'
+  | 'signatory_id_number'
 >;
 
 /** Manual tenant-hint correction stays on the local extraction payload. */

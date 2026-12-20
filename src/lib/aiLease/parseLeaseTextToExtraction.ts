@@ -22,7 +22,7 @@ import {
   isPersonalIdLabelNear,
   partyRoleBefore,
 } from './partyContext';
-import { normalizeLeaseText } from './leaseTextNormalize';
+import { normalizeLeaseText, normalizePartyName } from './leaseTextNormalize';
 import { resolveTenantDisplayName, stripCompanyNumberFromName } from './entityNormalize';
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
@@ -803,6 +803,31 @@ export function parseLeaseTextToExtraction(input: {
       confidence: 0.58,
     };
   }
+  if (tenantHint.signatory_name && filled.signatory_name?.value) {
+    const sig = String(filled.signatory_name.value).trim();
+    if (sig === tenantHint.signatory_name.trim() || normalizePartyName(sig) === normalizePartyName(tenantHint.signatory_name)) {
+      delete filled.signatory_name;
+    }
+  }
+  if (
+    (filled.monthly_rent?.value == null || filled.monthly_rent.value === 0) &&
+    filled.rent_per_sqm?.value != null &&
+    filled.net_area_sqm?.value != null
+  ) {
+    const perSqm = Number(filled.rent_per_sqm.value);
+    const area = Number(filled.net_area_sqm.value);
+    if (Number.isFinite(perSqm) && Number.isFinite(area) && perSqm > 0 && area > 0) {
+      filled.monthly_rent = {
+        value: Math.round(perSqm * area),
+        currency: 'ILS',
+        source_page: filled.rent_per_sqm.source_page ?? filled.net_area_sqm.source_page ?? 1,
+        confidence: Math.min(0.55, filled.rent_per_sqm.confidence, filled.net_area_sqm.confidence),
+        value_kind: 'inferred',
+        source_snippet: 'חישוב: מחיר למ״ר × שטח נטו — יש לאמת מול ניסוח דמי השכירות בחוזה',
+      };
+    }
+  }
+
   if (filled.unit_number?.value != null) {
     const rawUnit = String(filled.unit_number.value);
     const residenceInTenantHeader = text.match(/דירה\s*(\d{1,4})/i);

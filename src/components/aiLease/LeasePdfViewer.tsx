@@ -11,9 +11,21 @@ type Props = {
   onPageChange: (page: number) => void;
   /** Compact toolbar + capped canvas height for wizard steps while scanning. */
   compact?: boolean;
+  /** Inside fullscreen modal — skip outer chrome. */
+  embedded?: boolean;
+  onOpenFullscreen?: () => void;
 };
 
-export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChange, compact = false }: Props) {
+export function LeasePdfViewer({
+  file,
+  page,
+  pageCount,
+  fallbackText,
+  onPageChange,
+  compact = false,
+  embedded = false,
+  onOpenFullscreen,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,11 +99,14 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
     };
   }, [fallbackText, file, page, scale]);
 
+  const fitWidth = () => setScale(compact ? 0.95 : 1.1);
+  const fitPage = () => setScale(compact ? 0.95 : 1.35);
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">המסמך המקורי</p>
-        <div className="flex items-center gap-2">
+        {!embedded ? <p className="text-sm font-medium">המסמך המקורי</p> : <span />}
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -121,6 +136,17 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
           <Button type="button" size="sm" variant="outline" onClick={() => setScale((cur) => Math.min(2.2, cur + 0.2))}>
             הגדלה
           </Button>
+          <Button type="button" size="sm" variant="outline" onClick={fitWidth}>
+            התאמה לרוחב
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={fitPage}>
+            עמוד שלם
+          </Button>
+          {!embedded && onOpenFullscreen ? (
+            <Button type="button" size="sm" variant="outline" onClick={onOpenFullscreen}>
+              גודל מלא
+            </Button>
+          ) : null}
         </div>
       </div>
       {busy ? <p className="text-sm text-muted-foreground">טוען את המסמך...</p> : null}
@@ -131,7 +157,21 @@ export function LeasePdfViewer({ file, page, pageCount, fallbackText, onPageChan
           compact ? 'max-h-56' : 'max-h-[min(70vh,42rem)]',
         )}
       >
-        <canvas ref={canvasRef} className="mx-auto max-w-full" />
+        <div
+          className={cn('mx-auto max-w-full', onOpenFullscreen && !embedded && 'cursor-zoom-in')}
+          onClick={() => onOpenFullscreen?.()}
+          onKeyDown={(e) => {
+            if (onOpenFullscreen && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onOpenFullscreen();
+            }
+          }}
+          role={onOpenFullscreen && !embedded ? 'button' : undefined}
+          tabIndex={onOpenFullscreen && !embedded ? 0 : undefined}
+          aria-label={onOpenFullscreen && !embedded ? 'פתיחת המסמך בגודל מלא' : undefined}
+        >
+          <canvas ref={canvasRef} className="mx-auto max-w-full" />
+        </div>
         {error && fallbackText ? (
           <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap p-3 text-base leading-7 text-foreground">
             {fallbackText}

@@ -6,11 +6,11 @@ test('broker can pin and reorder nav items and keep them after reload', async ({
   await expect(page).toHaveURL(/\/broker\/?$/);
   await openMobileNav(page);
   const nav = page.getByRole('complementary').filter({ visible: true }).getByRole('navigation', { name: 'ניווט ראשי' });
-  const pin = nav.getByRole('button', { name: 'נעיצה: ייבוא חוזה' });
+  const pin = nav.getByRole('button', { name: 'נעיצה: מרכז פעולות' });
   await expect(pin).toBeVisible();
   await pin.click();
   await expect(nav.getByText('מועדפים')).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'הסרת נעיצה: ייבוא חוזה' }).first()).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'הסרת נעיצה: מרכז פעולות' }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'עריכת תפריט' }).filter({ visible: true }).first().click();
   const grip = nav.getByRole('button', { name: 'גרירת חיפוש מרכזי' }).first();
