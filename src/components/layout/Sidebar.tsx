@@ -206,7 +206,7 @@ export function Sidebar({
           dragPath.current = null;
         }}
       >
-        <div className="group flex items-center gap-1">
+        <div className="group flex min-w-0 flex-nowrap items-center gap-0.5">
           {!collapsed && navEditMode && (
             <button
               type="button"
@@ -288,7 +288,7 @@ export function Sidebar({
                 )}
               >
                 {isManagedPropertiesItem && managedProperties.length > 0
-                  ? `${item.label} (${managedProperties.length})`
+                  ? `${item.label}\u00A0(${managedProperties.length})`
                   : item.label}
               </span>
             )}

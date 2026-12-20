@@ -36,6 +36,7 @@ import {
 } from '../../lib/aiLease/isolatedApplyStore';
 import type { AiLeaseExtractionFields } from '../../lib/aiLease/types';
 import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
+import { resolveTenantDisplayName } from '../../lib/aiLease/entityNormalize';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
 import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
@@ -622,10 +623,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   );
   const storageLineHe = useMemo(() => (selected ? storageUserLineHe(selected) : null), [selected]);
   const documentTenantName = useMemo(() => {
-    const n = selected?.extraction?.tenant_hint?.display_name?.trim();
-    if (!n || n === 'לא זוהה שם שוכר') return undefined;
-    return n;
-  }, [selected?.extraction?.tenant_hint?.display_name]);
+    const h = selected?.extraction?.tenant_hint;
+    if (!h) return undefined;
+    const resolved = resolveTenantDisplayName({
+      blockName: h.display_name,
+      companyName: h.company_name,
+      regexName: h.display_name,
+      signatoryName: h.signatory_name ?? h.contact_name,
+    });
+    if (resolved.display_name === 'לא זוהה שם שוכר') return undefined;
+    return resolved.display_name;
+  }, [selected?.extraction?.tenant_hint]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -1515,15 +1523,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             ) : null}
             {selected && importReconcile.canReview && step === 3 ? (
               <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end">
-                {(pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0) && (
+                {pendingCount > 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {pendingCount > 0
-                      ? `נותרו ${pendingCount} החלטות לאישור לפני המעבר לשלב הבא.`
-                      : `נותרו ${workbenchStats?.missingCritical} שדות קריטיים לאימות.`}
+                    נותרו {pendingCount} החלטות לאישור לפני המעבר לשלב הבא.
                   </p>
-                )}
+                ) : null}
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {(pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0) ? (
+                  {pendingCount > 0 ? (
                     <Button
                       type="button"
                       variant="outline"

@@ -154,12 +154,22 @@ export function LeaseImportReviewWorkbench({
 
   const dataPane = (
     <div className="space-y-3 text-[15px]">
-      <div className="flex flex-wrap gap-2 text-sm">
-        <StatPill label="זוהו במסמך" value={stats.identifiedFromDocument} />
-        <StatPill label="מהמערכת" value={stats.filledFromSystem} variant="muted" />
-        <StatPill label="סתירות" value={stats.conflicts} variant={stats.conflicts ? 'warn' : 'muted'} />
-        <StatPill label="לבדיקה" value={stats.needsReview} variant={stats.needsReview ? 'warn' : 'muted'} />
-        <StatPill label="קריטיים חסרים" value={stats.missingCritical} variant={stats.missingCritical ? 'bad' : 'muted'} />
+      <div className="rounded-lg border border-border/80 bg-muted/10 p-3 text-sm">
+        <p className="font-medium text-foreground">סיכום איכות הסריקה</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <StatPill label="זוהו במסמך" value={stats.identifiedFromDocument} />
+          <StatPill label="מהמערכת" value={stats.filledFromSystem} variant="muted" />
+          <StatPill label="סתירות" value={stats.conflicts} variant={stats.conflicts ? 'warn' : 'muted'} />
+          <StatPill label="החלטות נדרשות" value={stats.needsReview} variant={stats.needsReview ? 'warn' : 'muted'} />
+          {stats.missingCritical > 0 ? (
+            <StatPill label="קריטיים חסרים" value={stats.missingCritical} variant="bad" />
+          ) : null}
+        </div>
+        {stats.missingCritical > 0 ? (
+          <p className="mt-2 text-muted-foreground">
+            {stats.missingCritical} שדות קריטיים דורשים אימות לפני אישור — שדות אופציונליים ריקים אינם חוסמים.
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -212,11 +222,7 @@ export function LeaseImportReviewWorkbench({
         </div>
       ) : null}
 
-      {stats.missingCritical > 0 ? (
-        <div ref={firstIssueRef} className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
-          <p className="font-medium text-destructive">{stats.missingCritical} שדות קריטיים דורשים אימות לפני אישור</p>
-        </div>
-      ) : null}
+      {stats.missingCritical > 0 ? <div ref={firstIssueRef} className="h-0 w-full scroll-mt-24" aria-hidden /> : null}
 
       {vatBlock ? (
         <section className="rounded-lg border border-border/80 p-3">
