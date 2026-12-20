@@ -53,7 +53,9 @@ export function isCompanyIdLabelNear(text: string, index: number): boolean {
 export function extractTenantPartyBlock(text: string): { name?: string; companyNumber?: string; lineIndex: number } {
   const between =
     text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
-    text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]+)/i) ??
+    text.match(/(?:מצד\s*שני)[^\n]{0,80}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
+    text.match(/(?:ובין|לבין)\s*[:：]?\s*\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
+    text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]{8,120})/i) ??
     text.match(/מצד\s*שני[^\n]{0,40}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i);
   if (!between?.[1]) return { lineIndex: -1 };
   const line = between[1].replace(/\s+/g, ' ').trim();
@@ -110,10 +112,8 @@ export function extractLandlordOpeningBlock(text: string): { name?: string; comp
   const fallbackHp = [...preTenant.matchAll(/(\d{9})/g)]
     .map((m) => m[1])
     .find((n) => /^[345]\d{8}$/.test(n) && n !== tenantHp);
-  const lateHits = [...text.matchAll(/(5148\d{5})/g)].map((m) => m[1]).filter((n) => n !== tenantHp);
-  const signatureHp = lateHits.length > 0 ? lateHits[lateHits.length - 1] : undefined;
   return {
     name: name && name.length > 4 ? name.replace(/^[\s‎\u200e\u200f\da-z.\-]{0,12}/i, '').trim() : undefined,
-    companyNumber: signatureHp ?? fallbackHp ?? companyNumber,
+    companyNumber: fallbackHp ?? companyNumber,
   };
 }

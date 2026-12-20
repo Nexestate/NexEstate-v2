@@ -44,18 +44,20 @@ function pickField<T extends AiLeaseExtractionFields[keyof AiLeaseExtractionFiel
 ): T | undefined {
   const ps = fieldStrength(prior);
   const fs = fieldStrength(fresh);
+  const meaningful = (s: number) => s > 0;
   if (prior && fieldWasUserEdited(prior)) return prior;
+  if (!meaningful(ps) && !meaningful(fs)) return meaningful(fs) ? fresh : prior;
   if (!prior && fresh) {
-    tally.freshNew += 1;
+    if (meaningful(fs)) tally.freshNew += 1;
     return fresh;
   }
   if (prior && !fresh) {
-    tally.retainedFromPrior += 1;
+    if (meaningful(ps)) tally.retainedFromPrior += 1;
     return prior;
   }
   if (!prior && !fresh) return undefined;
   if (!valuesConflict(prior!.value, fresh!.value)) {
-    tally.unchanged += 1;
+    if (meaningful(ps) || meaningful(fs)) tally.unchanged += 1;
     return fs >= ps ? fresh : prior;
   }
   tally.conflicts += 1;
@@ -177,11 +179,18 @@ export function mergeScanExtractions(
 }
 
 export function scanMergeSummaryHe(summary: ScanMergeSummary): string {
+  const meaningful =
+    summary.freshNew + summary.improved + summary.retainedFromPrior + summary.conflicts;
+  if (meaningful === 0) {
+    return 'הסריקה הנוספת לא זיהתה פרטים חדשים. הנתונים הקודמים נשמרו.';
+  }
   const parts: string[] = [];
-  if (summary.freshNew) parts.push(`חדשים במסמך: ${summary.freshNew}`);
-  if (summary.improved) parts.push(`השתפרו: ${summary.improved}`);
-  if (summary.unchanged) parts.push(`ללא שינוי: ${summary.unchanged}`);
-  if (summary.retainedFromPrior) parts.push(`נשמרו מהסריקה הקודמת: ${summary.retainedFromPrior}`);
-  if (summary.conflicts) parts.push(`סתירות לאימות: ${summary.conflicts}`);
-  return parts.length ? parts.join(' · ') : 'אין שינוי מהותי לעומת הסריקה הקודמת';
+  if (summary.freshNew) parts.push(`זוהו ${summary.freshNew} פרטים חדשים`);
+  if (summary.improved) parts.push(`${summary.improved} פרטים השתפרו`);
+  if (summary.retainedFromPrior) parts.push(`${summary.retainedFromPrior} נשמרו מהסריקה הקודמת`);
+  if (summary.conflicts) parts.push(`${summary.conflicts} סתירות דורשות אימות`);
+  if (summary.freshRichness < summary.priorRichness - 1) {
+    parts.push('הסריקה החדשה חלשה יותר — לא הוחלפו שדות טובים');
+  }
+  return parts.join(' · ');
 }

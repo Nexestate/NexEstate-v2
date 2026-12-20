@@ -1,11 +1,12 @@
 import { reparseLeaseQueueItemFields } from './documentIntelligence';
+import { measureLeaseTextSignals, textSuggestsParserGap } from './documentTextSignals';
 import { mergeExtractionAfterReparse } from './extractionMerge';
 import { extractionRichnessScore } from './extractionRichness';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
 import type { AiLeaseExtraction } from './types';
 
 /** Bump when parser/normalization logic changes; stale localStorage drafts re-parse from saved OCR text. */
-export const LEASE_EXTRACTION_PIPELINE_VERSION = 11;
+export const LEASE_EXTRACTION_PIPELINE_VERSION = 12;
 
 export function stampExtractionPipelineVersion(extraction: AiLeaseExtraction): AiLeaseExtraction {
   return {
@@ -65,10 +66,13 @@ function runReparseOnItem(item: AiLeaseQueueItem, mode: 'pipeline_upgrade' | 'ma
       };
     }
   }
+  const signals = measureLeaseTextSignals(text);
+  const parserGap = textSuggestsParserGap(signals);
   const suggestOcrRescan =
-    quality.failureLayer === 'ocr' ||
-    (quality.status === 'failed' && quality.failureLayer !== 'parser') ||
-    (quality.status === 'insufficient' && (quality.pagesRead ?? 0) < 1);
+    !parserGap &&
+    (quality.failureLayer === 'ocr' ||
+      (quality.status === 'failed' && quality.failureLayer !== 'parser') ||
+      (quality.status === 'insufficient' && (quality.pagesRead ?? 0) < 1 && signals.signalScore < 5));
   return {
     item: {
       ...item,

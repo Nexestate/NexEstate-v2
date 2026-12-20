@@ -204,8 +204,10 @@ export function LeaseImportReviewWorkbench({
         <div className="flex flex-wrap items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 text-warning" />
           <div className="flex-1">
-            <p className="font-medium">ייתכן שצריך סריקת OCR מחדש</p>
-            <p className="text-muted-foreground">עיבוד מהטקסט השמור מעדכן רק את הפרסור.</p>
+            <p className="font-medium">ניתן לעבד מחדש את הטקסט השמור</p>
+            <p className="text-muted-foreground">
+              כשהטקסט במסמך כבר קריא, עיבוד מחדש משפר חילוץ בלי OCR. סריקה חדשה רק אם הקריאה עצמה חלשה.
+            </p>
           </div>
           <div className="flex gap-2">
             {onReparseFromText ? (

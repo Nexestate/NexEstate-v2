@@ -1,4 +1,7 @@
 import type { AiLeaseExtractionFields, AiLeaseTenantHint } from './types';
+import { normalizePartyName } from './leaseTextNormalize';
+import { extractTenantPartyBlock } from './partyContext';
+import { sectionsMatching } from './hebrewLeaseSections';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 
 const DATE_TOKEN = String.raw`(\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2})`;
@@ -105,9 +108,12 @@ function fillMoney(
 
 /** Fill only empty extracted fields from legal/OCR phrasing. Never overwrite a labeled hit. */
 export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFields): AiLeaseExtractionFields {
+  const areaFocus = sectionsMatching(text, /שטח|נטו|ברוטו|משותפ|חיוב/i);
+  const financeFocus = sectionsMatching(text, /שכירות|דמי|מחיר|למ["']ר|מע["']מ/i);
+  const mergedScan = [text, areaFocus, financeFocus].filter(Boolean).join('\n');
   const next: AiLeaseExtractionFields = { ...fields };
 
-  next.start_date = fillDate(next.start_date, text, [
+  next.start_date = fillDate(next.start_date, mergedScan, [
     new RegExp(String.raw`(?:תקופת\s*השכירות|השכירות\s*תחל|תחל\s*ביום|החל\s*מיום|מיום)\s*${DATE_TOKEN}`, 'i'),
   ]);
   next.end_date = fillDate(next.end_date, text, [
@@ -116,7 +122,7 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   next.signature_date = fillDate(next.signature_date, text, [
     new RegExp(String.raw`(?:נערך\s*ונחתם\s*ביום|נחתם\s*ביום|ביום)\s*${DATE_TOKEN}`, 'i'),
   ]);
-  next.monthly_rent = fillMoney(next.monthly_rent, text, [
+  next.monthly_rent = fillMoney(next.monthly_rent, mergedScan, [
     /(?:דמי\s*ה?שכירות[^\n]{0,40}?(?:הינם|הם|בסך|של|יעמדו על))\s*₪?\s*([\d,.]+)/i,
     /(?:דמי\s*שכירות\s*חודשיים|שכר\s*דירה\s*חודשי)[^\n]{0,24}?₪?\s*([\d,.]+)/i,
     /(?:ישולמו|תשלום)\s+[^\n]{0,30}?₪?\s*([\d,.]+)\s*₪?/i,
@@ -126,7 +132,10 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
     /(?:ערבות(?:\s*בנקאית)?|שטר\s*חוב)[^\n]{0,40}?₪?\s*([\d,.]+)/i,
   ]);
   next.management_fee = fillMoney(next.management_fee, text, [/(?:דמי\s*ניהול)[^\n]{0,24}?₪?\s*([\d,.]+)/i]);
-  next.rent_per_sqm = fillMoney(next.rent_per_sqm, text, [/(?:למ["']ר|למטר)[^\n]{0,20}?₪?\s*([\d,.]+)/i]);
+  next.rent_per_sqm = fillMoney(next.rent_per_sqm, mergedScan, [
+    /(?:למ["']ר|למטר\s*רבוע)[^\n]{0,24}?₪?\s*([\d,.]+)/i,
+    /([\d.,]+)\s*₪?\s*למ["']ר/i,
+  ]);
 
   next.property_address = fillText(next.property_address, text, [
     /(?:הנכס|המושכר|המקרקעין)\s+(?:ברחוב|בכתובת|ברח['']?|נמצא ב)\s*([^\n]{4,100})/i,
@@ -196,7 +205,7 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
     }
   }
   if (next.net_area_sqm?.value == null) {
-    const hit = firstHit(text, /(?:שטח\s*נטו|נטו)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["']ר)?/i);
+    const hit = firstHit(mergedScan, /(?:שטח\s*נטו|נטו)\s*[:：\-]?\s*([\d.]+)\s*(?:מ["']ר|מ״ר)?/i);
     if (hit) {
       next.net_area_sqm = {
         value: Number(hit.value),
@@ -288,18 +297,30 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
 }
 
 export function enrichTenantHint(text: string, hint: AiLeaseTenantHint): AiLeaseTenantHint {
-  if (hint.display_name && hint.display_name !== 'לא זוהה שם שוכר') return hint;
-  const between = firstHit(text, /לבין\s*[:：]?\s*([^\n,]{2,90})/i);
-  if (!between) return hint;
-  const display = between.value
+  const unknown = 'לא זוהה שם שוכר';
+  const contact = hint.contact_name?.trim();
+  const signatory = hint.signatory_name?.trim();
+  if (
+    hint.display_name &&
+    hint.display_name !== unknown &&
+    (!contact || normalizePartyName(hint.display_name) !== normalizePartyName(contact)) &&
+    (!signatory || normalizePartyName(hint.display_name) !== normalizePartyName(signatory))
+  ) {
+    return hint;
+  }
+  const block = extractTenantPartyBlock(text);
+  if (!block.name) return hint;
+  const name = block.name
     .replace(/\s*\((?:להלן|hereinafter)[^)]*\)\s*$/i, '')
-    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*פ\.?|טלפון|דוא["']ל).*$/i, '')
-    .replace(/[.,;:]+$/g, '')
+    .replace(/\s+ע"י.*$/i, '')
     .trim();
-  if (!display) return hint;
+  if (!name || name.length < 3) return hint;
+  if (contact && normalizePartyName(name) === normalizePartyName(contact)) return { ...hint, display_name: unknown };
+  if (signatory && normalizePartyName(name) === normalizePartyName(signatory)) return { ...hint, display_name: unknown };
   return {
     ...hint,
-    display_name: display,
-    company_name: /בע["']מ|ltd/i.test(display) ? display : hint.company_name,
+    display_name: name,
+    company_name: /בע["״'׳]?מ|ltd/i.test(name) ? name : hint.company_name,
+    company_number: hint.company_number ?? block.companyNumber,
   };
 }
