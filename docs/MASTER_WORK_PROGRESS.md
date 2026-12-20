@@ -2,12 +2,16 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
-## 20.12.2026 — Document intelligence wave 2 (ענף `feature/doc-intelligence-wave-2`)
+## 20.12.2026 — Document intelligence wave 2 (**#188 MERGED** · `dda12dc`)
 
-- **בפיתוח (מקומי):** שכבת `entityNormalize` (ח.פ./p.m., כתובת מובנית, שוכר חברה מול מורשה חתימה), תיקון תאריך תחילה מול «שנה שנייה», תאריך חתימה מורכב, התאמת שוכרים ללא שיוך למורשה בלבד, ניסוחי התקדמות בעברית עסקית, הודעת Storage מרוכזת אחת, תוויות «דמי שכירות» בייבוא.
-- **בדיקות:** Vitest **443/443** · `tsc -b` + Vite build PASS.
-- **לא פורסם עדיין:** מיזוג PR, אימות חי, OCR מלא חוזר על PDF בעלים (מקומי בלבד).
-- **חסום ללא שינוי:** Storage RLS (`20261219130000` held), גיבוי (`database_write`), `ai_lease_import_jobs`, tenant RPC (`20261219140000` held).
+- **פורסם:** PR #188 — `entityNormalize`, תאריכים, התאמת שוכרים, UX ייבוא, הודעות Storage.
+- **פרוד:** `https://www.nexestate.co` · באנדל `index-1tFsxcqU.js` (אימות 20.12).
+
+## 20.12.2026 — Document intelligence wave 3 (ענף `feature/doc-intelligence-wave-3`)
+
+- **בפיתוח:** כתובות (`propertyAddressHe`), תאריך סיום/חתימה מקובץ, יחידה ללא רעש OCR, מדרגות מחיר נקיות, ממשק בדיקה (סתירות, שדות לבדיקה, שיוך בשלב 3), corpus מסחרי, שכ״ד→דמי שכירות רוחבי (חלקי).
+- **בדיקות:** Vitest **448/448** · build PASS.
+- **גיבוי:** dump אחרון מאומת `2026-12-18T06-33-15` · אין `database_write` · **נדרשת פעולת בעלים** לפני SQL Storage (ראה `docs/APPROVAL_PACK_OWNER_HE.md`).
 
 ## 20.12.2026 — Document intelligence & reliability wave (#187 MERGED)
 

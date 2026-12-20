@@ -144,7 +144,7 @@ export function TenantDetailWorkspace({
           {monthlyTotal > 0 && (
             <p className="mt-2 text-lg font-semibold text-primary">
               {formatCurrency(monthlyTotal)}
-              <span className="text-meta ms-2 text-sm font-normal">שכ״ד חוזי ({modeLabel})</span>
+              <span className="text-meta ms-2 text-sm font-normal">דמי שכירות חוזיים ({modeLabel})</span>
             </p>
           )}
         </div>
@@ -243,7 +243,7 @@ export function TenantDetailWorkspace({
           onClick={() => setTab('payments')}
         />
         <StatCard
-          label="שכ״ד חודשי (₪)"
+          label="דמי שכירות חודשיים (₪)"
           value={monthlyTotal > 0 ? Math.round(monthlyTotal) : 0}
           icon={CreditCard}
           color="#10b981"
@@ -349,7 +349,7 @@ export function TenantDetailWorkspace({
                   value={`${formatDate(lease.start_date)} – ${formatDate(lease.end_date)}`}
                 />
                 <DetailRow
-                  label={`שכ״ד (${modeLabel})`}
+                  label={`דמי שכירות (${modeLabel})`}
                   value={
                     <div>
                       <span className="text-primary">{formatLeaseRent(lease)}</span>

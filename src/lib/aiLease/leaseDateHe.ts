@@ -168,3 +168,42 @@ export function pickSignatureDate(text: string): { iso: string | null; index: nu
   }
   return { iso: null, index: -1, confidence: 0.15 };
 }
+
+/** Prefer explicit end / expiry; supports Hebrew ranges "מיום … ועד יום …". */
+export function pickLeaseEndDate(text: string): { iso: string | null; index: number; confidence: number } {
+  const candidates: Array<{ iso: string; index: number; score: number }> = [];
+  const push = (raw: string, index: number, score: number) => {
+    const iso = toIsoDate(raw) ?? normalizeOcrDateToken(raw);
+    if (iso) candidates.push({ iso, index, score });
+  };
+
+  const range = text.match(
+    /(?:תקופת\s*השכירות|תקופת\s*החוזה)[^\n]{0,120}?(?:מיום|החל\s*מ(?:יום)?)\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})[\s\S]{0,80}?(?:ועד(?:\s*ל?יום)?|עד(?:\s*יום)?)\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/i,
+  );
+  if (range?.[2]) push(range[2], range.index ?? 0, 0.92);
+
+  for (const m of text.matchAll(
+    /(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/gi,
+  )) {
+    push(m[1]!, m.index ?? 0, 0.88);
+  }
+  for (const m of text.matchAll(/(?:ועד(?:\s*ל?יום)?|עד(?:\s*יום)?|until)\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/gi)) {
+    const window = text.slice(Math.max(0, (m.index ?? 0) - 120), m.index ?? 0);
+    if (!/שכירות|חוזה|תקופה|lease/i.test(window)) continue;
+    push(m[1]!, m.index ?? 0, 0.74);
+  }
+
+  if (candidates.length === 0) return { iso: null, index: -1, confidence: 0.15 };
+  candidates.sort((a, b) => b.score - a.score || b.index - a.index);
+  const best = candidates[0]!;
+  return { iso: best.iso, index: best.index, confidence: Math.min(1, Math.max(0, best.score)) };
+}
+
+/** Generic date token in upload filename (e.g. 9.5.2021.pdf) — low confidence hint only. */
+export function pickDateFromFileName(fileName: string): { iso: string | null; confidence: number } {
+  const base = fileName.replace(/\.[^.]+$/, '');
+  const m = base.match(/(\d{1,2})[.\-_](\d{1,2})[.\-_](20\d{2})/);
+  if (!m) return { iso: null, confidence: 0 };
+  const iso = toIsoDate(`${m[1]}.${m[2]}.${m[3]}`);
+  return iso ? { iso, confidence: 0.52 } : { iso: null, confidence: 0 };
+}

@@ -8,7 +8,13 @@ import {
   extractVatInclusion,
 } from './leaseFinancialTerms';
 import { extractParcelNotes, extractPropertyCityFromAddress } from './leaseLegalMeta';
-import { pickLeaseStartDate, pickSignatureDate } from './leaseDateHe';
+import {
+  pickDateFromFileName,
+  pickLeaseEndDate,
+  pickLeaseStartDate,
+  pickSignatureDate,
+} from './leaseDateHe';
+import { resolveBestPropertyAddress } from './propertyAddressHe';
 import {
   extractLandlordOpeningBlock,
   extractTenantPartyBlock,
@@ -17,11 +23,7 @@ import {
   partyRoleBefore,
 } from './partyContext';
 import { normalizeLeaseText } from './leaseTextNormalize';
-import {
-  parsePropertyLocationFromText,
-  resolveTenantDisplayName,
-  stripCompanyNumberFromName,
-} from './entityNormalize';
+import { resolveTenantDisplayName, stripCompanyNumberFromName } from './entityNormalize';
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
@@ -269,16 +271,22 @@ function extractRentSchedule(text: string): AiLeaseExtractionFields['rent_schedu
   const hits = [
     ...allMatches(
       text,
-      /(?:שכ["״']ד|דמי\s*שכירות|rent)\s*(?:לתקופה|בתקופה|from|החל מ)?\s*[:：\-]?\s*[^\n]{0,40}?₪?\s*([\d,.]+)/gi,
+      /(?:שכ["״']ד|דמי\s*שכירות|rent)\s*(?:לתקופה|בתקופה|from|החל מ)?\s*[:：\-]?\s*[^\n]{0,40}?₪\s*([\d,.]+)/gi,
     ),
-    ...allMatches(text, /(?:year|שנה)\s*(\d)\s*[:：\-]?\s*₪?\s*([\d,.]+)/gi),
+    ...allMatches(text, /(?:year|שנה)\s*(\d)\s*[:：\-]?\s*₪\s*([\d,.]+)/gi),
   ];
   if (hits.length < 2) {
     return { value: null, source_page: 1, confidence: 0.15 };
   }
-  const lines = hits.slice(0, 8).map((h) => h.full);
+  const lines = hits
+    .slice(0, 8)
+    .map((h) => h.full.trim())
+    .filter((line) => /\d/.test(line) && line.length > 8);
+  if (lines.length < 2) {
+    return { value: null, source_page: 1, confidence: 0.15 };
+  }
   return {
-    value: lines.join(' | '),
+    value: lines.join(' · '),
     source_page: pageAt(text, hits[0]!.index),
     confidence: 0.55,
     source_snippet: snippet(text, hits[0]!.index, 140),
@@ -443,7 +451,20 @@ export function parseLeaseTextToExtraction(input: {
       : null;
 
   const commencement = pickLeaseStartDate(text);
-  const signaturePick = pickSignatureDate(text);
+  const endPick = pickLeaseEndDate(text);
+  let signaturePick = pickSignatureDate(text);
+  const fileDateHint = pickDateFromFileName(input.fileName);
+  if (
+    fileDateHint.iso &&
+    (!signaturePick.iso || signaturePick.confidence < 0.78) &&
+    signaturePick.confidence <= fileDateHint.confidence + 0.3
+  ) {
+    signaturePick = {
+      iso: fileDateHint.iso,
+      index: 0,
+      confidence: Math.max(signaturePick.confidence, fileDateHint.confidence),
+    };
+  }
   const vatInclusion = extractVatInclusion(text);
   const fields: AiLeaseExtractionFields = {
     start_date:
@@ -461,13 +482,21 @@ export function parseLeaseTextToExtraction(input: {
             ),
             new RegExp(String.raw`(?:מיום|החל מ(?:יום)?|החל מ-|from)\s*${DATE_TOKEN}`, 'i'),
           ]),
-    end_date: dateField(text, [
-      new RegExp(
-        String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
-        'i',
-      ),
-      new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until)\s*${DATE_TOKEN}`, 'i'),
-    ]),
+    end_date:
+      endPick.iso != null
+        ? {
+            value: endPick.iso,
+            source_page: pageAt(text, endPick.index),
+            confidence: endPick.confidence,
+            source_snippet: snippet(text, Math.max(0, endPick.index)),
+          }
+        : dateField(text, [
+            new RegExp(
+              String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
+              'i',
+            ),
+            new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until)\s*${DATE_TOKEN}`, 'i'),
+          ]),
     signature_date:
       signaturePick.iso != null
         ? {
@@ -733,24 +762,27 @@ export function parseLeaseTextToExtraction(input: {
     };
   }
   const buildingLine = filled.building_name?.value ? String(filled.building_name.value) : '';
-  let location = parsePropertyLocationFromText(text);
-  if (!location.formattedAddress && buildingLine) {
-    location = parsePropertyLocationFromText(buildingLine);
-  }
-  if (location.formattedAddress) {
+  const resolvedAddr = resolveBestPropertyAddress(
+    text,
+    filled.property_address?.value != null ? String(filled.property_address.value) : null,
+    buildingLine || null,
+  );
+  if (resolvedAddr.formatted) {
     filled.property_address = {
-      value: location.formattedAddress,
+      value: resolvedAddr.formatted,
       source_page: filled.property_address?.source_page ?? 1,
-      confidence: Math.max(0.62, filled.property_address?.confidence ?? 0.55),
+      confidence: Math.max(0.64, filled.property_address?.confidence ?? 0.55),
     };
-    filled.property_city = {
-      value: location.city ?? filled.property_city?.value ?? null,
-      source_page: filled.property_address.source_page,
-      confidence: 0.68,
-    };
-    if (location.floor != null && filled.floor?.value == null) {
+    if (resolvedAddr.city) {
+      filled.property_city = {
+        value: resolvedAddr.city,
+        source_page: filled.property_address.source_page,
+        confidence: 0.7,
+      };
+    }
+    if (resolvedAddr.floor != null && filled.floor?.value == null) {
       filled.floor = {
-        value: location.floor,
+        value: resolvedAddr.floor,
         source_page: filled.property_address.source_page,
         confidence: 0.66,
       };
