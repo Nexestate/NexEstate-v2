@@ -1,4 +1,5 @@
 import type { AiLeaseExtraction } from './types';
+import { formatIndexationValueHe } from './indexationPresentation';
 
 /** Parcel / block metadata must not appear as monetary escalation lines. */
 export function monetaryRentScheduleText(value: string | null | undefined): string | null {
@@ -80,7 +81,7 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
       label: 'הצמדה',
       value:
         typeof f.indexation.value === 'object' && f.indexation.value !== null
-          ? JSON.stringify(f.indexation.value)
+          ? formatIndexationValueHe(f.indexation.value) || String(f.indexation.value)
           : String(f.indexation.value),
       source: 'document',
     });

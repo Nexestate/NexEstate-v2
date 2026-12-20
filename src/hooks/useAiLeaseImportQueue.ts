@@ -17,8 +17,10 @@ import {
   enqueueUploads,
   processQueueItem,
   saveQueueItemOriginal,
+  type ScanResultArchive,
   type SyntheticFixtureEnqueueSpec,
 } from '../lib/aiLease/mockProcessingPipeline';
+import { extractionRichnessScore } from '../lib/aiLease/extractionRichness';
 import {
   clearAiLeaseQueueMeta,
   loadAiLeaseQueueMeta,
@@ -249,39 +251,92 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     abortRef.current?.abort();
     processingRef.current = false;
     setItems((prev) =>
-      prev.map((row) =>
-        row.status === 'processing'
-          ? {
-              ...row,
-              status: 'queued' as const,
-              progress: 0,
-              progressPercent: null,
-              stageHe: 'הסריקה נעצרה',
-              errorMessage: undefined,
-            }
-          : row,
-      ),
+      prev.map((row) => {
+        if (row.status !== 'processing') return row;
+        if (row.scanArchive && !row.extraction) {
+          return {
+            ...row,
+            status: 'ready' as const,
+            progress: 100,
+            progressPercent: 100,
+            extraction: row.scanArchive.extraction,
+            match: row.scanArchive.match,
+            documentText: row.scanArchive.documentText,
+            reconcile: row.scanArchive.reconcile,
+            stageHe: 'הסריקה הופסקה — הוחזרה התוצאה הקודמת',
+            scanArchive: undefined,
+            errorMessage: undefined,
+          };
+        }
+        return {
+          ...row,
+          status: 'queued' as const,
+          progress: 0,
+          progressPercent: null,
+          stageHe: 'הסריקה נעצרה',
+          errorMessage: undefined,
+        };
+      }),
     );
   }, []);
 
   const retryItem = useCallback((id: string, options?: { enhanced?: boolean }) => {
     setItems((prev) => {
-      const next = prev.map((row) =>
-        row.id === id
-          ? {
-              ...row,
-              status: 'queued' as const,
-              progress: 0,
-              progressPercent: null,
-              errorMessage: undefined,
-              stalled: false,
-              enhancedScan: Boolean(options?.enhanced),
-              stageHe: options?.enhanced ? 'מוכן לסריקה משופרת' : 'מוכן לסריקה חוזרת',
-              storageMessageHe:
-                row.storageStatus === 'failed' ? 'המסמך ממתין לשמירה.' : row.storageMessageHe,
-            }
-          : row,
-      );
+      const next = prev.map((row) => {
+        if (row.id !== id) return row;
+        let scanArchive: ScanResultArchive | undefined = row.scanArchive;
+        if (row.status === 'ready' && row.extraction) {
+          scanArchive = {
+            extraction: row.extraction,
+            match: row.match,
+            documentText: row.documentText,
+            reconcile: row.reconcile,
+            savedAt: Date.now(),
+            richness: extractionRichnessScore(row.extraction),
+          };
+        }
+        return {
+          ...row,
+          status: 'queued' as const,
+          progress: 0,
+          progressPercent: null,
+          errorMessage: undefined,
+          stalled: false,
+          enhancedScan: Boolean(options?.enhanced),
+          stageHe: options?.enhanced ? 'מוכן לסריקה משופרת' : 'מוכן לסריקה חוזרת',
+          storageMessageHe: row.storageStatus === 'failed' ? 'המסמך ממתין לשמירה.' : row.storageMessageHe,
+          scanArchive,
+          scanRestoreOffer: false,
+          extraction: scanArchive ? undefined : row.extraction,
+          match: scanArchive ? undefined : row.match,
+          documentText: scanArchive ? undefined : row.documentText,
+          reconcile: scanArchive ? undefined : row.reconcile,
+        };
+      });
+      itemsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const restoreScanArchive = useCallback((id: string) => {
+    setItems((prev) => {
+      const next = prev.map((row) => {
+        if (row.id !== id || !row.scanArchive) return row;
+        return {
+          ...row,
+          status: 'ready' as const,
+          extraction: row.scanArchive.extraction,
+          match: row.scanArchive.match,
+          documentText: row.scanArchive.documentText,
+          reconcile: row.scanArchive.reconcile,
+          progress: 100,
+          progressPercent: 100,
+          stageHe: 'הוחזרה תוצאת הסריקה הקודמת',
+          scanArchive: undefined,
+          scanRestoreOffer: false,
+          errorMessage: undefined,
+        };
+      });
       itemsRef.current = next;
       return next;
     });
@@ -527,6 +582,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     resolveDuplicate,
     reattachFile,
     removeDraft,
+    restoreScanArchive,
     fileAvailability,
     pipelineRefreshNoticeHe,
     dismissPipelineRefreshNotice: () => setPipelineRefreshNoticeHe(null),
