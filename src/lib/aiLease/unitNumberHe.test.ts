@@ -11,5 +11,6 @@ describe('unitNumberHe', () => {
     expect(isPlausibleUnitNumber('4')).toBe(true);
     expect(isPlausibleUnitNumber('12A')).toBe(true);
     expect(sanitizeExtractedUnitNumber(' 7 ')).toBe('7');
+    expect(sanitizeExtractedUnitNumber('70')).toBeNull();
   });
 });

@@ -223,8 +223,8 @@ export function rentPreviewPair(
 }
 
 export function rentColumnHeader(showIncludingVat: boolean, uncertain?: boolean): string {
-  if (uncertain) return 'שכ״ד (ללא הגדרת מע״מ מלאה)';
-  return `שכ״ד (${rentDisplayModeLabel(showIncludingVat)})`;
+  if (uncertain) return 'דמי שכירות (ללא הגדרת מע״מ מלאה)';
+  return `דמי שכירות (${rentDisplayModeLabel(showIncludingVat)})`;
 }
 
 export function rentVatStorageKey(userId?: string | null): string {

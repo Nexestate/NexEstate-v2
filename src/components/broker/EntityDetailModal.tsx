@@ -241,7 +241,7 @@ export function EntityDetailModal() {
             <DetailRow label="נכס" value={propertyLink(view.data.property_id, view.data.propertyTitle)} />
             <DetailRow label="שטח" value={view.data.area_sqm ? `${view.data.area_sqm} מ"ר` : '—'} />
             <DetailRow
-              label={`שכ״ד חודשי (${unitActiveLease ? modeLabel : 'ללא חוזה פעיל'})`}
+              label={`דמי שכירות חודשיים (${unitActiveLease ? modeLabel : 'ללא חוזה פעיל'})`}
               value={
                 view.data.monthly_rent ? (
                   <span className="space-y-1 text-primary">

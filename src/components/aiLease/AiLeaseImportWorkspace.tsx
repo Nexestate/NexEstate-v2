@@ -141,6 +141,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [showRawText, setShowRawText] = useState(false);
   const [rawPage, setRawPage] = useState(1);
   const [showMissingFields, setShowMissingFields] = useState(false);
+  const [reviewNeedsAttentionOnly, setReviewNeedsAttentionOnly] = useState(true);
   const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
@@ -1227,17 +1228,47 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   <div className="flex flex-col gap-4">
                     <Card>
                       <CardHeader>
+                        <CardTitle className="text-base">שיוך לשוכר, נכס ויחידה במערכת</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          {selected.match?.reasonHe || 'בחרו רשומות קיימות כדי למלא פרטים מורשים מהמערכת.'}
+                        </p>
+                      </CardHeader>
+                      <CardContent>
+                        <MatchPanel
+                          catalog={catalog}
+                          match={effectiveMatch}
+                          draft={matchDraft}
+                          createTenantProposed={selected.match?.createTenantProposed}
+                          createUnitProposed={selected.match?.createUnitProposed}
+                          tenantCandidates={selected.match?.tenantCandidates}
+                          onChange={setMatchDraft}
+                        />
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader>
                         <CardTitle className="text-base">בדיקת נתונים</CardTitle>
                         <p className="text-sm text-muted-foreground">
                           מוצגים שדות שזוהו או ששונים מהמערכת. שדות זהים וריקים מוסתרים כברירת מחדל.
                         </p>
-                        <button
-                          type="button"
-                          className="text-start text-sm text-primary underline"
-                          onClick={() => setShowMissingFields((v) => !v)}
-                        >
-                          {showMissingFields ? 'הסתרת שדות זהים וריקים' : 'הצגת כל השדות'}
-                        </button>
+                        <div className="flex flex-wrap gap-3 text-sm">
+                          <button
+                            type="button"
+                            className="text-primary underline"
+                            onClick={() => setReviewNeedsAttentionOnly((v) => !v)}
+                          >
+                            {reviewNeedsAttentionOnly
+                              ? 'הצגת כל השדות שזוהו'
+                              : 'הצגת שדות שדורשים בדיקה בלבד'}
+                          </button>
+                          <button
+                            type="button"
+                            className="text-primary underline"
+                            onClick={() => setShowMissingFields((v) => !v)}
+                          >
+                            {showMissingFields ? 'הסתרת שדות זהים וריקים' : 'הצגת שדות זהים וריקים'}
+                          </button>
+                        </div>
                       </CardHeader>
                       <CardContent className="grid gap-3">
                         {selected.extraction ? (
@@ -1392,7 +1423,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                       ? selected.match?.existingLease?.deposit
                                       : undefined;
                             const identical = existing != null && value != null && String(existing) === String(value);
+                            const fieldObj =
+                              field && typeof field === 'object' && 'confidence' in field
+                                ? (field as { confidence?: number })
+                                : null;
+                            const lowConfidence = fieldObj?.confidence != null && fieldObj.confidence < 0.62;
+                            const needsAttention = !identical && existing != null && value != null;
                             if (showMissingFields) return true;
+                            if (reviewNeedsAttentionOnly) {
+                              if (value == null || value === '') return lowConfidence;
+                              return needsAttention || lowConfidence;
+                            }
                             if (identical) return false;
                             return value != null && value !== '';
                           });
@@ -1420,7 +1461,14 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                             ? selected.match?.existingLease?.deposit
                                             : undefined;
                                   return (
-                                    <label key={key} className="flex flex-col gap-1 text-sm">
+                                    <label
+                                      key={key}
+                                      className={`flex flex-col gap-1 rounded-lg p-2 text-sm ${
+                                        existing != null && current && String(existing) !== current
+                                          ? 'border border-warning/50 bg-warning/5'
+                                          : ''
+                                      }`}
+                                    >
                                       <span className="text-muted-foreground">
                                         {label}
                                         {field && 'source_page' in field ? ` · עמ׳ ${field.source_page}` : ''}

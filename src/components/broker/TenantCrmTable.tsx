@@ -59,7 +59,7 @@ type TenantCrmTableProps = {
 
 const SORT_OPTIONS: { id: TenantSortKey; label: string }[] = [
   { id: 'name', label: 'שם' },
-  { id: 'rent', label: 'שכ״ד' },
+  { id: 'rent', label: 'דמי שכירות' },
   { id: 'lease_end', label: 'סיום חוזה' },
   { id: 'status', label: 'מחזור' },
 ];
@@ -167,7 +167,7 @@ export function TenantCrmTable({
               <TableHead>יחידות</TableHead>
               <TableHead>טלפון</TableHead>
               <TableHead>אימייל</TableHead>
-              <TableHead className="text-end">{sortHeader('rent', `שכ״ד (${modeLabel})`)}</TableHead>
+              <TableHead className="text-end">{sortHeader('rent', `דמי שכירות (${modeLabel})`)}</TableHead>
               <TableHead>{sortHeader('lease_end', 'סיום חוזה')}</TableHead>
               <TableHead className="text-center">חוזים פעילים</TableHead>
             </TableRow>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickLeaseStartDate, pickSignatureDate } from './leaseDateHe';
+import { pickDateFromFileName, pickLeaseEndDate, pickLeaseStartDate, pickSignatureDate } from './leaseDateHe';
 
 const commercialSnippet = `
 שנערך ונחתם בכרמיאל ביום 9 בחודש 5 בשנת 2021
@@ -18,5 +18,17 @@ describe('leaseDateHe commercial patterns', () => {
   it('reads composed signature date from header', () => {
     const sig = pickSignatureDate(commercialSnippet);
     expect(sig.iso).toBe('2021-05-09');
+  });
+
+  it('reads lease end from Hebrew range', () => {
+    const end = pickLeaseEndDate(
+      'תקופת השכירות החל מיום 01/03/2026 ועד יום 28/02/2027',
+    );
+    expect(end.iso).toBe('2027-02-28');
+  });
+
+  it('reads date hint from filename without hardcoding parties', () => {
+    const hint = pickDateFromFileName('הסכם שכירות 9.5.2021.pdf');
+    expect(hint.iso).toBe('2021-05-09');
   });
 });

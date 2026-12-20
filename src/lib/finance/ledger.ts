@@ -162,10 +162,10 @@ const FINANCE_ERRORS: Record<string, string> = {
   finance_invalid_amount: 'סכום לא תקין',
   finance_invalid_period: 'תקופה לא תקינה (עד 36 חודשים)',
   finance_lease_not_owned: 'החוזה אינו שייך לחשבונך',
-  finance_lease_without_rent: 'לחוזה אין שכ״ד חודשי',
+  finance_lease_without_rent: 'לחוזה אין דמי שכירות חודשיים',
   finance_tenant_not_owned: 'השוכר אינו שייך לחשבונך',
   finance_property_not_owned: 'הנכס אינו שייך לחשבונך',
-  finance_rent_vat_basis_required: 'יש לציין אם שכ״ד בחוזה כולל מע״מ',
+  finance_rent_vat_basis_required: 'יש לציין אם דמי השכירות בחוזה כוללים מע״מ',
   finance_charge_has_allocations: 'לא ניתן לבטל או להקטין חיוב ששולם — בטלו קודם את התקבול',
 };
 
