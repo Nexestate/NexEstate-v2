@@ -2,6 +2,15 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 21.12.2026 — גל 11–12, חלק ג׳ (**טיוטת אמת P0 · עיצוב התחלה · Playwright · גיבוי** · **#212 OPEN** · `feature/wave-12-draft-truth`)
+
+- **מסלול A — טיוטה = אמת:** מיזוג סינכרוני ב-`useAiLeaseImportQueue`, כתיבת `fieldReview` ל-`extraction`, סשן שמירה מורחב. Vitest: `leaseImportDraftApply`, `queueItemPatchMerge`.
+- **Playwright:** `e2e/lease-import-draft-truth.spec.ts` — 9 תרחישי התמדה + בידוד מפתחות `nexestate-ai-lease-queue-meta:{userId}` + עריכות רצופות. עזרי `e2e/helpers/leaseImportDraft.ts`, `leaseImportReviewDrain.ts`. CI: `.github/workflows/playwright-qa.yml` (מצב הדגמה).
+- **מסלול D (התחלה):** תוויות «דמי שכירות» במקום שכ״ד בטפסי שוכר/יחידה/דוחות; `BrokerWorkspaceShell` / `theme.css` כבר מכילים רמות כותרת Bspace.
+- **מסלול C:** גיבוי 18.12 **קיים** ב-`%USERPROFILE%\NexEstate-prod-backups\2026-12-18T06-33-15` (schema+data public ~670KB, MANIFEST sha256; **ללא** אובייקטי Storage). סקריפט `discover-backup-tools` חיפש קודם רק תת-תיקיות repo — תוקן. אין `pg_dump` ב-PATH; אין `.env.backup.local` לגיבוי חדש.
+- **מסלול B/E:** מטריצת דיוק מלאה ומודולים עסקיים — ממשיכים; ייבוא **לא** מסומן מושלם.
+- **פרסום:** מיזוג **#212** רק אחרי ירוק Playwright מקומי/CI + Vercel Preview (ללא מיגרציות מוחזקות).
+
 ## 21.12.2026 — גל 11–12, חלק ב׳ (**ניווט, תפריט, סריקה, דיוק, בדיקה** · **#210 MERGED** · `b9cf8ee`)
 
 - **חוזי נכס:**

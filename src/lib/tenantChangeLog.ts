@@ -74,7 +74,7 @@ export function buildTenantChangeLogLines(input: {
       lines.push(`תאריך סיום חוזה: ${lease.end_date.slice(0, 10)} → ${row.endDate} (חידוש/שינוי תקופה)`);
     }
     if (lease.monthly_rent !== Number(row.monthlyRent)) {
-      lines.push(`שכ"ד חודשי: ${lease.monthly_rent} → ${row.monthlyRent} ₪`);
+      lines.push(`דמי שכירות חודשיים: ${lease.monthly_rent} → ${row.monthlyRent} ₪`);
     }
     const depBefore = lease.deposit ?? null;
     const depAfter = row.deposit ? Number(row.deposit) : null;

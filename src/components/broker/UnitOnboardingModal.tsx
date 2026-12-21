@@ -400,7 +400,7 @@ export function UnitOnboardingModal({
             />
           </div>
           <MoneyInput
-            label='שכ"ד מבוקש'
+            label="דמי שכירות מבוקשים"
             value={monthlyRent}
             onChange={setMonthlyRent}
             error={errors.monthly_rent}

@@ -9,7 +9,10 @@ export async function leaseImportAdvanceToReviewStep(page: Page) {
 
 /** Opens the collapsible full field list (ממוקד / כל השדות) under the review gate. */
 export async function leaseImportOpenAllContractDetails(page: Page) {
-  await page.getByText('כל פרטי החוזה', { exact: true }).click();
+  const focused = page.getByRole('button', { name: 'ממוקד' });
+  if (!(await focused.isVisible().catch(() => false))) {
+    await page.getByText('כל פרטי החוזה', { exact: true }).click();
+  }
   await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible({ timeout: 15_000 });
 }
 

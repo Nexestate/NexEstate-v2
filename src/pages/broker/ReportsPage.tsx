@@ -251,7 +251,7 @@ export function ReportsPage() {
         u.monthly_rent ?? '',
       ]),
     );
-    downloadCsv('units.csv', ['נכס', 'מספר יחידה', 'שם', 'סטטוס', 'שטח', 'שכ"ד'], rows);
+    downloadCsv('units.csv', ['נכס', 'מספר יחידה', 'שם', 'סטטוס', 'שטח', 'דמי שכירות'], rows);
   };
 
   const exportTenants = async () => {
@@ -277,7 +277,7 @@ export function ReportsPage() {
       : leaseRows;
     downloadCsv(
       'leases.csv',
-      ['שוכר', 'נכס', 'יחידה', 'שכ"ד', 'פיקדון', 'התחלה', 'סיום', 'פעיל'],
+      ['שוכר', 'נכס', 'יחידה', 'דמי שכירות', 'פיקדון', 'התחלה', 'סיום', 'פעיל'],
       scoped.map((l) => [
         l.tenant_name,
         l.property_title ?? '',

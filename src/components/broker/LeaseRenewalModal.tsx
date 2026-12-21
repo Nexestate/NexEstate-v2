@@ -148,7 +148,7 @@ export function LeaseRenewalModal({ lease, open, onClose, onRenewed }: LeaseRene
           </div>
         )}
 
-        <MoneyInput label='שכ"ד חודשי' value={monthlyRent} onChange={setMonthlyRent} required />
+        <MoneyInput label="דמי שכירות חודשיים" value={monthlyRent} onChange={setMonthlyRent} required />
         {basisUnverified ? (
           <p className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-sm">
             בסיס המע״מ של החוזה הנוכחי לא אומת. החוזה החדש יישמר באותו מצב — יש לסווג אותו (כולל / ללא מע״מ) לפני הפקת
