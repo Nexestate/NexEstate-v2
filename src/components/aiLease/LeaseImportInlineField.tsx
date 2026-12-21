@@ -17,6 +17,8 @@ export function LeaseImportInlineField({
   inferenceNote,
   compareSystem,
   compareDocument,
+  retainedFrom,
+  alternateValues,
 }: {
   label: string;
   value: string;
@@ -30,6 +32,8 @@ export function LeaseImportInlineField({
   inferenceNote?: string;
   compareSystem?: string | null;
   compareDocument?: string | null;
+  retainedFrom?: 'prior_scan' | 'prior_parse';
+  alternateValues?: string[];
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -58,6 +62,8 @@ export function LeaseImportInlineField({
         <span className="text-sm text-muted-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">
           {sourceLabelHe(source)}
+          {retainedFrom === 'prior_scan' ? ' · נשמר מסריקה קודמת' : null}
+          {retainedFrom === 'prior_parse' ? ' · נשמר מקריאה קודמת' : null}
           {inferenceNote ? ` · ${inferenceNote}` : null}
         </span>
       </div>
@@ -117,6 +123,16 @@ export function LeaseImportInlineField({
           </Button>
         </div>
       )}
+      {alternateValues?.length && !editing ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2 text-sm">
+          <span className="text-muted-foreground">קריאה אחרת של המסמך:</span>
+          {alternateValues.map((alt) => (
+            <Button key={alt} type="button" size="sm" variant="outline" className="h-8" onClick={() => onSave(alt)}>
+              שימוש ב־{alt}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {showCompare ? (
         <div className="mt-2 grid gap-1 border-t border-border/60 pt-2 text-sm">
           <p>

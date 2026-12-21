@@ -348,6 +348,8 @@ export function LeaseImportReviewWorkbench({
                   needsReview={row.tier === 'C'}
                   compareDocument={row.conflict ? row.documentValue : undefined}
                   compareSystem={row.conflict ? row.systemValue : undefined}
+                  retainedFrom={row.retainedFrom}
+                  alternateValues={row.alternateValues}
                   sourcePage={row.sourcePage}
                   sourceSnippet={row.sourceSnippet}
                   inferenceNote={

@@ -7,6 +7,10 @@ export type AiLeaseFieldProvenance = {
   approved_value?: unknown;
   value_kind?: 'extracted' | 'inferred' | 'corrected';
   correction_history?: Array<{ at: string; value: unknown }>;
+  /** Kept from an earlier scan/parse because the latest pass did not find it. */
+  retained_from?: 'prior_scan' | 'prior_parse';
+  /** Disagreeing values from other passes — shown for review, never auto-applied. */
+  alternate_values?: unknown[];
 };
 
 export type AiLeaseScalarField<T> = AiLeaseFieldProvenance & {
@@ -195,6 +199,14 @@ export type AiLeaseExtraction = {
     extraction_pipeline_version?: number;
     /** Tenant hint keys corrected manually — preserved across re-parse. */
     manual_tenant_hint_keys?: string[];
+    /** Values that disagreed between scans/parses; require explicit user choice. */
+    field_conflicts?: Array<{
+      key: string;
+      prior: string;
+      fresh: string;
+      kept: 'prior' | 'fresh';
+      origin: 'rescan' | 'reparse';
+    }>;
   };
   tenant_hint: AiLeaseTenantHint;
   fields: AiLeaseExtractionFields;

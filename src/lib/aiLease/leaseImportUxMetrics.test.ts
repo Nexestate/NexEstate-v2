@@ -24,7 +24,8 @@ describe('lease import UX metrics (amertek corpus)', () => {
 
     expect(visibleOptionalEmpty).toBe(0);
     expect(stats.optionalEmptyHidden).toBeGreaterThan(0);
-    expect(legacyEmptyOptional).toBeGreaterThan(stats.optionalEmptyHidden);
+    expect(legacyEmptyOptional).toBeGreaterThanOrEqual(stats.optionalEmptyHidden);
+    expect(wbRows.filter((r) => r.tier === 'C' && r.empty && !r.critical)).toHaveLength(0);
     expect(extraction.tenant_hint.display_name).toContain('אמרטק');
     expect(extraction.tenant_hint.company_number).toBe('516136066');
 

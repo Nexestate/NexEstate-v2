@@ -47,10 +47,7 @@ function runReparseOnItem(item: AiLeaseQueueItem, mode: 'pipeline_upgrade' | 'ma
     storageStatus: item.storageStatus,
     queueStatus: item.status,
   });
-  let extraction =
-    previous && mode === 'pipeline_upgrade'
-      ? stampExtractionPipelineVersion(mergeExtractionAfterReparse(previous, raw))
-      : stampExtractionPipelineVersion(raw);
+  const extraction = stampExtractionPipelineVersion(previous ? mergeExtractionAfterReparse(previous, raw) : raw);
   if (previous && mode === 'pipeline_upgrade') {
     const prevScore = extractionRichnessScore(previous);
     const nextScore = extractionRichnessScore(extraction);

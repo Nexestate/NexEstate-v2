@@ -28,6 +28,10 @@ export type ExtractLeaseOptions = {
   enhanced?: boolean;
   /** SHA-256 content hash — enables per-page OCR session cache. */
   contentHash?: string;
+  /** Real new read: ignore cached page text and start a fresh OCR worker. */
+  bypassCache?: boolean;
+  /** Filled with per-page OCR durations (`ocr_page_N`). */
+  pageTimingsMs?: Record<string, number>;
 };
 
 const MIN_PDF_TEXT = 40;
@@ -61,6 +65,15 @@ async function acquireOcrWorker(signal?: AbortSignal) {
     })();
   }
   return sharedOcrWorkerInit;
+}
+
+/** Drop the shared worker so the next read starts from a clean engine state. */
+export async function resetSharedOcrWorker(): Promise<void> {
+  const pending = sharedOcrWorkerInit;
+  sharedOcrWorker = null;
+  sharedOcrWorkerInit = null;
+  const worker = await pending?.catch(() => null);
+  await worker?.terminate().catch(() => undefined);
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -224,10 +237,12 @@ async function ocrSources(
     'הכנת המסמך לסריקה נמשכה יותר מדי זמן. אפשר לנסות שוב.',
     options.signal,
   );
-  const worker = await acquireOcrWorker(options.signal);
+  if (options.bypassCache) await resetSharedOcrWorker();
+  let worker = await acquireOcrWorker(options.signal);
   const renderWidth = options.enhanced ? ENHANCED_RENDER_WIDTH : TARGET_RENDER_WIDTH;
   const parts: string[] = [];
   for (let idx = 0; idx < sources.length; idx += 1) {
+    const pageStarted = Date.now();
     const row = sources[idx]!;
     throwIfAborted(options.signal);
     emit(options.onProgress, 'ocr', {
@@ -246,7 +261,7 @@ async function ocrSources(
         page: row.page,
         renderWidth,
       });
-    if (cacheKey) {
+    if (cacheKey && !options.bypassCache) {
       const hit = getCachedOcrPageText(cacheKey);
       if (hit) {
         pageText = hit;
@@ -290,10 +305,16 @@ async function ocrSources(
         }
       }
       pageText = best.data.text.trim();
-      if (cacheKey && pageText) setCachedOcrPageText(cacheKey, pageText);
-    } catch {
+      if (cacheKey && pageText && !pageTextLooksWeak(pageText)) setCachedOcrPageText(cacheKey, pageText);
+    } catch (error) {
+      // A timed-out or cancelled recognize keeps running inside the worker; reusing it would queue
+      // every later page (and the next scan) behind the abandoned job.
+      await resetSharedOcrWorker();
+      if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+      worker = await acquireOcrWorker(options.signal);
       pageText = '[קריאת עמוד זה לא הושלמה — ניתן לנסות סריקה משופרת או לתקן ידנית]';
     }
+    if (options.pageTimingsMs) options.pageTimingsMs[`ocr_page_${row.page}`] = Date.now() - pageStarted;
     parts.push(`--- עמוד ${row.page} ---\n${pageText}`);
     emit(options.onProgress, 'ocr', {
       page: row.page,
@@ -383,7 +404,7 @@ export async function extractLeaseDocumentLocally(
           })();
       mark('render', t0);
       const t1 = Date.now();
-      const text = await ocrSources(sources, options, sources.length);
+      const text = await ocrSources(sources, { ...options, pageTimingsMs: timingsMs }, sources.length);
       mark('ocr', t1);
       if (!text.replace(/--- עמוד \d+ ---/g, '').trim()) {
         throw new Error('קריאת הסריקה לא החזירה טקסט.');
@@ -453,7 +474,7 @@ export async function extractLeaseDocumentLocally(
       }
       mark('render', t1);
       const t2 = Date.now();
-      const ocrText = await ocrSources(sources, options, pdf.pageCount);
+      const ocrText = await ocrSources(sources, { ...options, pageTimingsMs: timingsMs }, pdf.pageCount);
       mark('ocr', t2);
       emit(options.onProgress, 'merge', {
         pageCount: pdf.pageCount,

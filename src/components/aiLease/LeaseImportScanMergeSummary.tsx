@@ -1,18 +1,41 @@
+import { useState } from 'react';
 import type { ScanMergeSummary } from '../../lib/aiLease/mergeScanExtractions';
-import { scanMergeSummaryHe } from '../../lib/aiLease/mergeScanExtractions';
+import { mergeFieldLabelHe, scanMergeSummaryHe } from '../../lib/aiLease/mergeScanExtractions';
 
 export function LeaseImportScanMergeSummary({ summary }: { summary: ScanMergeSummary }) {
+  const [open, setOpen] = useState(false);
+  const conflicts = summary.conflictDetails ?? [];
+  const missing = summary.missingCriticalKeys ?? [];
+  const hasDetails = conflicts.length > 0 || missing.length > 0;
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="scan-merge-summary">
-      <p className="font-medium text-foreground">סיכום איחוד סריקות</p>
+      <p className="font-medium text-foreground">מה השתנה בסריקה החוזרת</p>
       <p className="mt-1 text-muted-foreground">{scanMergeSummaryHe(summary)}</p>
-      <ul className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
-        {summary.freshNew > 0 ? <li>נתונים חדשים: {summary.freshNew}</li> : null}
-        {summary.improved > 0 ? <li>השתפרו: {summary.improved}</li> : null}
-        {summary.unchanged > 0 ? <li>ללא שינוי: {summary.unchanged}</li> : null}
-        {summary.retainedFromPrior > 0 ? <li>נשמרו מהסריקה הקודמת: {summary.retainedFromPrior}</li> : null}
-        {summary.conflicts > 0 ? <li className="text-warning">סתירות לאימות: {summary.conflicts}</li> : null}
-      </ul>
+      {missing.length > 0 ? (
+        <p className="mt-1 text-destructive">
+          עדיין חסרים: {missing.map(mergeFieldLabelHe).join(', ')}
+        </p>
+      ) : null}
+      {conflicts.length > 0 ? (
+        <button
+          type="button"
+          className="mt-2 text-xs font-medium text-primary underline-offset-2 hover:underline"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
+          {open ? 'הסתרת הסתירות' : 'הצגת הסתירות'}
+        </button>
+      ) : null}
+      {open && hasDetails ? (
+        <ul className="mt-2 space-y-1 text-xs">
+          {conflicts.map((c) => (
+            <li key={c.key} className="rounded-md bg-background/60 px-2 py-1">
+              <span className="font-medium">{mergeFieldLabelHe(c.key)}:</span> קודם «{c.prior}» · עכשיו «{c.fresh}» —
+              נדרשת בחירה בשלב הבדיקה
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
