@@ -109,7 +109,7 @@ export function LeaseImportReviewStep({
           <div className="flex flex-wrap items-start gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <div className="min-w-0 flex-1">
-              <p className="font-medium">ייתכן שהטעות בקריאת המסמך (OCR)</p>
+              <p className="font-medium">ייתכן שהטעות בקריאת המסמך הסרוק</p>
               <p className="text-muted-foreground">
                 עיבוד מחדש של הטקסט השמור משפר את הפרסור בלבד. לתיקון טעויות בסריקה — הריצו סריקה מחדש.
               </p>

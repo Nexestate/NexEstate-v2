@@ -80,7 +80,7 @@ export function LeaseImportApprovalSummary({
 }) {
   if (!extraction) {
     return (
-      <p className={cn('text-sm text-muted-foreground', className)}>אין נתוני חילוץ לאישור.</p>
+      <p className={cn('text-sm text-muted-foreground', className)}>עדיין אין נתונים מהחוזה לאישור.</p>
     );
   }
 
@@ -91,7 +91,7 @@ export function LeaseImportApprovalSummary({
 
   const contactRows: SummaryRow[] = [
     {
-      label: 'שוכר / חותם',
+      label: 'שוכר',
       extracted: card.display_name || field(extraction, 'signatory_name'),
       system: tenant?.full_name ?? match?.tenant_label ?? undefined,
     },
@@ -118,7 +118,7 @@ export function LeaseImportApprovalSummary({
           { k: 'נכס', v: match?.property_label ?? 'לא נבחר' },
           { k: 'יחידה', v: match?.unit_label ?? (match?.create_unit ? 'חדשה' : 'לא נבחרה') },
           { k: 'חוזה', v: match?.lease_label ?? 'חדש לאחר אישור' },
-          { k: 'אחסון', v: storageLabel },
+          { k: 'המסמך', v: storageLabel },
           {
             k: 'שדות ממתינים',
             v: pendingFieldCount === 0 ? 'אין' : String(pendingFieldCount),
@@ -126,11 +126,9 @@ export function LeaseImportApprovalSummary({
           },
         ]}
       />
-      <SummaryTable title="פרטי קשר (חולץ מול מערכת)" rows={contactRows} />
-      <SummaryTable title="תנאים כספיים ומשפטיים (ללא המצאת ערכים)" rows={financeRows} />
-      <p className="text-xs text-muted-foreground">
-        נתונים שסומנו כ״לא זוהו״ נשארים ריקים עד הזנה ידנית. חישובי הפרש יוצגו רק כששני הצדדים קיימים.
-      </p>
+      <SummaryTable title="פרטי השוכר והנכס" rows={contactRows} />
+      <SummaryTable title="תנאי החוזה" rows={financeRows} />
+      <p className="text-xs text-muted-foreground">נתון שלא נמצא בחוזה יישאר ריק עד שתזינו אותו.</p>
     </div>
   );
 }
@@ -165,7 +163,7 @@ function SummaryTable({ title, rows }: { title: string; rows: SummaryRow[] }) {
         <thead className="text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-start font-medium">שדה</th>
-            <th className="px-3 py-2 text-start font-medium">חולץ</th>
+            <th className="px-3 py-2 text-start font-medium">בחוזה</th>
             <th className="hidden px-3 py-2 text-start font-medium sm:table-cell">במערכת</th>
           </tr>
         </thead>

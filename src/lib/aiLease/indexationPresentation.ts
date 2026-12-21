@@ -1,4 +1,6 @@
-import { cleanupOcrDisplayText } from './ocrTextCleanup';
+import { cleanupOcrDisplayText, displayTextLooksGarbled } from './ocrTextCleanup';
+
+export const INDEXATION_NEEDS_REVIEW_HE = 'תנאי ההצמדה דורשים בדיקה';
 
 type IndexationValue = {
   type?: string;
@@ -28,7 +30,10 @@ export function formatIndexationValueHe(value: IndexationValue | null | undefine
   }
   if (value.notes?.trim()) {
     const notes = cleanupOcrDisplayText(value.notes);
-    if (notes) parts.push(`הערות: ${notes}`);
+    if (displayTextLooksGarbled(notes)) return INDEXATION_NEEDS_REVIEW_HE;
+    // A lead-in ("כדלקמן:") or a two-word fragment says nothing on its own; the clause is in the source.
+    const informative = notes.split(/\s+/).length >= 3 && !/[:：]\s*$/.test(notes);
+    if (informative) parts.push(`הערות: ${notes}`);
   }
   return parts.join(' · ');
 }

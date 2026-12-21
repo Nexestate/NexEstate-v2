@@ -82,7 +82,9 @@ function mergeOneField(
     return strength(fresh!) >= strength(prior!) ? fresh : prior;
   }
   tally.conflicts += 1;
-  const keepFresh = strength(fresh!) > strength(prior!) + 0.05;
+  // Existing values get no seniority: the newer read is shown unless the earlier one is clearly stronger.
+  // Either way the field is flagged as a conflict and the user decides.
+  const keepFresh = strength(prior!) <= strength(fresh!) + 0.05;
   const kept = keepFresh ? fresh! : prior!;
   const other = keepFresh ? prior! : fresh!;
   if (keepFresh) tally.improved += 1;

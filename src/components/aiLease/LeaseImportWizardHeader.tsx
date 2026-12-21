@@ -58,10 +58,12 @@ export function LeaseImportWizardHeader({
               {[match?.property_label, match?.unit_label].filter(Boolean).join(' · ') || 'לא נבחר'}
             </dd>
           </div>
-          <div>
-            <dt className="text-muted-foreground">שמירת מסמך</dt>
-            <dd>{storageHe}</dd>
-          </div>
+          {item.storageStatus !== 'failed' ? (
+            <div>
+              <dt className="text-muted-foreground">שמירת מסמך</dt>
+              <dd>{storageHe}</dd>
+            </div>
+          ) : null}
           {match?.lease_label ? (
             <div>
               <dt className="text-muted-foreground">חוזה קיים</dt>

@@ -23,7 +23,7 @@ import {
 } from '../../lib/aiLease';
 import { humanExtractErrorHe, type AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import { presentScanPhase } from '../../lib/aiLease/leaseImportScanPhase';
-import { storageUserLineHe } from '../../lib/aiLease/storageUserMessage';
+import { storageFailureNoticeHe, storageUserLineHe } from '../../lib/aiLease/storageUserMessage';
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
@@ -70,14 +70,18 @@ import {
 import { LeaseImportWizardHeader } from './LeaseImportWizardHeader';
 import { LeaseImportMatchStep } from './LeaseImportMatchStep';
 import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
+import { LeaseImportReviewCenter } from './LeaseImportReviewCenter';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
 import { LeaseImportScanMergeSummary } from './LeaseImportScanMergeSummary';
 import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import { buildReviewGate, type FieldReviewDecision } from '../../lib/aiLease/leaseImportReviewGate';
+import { buildApplyPlan } from '../../lib/aiLease/leaseImportApplyPlan';
+import { SHOW_LEASE_DOCUMENT_EVENT } from './LeaseImportSplitPane';
 const STEPS = [
-  { id: 1, label: 'העלאת מסמך' },
-  { id: 2, label: 'סריקה וזיהוי שוכר ונכס' },
-  { id: 3, label: 'בדיקת הנתונים והשוואה' },
+  { id: 1, label: 'העלאת חוזה' },
+  { id: 2, label: 'זיהוי ושיוך' },
+  { id: 3, label: 'בדיקת נתונים' },
   { id: 4, label: 'אישור ושמירה' },
 ] as const;
 
@@ -366,16 +370,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
 
-  const workbenchStats = useMemo(() => {
+  const importOperationKind =
+    selected?.importOperationKind ?? defaultOperationKind(Boolean(effectiveMatch?.lease_id));
+
+  const workbenchRows = useMemo(() => {
     if (!selected?.extraction) return null;
-    const catalogSlice = buildCatalogPrefillSlice(catalog, effectiveMatch);
-    const rows = buildWorkbenchRows({
+    return buildWorkbenchRows({
       extraction: selected.extraction,
       existingLease: catalogExistingLease,
-      catalogSlice,
+      catalogSlice: buildCatalogPrefillSlice(catalog, effectiveMatch),
+      operationKind: importOperationKind,
     });
-    return computeWorkbenchStats(rows, 'focus');
-  }, [catalog, catalogExistingLease, effectiveMatch, selected?.extraction]);
+  }, [catalog, catalogExistingLease, effectiveMatch, importOperationKind, selected?.extraction]);
+
+  const workbenchStats = useMemo(
+    () => (workbenchRows ? computeWorkbenchStats(workbenchRows, 'focus') : null),
+    [workbenchRows],
+  );
 
   const firstReviewIssueRef = useRef<HTMLDivElement | null>(null);
 
@@ -385,7 +396,42 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     setApprovedContacts(selected.approvedContactFields ?? []);
   }, [selected?.id]);
 
+  const reviewGate = useMemo(() => {
+    if (!workbenchRows) return null;
+    const existingLeasePending = (selected?.reconcile?.items ?? [])
+      .filter(
+        (item) =>
+          item.status !== 'unchanged' &&
+          item.status !== 'missing_in_extraction' &&
+          (decisions[item.field] ?? 'pending') === 'pending',
+      )
+      .map((item) => ({
+        key: item.field,
+        labelHe: AI_LEASE_RECONCILE_FIELD_LABELS[item.field] ?? item.field,
+      }));
+    return buildReviewGate({ rows: workbenchRows, review: selected?.fieldReview ?? {}, existingLeasePending });
+  }, [decisions, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
+
   const pendingCount = selected?.reconcile ? countPendingDecisions(selected.reconcile.items, decisions) : 0;
+
+  const setFieldReview = useCallback(
+    (key: string, decision: FieldReviewDecision | null) => {
+      if (!selected) return;
+      const fieldReview = { ...(selected.fieldReview ?? {}) };
+      if (decision) fieldReview[key] = decision;
+      else delete fieldReview[key];
+      updateItem(selected.id, { fieldReview });
+      void persistSession({ ...selected, fieldReview });
+    },
+    [persistSession, selected, updateItem],
+  );
+
+  const focusReviewBlocker = useCallback((key: string, page?: number) => {
+    if (page) setHighlightPage(page);
+    const el = document.getElementById(`review-item-${key}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
+  }, []);
 
   const saveMatchOverrides = useCallback(() => {
     if (!selected) return;
@@ -419,8 +465,34 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     );
   }, [applyGateMessage, decisions, onApplyPreview, selected]);
 
+  const applyPlan = useMemo(() => {
+    if (!selected?.extraction) return null;
+    const tenantLabel = effectiveMatch?.create_tenant
+      ? selected.extraction.tenant_hint.display_name
+      : effectiveMatch?.tenant_label;
+    return buildApplyPlan({
+      operationKind: importOperationKind,
+      tenant: {
+        create: Boolean(effectiveMatch?.create_tenant),
+        label: tenantLabel,
+        approvedContactFields: effectiveMatch?.tenant_id ? approvedContacts : [],
+      },
+      unit: {
+        create: Boolean(effectiveMatch?.create_unit),
+        label: effectiveMatch?.create_unit
+          ? (selected.extraction.fields.unit_number?.value ?? null)
+          : effectiveMatch?.unit_label,
+      },
+      propertyLabel: effectiveMatch?.property_label,
+      existingLeaseLabel: selected.match?.existingLease ? (effectiveMatch?.lease_label ?? 'הקיים') : null,
+      approvedLeaseChanges: Object.values(decisions).filter((d) => d === 'approved').length,
+      documentSaved: selected.storageStatus === 'saved',
+    });
+  }, [approvedContacts, decisions, effectiveMatch, importOperationKind, selected]);
+
   const applyIsolated = useCallback(() => {
-    if (!userId) return;
+    if (!userId || !selected || !applyPlan) return;
+    if (selected.appliedPlanSignature === applyPlan.signature) return;
     const actions = [];
     if (effectiveMatch?.create_tenant && selected?.extraction) {
       actions.push({
@@ -474,10 +546,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       });
     }
     if (actions.length > 0) applyIsolatedBusinessActions({ userId, actions });
+    updateItem(selected.id, { appliedPlanSignature: applyPlan.signature });
+    void persistSession({ ...selected, appliedPlanSignature: applyPlan.signature });
     onApplyPreview?.(
-      'האישור נשמר בסביבה מבודדת. 29 החוזים הקיימים לא השתנו, ולא נוצרו רשומות עסקיות אמיתיות.',
+      'הטיוטה נשמרה בדפדפן הזה בלבד. החוזים הקיימים במערכת לא השתנו, ולא נוצרו רשומות עסקיות בשרת.',
     );
-  }, [approvedContacts, catalog, decisions, effectiveMatch, onApplyPreview, selected, userId]);
+  }, [applyPlan, approvedContacts, catalog, decisions, effectiveMatch, onApplyPreview, persistSession, selected, updateItem, userId]);
 
   const restoreIsolated = useCallback(() => {
     const leaseId = selected?.match?.refs.lease_id;
@@ -606,18 +680,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         setStepBlockHe(gate.reasonHe);
         return;
       }
-      if (target === 4 && (workbenchStats?.missingCritical ?? 0) > 0) {
-        setStepBlockHe(
-          `לא ניתן לאשר לפני אימות ${workbenchStats!.missingCritical} שדות קריטיים חסרים. השתמשו ב«מעבר להחלטות הנדרשות».`,
-        );
-        firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target === 4 && reviewGate && !reviewGate.canContinue) {
+        setStepBlockHe(reviewGate.blockReasonHe);
+        const next = reviewGate.blockers[0];
+        if (next) focusReviewBlocker(next.key, next.sourcePage);
         return;
       }
       setStepBlockHe(null);
       if (selected && target >= 3) updateItem(selected.id, { reviewReached: true, wizardStep: target as 1 | 2 | 3 | 4 });
       setStep(target);
     },
-    [importReconcile, selected, updateItem, workbenchStats],
+    [focusReviewBlocker, importReconcile, reviewGate, selected, updateItem],
   );
 
   const elapsedMs = selected?.startedAt ? now - selected.startedAt : 0;
@@ -630,6 +703,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     [selected],
   );
   const storageLineHe = useMemo(() => (selected ? storageUserLineHe(selected) : null), [selected]);
+  const storageNotice = useMemo(
+    () => (selected ? storageFailureNoticeHe(selected, fileAvailability[selected.id] === true) : null),
+    [fileAvailability, selected],
+  );
   const documentTenantName = useMemo(() => {
     const h = selected?.extraction?.tenant_hint;
     if (!h) return undefined;
@@ -965,12 +1042,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             />
           ) : null}
           {selected.status === 'ready' && step === 2 && importReconcile.canReview ? (
-            <div className="rounded-2xl border border-border bg-card p-4">
-              <p className="font-medium">{selected.uploadFileName}</p>
-              <p className="text-sm text-muted-foreground">סריקת המסמך הסתיימה. אפשר להמשיך לבחירת שוכר ונכס.</p>
+            <div className={showRawText ? 'rounded-2xl border border-border bg-card p-4' : undefined}>
               <button
                 type="button"
-                className="mt-3 text-sm text-primary underline"
+                className="text-sm text-primary underline"
                 onClick={() => setShowRawText((v) => !v)}
               >
                 {showRawText ? 'הסתרת הטקסט שזוהה במסמך' : 'הצגת הטקסט שזוהה במסמך'}
@@ -1121,17 +1196,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             </Card>
           ) : !importReconcile.canReview ? null : (
             <>
-              {storageLineHe && !isScanning ? (
-                <Card className={selected.storageStatus === 'failed' ? 'border-destructive/40' : 'border-border'}>
-                  <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                    <span>{storageLineHe}</span>
-                    {selected.storageStatus === 'failed' ? (
-                      <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
-                        נסה לשמור שוב
-                      </Button>
-                    ) : null}
-                  </CardContent>
-                </Card>
+              {storageNotice && !isScanning ? (
+                <div
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3"
+                  role="status"
+                  data-testid="storage-failure-notice"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-base font-semibold text-foreground">{storageNotice.titleHe}</p>
+                    <p className="text-[15px] text-foreground">{storageNotice.bodyHe}</p>
+                    <p className="text-sm text-muted-foreground">{storageNotice.localHe}</p>
+                  </div>
+                  <Button type="button" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
+                    נסה לשמור שוב
+                  </Button>
+                </div>
+              ) : storageLineHe && !isScanning ? (
+                <p className="text-sm text-muted-foreground">{storageLineHe}</p>
               ) : null}
 
               {selected.scanRestoreOffer && selected.scanArchive ? (
@@ -1150,13 +1231,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               ) : null}
 
               {qualityReport && selected.status === 'ready' && step < 3 && !isScanning ? (
-                <Card className="border-border">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">סיכום איכות קריאה</CardTitle>
-                    <p className="text-sm font-medium text-foreground">{qualityReport.titleHe}</p>
-                    <p className="text-sm text-muted-foreground">{qualityReport.messageHe}</p>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm text-muted-foreground">
+                <details
+                  className="rounded-xl border border-border px-4 py-3"
+                  open={!importReconcile.canReview}
+                  data-testid="lease-reading-details"
+                >
+                  <summary className="cursor-pointer text-[15px]">
+                    <span className="font-medium text-foreground">פרטי הקריאה</span>
+                    <span className="text-muted-foreground"> · {qualityReport.titleHe}</span>
+                  </summary>
+                  <div className="mt-3 space-y-2 text-sm text-muted-foreground">
+                    <p>{qualityReport.messageHe}</p>
                     <p>
                       עמודים שנקראו: {qualityReport.pagesRead || '—'}
                       {documentClassificationHe ? ` · סוג מסמך: ${documentClassificationHe}` : ''}
@@ -1200,18 +1285,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     {qualityReport.missingGroups.length > 0 ? (
                       <p>חסרות: {qualityReport.missingGroups.map(extractionGroupLabelHe).join(' · ')}</p>
                     ) : null}
-                    <p>
-                      מצב שמירת המסמך:{' '}
-                      {selected.storageStatus === 'saved'
-                        ? 'נשמר באחסון הפרטי'
-                        : selected.storageStatus === 'failed'
-                          ? 'שמירת המסמך נכשלה'
-                          : selected.storageStatus === 'local_only'
-                            ? 'נשמר במכשיר בלבד'
-                            : 'טרם נשמר'}
-                    </p>
                     {qualityReport.failureLayer === 'parser' ? (
-                      <p>הטקסט נקרא, והחסר הוא בחילוץ פרטי ההסכם.</p>
+                      <p>הטקסט נקרא, אבל חלק מפרטי החוזה לא זוהו בו.</p>
                     ) : null}
                     {qualityReport.failureLayer === 'ocr' ? (
                       <p>הקריאה עצמה חלשה או לא הושלמה.</p>
@@ -1238,8 +1313,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         </Button>
                       </div>
                     ) : null}
-                  </CardContent>
-                </Card>
+                  </div>
+                </details>
               ) : null}
 
               {qualityReport && selected.status !== 'ready' && selected.status !== 'duplicate_blocked' && !isScanning ? (
@@ -1295,7 +1370,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       void persistSession({ ...selected, importOperationKind: kind });
                     }}
                   />
-                  <LeaseImportMatchStep item={selected} reasonHe={selected.match?.reasonHe}>
+                  <LeaseImportMatchStep item={selected} systemTenantLabel={effectiveMatch?.tenant_label}>
                     <MatchPanel
                       catalog={catalog}
                       match={effectiveMatch}
@@ -1351,6 +1426,30 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       });
                     }}
                     firstIssueRef={firstReviewIssueRef}
+                    reviewCenter={
+                      reviewGate && workbenchRows ? (
+                        <LeaseImportReviewCenter
+                          gate={reviewGate}
+                          rows={workbenchRows}
+                          review={selected.fieldReview ?? {}}
+                          reconcileItems={selected.reconcile?.items}
+                          onDecide={setFieldReview}
+                          onSaveField={saveFieldDirect}
+                          onReconcileDecision={(field, d) => {
+                            setDecisions((prev) => {
+                              const next = { ...prev, [field]: d };
+                              updateItem(selected.id, { reconcileDecisions: next });
+                              void persistSession({ ...selected, reconcileDecisions: next });
+                              return next;
+                            });
+                          }}
+                          onShowPage={(page) => {
+                            setHighlightPage(page);
+                            window.dispatchEvent(new Event(SHOW_LEASE_DOCUMENT_EVENT));
+                          }}
+                        />
+                      ) : undefined
+                    }
                   />
                   <details className="rounded-xl border border-border/60 p-3 text-sm">
                     <summary className="cursor-pointer font-medium">שינוי שוכר / נכס / יחידה · טקסט גולמי</summary>
@@ -1452,8 +1551,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             ))}
                         </div>
                       ) : null}
-                      <VersionMetaPanel meta={selected.versionMeta} items={items} />
-                      <div className="flex flex-wrap gap-2">
+                      {applyPlan ? (
+                        <div className="space-y-2 rounded-xl border border-primary/30 p-3" data-testid="apply-plan">
+                          <p className="font-medium">מה יקרה בלחיצה על השמירה</p>
+                          <ul className="list-disc space-y-1 ps-5">
+                            {applyPlan.stepsHe.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                          <p className="text-muted-foreground">
+                            לא ישתנו: {applyPlan.untouchedHe.join(' · ')}.
+                          </p>
+                          <p className="text-muted-foreground">
+                            בשלב זה השמירה היא טיוטה בדפדפן הזה בלבד, ואינה יוצרת רשומות בשרת.
+                          </p>
+                        </div>
+                      ) : null}
+                      <details className="text-muted-foreground">
+                        <summary className="cursor-pointer">פרטים מתקדמים</summary>
+                        <VersionMetaPanel meta={selected.versionMeta} items={items} />
+                      </details>
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="outline"
@@ -1462,12 +1580,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         >
                           תצוגת השינויים
                         </Button>
-                        <Button type="button" onClick={applyIsolated} disabled={selected.storageStatus === 'failed'}>
-                          שמירת חוזה בסביבה מבודדת
+                        <Button
+                          type="button"
+                          onClick={applyIsolated}
+                          disabled={
+                            selected.storageStatus === 'failed' ||
+                            !applyPlan ||
+                            selected.appliedPlanSignature === applyPlan.signature
+                          }
+                          data-testid="apply-plan-save"
+                        >
+                          {applyPlan && selected.appliedPlanSignature === applyPlan.signature
+                            ? 'הטיוטה נשמרה — אין שינויים חדשים'
+                            : (applyPlan?.buttonHe ?? 'שמירת טיוטה')}
                         </Button>
                         {selected.storageStatus === 'failed' ? (
                           <p className="text-sm text-destructive">
-                            לא ניתן לסמן ייבוא כהצלחה — שמירת המסמך המקורי נכשלה.
+                            אי אפשר לשמור עד שהמסמך יישמר בחשבון שלך. אפשר לנסות שוב מההודעה בראש המסך.
                           </p>
                         ) : null}
                         <Button
@@ -1539,28 +1668,34 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               </Button>
             ) : null}
             {selected && importReconcile.canReview && step === 3 ? (
-              <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end">
-                {pendingCount > 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    נותרו {pendingCount} החלטות לאישור לפני המעבר לשלב הבא.
-                  </p>
+              <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end" id="review-continue-gate" data-testid="review-continue-gate">
+                {reviewGate && !reviewGate.canContinue ? (
+                  <div className="text-sm sm:text-end" role="status">
+                    <p className="font-medium text-foreground">{reviewGate.blockReasonHe}</p>
+                    <p className="text-muted-foreground">
+                      {reviewGate.blockers.map((b) => b.labelHe).join(' · ')}
+                    </p>
+                  </div>
                 ) : null}
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {pendingCount > 0 ? (
+                  {reviewGate && !reviewGate.canContinue ? (
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
-                      onClick={() => firstReviewIssueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      onClick={() => {
+                        const next = reviewGate.blockers[0];
+                        if (next) focusReviewBlocker(next.key, next.sourcePage);
+                      }}
                     >
-                      מעבר להחלטות הנדרשות
+                      מעבר לנתון הבא לבדיקה
                     </Button>
                   ) : null}
                   <Button
                     type="button"
                     className="min-w-[10rem]"
                     onClick={() => goToStep(4)}
-                    disabled={pendingCount > 0 || (workbenchStats?.missingCritical ?? 0) > 0}
+                    disabled={!reviewGate?.canContinue}
+                    aria-describedby="review-continue-gate"
                   >
                     המשך לאישור
                   </Button>
