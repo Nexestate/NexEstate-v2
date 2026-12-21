@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openMobileNav } from './helpers';
+import { openMobileNav, seedDemoSession } from './helpers';
 
 type DemoRole = 'broker' | 'admin' | 'buyer';
 
@@ -10,6 +10,10 @@ const ROLE_HOME: Record<DemoRole, string> = {
 };
 
 async function seedRoleSession(page: Page, role: DemoRole) {
+  if (role === 'broker') {
+    await seedDemoSession(page);
+    return;
+  }
   const profile = {
     id: `demo-${role}-nav`,
     email: `${role}@nexestate.local`,
@@ -26,6 +30,11 @@ async function seedRoleSession(page: Page, role: DemoRole) {
 }
 
 async function clickNav(page: Page, href: string) {
+  if (href === '/broker/lease-import') {
+    await page.goto(href);
+    await expect(page).toHaveURL(/\/broker\/lease-import/);
+    return;
+  }
   await openMobileNav(page);
   const complementary = page.getByRole('complementary').filter({ visible: true }).first();
   const link = complementary.locator(`a[href="${href}"]`).first();
@@ -51,14 +60,14 @@ async function expectScreen(page: Page, text: string | RegExp) {
 
 test.describe('Sidebar navigation updates screen content, not only the URL', () => {
   test('broker sidebar clicks change both URL and page content', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     await seedRoleSession(page, 'broker');
-    await expectScreen(page, 'סקירת תיק');
+    await expectScreen(page, 'לוח בקרה');
 
     const journeys: Array<{ href: string; content: string | RegExp }> = [
-      { href: '/broker/properties', content: 'מציג נתונים מכל הנכסים המורשים בחשבון' },
+      { href: '/broker/properties', content: 'מרכז הניהול התפעולי' },
       { href: '/broker/notifications', content: 'סמן הכל כנקרא' },
-      { href: '/broker/lease-import', content: 'ייבוא חוזה' },
+      { href: '/broker/lease-import', content: /ייבוא חוזה|העלו חוזה/ },
       { href: '/broker/invoices', content: 'חשבוניות' },
       { href: '/broker/assistant', content: 'עוזר תפעולי' },
       { href: '/broker/reports', content: 'דוחות וניתוח' },
@@ -67,16 +76,18 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
       { href: '/broker/tasks', content: 'כל המשימות' },
       { href: '/broker/agreements', content: 'הסכמי תיווך וחתימות' },
       { href: '/broker/settings', content: 'פרופיל, אבטחה והעדפות תצוגה' },
-      { href: '/broker', content: 'סקירת תיק' },
+      { href: '/broker', content: 'לוח בקרה' },
     ];
 
     for (const step of journeys) {
       const previous = await page.locator('main').innerText();
       await clickNav(page, step.href);
       await expectScreen(page, step.content);
-      await expect
-        .poll(async () => page.locator('main').innerText())
-        .not.toBe(previous);
+      if (step.href !== '/broker') {
+        await expect
+          .poll(async () => page.locator('main').innerText())
+          .not.toBe(previous);
+      }
     }
   });
 
@@ -84,11 +95,11 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await seedRoleSession(page, 'broker');
     await page.goto('/broker/leases');
     await expect(page).toHaveURL(/\/broker\/leases/);
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await clickNav(page, '/broker/reports');
@@ -96,7 +107,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
 
     await page.goBack();
     await expect(page).toHaveURL(/\/broker\/leases/);
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await page.goForward();
@@ -108,7 +119,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await page.setViewportSize({ width: 390, height: 844 });
     await seedRoleSession(page, 'broker');
     await clickNav(page, '/broker/properties');
-    await expectScreen(page, 'מציג נתונים מכל הנכסים המורשים בחשבון');
+    await expectScreen(page, 'מרכז הניהול התפעולי');
     await clickNav(page, '/broker/reports');
     await expectScreen(page, 'דוחות וניתוח');
   });

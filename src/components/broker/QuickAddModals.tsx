@@ -996,7 +996,7 @@ export function LeaseFormModal({ open, onClose, initial, onSubmit, title = 'חו
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="שם שוכר" value={tenantName} onChange={(e) => setTenantName(e.target.value)} error={errors.tenant_name} required />
         <MoneyInput
-          label='שכ"ד חודשי'
+          label="דמי שכירות חודשיים"
           value={monthlyRent}
           onChange={setMonthlyRent}
           error={errors.monthly_rent}

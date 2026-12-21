@@ -391,7 +391,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
 
           <div className="grid gap-4 sm:grid-cols-2">
             <MoneyInput
-              label='שכ"ד חודשי'
+              label="דמי שכירות חודשיים"
               name="lease-monthly-rent"
               value={monthlyRent}
               onChange={setMonthlyRent}

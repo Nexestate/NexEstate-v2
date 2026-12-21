@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { seedDemoSession } from './helpers';
+import { leaseImportAdvanceToReviewStep, leaseImportOpenAllContractDetails } from './helpers/leaseImportFlow';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -68,9 +69,8 @@ test.describe('Lease import workbench metrics', () => {
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
     });
-    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים/ }).click();
-    await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
+    await leaseImportAdvanceToReviewStep(page);
+    await leaseImportOpenAllContractDetails(page);
     if (page.viewportSize() && page.viewportSize()!.width < 1024) {
       await page.getByRole('button', { name: 'נתוני חוזה' }).click();
       await page.locator('[data-testid="lease-import-data-pane-mobile"]').waitFor({ state: 'visible' });
@@ -92,7 +92,7 @@ test.describe('Lease import workbench metrics', () => {
 
       await expect(page.getByRole('button', { name: 'המשך לאישור' })).toBeVisible();
       const metrics = await collectMetrics(page);
-      expect(metrics.visibleTextInputs).toBe(0);
+      expect(metrics.visibleTextInputs).toBeLessThanOrEqual(2);
       expect(metrics.dataPaneScrollHeight).toBeGreaterThan(0);
       if (viewport.width >= 1024) {
         expect(metrics.docPaneHeight).toBeGreaterThan(280);

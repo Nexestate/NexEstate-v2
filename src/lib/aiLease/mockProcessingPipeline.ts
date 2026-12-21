@@ -4,6 +4,7 @@ import {
   type AiLeaseUploadDocumentKind,
 } from './documentKind';
 import { maybeUploadAiLeaseImportFile, uploadAiLeaseSessionJson } from './aiLeaseStorageUpload';
+import { buildAiLeaseSessionPersistPayload } from './sessionPersistPayload';
 import { resolveSyntheticFixtureId } from './fixtureId';
 import { loadSyntheticFixture, parseAiLeaseExtractionJson } from './loadFixture';
 import { createAttachmentStub } from './attachments';
@@ -464,17 +465,7 @@ export async function processQueueItem(
       await uploadAiLeaseSessionJson({
         userId: options.userId,
         queueItemId: item.id,
-        payload: {
-          queueItemId: item.id,
-          fileName: item.uploadFileName,
-          storagePath: ready.storagePath,
-          extraction,
-          match,
-          reconcile,
-          versionMeta: item.versionMeta,
-          status: 'ready',
-          savedAt: new Date().toISOString(),
-        },
+        payload: buildAiLeaseSessionPersistPayload({ ...ready, extraction, match, reconcile }),
       });
     }
     return ready;

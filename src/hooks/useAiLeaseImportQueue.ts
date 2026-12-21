@@ -341,8 +341,18 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     });
   }, []);
 
-  const updateItem = useCallback((id: string, patch: Partial<AiLeaseQueueItem>) => {
-    setItems((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  /** Merges onto the latest in-memory row so back-to-back patches in one tick do not drop fields. */
+  const getQueueItem = useCallback((id: string) => itemsRef.current.find((r) => r.id === id), []);
+
+  const updateItem = useCallback((id: string, patch: Partial<AiLeaseQueueItem>): AiLeaseQueueItem | undefined => {
+    const prev = itemsRef.current;
+    const row = prev.find((r) => r.id === id);
+    if (!row) return undefined;
+    const merged = { ...row, ...patch };
+    const next = prev.map((r) => (r.id === id ? merged : r));
+    itemsRef.current = next;
+    setItems(next);
+    return merged;
   }, []);
 
   const clearQueue = useCallback(() => {
@@ -626,6 +636,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     retryItem,
     retryStorageSave,
     updateItem,
+    getQueueItem,
     clearQueue,
     draftPending,
     acceptDraft,

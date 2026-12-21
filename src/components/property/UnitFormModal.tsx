@@ -125,7 +125,7 @@ export function UnitFormModal({
             error={errors.area_sqm}
           />
           <Input
-            label='שכ"ד חודשי (₪)'
+            label="דמי שכירות חודשיים (₪)"
             value={form.monthly_rent}
             onChange={(e) => setForm({ ...form, monthly_rent: e.target.value })}
             error={errors.monthly_rent}

@@ -128,7 +128,10 @@ export function pickLeaseStartDate(text: string): {
         if (/שנה\s*שני|השנה\s*השני|מיום.*שנה|תקופה\s*שני|יועלו/i.test(window)) row.score -= 0.45;
         else row.score -= 0.18;
       }
-      if (row.iso.startsWith('2020') && contractYear === '2021') row.score -= 0.3;
+      const rowYear = row.iso.slice(0, 4);
+      if (contractYear && rowYear !== contractYear && Math.abs(Number(rowYear) - Number(contractYear)) === 1) {
+        row.score -= 0.15;
+      }
       if (row.iso.endsWith('-07-01') && row.iso.startsWith(contractYear)) row.score += 0.28;
       if (
         row.iso.startsWith(contractYear) &&

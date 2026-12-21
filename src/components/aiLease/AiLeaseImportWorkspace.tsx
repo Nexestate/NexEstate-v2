@@ -27,7 +27,7 @@ import { storageFailureNoticeHe, storageUserLineHe } from '../../lib/aiLease/sto
 import { useAiLeaseImportQueue } from '../../hooks/useAiLeaseImportQueue';
 import { cn } from '../../lib/utils';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
-import { correctExtractedField, correctTenantHint, type TenantHintKey } from '../../lib/aiLease/correctExtractedField';
+import type { TenantHintKey } from '../../lib/aiLease/correctExtractedField';
 import {
   applyIsolatedLeaseDiffs,
   loadIsolatedApplyRecord,
@@ -39,6 +39,12 @@ import { loadAiLeaseMatchCatalog, suggestMatchFromCatalog, type AiLeaseMatchCata
 import { resolveTenantDisplayName } from '../../lib/aiLease/entityNormalize';
 import { measureLeaseTextSignals, textSuggestsParserGap } from '../../lib/aiLease/documentTextSignals';
 import { uploadAiLeaseSessionJson } from '../../lib/aiLease/aiLeaseStorageUpload';
+import {
+  applyFieldReviewBatchToExtraction,
+  applyUserFieldValueToExtraction,
+  mergeFieldReviewState,
+} from '../../lib/aiLease/leaseImportDraftApply';
+import { buildAiLeaseSessionPersistPayload } from '../../lib/aiLease/sessionPersistPayload';
 import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import {
@@ -127,6 +133,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     retryItem,
     retryStorageSave,
     updateItem,
+    getQueueItem,
     draftPending,
     acceptDraft,
     beginFreshImport,
@@ -289,18 +296,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       await uploadAiLeaseSessionJson({
         userId,
         queueItemId: item.id,
-        payload: {
-          queueItemId: item.id,
-          fileName: item.uploadFileName,
-          storagePath: item.storagePath,
-          extraction: item.extraction,
-          match: item.match,
-          matchOverrides: item.matchOverrides,
-          reconcile: item.reconcile,
-          versionMeta: item.versionMeta,
-          status: item.status,
-          savedAt: new Date().toISOString(),
-        },
+        payload: buildAiLeaseSessionPersistPayload(item),
       });
     },
     [userId],
@@ -458,15 +454,15 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const setFieldReviews = useCallback(
     (changes: Record<string, FieldReviewDecision | null>) => {
       if (!selected) return;
-      const fieldReview = { ...(selected.fieldReview ?? {}) };
-      for (const [key, decision] of Object.entries(changes)) {
-        if (decision) fieldReview[key] = decision;
-        else delete fieldReview[key];
-      }
-      updateItem(selected.id, { fieldReview });
-      void persistSession({ ...selected, fieldReview });
+      const base = getQueueItem(selected.id) ?? selected;
+      const fieldReview = mergeFieldReviewState(base.fieldReview, changes);
+      const extraction = base.extraction
+        ? applyFieldReviewBatchToExtraction(base.extraction, changes)
+        : base.extraction;
+      const merged = updateItem(selected.id, { fieldReview, extraction });
+      if (merged) void persistSession(merged);
     },
-    [persistSession, selected, updateItem],
+    [getQueueItem, persistSession, selected, updateItem],
   );
   const setFieldReview = useCallback(
     (key: string, decision: FieldReviewDecision | null) => setFieldReviews({ [key]: decision }),
@@ -617,26 +613,26 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const saveFieldDirect = useCallback(
     (key: keyof AiLeaseExtractionFields, raw: string) => {
-      if (!selected?.extraction) return;
-      const extraction = correctExtractedField(selected.extraction, key, raw);
+      const base = selected ? (getQueueItem(selected.id) ?? selected) : null;
+      if (!base?.extraction) return;
+      const extraction = applyUserFieldValueToExtraction(base.extraction, key, raw);
       const reconcile =
-        selected.match?.existingLease != null
-          ? reconcileDiff(selected.match.existingLease, extraction)
-          : selected.reconcile;
-      updateItem(selected.id, { extraction, reconcile });
-      void persistSession({ ...selected, extraction, reconcile });
+        base.match?.existingLease != null ? reconcileDiff(base.match.existingLease, extraction) : base.reconcile;
+      const merged = updateItem(base.id, { extraction, reconcile });
+      if (merged) void persistSession(merged);
     },
-    [persistSession, selected, updateItem],
+    [getQueueItem, persistSession, selected, updateItem],
   );
 
   const saveTenantHintDirect = useCallback(
     (key: TenantHintKey, raw: string) => {
-      if (!selected?.extraction) return;
-      const extraction = correctTenantHint(selected.extraction, key, raw);
-      updateItem(selected.id, { extraction });
-      void persistSession({ ...selected, extraction });
+      const base = selected ? (getQueueItem(selected.id) ?? selected) : null;
+      if (!base?.extraction) return;
+      const extraction = applyUserFieldValueToExtraction(base.extraction, `tenant.${key}`, raw);
+      const merged = updateItem(base.id, { extraction });
+      if (merged) void persistSession(merged);
     },
-    [persistSession, selected, updateItem],
+    [getQueueItem, persistSession, selected, updateItem],
   );
 
   const saveRawText = useCallback(
@@ -1520,11 +1516,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           reconcileItems={selected.reconcile?.items}
                           onDecide={setFieldReview}
                           onDecideMany={setFieldReviews}
-                          onSaveField={(key, raw) =>
-                            key.startsWith('tenant.')
-                              ? saveTenantHintDirect(key.slice('tenant.'.length) as TenantHintKey, raw)
-                              : saveFieldDirect(key as keyof AiLeaseExtractionFields, raw)
-                          }
                           onReconcileDecision={(field, d) => {
                             setDecisions((prev) => {
                               const next = { ...prev, [field]: d };
