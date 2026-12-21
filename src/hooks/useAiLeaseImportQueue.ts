@@ -303,6 +303,7 @@ export function useAiLeaseImportQueue(userId?: string | null) {
           errorMessage: undefined,
           stalled: false,
           enhancedScan: Boolean(options?.enhanced),
+          scanMode: row.status === 'ready' || options?.enhanced ? ('fresh' as const) : ('resume' as const),
           stageHe: options?.enhanced ? 'מוכן לסריקה משופרת' : 'מוכן לסריקה חוזרת',
           storageMessageHe: row.storageStatus === 'failed' ? 'המסמך ממתין לשמירה.' : row.storageMessageHe,
           scanArchive,

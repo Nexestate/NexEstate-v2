@@ -1058,15 +1058,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       {selected && selected.status !== 'ready' ? (
         <div className="space-y-3">
           {selected.status === 'processing' && scanPresentation ? (
-            <div className="sticky top-2 z-10 space-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm" role="status">
-              <p className="text-sm font-medium text-foreground">{selected.uploadFileName}</p>
-              <p className="text-sm font-medium text-foreground">{scanPresentation.labelHe}</p>
-              {scanPresentation.detailHe ? (
-                <p className="text-sm text-muted-foreground">{scanPresentation.detailHe}</p>
-              ) : null}
-              <p className="text-xs text-muted-foreground">זמן שחלף {formatElapsed(elapsedMs)}</p>
+            <div
+              data-testid="lease-scan-status"
+              className="space-y-2 rounded-xl border border-border px-4 py-3"
+              role="status"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p className="min-w-0 text-sm font-medium text-foreground">
+                  {scanPresentation.labelHe}
+                  {scanPresentation.detailHe ? (
+                    <span className="font-normal text-muted-foreground"> · {scanPresentation.detailHe}</span>
+                  ) : null}
+                </p>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs tabular-nums text-muted-foreground">{formatElapsed(elapsedMs)}</span>
+                  <Button type="button" variant="outline" size="sm" onClick={cancelProcessing}>
+                    עצירת סריקה
+                  </Button>
+                </div>
+              </div>
               {storageLineHe ? <p className="text-xs text-muted-foreground">{storageLineHe}</p> : null}
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 {scanPresentation.indeterminate ? (
                   <div className="h-full w-2/5 animate-pulse rounded-full bg-primary/70" />
                 ) : scanPresentation.percent != null ? (
@@ -1076,12 +1088,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   />
                 ) : null}
               </div>
-              {scanPresentation.percent != null && !scanPresentation.indeterminate ? (
-                <p className="text-xs text-muted-foreground">אומדן התקדמות: {scanPresentation.percent}%</p>
-              ) : null}
-              <Button type="button" variant="outline" size="sm" onClick={cancelProcessing}>
-                עצירת סריקה
-              </Button>
             </div>
           ) : null}
           {(selected.status === 'error' || stalled) && importReconcile.canReview ? (

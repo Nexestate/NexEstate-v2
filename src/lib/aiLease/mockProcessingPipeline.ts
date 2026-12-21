@@ -13,7 +13,7 @@ import { extractLeaseDocumentLocally } from './extractLeaseDocument';
 import { measurablePercent, stageLabelHe, type LeaseExtractProgress } from './extractProgress';
 import { extractionRichnessScore, isRicherExtraction } from './extractionRichness';
 import {
-  mergeDocumentTexts,
+  mergeDocumentTextsScored,
   mergeScanExtractions,
   type ScanMergeSummary,
 } from './mergeScanExtractions';
@@ -71,6 +71,8 @@ export type AiLeaseQueueItem = {
   stalled?: boolean;
   extractTimingsMs?: Record<string, number>;
   enhancedScan?: boolean;
+  /** `fresh` = real new OCR (no cached pages, new worker); `resume` = reuse pages already read. */
+  scanMode?: 'fresh' | 'resume';
   /** Set when extraction was re-parsed from cached OCR after a pipeline version bump. */
   pipelineReparsedAt?: number;
   /** Prevents repeat auto-upgrade loops for the same pipeline generation. */
@@ -240,6 +242,7 @@ async function parseUploadedFile(
     onProgress?: (progress: LeaseExtractProgress) => void;
     enhanced?: boolean;
     contentHash?: string;
+    bypassCache?: boolean;
   },
 ): Promise<{
   extraction: AiLeaseExtraction;
@@ -267,6 +270,7 @@ async function parseUploadedFile(
     signal: options?.signal,
     enhanced: options?.enhanced,
     contentHash: options?.contentHash,
+    bypassCache: options?.bypassCache,
     onProgress: options?.onProgress,
   });
   const { extraction, validation } = runLeaseDocumentIntelligence({
@@ -368,6 +372,7 @@ export async function processQueueItem(
       signal: options?.signal,
       enhanced: Boolean(item.enhancedScan),
       contentHash: item.contentHash,
+      bypassCache: item.scanMode === 'fresh',
       onProgress: (progress) => {
         const overall = overallPercentFromExtractProgress(progress);
         const ocrPagesCompleted =
@@ -392,8 +397,9 @@ export async function processQueueItem(
     if (archive?.extraction) {
       const merged = mergeScanExtractions(archive.extraction, extraction);
       extraction = merged.extraction;
-      documentText = mergeDocumentTexts(archive.documentText ?? '', documentText);
-      scanMergeSummary = merged.summary;
+      const texts = mergeDocumentTextsScored(archive.documentText ?? '', documentText);
+      documentText = texts.text;
+      scanMergeSummary = { ...merged.summary, pagesImproved: texts.pagesImproved };
     }
     publish({
       progress: 88,

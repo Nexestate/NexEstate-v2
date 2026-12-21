@@ -19,6 +19,9 @@ export type LeaseImportReviewRow = {
   critical: boolean;
   sourcePage?: number;
   sourceSnippet?: string;
+  retainedFrom?: 'prior_scan' | 'prior_parse';
+  /** Values an earlier read produced that disagree with the shown value. */
+  alternateValues?: string[];
 };
 
 export type ReviewFilter = 'needs_review' | 'conflicts' | 'missing' | 'extracted' | 'all';
@@ -83,10 +86,13 @@ export function buildLeaseImportReviewRows(input: {
       const documentValue = formatFieldValue(key, raw);
       const systemValue = systemValueForKey(key, existingLease);
       const source = fieldSource(field, documentValue);
+      const scanConflict = Boolean(
+        documentValue && field && typeof field === 'object' && field.alternate_values?.length,
+      );
       const conflict =
-        Boolean(systemValue && documentValue && systemValue !== documentValue);
+        Boolean(systemValue && documentValue && systemValue !== documentValue) || scanConflict;
       const lowConfidence =
-        field && typeof field === 'object' && 'confidence' in field
+        Boolean(documentValue) && field && typeof field === 'object' && 'confidence' in field
           ? (field.confidence ?? 1) < 0.62
           : false;
       const isCritical = critical ?? LEASE_IMPORT_CRITICAL_KEYS.includes(key);
@@ -109,6 +115,12 @@ export function buildLeaseImportReviewRows(input: {
         sourcePage: field && 'source_page' in field ? field.source_page : undefined,
         sourceSnippet:
           field && 'source_snippet' in field ? field.source_snippet : undefined,
+        retainedFrom: field?.retained_from,
+        alternateValues: scanConflict
+          ? (field?.alternate_values ?? [])
+              .map((v) => formatFieldValue(key, v))
+              .filter((v) => v && v !== documentValue)
+          : undefined,
       });
     }
   }
