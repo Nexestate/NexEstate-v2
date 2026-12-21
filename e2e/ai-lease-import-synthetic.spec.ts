@@ -20,22 +20,29 @@ test.describe('AI lease import (synthetic DEV)', () => {
 
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
-    await expect(page.getByText('סיכום איכות קריאה')).toBeVisible();
+    await expect(page.getByText('פרטי הקריאה')).toBeVisible();
     await expect(page.getByText('מוכן לבדיקה')).toHaveCount(0);
+    await expect(page.getByTestId('lease-match-step').getByRole('heading', { name: 'פרטי השוכר' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'נתונים מרכזיים מהחוזה' })).toBeVisible();
 
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await page.getByRole('button', { name: /3\.\s*בדיקת נתונים/ }).click();
+    await expect(page.getByText('דורשים החלטה')).toBeVisible();
+    const gate = page.getByTestId('review-continue-gate');
+    const cont = gate.getByRole('button', { name: 'המשך לאישור' });
+    if (await cont.isDisabled()) {
+      await expect(gate.getByText(/כדי להמשיך, יש להשלים עוד/)).toBeVisible();
+      await gate.getByRole('button', { name: 'מעבר לנתון הבא לבדיקה' }).click();
+      await expect(page.locator('[id^="review-item-"] :focus')).toHaveCount(1);
+    }
+    await page.getByText('כל פרטי החוזה', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
-    const dataTab = page.getByRole('button', { name: 'נתוני חוזה', exact: true });
-    if (await dataTab.isVisible()) await dataTab.click();
-    await expect(page.getByRole('heading', { name: 'פרטי השוכר' }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'תנאים כספיים' })).toBeVisible();
     await page.getByRole('button', { name: 'חזרה' }).click();
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible();
 
     await page.getByRole('button', { name: 'התחלת ייבוא חדש' }).click();
     await page.getByRole('button', { name: 'אישור', exact: true }).click();
     await expect(page.getByText('העלו חוזה אחד')).toBeVisible();
-    await expect(page.getByRole('button', { name: /1\.\s*העלאת מסמך/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /1\.\s*העלאת חוזה/ })).toBeVisible();
     await expect(page.getByText('טיוטות קודמות')).toBeVisible();
     await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible();
   });
@@ -51,7 +58,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole('button', { name: 'סריקה משופרת' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await page.getByRole('button', { name: /3\.\s*בדיקת נתונים/ }).click();
     await page.getByText('שינוי שוכר / נכס / יחידה · טקסט גולמי').click();
     await page.getByRole('button', { name: /הצגת הטקסט/ }).click();
     const area = page.getByLabel('טקסט שזוהה בעמוד');
@@ -60,6 +67,8 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await area.fill((await area.inputValue()) + appended);
     await page.getByRole('button', { name: 'שמירת תיקון הטקסט' }).click();
     await expect(page.getByText('חברת בדיקת טקסט בע"מ').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('דורשים החלטה')).toBeVisible();
+    await page.getByText('כל פרטי החוזה', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
   });
 
@@ -93,7 +102,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await page.getByRole('button', { name: 'המשך טיפול' }).click();
     await expect(page.getByText('לא זוהו מספיק פרטים').first()).toBeVisible();
     await expect(page.getByText('העלו חוזה אחד')).toHaveCount(0);
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים והשוואה/ }).click();
+    await page.getByRole('button', { name: /3\.\s*בדיקת נתונים/ }).click();
     await expect(
       page.getByText(/אין עדיין נתונים תקינים לבדיקה|אי אפשר לעבור לשלב זה|אי אפשר להמשיך בלי הקובץ המקורי/),
     ).toBeVisible();

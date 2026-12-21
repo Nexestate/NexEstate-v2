@@ -8,10 +8,34 @@ type Props = {
   initialRatio?: number;
 };
 
+export const SHOW_LEASE_DOCUMENT_EVENT = 'nexestate:lease-import-show-document';
+
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isDesktop;
+}
+
 export function LeaseImportSplitPane({ data, document, className, initialRatio = 58 }: Props) {
   const [ratio, setRatio] = useState(initialRatio);
   const [mobileTab, setMobileTab] = useState<'data' | 'doc'>('data');
   const dragging = useRef(false);
+  const isDesktop = useIsDesktop();
+
+  useEffect(() => {
+    const show = () => setMobileTab('doc');
+    window.addEventListener(SHOW_LEASE_DOCUMENT_EVENT, show);
+    return () => window.removeEventListener(SHOW_LEASE_DOCUMENT_EVENT, show);
+  }, []);
 
   const onMove = useCallback((clientX: number) => {
     const w = window.innerWidth;
@@ -35,9 +59,41 @@ export function LeaseImportSplitPane({ data, document, className, initialRatio =
     };
   }, [onMove]);
 
+  if (isDesktop) {
+    return (
+      <div className={cn('flex min-h-0 flex-col', className)}>
+        <div className="flex min-h-[min(72vh,calc(100dvh-11rem))] flex-1 gap-0">
+          <div
+            data-testid="lease-import-data-pane"
+            className="min-h-0 min-w-0 overflow-y-auto pe-2"
+            style={{ width: `${ratio}%` }}
+          >
+            {data}
+          </div>
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="שינוי רוחב"
+            className="w-1.5 shrink-0 cursor-col-resize bg-border/80 hover:bg-primary/40"
+            onPointerDown={() => {
+              dragging.current = true;
+            }}
+          />
+          <div
+            data-testid="lease-import-doc-pane"
+            className="sticky top-2 min-h-0 min-w-0 self-start overflow-hidden"
+            style={{ width: `${100 - ratio}%` }}
+          >
+            {document}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="mb-2 flex gap-1 lg:hidden">
+      <div className="mb-2 flex gap-1">
         <button
           type="button"
           className={cn(
@@ -60,33 +116,7 @@ export function LeaseImportSplitPane({ data, document, className, initialRatio =
         </button>
       </div>
 
-      <div className="hidden min-h-[min(72vh,calc(100dvh-11rem))] flex-1 gap-0 lg:flex">
-        <div
-          data-testid="lease-import-data-pane"
-          className="min-h-0 min-w-0 overflow-y-auto pe-2"
-          style={{ width: `${ratio}%` }}
-        >
-          {data}
-        </div>
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="שינוי רוחב"
-          className="w-1.5 shrink-0 cursor-col-resize bg-border/80 hover:bg-primary/40"
-          onPointerDown={() => {
-            dragging.current = true;
-          }}
-        />
-        <div
-          data-testid="lease-import-doc-pane"
-          className="sticky top-2 min-h-0 min-w-0 self-start overflow-hidden"
-          style={{ width: `${100 - ratio}%` }}
-        >
-          {document}
-        </div>
-      </div>
-
-      <div className="lg:hidden">
+      <div>
         {mobileTab === 'data' ? (
           <div data-testid="lease-import-data-pane-mobile" className="max-h-[70vh] overflow-y-auto">
             {data}

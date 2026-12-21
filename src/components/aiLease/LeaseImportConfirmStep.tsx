@@ -30,17 +30,19 @@ export function LeaseImportConfirmStep({
 }) {
   const storageLabel =
     item.storageStatus === 'saved'
-      ? 'נשמר באחסון פרטי'
+      ? 'נשמר בחשבון שלך'
       : item.storageStatus === 'local_only'
-        ? 'נשמר במכשיר בלבד'
-        : (item.storageMessageHe ?? 'ממתין לשמירה');
+        ? 'נשמר בדפדפן הזה בלבד'
+        : item.storageStatus === 'failed'
+          ? 'לא נשמר בשרת'
+          : (item.storageMessageHe ?? 'ממתין לשמירה');
 
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">אישור לפני שמירה</CardTitle>
         <p className="text-sm text-muted-foreground">
-          סיכום הפעולה בסביבה מבודדת — אין עדכון אוטומטי של רשומות אמיתיות ללא אישורכם.
+          בדקו מה יישמר. שום רשומה קיימת לא משתנה בלי אישור מפורש שלכם.
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           {pendingFieldCount > 0 ? <Badge variant="warning">{pendingFieldCount} שדות ממתינים לאישור</Badge> : null}
@@ -72,7 +74,7 @@ export function LeaseImportConfirmStep({
             <p className="text-muted-foreground">{unchangedSummary.join(' · ')}</p>
           </div>
         ) : null}
-        {childrenActions}
+        {childrenActions ? <div className="space-y-3">{childrenActions}</div> : null}
       </CardContent>
     </Card>
   );

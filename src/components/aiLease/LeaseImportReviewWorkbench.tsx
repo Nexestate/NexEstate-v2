@@ -57,6 +57,7 @@ export function LeaseImportReviewWorkbench({
   onReconcileDecision,
   firstIssueRef,
   importOperationKind,
+  reviewCenter,
 }: {
   item: AiLeaseQueueItem;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
@@ -77,6 +78,8 @@ export function LeaseImportReviewWorkbench({
   onReconcileDecision?: (field: string, d: AiLeaseFieldDecisionState) => void;
   firstIssueRef?: React.RefObject<HTMLDivElement>;
   importOperationKind?: LeaseImportOperationKind;
+  /** Action-first review center; when present, the full field list folds under "all contract details". */
+  reviewCenter?: React.ReactNode;
 }) {
   const [viewMode, setViewMode] = useState<WorkbenchViewMode>('focus');
   const extraction = item.extraction;
@@ -152,9 +155,9 @@ export function LeaseImportReviewWorkbench({
     return true;
   });
 
-  const dataPane = (
+  const details = (
     <div className="space-y-3 text-[15px]">
-      <div className="rounded-lg border border-border/80 bg-muted/10 p-3 text-sm">
+      {reviewCenter ? null : <div className="rounded-lg border border-border/80 bg-muted/10 p-3 text-sm">
         <p className="font-medium text-foreground">סיכום איכות הסריקה</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <StatPill label="זוהו במסמך" value={stats.identifiedFromDocument} />
@@ -170,7 +173,7 @@ export function LeaseImportReviewWorkbench({
             {stats.missingCritical} שדות קריטיים דורשים אימות לפני אישור — שדות אופציונליים ריקים אינם חוסמים.
           </p>
         ) : null}
-      </div>
+      </div>}
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -206,7 +209,7 @@ export function LeaseImportReviewWorkbench({
           <div className="flex-1">
             <p className="font-medium">ניתן לעבד מחדש את הטקסט השמור</p>
             <p className="text-muted-foreground">
-              כשהטקסט במסמך כבר קריא, עיבוד מחדש משפר חילוץ בלי OCR. סריקה חדשה רק אם הקריאה עצמה חלשה.
+              כשהטקסט במסמך כבר קריא, עדיף לנתח אותו מחדש בלי לסרוק שוב. סריקה חדשה רק אם הקריאה עצמה חלשה.
             </p>
           </div>
           <div className="flex gap-2">
@@ -380,7 +383,7 @@ export function LeaseImportReviewWorkbench({
         onShowPage={onPageChange}
       />
 
-      {reconcileLabels && onReconcileDecision && item.reconcile && item.reconcile.items.length > 0 ? (
+      {!reviewCenter && reconcileLabels && onReconcileDecision && item.reconcile && item.reconcile.items.length > 0 ? (
         <details className="rounded-lg border border-border/80 p-2" open={false}>
           <summary className="cursor-pointer text-base font-semibold">החלטות לחוזה קיים</summary>
           <div className="mt-2 space-y-2 text-sm">
@@ -400,6 +403,18 @@ export function LeaseImportReviewWorkbench({
         </details>
       ) : null}
     </div>
+  );
+
+  const dataPane = reviewCenter ? (
+    <div className="space-y-4">
+      {reviewCenter}
+      <details className="rounded-xl border border-border/80 px-4 py-3" data-testid="lease-all-details">
+        <summary className="cursor-pointer text-base font-medium">כל פרטי החוזה</summary>
+        <div className="mt-3">{details}</div>
+      </details>
+    </div>
+  ) : (
+    details
   );
 
   const docPane = (

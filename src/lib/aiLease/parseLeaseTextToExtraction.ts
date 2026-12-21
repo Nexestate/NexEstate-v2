@@ -29,6 +29,7 @@ import { normalizeLeaseText, normalizePartyName } from './leaseTextNormalize';
 import { resolveTenantDisplayName, stripCompanyNumberFromName } from './entityNormalize';
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
+import { displayTextLooksGarbled } from './ocrTextCleanup';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
@@ -219,7 +220,7 @@ function boolFromLeaseText(
 
 function extractIndexation(text: string): AiLeaseExtractionFields['indexation'] {
   const hit = firstMatch(text, [
-    /(?:הצמדה|indexation|CPI|מדד(?:\s*המחירים)?)\s*[:：\-]?\s*([^\n]{0,80})/i,
+    /(?<![\u05D0-\u05EA])(?:[והל]?הצמדה|indexation|CPI|[והל]?מדד(?:\s*המחירים)?)(?![\u05D0-\u05EA])\s*[:：\-]?\s*([^\n]{0,80})/i,
   ]);
   if (!hit && !/(?:הצמדה|מדד המחירים|CPI|index(?:ed|ation))/i.test(text)) {
     return { value: null, source_page: 1, confidence: 0.15 };
@@ -238,7 +239,7 @@ function extractIndexation(text: string): AiLeaseExtractionFields['indexation'] 
       notes: hit?.value || undefined,
     },
     source_page: pageAt(text, hit?.index ?? 0),
-    confidence: type === 'unknown' ? 0.4 : 0.68,
+    confidence: type === 'unknown' || displayTextLooksGarbled(hit?.value) ? 0.4 : 0.68,
     source_snippet: snippet(text, hit?.index ?? 0),
   };
 }

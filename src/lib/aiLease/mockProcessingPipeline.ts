@@ -60,6 +60,8 @@ export type AiLeaseQueueItem = {
   fileFingerprint?: string;
   contentHash?: string;
   wizardStep?: 1 | 2 | 3 | 4;
+  /** Explicit user decisions from the review step (never set by automatic detection). */
+  fieldReview?: import('./leaseImportReviewGate').FieldReviewState;
   reviewReached?: boolean;
   pageCount?: number | null;
   fileSize?: number;
@@ -80,6 +82,7 @@ export type AiLeaseQueueItem = {
   reconcileDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
   extendedFieldDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
   approvedContactFields?: string[];
+  appliedPlanSignature?: string;
   suggestOcrRescanAfterReparse?: boolean;
   importOperationKind?: LeaseImportOperationKind;
   /** Frozen prior scan while a new OCR run is in progress (rescan). */

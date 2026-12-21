@@ -87,7 +87,11 @@ export function buildLeaseImportReviewRows(input: {
       const systemValue = systemValueForKey(key, existingLease);
       const source = fieldSource(field, documentValue);
       const scanConflict = Boolean(
-        documentValue && field && typeof field === 'object' && field.alternate_values?.length,
+        documentValue &&
+          field &&
+          typeof field === 'object' &&
+          field.alternate_values?.length &&
+          field.value_kind !== 'corrected',
       );
       const conflict =
         Boolean(systemValue && documentValue && systemValue !== documentValue) || scanConflict;
