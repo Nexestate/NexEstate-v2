@@ -6,7 +6,28 @@ export type VatChargeMode =
   | 'added_on_top'
   | 'included_in_rent'
   | 'not_charged'
+  /** The user marked that the contract does not say — never treated as "not charged". */
+  | 'not_stated'
   | 'needs_verification';
+
+/** The four choices offered when editing how VAT is charged. */
+export const VAT_CHARGE_MODE_OPTIONS: ReadonlyArray<Exclude<VatChargeMode, 'needs_verification'>> = [
+  'added_on_top',
+  'included_in_rent',
+  'not_charged',
+  'not_stated',
+];
+
+/** Reads a VAT wording ("מע״מ בתוספת", "כולל מע״מ", …) into a charge mode; unknown wording needs verification. */
+export function vatChargeModeFromDisplay(display: string | null | undefined): VatChargeMode {
+  const text = String(display ?? '').trim();
+  if (!text) return 'needs_verification';
+  if (/לא\s*צוין/i.test(text)) return 'not_stated';
+  if (/לא\s*חל|פטור|ללא\s*(?:חיוב\s*(?:ב)?)?מע/i.test(text)) return 'not_charged';
+  if (/בתוספת|לא\s*כולל|יצורף/i.test(text)) return 'added_on_top';
+  if (/כולל|כלול/i.test(text)) return 'included_in_rent';
+  return 'needs_verification';
+}
 
 export type VatPresentation = {
   chargeMode: VatChargeMode;
@@ -19,12 +40,10 @@ export type VatPresentation = {
 };
 
 function chargeModeFromFields(fields: Pick<AiLeaseExtractionFields, 'include_vat' | 'vat_display'>): VatChargeMode {
-  const display = String(fields.vat_display?.value ?? '').trim();
-  if (/בתוספת|לא\s*כולל|יצורף/i.test(display)) return 'added_on_top';
-  if (/כולל/i.test(display)) return 'included_in_rent';
+  const fromDisplay = vatChargeModeFromDisplay(fields.vat_display?.value);
+  if (fromDisplay !== 'needs_verification') return fromDisplay;
   if (fields.include_vat?.value === true) return 'included_in_rent';
   if (fields.include_vat?.value === false) return 'added_on_top';
-  if (display) return 'needs_verification';
   return 'needs_verification';
 }
 
@@ -35,7 +54,9 @@ export function vatChargeModeLabelHe(mode: VatChargeMode): string {
     case 'included_in_rent':
       return 'מע״מ כלול בדמי השכירות';
     case 'not_charged':
-      return 'ללא חיוב במע״מ';
+      return 'לא חל מע״מ';
+    case 'not_stated':
+      return 'לא צוין בחוזה';
     default:
       return 'טרם נקבע — נדרש אימות';
   }

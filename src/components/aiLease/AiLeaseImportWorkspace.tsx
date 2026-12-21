@@ -1,6 +1,6 @@
-import { AlertTriangle, FileUp, GitBranch, Loader2, Play, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, FileUp, GitBranch, Loader2, Play, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
@@ -75,9 +75,17 @@ import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
 import { LeaseImportScanMergeSummary } from './LeaseImportScanMergeSummary';
 import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
-import { buildReviewGate, type FieldReviewDecision } from '../../lib/aiLease/leaseImportReviewGate';
+import {
+  buildReviewGate,
+  tenantIdentityChecks,
+  type FieldReviewDecision,
+} from '../../lib/aiLease/leaseImportReviewGate';
 import { buildApplyPlan } from '../../lib/aiLease/leaseImportApplyPlan';
 import { SHOW_LEASE_DOCUMENT_EVENT } from './LeaseImportSplitPane';
+import { LeaseScanActions } from './LeaseScanActions';
+import { formatIsoDateHe } from '../../lib/aiLease/leaseImportDisplayFormat';
+import { importDraftPropertyId, safeReturnTo } from '../../lib/aiLease/leaseImportEntry';
+import { propertyLeasesHref } from '../../lib/propertyNav';
 const STEPS = [
   { id: 1, label: 'העלאת חוזה' },
   { id: 2, label: 'זיהוי ושיוך' },
@@ -132,6 +140,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     dismissPipelineRefreshNotice,
     reparseFromStoredText,
     restoreScanArchive,
+    rescanPage,
+    cancelPageRescan,
+    pageRescan,
   } = useAiLeaseImportQueue(userId);
 
   const [decisions, setDecisions] = useState<AiLeaseReconcileDecisions>({});
@@ -145,6 +156,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const [rawQuery, setRawQuery] = useState('');
   const [showRawText, setShowRawText] = useState(false);
   const [rawPage, setRawPage] = useState(1);
+  const [scanActionMsgHe, setScanActionMsgHe] = useState<string | null>(null);
+  const runPageRescan = useCallback(
+    async (page: number) => {
+      if (!selected) return;
+      setScanActionMsgHe(null);
+      const result = await rescanPage(selected.id, page);
+      setScanActionMsgHe(result.messageHe);
+    },
+    [rescanPage, selected],
+  );
   const [approvedContacts, setApprovedContacts] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const autoStartedRef = useRef<string | null>(null);
@@ -153,6 +174,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const contextPropertyId = searchParams.get('property');
   const contextUnitId = searchParams.get('unit');
   const contextTenantId = searchParams.get('tenant');
+  const backHref =
+    safeReturnTo(searchParams.get('returnTo')) ?? (contextPropertyId ? propertyLeasesHref(contextPropertyId) : null);
+  const openDraftsView = searchParams.get('view') === 'drafts';
   const [pdfFullscreen, setPdfFullscreen] = useState(false);
   const [classificationOverride, setClassificationOverride] = useState<LeaseDocumentClassification | null>(null);
   const [stepBlockHe, setStepBlockHe] = useState<string | null>(null);
@@ -206,6 +230,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       setMatchDraft((prev) => ({ ...patch, ...prev }));
     }
   }, [catalog, contextPropertyId, contextTenantId, contextUnitId, selected?.matchOverrides]);
+
+  const draftsViewOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!openDraftsView || !draftPending || draftsViewOpenedRef.current) return;
+    draftsViewOpenedRef.current = true;
+    beginFreshImport();
+  }, [beginFreshImport, draftPending, openDraftsView]);
+
+  useEffect(() => {
+    if (!contextPropertyId || !selected || importDraftPropertyId(selected)) return;
+    updateItem(selected.id, { contextPropertyId });
+  }, [contextPropertyId, selected, updateItem]);
 
   useEffect(() => {
     setDecisions({});
@@ -409,26 +445,38 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         key: item.field,
         labelHe: AI_LEASE_RECONCILE_FIELD_LABELS[item.field] ?? item.field,
       }));
-    return buildReviewGate({ rows: workbenchRows, review: selected?.fieldReview ?? {}, existingLeasePending });
-  }, [decisions, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
+    return buildReviewGate({
+      rows: workbenchRows,
+      review: selected?.fieldReview ?? {},
+      existingLeasePending,
+      identityChecks: selected?.extraction ? tenantIdentityChecks(selected.extraction.tenant_hint) : [],
+    });
+  }, [decisions, selected?.extraction, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
 
   const pendingCount = selected?.reconcile ? countPendingDecisions(selected.reconcile.items, decisions) : 0;
 
-  const setFieldReview = useCallback(
-    (key: string, decision: FieldReviewDecision | null) => {
+  const setFieldReviews = useCallback(
+    (changes: Record<string, FieldReviewDecision | null>) => {
       if (!selected) return;
       const fieldReview = { ...(selected.fieldReview ?? {}) };
-      if (decision) fieldReview[key] = decision;
-      else delete fieldReview[key];
+      for (const [key, decision] of Object.entries(changes)) {
+        if (decision) fieldReview[key] = decision;
+        else delete fieldReview[key];
+      }
       updateItem(selected.id, { fieldReview });
       void persistSession({ ...selected, fieldReview });
     },
     [persistSession, selected, updateItem],
   );
+  const setFieldReview = useCallback(
+    (key: string, decision: FieldReviewDecision | null) => setFieldReviews({ [key]: decision }),
+    [setFieldReviews],
+  );
 
   const focusReviewBlocker = useCallback((key: string, page?: number) => {
     if (page) setHighlightPage(page);
     const el = document.getElementById(`review-item-${key}`);
+    el?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
   }, []);
@@ -722,6 +770,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   return (
     <div className="flex flex-col gap-5">
+      {backHref ? (
+        <Link
+          to={backHref}
+          className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
+          data-testid="lease-import-back"
+        >
+          <ArrowRight className="h-4 w-4" aria-hidden />
+          {contextPropertyId ? 'חזרה לחוזי הנכס' : 'חזרה'}
+        </Link>
+      ) : null}
       <ol className="grid gap-2 sm:grid-cols-4">
         {STEPS.map((row) => (
           <li key={row.id}>
@@ -787,7 +845,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <p className="text-sm text-muted-foreground">הטיוטות נשמרו בנפרד. אפשר להמשיך אחת מהן או להעלות מסמך חדש.</p>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            {items.map((item) => {
+            {[...items]
+              .sort(
+                (a, b) =>
+                  Number(importDraftPropertyId(b) === contextPropertyId) -
+                  Number(importDraftPropertyId(a) === contextPropertyId),
+              )
+              .map((item) => {
               const reconciled = reconcileLeaseImportItem(item, {
                 fileAvailable: fileAvailability[item.id] === true,
                 wizardStep: item.wizardStep,
@@ -1060,11 +1124,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     setHighlightPage(page);
                   }}
                   onQueryChange={setRawQuery}
-                  onRetryPage={() => {
-                    cancelProcessing();
-                    autoStartedRef.current = null;
-                    retryItem(selected.id, { enhanced: true });
-                  }}
+                  onRetryPage={() => void runPageRescan(rawPage)}
                   draft={rawTextDraft}
                   onDraftChange={setRawTextDraft}
                   onSaveText={saveRawText}
@@ -1116,11 +1176,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   setHighlightPage(page);
                 }}
                 onQueryChange={setRawQuery}
-                onRetryPage={() => {
-                  cancelProcessing();
-                  autoStartedRef.current = null;
-                  retryItem(selected.id, { enhanced: true });
-                }}
+                onRetryPage={() => void runPageRescan(rawPage)}
                 draft={rawTextDraft}
                 onDraftChange={setRawTextDraft}
                 onSaveText={saveRawText}
@@ -1426,6 +1482,35 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       });
                     }}
                     firstIssueRef={firstReviewIssueRef}
+                    documentActions={
+                      selected.documentText ? (
+                        <LeaseScanActions
+                          page={highlightPage}
+                          pageCount={pageCount}
+                          pageRescan={pageRescan?.id === selected.id ? pageRescan : null}
+                          disabled={isScanning}
+                          messageHe={scanActionMsgHe}
+                          onRescanPage={(page) => void runPageRescan(page)}
+                          onCancelPageRescan={cancelPageRescan}
+                          onReparse={() => {
+                            setScanActionMsgHe(null);
+                            void reparseFromStoredText(selected.id).then((result) =>
+                              setScanActionMsgHe(
+                                result?.upgraded
+                                  ? 'הנתונים עודכנו מהטקסט הקיים, בלי סריקה. ערכים שאישרת או תיקנת נשמרו.'
+                                  : 'העיבוד מחדש לא שינה נתונים. התוצאות הקודמות נשמרו.',
+                              ),
+                            );
+                          }}
+                          onFullRescan={() => {
+                            setScanActionMsgHe(null);
+                            cancelProcessing();
+                            autoStartedRef.current = null;
+                            retryItem(selected.id, { enhanced: true });
+                          }}
+                        />
+                      ) : undefined
+                    }
                     reviewCenter={
                       reviewGate && workbenchRows ? (
                         <LeaseImportReviewCenter
@@ -1434,7 +1519,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           review={selected.fieldReview ?? {}}
                           reconcileItems={selected.reconcile?.items}
                           onDecide={setFieldReview}
-                          onSaveField={saveFieldDirect}
+                          onDecideMany={setFieldReviews}
+                          onSaveField={(key, raw) =>
+                            key.startsWith('tenant.')
+                              ? saveTenantHintDirect(key.slice('tenant.'.length) as TenantHintKey, raw)
+                              : saveFieldDirect(key as keyof AiLeaseExtractionFields, raw)
+                          }
                           onReconcileDecision={(field, d) => {
                             setDecisions((prev) => {
                               const next = { ...prev, [field]: d };
@@ -1489,11 +1579,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             setHighlightPage(page);
                           }}
                           onQueryChange={setRawQuery}
-                          onRetryPage={() => {
-                            cancelProcessing();
-                            autoStartedRef.current = null;
-                            retryItem(selected.id, { enhanced: true });
-                          }}
+                          onRetryPage={() => void runPageRescan(rawPage)}
                           draft={rawTextDraft}
                           onDraftChange={setRawTextDraft}
                           onSaveText={saveRawText}
@@ -1672,8 +1758,18 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 {reviewGate && !reviewGate.canContinue ? (
                   <div className="text-sm sm:text-end" role="status">
                     <p className="font-medium text-foreground">{reviewGate.blockReasonHe}</p>
-                    <p className="text-muted-foreground">
-                      {reviewGate.blockers.map((b) => b.labelHe).join(' · ')}
+                    <p className="flex flex-wrap gap-x-2 text-muted-foreground sm:justify-end">
+                      {reviewGate.blockers.map((b) => (
+                        <button
+                          key={b.key}
+                          type="button"
+                          className="underline-offset-2 hover:text-foreground hover:underline"
+                          title={b.reasonHe}
+                          onClick={() => focusReviewBlocker(b.key, b.sourcePage)}
+                        >
+                          {b.labelHe}
+                        </button>
+                      ))}
                     </p>
                   </div>
                 ) : null}
@@ -1863,14 +1959,19 @@ function MatchPanel({
   const selectedPropertyId = draft.property_id ?? match.property_id;
   const units = (catalog?.units ?? []).filter((u) => !selectedPropertyId || u.property_id === selectedPropertyId);
   const tenants = catalog?.tenants ?? [];
-  const leases = catalog?.leases ?? [];
+  const leases = (catalog?.leases ?? []).filter((l) => !selectedPropertyId || !l.property_id || l.property_id === selectedPropertyId);
   const selectedTenant = tenants.find((t) => t.id === (draft.tenant_id ?? match.tenant_id));
   const selectedUnit = units.find((u) => u.id === (draft.unit_id ?? match.unit_id));
+  const pickProperty = (id: string | null) => {
+    const unitId = draft.unit_id ?? match.unit_id;
+    const unitStays = !unitId || (catalog?.units ?? []).some((u) => u.id === unitId && u.property_id === id);
+    onChange({ ...draft, property_id: id, ...(unitStays ? {} : { unit_id: null }) });
+  };
 
   return (
     <div className="flex flex-col gap-3 text-sm">
       {propertyCandidates && propertyCandidates.length > 0 ? (
-        <CandidateList title="נכסים מוצעים" rows={propertyCandidates} onPick={(id) => onChange({ ...draft, property_id: id })} />
+        <CandidateList title="נכסים מוצעים" rows={propertyCandidates} onPick={pickProperty} />
       ) : null}
       <SearchableSelect
         label="נכס"
@@ -1882,8 +1983,13 @@ function MatchPanel({
           keywords: [p.address, p.city],
         }))}
         placeholder="חפשו נכס לפי שם או כתובת"
-        onChange={(id) => onChange({ ...draft, property_id: id })}
+        onChange={pickProperty}
       />
+      {selectedPropertyId && !(draft.unit_id ?? match.unit_id) && !draft.create_unit && units.length > 0 ? (
+        <p className="text-xs text-muted-foreground" data-testid="lease-import-unit-hint">
+          לא נבחרה יחידה. בחרו מתוך {units.length} היחידות של הנכס — השטח מהחוזה מוצג להשוואה אחרי הבחירה.
+        </p>
+      ) : null}
       <SearchableSelect
         label="יחידה"
         value={draft.unit_id ?? match.unit_id}
@@ -1953,7 +2059,13 @@ function MatchPanel({
         options={leases.map((l) => ({
           id: l.id,
           title: l.label,
-          subtitle: [l.start_date, l.end_date, l.monthly_rent != null ? `${l.monthly_rent} ₪` : null].filter(Boolean).join(' · '),
+          subtitle: [
+            l.start_date ? formatIsoDateHe(l.start_date.slice(0, 10)) : null,
+            l.end_date ? formatIsoDateHe(l.end_date.slice(0, 10)) : null,
+            l.monthly_rent != null ? `${l.monthly_rent} ₪` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }))}
         placeholder="חפשו חוזה קיים או השאירו ריק לחוזה חדש"
         onChange={(id) => onChange({ ...draft, lease_id: id })}

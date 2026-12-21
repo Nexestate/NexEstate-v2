@@ -83,6 +83,8 @@ export type AiLeaseQueueItem = {
   extendedFieldDecisions?: Partial<Record<string, 'pending' | 'approved' | 'rejected'>>;
   approvedContactFields?: string[];
   appliedPlanSignature?: string;
+  /** Property the import was started from, before any match was chosen. */
+  contextPropertyId?: string;
   suggestOcrRescanAfterReparse?: boolean;
   importOperationKind?: LeaseImportOperationKind;
   /** Frozen prior scan while a new OCR run is in progress (rescan). */

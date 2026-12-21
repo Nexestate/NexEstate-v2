@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReviewGate } from './leaseImportReviewGate';
+import { buildReviewGate, tenantIdentityChecks } from './leaseImportReviewGate';
 import type { WorkbenchFieldRow } from './leaseImportWorkbenchModel';
 
 function row(overrides: Partial<WorkbenchFieldRow>): WorkbenchFieldRow {
@@ -90,5 +90,26 @@ describe('buildReviewGate', () => {
     const gate = buildReviewGate({ rows: [], review: {}, existingLeasePending: [{ key: 'monthly_rent', labelHe: 'דמי שכירות' }] });
     expect(gate.canContinue).toBe(false);
     expect(gate.blockers[0]?.kind).toBe('existing_lease');
+  });
+});
+
+describe('tenant identity checks', () => {
+  it('blocks an invalid company number until confirmed or corrected', () => {
+    const checks = tenantIdentityChecks({ company_number: '123456789' });
+    expect(checks).toHaveLength(1);
+    const blocked = buildReviewGate({ rows: [row({})], review: {}, identityChecks: checks });
+    expect(blocked.canContinue).toBe(false);
+    expect(blocked.blockers[0]?.key).toBe('tenant.company_number');
+    expect(blocked.blockers[0]?.allowNotInContract).toBe(false);
+    const confirmed = buildReviewGate({
+      rows: [row({})],
+      review: { 'tenant.company_number': { status: 'confirmed', value: '123456789', decidedAt: 1 } },
+      identityChecks: checks,
+    });
+    expect(confirmed.canContinue).toBe(true);
+  });
+
+  it('does not flag a valid company number', () => {
+    expect(tenantIdentityChecks({ company_number: '123456782' })).toEqual([]);
   });
 });

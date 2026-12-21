@@ -6,7 +6,8 @@ import {
   saveAiLeaseQueueFile,
 } from '../lib/aiLease/localQueueFileStore';
 import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
-import { inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
+import { extractLeaseDocumentLocally, inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
+import { replaceDocumentPage, splitDocumentPages } from '../lib/aiLease/documentPageText';
 import { fileContentHash } from '../lib/aiLease/fileContentHash';
 import { persistAiLeaseImportJobs } from '../lib/aiLease/importJobStore';
 import { findImportDuplicate } from '../lib/aiLease/leaseImportState';
@@ -517,6 +518,61 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     [refreshMatchAfterReparse],
   );
 
+  const [pageRescan, setPageRescan] = useState<{ id: string; page: number; startedAt: number } | null>(null);
+  const pageAbortRef = useRef<AbortController | null>(null);
+
+  const cancelPageRescan = useCallback(() => {
+    pageAbortRef.current?.abort();
+  }, []);
+
+  /** OCR one page only, swap its text, then re-parse with the merge that keeps edited and confirmed values. */
+  const rescanPage = useCallback(
+    async (id: string, page: number): Promise<{ ok: boolean; messageHe: string }> => {
+      const item = itemsRef.current.find((row) => row.id === id);
+      if (!item?.documentText || processingRef.current || pageAbortRef.current) {
+        return { ok: false, messageHe: 'אי אפשר לסרוק עמוד בזמן שסריקה אחרת פעילה.' };
+      }
+      const file = await resolveFile(item);
+      if (!file) {
+        return { ok: false, messageHe: 'הקובץ המקורי אינו זמין במכשיר. צרפו אותו מחדש כדי לסרוק עמוד.' };
+      }
+      const abort = new AbortController();
+      pageAbortRef.current = abort;
+      setPageRescan({ id, page, startedAt: Date.now() });
+      try {
+        const result = await extractLeaseDocumentLocally(file, {
+          onlyPages: [page],
+          enhanced: true,
+          bypassCache: true,
+          contentHash: item.contentHash,
+          signal: abort.signal,
+        });
+        const block = splitDocumentPages(result.text).get(page);
+        if (!block || !block.replace(/--- עמוד \d+ ---/, '').trim()) {
+          return { ok: false, messageHe: `לא התקבל טקסט מעמוד ${page}. שאר העמודים לא השתנו.` };
+        }
+        const current = itemsRef.current.find((row) => row.id === id) ?? item;
+        const documentText = replaceDocumentPage(current.documentText ?? item.documentText, page, block);
+        const reparsed = reparseQueueItemFromStoredText({ ...current, documentText });
+        const next = reparsed.upgraded ? await refreshMatchAfterReparse(reparsed.item) : { ...current, documentText };
+        const stageHe = `עמוד ${page} נסרק מחדש. שאר העמודים לא נסרקו שוב.`;
+        setItems((prev) =>
+          prev.map((row) => (row.id === id ? ({ ...next, stageHe, _file: undefined } as InternalItem) : row)),
+        );
+        return { ok: true, messageHe: stageHe };
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return { ok: false, messageHe: `סריקת עמוד ${page} בוטלה. הטקסט הקודם נשמר.` };
+        }
+        return { ok: false, messageHe: `סריקת עמוד ${page} נכשלה. הטקסט הקודם נשמר.` };
+      } finally {
+        pageAbortRef.current = null;
+        setPageRescan(null);
+      }
+    },
+    [refreshMatchAfterReparse, resolveFile],
+  );
+
   const loadFixturesByName = useCallback(
     (specs: SyntheticFixtureEnqueueSpec[]) => {
       if (specs.length === 0) return;
@@ -585,5 +641,8 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     pipelineRefreshNoticeHe,
     dismissPipelineRefreshNotice: () => setPipelineRefreshNoticeHe(null),
     reparseFromStoredText,
+    rescanPage,
+    cancelPageRescan,
+    pageRescan,
   };
 }

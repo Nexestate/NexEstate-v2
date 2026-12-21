@@ -1,6 +1,9 @@
-import { Building2, Calendar, Plus, ScrollText, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Building2, Calendar, FileUp, Plus, ScrollText, UserMinus, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { canAccessAiLeaseImport } from '../../lib/roles';
+import { countImportDrafts, leaseImportHref } from '../../lib/aiLease/leaseImportEntry';
+import { loadAiLeaseQueueMeta } from '../../lib/aiLease/queueMetaStore';
 import { StatCard, StatCardGrid } from '../dashboard/StatCard';
 import { countTenantRowsByFilter, filterLeasesByListFilter } from '../../lib/listFilterEngine';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
@@ -71,6 +74,13 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
   );
   const [tenantSort, setTenantSort] = useState<TenantSortKey>('name');
   const [tenantPage, setTenantPage] = useState(1);
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}`;
+  const canImport = Boolean(user?.role && canAccessAiLeaseImport(user.role));
+  const importDraftCount = useMemo(
+    () => (user?.id && canImport ? countImportDrafts(loadAiLeaseQueueMeta(user.id), propertyId) : 0),
+    [canImport, propertyId, user?.id],
+  );
   const openId = searchParams.get('open');
   const attentionFilter = searchParams.get('attention');
   const listParam = searchParams.get('list');
@@ -272,10 +282,34 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
             הוסף שוכר
           </Button>
         ) : (
-          <Button size="sm" onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}>
-            <Plus className="h-4 w-4" />
-            חוזה חדש
-          </Button>
+          <div className="flex flex-wrap items-center gap-2" data-testid="lease-list-actions">
+            <Button size="sm" onClick={() => openQuickAdd('lease', propertyId ? { propertyId } : undefined)}>
+              <Plus className="h-4 w-4" />
+              חוזה חדש
+            </Button>
+            {canImport ? (
+              <>
+                <Link
+                  to={leaseImportHref({ propertyId, returnTo })}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted"
+                >
+                  <FileUp className="h-4 w-4" aria-hidden />
+                  ייבוא חוזה
+                </Link>
+                <Link
+                  to={leaseImportHref({ propertyId, returnTo, view: 'drafts' })}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted"
+                >
+                  טיוטות ייבוא
+                  {importDraftCount > 0 ? (
+                    <Badge variant="warning" aria-label={`${importDraftCount} טיוטות`}>
+                      {importDraftCount}
+                    </Badge>
+                  ) : null}
+                </Link>
+              </>
+            ) : null}
+          </div>
         )
       }
       search={search}
@@ -362,7 +396,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                   {formatDate(lease.start_date)} – {formatDate(lease.end_date)}
                 </p>
                 <Link
-                  to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                  to={leaseImportHref({ annexFor: lease.id, propertyId: lease.property_id, returnTo })}
                   className="mt-2 inline-flex text-sm text-primary hover:underline"
                   onClick={(event) => event.stopPropagation()}
                 >
@@ -431,7 +465,7 @@ export function PropertyTenantsSection({ propertyId, view }: PropertyTenantsSect
                     </TableCell>
                     <TableCell>
                       <Link
-                        to={`/broker/lease-import?annexFor=${encodeURIComponent(lease.id)}`}
+                        to={leaseImportHref({ annexFor: lease.id, propertyId: lease.property_id, returnTo })}
                         className="text-sm text-primary hover:underline"
                         onClick={(event) => event.stopPropagation()}
                       >

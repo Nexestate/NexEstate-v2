@@ -32,6 +32,8 @@ export type ExtractLeaseOptions = {
   bypassCache?: boolean;
   /** Filled with per-page OCR durations (`ocr_page_N`). */
   pageTimingsMs?: Record<string, number>;
+  /** OCR only these 1-based pages; the result text contains only their blocks. */
+  onlyPages?: number[];
 };
 
 const MIN_PDF_TEXT = 40;
@@ -385,18 +387,21 @@ export async function extractLeaseDocumentLocally(
         ? [{ page: 1, source: await fileToCanvas(file, Boolean(options.enhanced)) }]
         : await (async () => {
             const doc = await loadPdf(file, options.signal);
-            const maxPages = Math.min(doc.numPages, MAX_OCR_PAGES);
+            const pages = options.onlyPages?.length
+              ? options.onlyPages.filter((p) => p >= 1 && p <= doc.numPages)
+              : Array.from({ length: Math.min(doc.numPages, MAX_OCR_PAGES) }, (_, i) => i + 1);
             const rows: Array<{ page: number; source: HTMLCanvasElement }> = [];
-            for (let idx = 0; idx < maxPages; idx += 1) {
+            for (let idx = 0; idx < pages.length; idx += 1) {
+              const pageNumber = pages[idx]!;
               emit(options.onProgress, 'render', {
-                page: idx + 1,
+                page: pageNumber,
                 pageCount: doc.numPages,
                 pagesDone: idx,
-                pagesTotal: maxPages,
-                percent: measurablePercent(idx, maxPages, 10, 20),
+                pagesTotal: pages.length,
+                percent: measurablePercent(idx, pages.length, 10, 20),
               });
-              const canvas = await renderPdfPage(doc, idx + 1, options.signal, Boolean(options.enhanced));
-              if (canvas) rows.push({ page: idx + 1, source: canvas });
+              const canvas = await renderPdfPage(doc, pageNumber, options.signal, Boolean(options.enhanced));
+              if (canvas) rows.push({ page: pageNumber, source: canvas });
               await yieldToUi();
             }
             await doc.destroy();
@@ -436,7 +441,8 @@ export async function extractLeaseDocumentLocally(
       .replace(/--- עמוד \d+ ---/g, '')
       .replace(/\[עמוד תשריט[^\]]*\]/g, '')
       .replace(/\s+/g, '');
-    if (!options.enhanced && compact.length >= MIN_PDF_TEXT && pdf.scanPages.length === 0) {
+    const onlyPages = options.onlyPages?.filter((p) => p >= 1 && p <= pdf.pageCount) ?? [];
+    if (!onlyPages.length && !options.enhanced && compact.length >= MIN_PDF_TEXT && pdf.scanPages.length === 0) {
       await pdf.doc.destroy();
       timingsMs.total = Date.now() - started;
       return {
@@ -449,9 +455,11 @@ export async function extractLeaseDocumentLocally(
     }
     try {
       const targets = (
-        !options.enhanced && pdf.scanPages.length > 0
-          ? pdf.scanPages
-          : Array.from({ length: Math.min(pdf.pageCount, MAX_OCR_PAGES) }, (_, i) => i + 1)
+        onlyPages.length
+          ? onlyPages
+          : !options.enhanced && pdf.scanPages.length > 0
+            ? pdf.scanPages
+            : Array.from({ length: Math.min(pdf.pageCount, MAX_OCR_PAGES) }, (_, i) => i + 1)
       ).slice(0, MAX_OCR_PAGES);
       const sources: Array<{ page: number; source: HTMLCanvasElement }> = [];
       const t1 = Date.now();
@@ -485,7 +493,7 @@ export async function extractLeaseDocumentLocally(
       await pdf.doc.destroy();
       timingsMs.total = Date.now() - started;
       return {
-        text: mergeOcrIntoPages(pdf.pages, ocrText),
+        text: onlyPages.length ? ocrText : mergeOcrIntoPages(pdf.pages, ocrText),
         pageCount: pdf.pageCount,
         method: 'ocr',
         methodHe: 'קריאת מסמך סרוק במכשיר (עברית ואנגלית, בלי שליחת המסמך)',

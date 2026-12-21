@@ -15,6 +15,19 @@ describe('leaseDateHe commercial patterns', () => {
     expect(start.iso).toBe('2021-07-01');
   });
 
+  it('derives the first-year start from a second-year clause and marks it derived', () => {
+    const start = pickLeaseStartDate('דמי השכירות יועלו מהשנה השנייה, דהינו מיום 01/07/2022 ועד 30/06/2023.');
+    expect(start.iso).toBe('2021-07-01');
+    expect(start.derived).toBe(true);
+    expect(start.confidence).toBeLessThanOrEqual(0.6);
+  });
+
+  it('prefers an explicit start over a derived one', () => {
+    const start = pickLeaseStartDate('תחילת השכירות: 01/07/2021\nמהשנה השנייה מיום 01/07/2022 יועלו דמי השכירות');
+    expect(start.iso).toBe('2021-07-01');
+    expect(start.derived).toBeUndefined();
+  });
+
   it('reads composed signature date from header', () => {
     const sig = pickSignatureDate(commercialSnippet);
     expect(sig.iso).toBe('2021-05-09');

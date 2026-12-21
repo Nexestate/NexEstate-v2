@@ -68,6 +68,22 @@ export function LeaseImportConfirmStep({
           existingLease={existingLease}
           storageLabel={storageLabel}
         />
+        <div className="rounded-lg border border-border p-3" data-testid="lease-import-save-scope">
+          <p className="font-medium">מה יקרה בשמירה</p>
+          <ul className="mt-1 space-y-1 text-muted-foreground">
+            <li>
+              <span className="text-foreground">קובץ החוזה:</span> {storageLabel}.
+            </li>
+            <li>
+              <span className="text-foreground">טיוטת הייבוא:</span>{' '}
+              {item.appliedPlanSignature ? 'נשמרה בדפדפן הזה בלבד.' : 'תישמר בדפדפן הזה בלבד.'}
+            </li>
+            <li>
+              <span className="text-foreground">חוזה עסקי במערכת:</span> לא ייווצר ולא ישתנה. שמירה עסקית תיפתח רק
+              אחרי הפעלת מנגנון שמירה מאובטח בשרת.
+            </li>
+          </ul>
+        </div>
         {unchangedSummary && unchangedSummary.length > 0 ? (
           <div className="rounded-lg border border-border p-3">
             <p className="font-medium">ללא שינוי במערכת</p>

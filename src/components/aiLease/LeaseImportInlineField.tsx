@@ -19,7 +19,12 @@ export function LeaseImportInlineField({
   compareDocument,
   retainedFrom,
   alternateValues,
+  options,
+  placeholder,
 }: {
+  /** When set, editing is a choice between these values instead of free text. */
+  options?: string[];
+  placeholder?: string;
   label: string;
   value: string;
   source: FieldValueSource;
@@ -93,11 +98,33 @@ export function LeaseImportInlineField({
             עריכה
           </Button>
         </div>
+      ) : options?.length ? (
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
+          {options.map((opt) => (
+            <Button
+              key={opt}
+              type="button"
+              size="sm"
+              variant={opt === value ? 'default' : 'outline'}
+              aria-pressed={opt === value}
+              onClick={() => {
+                onSave(opt);
+                setEditing(false);
+              }}
+            >
+              {opt}
+            </Button>
+          ))}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            ביטול
+          </Button>
+        </div>
       ) : (
         <div className="mt-2 flex flex-wrap gap-2">
           <input
             ref={inputRef}
             className="h-10 min-w-[12rem] flex-1 rounded-lg border border-border bg-background px-3 text-base"
+            placeholder={placeholder}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {

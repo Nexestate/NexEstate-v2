@@ -10,7 +10,6 @@ import {
   Pencil,
   Pin,
   Plus,
-  RotateCcw,
   Shield,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -33,9 +32,9 @@ import {
   togglePinned,
 } from '../../lib/navPreferences';
 import type { NavItem, NavSection, PermissionLevel, UserRole } from '../../types';
-import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Logo } from './Logo';
+import { SidebarUserMenu } from './SidebarUserMenu';
 import {
   PropertySidebarPropertyTree,
   usePropertySidebarExpansion,
@@ -273,25 +272,21 @@ export function Sidebar({
               cn(
                 'flex h-11 min-h-11 flex-1 items-center gap-2 overflow-hidden rounded-lg px-2.5 text-sm font-medium transition-colors',
                 collapsed && 'justify-center px-2',
-                active
-                  ? 'bg-primary/10 font-semibold text-primary'
-                  : 'text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground',
+                active && isManagedPropertiesItem && managedOpen && activePropertyId && !collapsed
+                  ? 'font-semibold text-primary hover:bg-muted'
+                  : active
+                    ? 'bg-primary/10 font-semibold text-primary'
+                    : 'text-sidebar-foreground/85 hover:bg-muted hover:text-sidebar-foreground',
               )
             }
           >
             <Icon className="h-5 w-5 shrink-0" />
             {!collapsed && (
-              <span
-                className={cn(
-                  'min-w-0 flex-1 truncate whitespace-nowrap',
-                  isManagedPropertiesItem ? 'text-[11px] sm:text-xs' : 'text-sm',
-                )}
-              >
-                {isManagedPropertiesItem && managedProperties.length > 0
-                  ? `${item.label}\u00A0(${managedProperties.length})`
-                  : item.label}
-              </span>
+              <span className="min-w-0 flex-1 truncate whitespace-nowrap text-sm">{item.label}</span>
             )}
+            {!collapsed && isManagedPropertiesItem && managedProperties.length > 0 ? (
+              <span className="shrink-0 text-xs tabular-nums text-sidebar-foreground/70">{managedProperties.length}</span>
+            ) : null}
           </NavLink>
           {!collapsed && (
             <button
@@ -427,14 +422,14 @@ export function Sidebar({
                   onDragStart={() => {
                     dragSection.current = section.title;
                   }}
-                  className="mb-2 flex h-8 w-full items-center gap-2 overflow-hidden px-3 text-xs font-semibold text-muted-foreground"
+                  className="mb-1 flex h-8 w-full items-center gap-2 overflow-hidden rounded-md px-3 text-[13px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
                   aria-expanded={!sectionCollapsed}
                   onClick={() => persist(toggleCollapsedSection(safePrefs, section.title))}
                 >
                   <ChevronLeft
-                    className={cn('h-3.5 w-3.5 transition-transform', !sectionCollapsed && '-rotate-90')}
+                    className={cn('h-3.5 w-3.5 shrink-0 transition-transform', !sectionCollapsed && '-rotate-90')}
                   />
-                  {section.title}
+                  <span className="min-w-0 truncate">{section.title}</span>
                 </button>
               )}
               {(!sectionCollapsed || collapsed) && (
@@ -488,39 +483,31 @@ export function Sidebar({
 
       {user && (
         <div className={cn('border-t border-sidebar-border p-3', collapsed && 'px-2')}>
+          {!collapsed && navEditMode ? (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">
+              <span>מצב התאמה אישית</span>
+              <button type="button" className="font-medium underline" onClick={() => setNavEditMode(false)}>
+                סיום
+              </button>
+            </div>
+          ) : null}
           {!collapsed && (
-            <>
-              <div className="mb-3 flex items-center gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">
-                  {getInitials(user.full_name)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{user.full_name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                </div>
+            <div className="flex items-center gap-3" data-testid="sidebar-user-card">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">
+                {getInitials(user.full_name)}
               </div>
-              <Badge variant="primary" className="mb-3">
-                {ROLE_LABELS[user.role]}
-              </Badge>
-            </>
-          )}
-          {!collapsed && (
-            <div className="mb-2 flex flex-col gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={() => setNavEditMode((open) => !open)}
-                aria-pressed={navEditMode}
-                title={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
-              >
-                <Pencil className="h-4 w-4" />
-                {navEditMode ? 'סיום עריכה' : 'עריכת תפריט'}
-              </Button>
-              <Button variant="outline" size="sm" className="w-full" onClick={() => resetPrefs()}>
-                <RotateCcw className="h-4 w-4" />
-                איפוס תפריט
-              </Button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{user.full_name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {ROLE_LABELS[user.role]} · {user.email}
+                </p>
+              </div>
+              <SidebarUserMenu
+                editMode={navEditMode}
+                onToggleEdit={() => setNavEditMode((open) => !open)}
+                onResetDefaults={() => resetPrefs()}
+                onSignOut={() => signOut()}
+              />
             </div>
           )}
           {collapsed && !isMobileDrawer && (
@@ -528,23 +515,18 @@ export function Sidebar({
               variant="outline"
               size="sm"
               className="mb-2 w-full"
-              title={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
-              aria-label={navEditMode ? 'סיום עריכת תפריט' : 'עריכת תפריט'}
+              title={navEditMode ? 'סיום התאמה אישית' : 'התאמה אישית של התפריט'}
+              aria-label={navEditMode ? 'סיום התאמה אישית' : 'התאמה אישית של התפריט'}
               onClick={() => setNavEditMode((open) => !open)}
             >
               <Pencil className="h-4 w-4" />
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full"
-            title="התנתקות"
-            onClick={() => signOut()}
-          >
-            <LogOut className="h-4 w-4" />
-            {!collapsed && 'התנתקות'}
-          </Button>
+          {collapsed ? (
+            <Button variant="outline" size="sm" className="w-full" title="התנתקות" aria-label="התנתקות" onClick={() => signOut()}>
+              <LogOut className="h-4 w-4" />
+            </Button>
+          ) : null}
         </div>
       )}
     </aside>

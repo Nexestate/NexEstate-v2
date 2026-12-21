@@ -14,6 +14,7 @@ import {
 } from '../../lib/tenantListViewModel';
 import { formatTenantPropertyLabel } from '../../lib/tenantListAggregation';
 import { formatCurrency } from '../../lib/utils';
+import { leaseImportHref } from '../../lib/aiLease/leaseImportEntry';
 import type { Tenant } from '../../types/domain';
 import { TENANT_TYPE_LABELS } from '../../types/domain';
 
@@ -145,7 +146,11 @@ export function TenantCrmTable({
             )}
             {row.activeLeases[0] ? (
               <Link
-                to={`/broker/lease-import?annexFor=${encodeURIComponent(row.activeLeases[0].id)}`}
+                to={leaseImportHref({
+                  annexFor: row.activeLeases[0].id,
+                  tenantId: row.activeLeases[0].tenant_id,
+                  propertyId: row.activeLeases[0].property_id,
+                })}
                 className="mt-2 inline-flex text-sm text-primary hover:underline"
                 onClick={(event) => event.stopPropagation()}
               >
