@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { seedDemoSession } from './helpers';
+import { leaseImportAdvanceToReviewStep, leaseImportOpenAllContractDetails } from './helpers/leaseImportFlow';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,9 +18,8 @@ test.describe('Lease import 10d verification', () => {
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
     });
-    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 45_000 });
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים/ }).click();
-    await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
+    await leaseImportAdvanceToReviewStep(page);
+    await leaseImportOpenAllContractDetails(page);
     await page.getByRole('button', { name: 'סגירת הכל' }).click();
 
     const openDetails = await page.locator('[data-testid="lease-import-data-pane"] details[open]').count();
@@ -64,8 +64,7 @@ test.describe('Lease import 10d verification', () => {
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
     });
-    await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 45_000 });
-    await page.getByRole('button', { name: /3\.\s*בדיקת הנתונים/ }).click();
+    await leaseImportAdvanceToReviewStep(page);
     const link = page.getByRole('button', { name: /במסמך · עמוד \d+/ }).first();
     if ((await link.count()) === 0) {
       test.skip(true, 'No sourced field with page in synthetic fixture');

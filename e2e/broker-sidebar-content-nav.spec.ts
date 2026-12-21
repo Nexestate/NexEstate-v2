@@ -53,7 +53,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
   test('broker sidebar clicks change both URL and page content', async ({ page }) => {
     test.setTimeout(60_000);
     await seedRoleSession(page, 'broker');
-    await expectScreen(page, 'סקירת תיק');
+    await expectScreen(page, 'לוח בקרה');
 
     const journeys: Array<{ href: string; content: string | RegExp }> = [
       { href: '/broker/properties', content: 'מציג נתונים מכל הנכסים המורשים בחשבון' },
@@ -67,7 +67,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
       { href: '/broker/tasks', content: 'כל המשימות' },
       { href: '/broker/agreements', content: 'הסכמי תיווך וחתימות' },
       { href: '/broker/settings', content: 'פרופיל, אבטחה והעדפות תצוגה' },
-      { href: '/broker', content: 'סקירת תיק' },
+      { href: '/broker', content: 'לוח בקרה' },
     ];
 
     for (const step of journeys) {
@@ -84,11 +84,11 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await seedRoleSession(page, 'broker');
     await page.goto('/broker/leases');
     await expect(page).toHaveURL(/\/broker\/leases/);
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await clickNav(page, '/broker/reports');
@@ -96,7 +96,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
 
     await page.goBack();
     await expect(page).toHaveURL(/\/broker\/leases/);
-    await expect(page.getByRole('heading', { name: 'ניהול חוזים' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
     await expectScreen(page, 'תצוגת חוזים מרוכזת');
 
     await page.goForward();

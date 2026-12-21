@@ -19,8 +19,6 @@ type Props = {
   reconcileItems?: AiLeaseFieldDiff[];
   onDecide: (key: string, decision: FieldReviewDecision | null) => void;
   onDecideMany: (decisions: Record<string, FieldReviewDecision>) => void;
-  /** Keys prefixed `tenant.` are tenant identity fields. */
-  onSaveField: (key: string, raw: string) => void;
   onReconcileDecision?: (field: string, d: AiLeaseFieldDecisionState) => void;
   onShowPage: (page: number) => void;
 };
@@ -38,7 +36,6 @@ export function LeaseImportReviewCenter({
   reconcileItems,
   onDecide,
   onDecideMany,
-  onSaveField,
   onReconcileDecision,
   onShowPage,
 }: Props) {
@@ -47,7 +44,6 @@ export function LeaseImportReviewCenter({
   const confirm = (key: string, value: string) =>
     onDecide(key, { status: 'confirmed', value, decidedAt: Date.now() });
   const chooseValue = (key: string, value: string) => {
-    onSaveField(key, value);
     confirm(key, value);
   };
 
