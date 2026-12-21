@@ -1,4 +1,6 @@
 import type { WorkbenchFieldRow } from './leaseImportWorkbenchModel';
+import { isValidIsraeliCompanyId } from './israeliCompanyId';
+import { isLeaseDateKey } from './leaseImportDisplayFormat';
 
 /** What the user decided about one field in the review step. Automatic detection is never stored here. */
 export type FieldReviewStatus = 'confirmed' | 'not_in_contract' | 'not_relevant';
@@ -37,6 +39,82 @@ export type ReviewGate = {
   counts: { identified: number; needsDecision: number; missingRequired: number; approved: number };
   blockReasonHe: string | null;
 };
+
+export type IdentityCheck = { key: string; labelHe: string; value: string; reasonHe: string };
+
+/**
+ * Identifiers whose check digit fails are never auto-corrected; the user confirms them against the
+ * document or types the right number. Keys are prefixed `tenant.` so saves go to the tenant hint.
+ */
+export function tenantIdentityChecks(hint: {
+  company_number?: string | null;
+  id_number?: string | null;
+}): IdentityCheck[] {
+  const checks: IdentityCheck[] = [];
+  const company = (hint.company_number ?? '').replace(/\D/g, '');
+  if (company && !isValidIsraeliCompanyId(company)) {
+    checks.push({
+      key: 'tenant.company_number',
+      labelHe: 'ח.פ. השוכר',
+      value: company,
+      reasonHe:
+        company.length === 9
+          ? 'ספרת הביקורת של המספר אינה תקינה — כנראה טעות קריאה. השוו למסמך ותקנו.'
+          : 'המספר אינו בן 9 ספרות. השוו למסמך ותקנו.',
+    });
+  }
+  const id = (hint.id_number ?? '').replace(/\D/g, '');
+  if (id && !isValidIsraeliCompanyId(id.padStart(9, '0'))) {
+    checks.push({
+      key: 'tenant.id_number',
+      labelHe: 'ת.ז. השוכר',
+      value: id,
+      reasonHe: 'ספרת הביקורת של תעודת הזהות אינה תקינה. השוו למסמך ותקנו.',
+    });
+  }
+  return checks;
+}
+
+/** Never approved in bulk: identifiers, money amounts, rates and dates always get an individual look. */
+const NO_BULK_APPROVE = new Set([
+  'landlord_company_number',
+  'monthly_rent',
+  'annual_rent',
+  'rent_per_sqm',
+  'deposit',
+  'guarantee_amount',
+  'promissory_note',
+  'management_fee',
+  'extra_payments',
+  'arnona',
+  'vat_rate',
+  'vat_display',
+  'index_base',
+  'rent_schedule',
+  'discounts',
+  'net_area_sqm',
+  'gross_area_sqm',
+  'shared_area_sqm',
+  'rent_area_sqm',
+]);
+
+/**
+ * Recommended rows that may be approved together: read from the document with a located source,
+ * no competing reading and no system disagreement, not computed, and not a sensitive field.
+ */
+export function bulkApprovableRows(recommended: WorkbenchFieldRow[]): WorkbenchFieldRow[] {
+  return recommended.filter(
+    (r) =>
+      r.source === 'document' &&
+      r.hasDocumentValue &&
+      !r.conflict &&
+      !r.alternateValues?.length &&
+      r.sourcePage != null &&
+      Boolean(r.sourceSnippet) &&
+      !NO_BULK_APPROVE.has(r.key) &&
+      !isLeaseDateKey(r.key),
+  );
+}
 
 /** Without these the lease record cannot be created; everything else may be marked "not in the contract". */
 const HARD_REQUIRED = new Set(['start_date', 'monthly_rent']);
@@ -90,6 +168,7 @@ export function buildReviewGate(input: {
   rows: WorkbenchFieldRow[];
   review: FieldReviewState;
   existingLeasePending?: Array<{ key: string; labelHe: string }>;
+  identityChecks?: IdentityCheck[];
 }): ReviewGate {
   const blockers: ReviewBlocker[] = [];
   const recommended: WorkbenchFieldRow[] = [];
@@ -107,6 +186,24 @@ export function buildReviewGate(input: {
     } else if (!row.critical && row.hasDocumentValue && (row.needsReview || row.source === 'inferred')) {
       recommended.push(row);
     }
+  }
+
+  for (const check of input.identityChecks ?? []) {
+    const decision = input.review[check.key];
+    if (decision?.status === 'confirmed' && decision.value === check.value) {
+      approvedKeys.push(check.key);
+      continue;
+    }
+    blockers.push({
+      key: check.key,
+      labelHe: check.labelHe,
+      kind: 'confirm',
+      reasonHe: check.reasonHe,
+      documentValue: check.value,
+      systemValue: null,
+      alternateValues: [],
+      allowNotInContract: false,
+    });
   }
 
   for (const pending of input.existingLeasePending ?? []) {

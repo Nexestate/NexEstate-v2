@@ -82,7 +82,6 @@ export const LEASE_IMPORT_FIELD_GROUPS: LeaseImportFieldGroup[] = [
     titleHe: 'מע״מ',
     keys: [
       { key: 'vat_display', labelHe: 'אופן חיוב המע״מ' },
-      { key: 'include_vat', labelHe: 'חיוב במע״מ' },
       { key: 'vat_rate', labelHe: 'שיעור המע״מ' },
     ],
   },

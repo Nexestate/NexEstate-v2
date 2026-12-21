@@ -38,7 +38,7 @@ test.describe('Responsive shell', () => {
     await page.goto('/broker');
     const drawerLogout = page
       .locator('.fixed.inset-y-0.start-0.lg\\:hidden')
-      .getByRole('button', { name: 'התנתקות' });
+      .getByRole('button', { name: 'אפשרויות משתמש ותפריט' });
     await expect(drawerLogout).not.toBeInViewport();
     await page.getByRole('button', { name: 'תפריט' }).click();
     await expect(drawerLogout).toBeInViewport();

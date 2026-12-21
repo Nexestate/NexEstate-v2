@@ -14,7 +14,7 @@ test.describe('PR #47 release gate', () => {
       await page.goto('/broker');
       const sidebarLogout = page
         .locator('.fixed.inset-y-0.start-0.lg\\:hidden')
-        .getByRole('button', { name: 'התנתקות' });
+        .getByRole('button', { name: 'אפשרויות משתמש ותפריט' });
       await expect(sidebarLogout).not.toBeInViewport();
       await assertNoHorizontalOverflow(page);
     });

@@ -28,7 +28,10 @@ import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
 import { LeaseImportInlineField } from './LeaseImportInlineField';
 import { LeaseImportFieldDecision } from './LeaseImportFieldDecision';
-import { buildVatPresentation } from '../../lib/vatPresentation';
+import { buildVatPresentation, VAT_CHARGE_MODE_OPTIONS, vatChargeModeLabelHe } from '../../lib/vatPresentation';
+import { isLeaseDateKey } from '../../lib/aiLease/leaseImportDisplayFormat';
+
+const VAT_OPTION_LABELS = VAT_CHARGE_MODE_OPTIONS.map(vatChargeModeLabelHe);
 import { buildLeaseInferences } from '../../lib/aiLease/leaseInferenceEngine';
 import type { LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
 import { LeaseImportInferencePanel } from './LeaseImportInferencePanel';
@@ -58,6 +61,7 @@ export function LeaseImportReviewWorkbench({
   firstIssueRef,
   importOperationKind,
   reviewCenter,
+  documentActions,
 }: {
   item: AiLeaseQueueItem;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
@@ -80,6 +84,8 @@ export function LeaseImportReviewWorkbench({
   importOperationKind?: LeaseImportOperationKind;
   /** Action-first review center; when present, the full field list folds under "all contract details". */
   reviewCenter?: React.ReactNode;
+  /** Scan actions shown above the document viewer. */
+  documentActions?: React.ReactNode;
 }) {
   const [viewMode, setViewMode] = useState<WorkbenchViewMode>('focus');
   const extraction = item.extraction;
@@ -361,6 +367,8 @@ export function LeaseImportReviewWorkbench({
                   onSourceClick={
                     row.sourcePage ? () => onPageChange(row.sourcePage!) : undefined
                   }
+                  options={row.key === 'vat_display' ? VAT_OPTION_LABELS : undefined}
+                  placeholder={isLeaseDateKey(row.key) ? 'DD.MM.YYYY' : undefined}
                   onSave={(raw) => onSaveField(row.key, raw)}
                 />
               ))}
@@ -418,15 +426,18 @@ export function LeaseImportReviewWorkbench({
   );
 
   const docPane = (
-    <LeasePdfViewer
-      panel
-      file={selectedFile}
-      page={highlightPage}
-      pageCount={pageCount}
-      fallbackText={item.documentText}
-      onPageChange={onPageChange}
-      onOpenFullscreen={onOpenFullscreen}
-    />
+    <div className="space-y-2">
+      {documentActions}
+      <LeasePdfViewer
+        panel
+        file={selectedFile}
+        page={highlightPage}
+        pageCount={pageCount}
+        fallbackText={item.documentText}
+        onPageChange={onPageChange}
+        onOpenFullscreen={onOpenFullscreen}
+      />
+    </div>
   );
 
   return <LeaseImportSplitPane data={dataPane} document={docPane} />;

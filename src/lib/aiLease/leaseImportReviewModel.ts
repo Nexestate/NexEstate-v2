@@ -2,7 +2,8 @@ import type { AiLeaseExistingLeaseSnapshot, AiLeaseExtraction, AiLeaseExtraction
 import { LEASE_IMPORT_CRITICAL_KEYS, LEASE_IMPORT_FIELD_GROUPS } from './leaseImportFieldGroups';
 import { monetaryRentScheduleText } from './commercialRentBreakdown';
 import { formatIndexationValueHe } from './indexationPresentation';
-import { formatIncludeVatForUser } from '../vatPresentation';
+import { formatIncludeVatForUser, vatChargeModeFromDisplay, vatChargeModeLabelHe } from '../vatPresentation';
+import { formatIsoDateHe, isLeaseDateKey } from './leaseImportDisplayFormat';
 import { formatVatRatePercentHe } from '../vatRates';
 
 export type FieldValueSource = 'document' | 'system' | 'inferred' | 'manual' | 'missing' | 'computed';
@@ -31,6 +32,11 @@ function formatFieldValue(
   value: unknown,
 ): string {
   if (value == null || value === '') return '';
+  if (isLeaseDateKey(key) && typeof value === 'string') return formatIsoDateHe(value);
+  if (key === 'vat_display' && typeof value === 'string') {
+    const mode = vatChargeModeFromDisplay(value);
+    return mode === 'needs_verification' ? value : vatChargeModeLabelHe(mode);
+  }
   if (key === 'vat_rate' && typeof value === 'number') return formatVatRatePercentHe(value);
   if (key === 'include_vat' && typeof value === 'boolean') return formatIncludeVatForUser(value);
   if (key === 'indexation' && typeof value === 'object' && value !== null) {
@@ -60,8 +66,8 @@ function systemValueForKey(
   existing: AiLeaseExistingLeaseSnapshot | null | undefined,
 ): string | null {
   if (!existing) return null;
-  if (key === 'start_date') return existing.start_date ?? null;
-  if (key === 'end_date') return existing.end_date ?? null;
+  if (key === 'start_date') return existing.start_date ? formatIsoDateHe(existing.start_date.slice(0, 10)) : null;
+  if (key === 'end_date') return existing.end_date ? formatIsoDateHe(existing.end_date.slice(0, 10)) : null;
   if (key === 'monthly_rent') return existing.monthly_rent != null ? String(existing.monthly_rent) : null;
   if (key === 'deposit') return existing.deposit != null ? String(existing.deposit) : null;
   if (key === 'include_vat' && existing.include_vat != null) {
@@ -80,9 +86,17 @@ export function buildLeaseImportReviewRows(input: {
 
   for (const group of LEASE_IMPORT_FIELD_GROUPS) {
     for (const { key, labelHe, critical } of group.keys) {
-      const field = extraction.fields[key];
-      const raw =
-        field && typeof field === 'object' && 'value' in field ? field.value : null;
+      const own = extraction.fields[key];
+      const ownRaw = own && typeof own === 'object' && 'value' in own ? own.value : null;
+      // One VAT row: when only the boolean was read, show it as the matching charge mode.
+      const vatFallback =
+        key === 'vat_display' && (ownRaw == null || ownRaw === '') && typeof extraction.fields.include_vat?.value === 'boolean'
+          ? extraction.fields.include_vat
+          : undefined;
+      const field = vatFallback ?? own;
+      const raw = vatFallback
+        ? vatChargeModeLabelHe(vatFallback.value ? 'included_in_rent' : 'added_on_top')
+        : ownRaw;
       const documentValue = formatFieldValue(key, raw);
       const systemValue = systemValueForKey(key, existingLease);
       const source = fieldSource(field, documentValue);

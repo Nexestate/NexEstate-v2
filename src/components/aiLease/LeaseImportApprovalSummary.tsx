@@ -3,6 +3,8 @@ import type { AiLeaseMatchCatalog } from '../../lib/aiLease/liveMatchCatalog';
 import type { AiLeaseQueueItem } from '../../lib/aiLease/mockProcessingPipeline';
 import type { AiLeaseExistingLeaseSnapshot, AiLeaseMatchRefs } from '../../lib/aiLease/types';
 import { formatAiLeaseDisplayValue } from './formatAiLeaseValues';
+import { formatIsoDateHe, isLeaseDateKey } from '../../lib/aiLease/leaseImportDisplayFormat';
+import { buildVatPresentation } from '../../lib/vatPresentation';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/Badge';
 
@@ -10,7 +12,14 @@ type SummaryRow = { label: string; extracted: string; system?: string };
 
 function field(extraction: NonNullable<AiLeaseQueueItem['extraction']>, key: keyof NonNullable<AiLeaseQueueItem['extraction']>['fields']): string {
   const v = extraction.fields[key]?.value;
-  return v == null || v === '' ? '—' : formatAiLeaseDisplayValue(v);
+  if (v == null || v === '') return '—';
+  if (isLeaseDateKey(key) && typeof v === 'string') return formatIsoDateHe(v);
+  return formatAiLeaseDisplayValue(v);
+}
+
+function vatLabel(extraction: NonNullable<AiLeaseQueueItem['extraction']>): string {
+  const vat = buildVatPresentation(extraction.fields);
+  return vat.ratePercent != null ? `${vat.chargeModeLabelHe} · ${vat.rateLabelHe}` : vat.chargeModeLabelHe;
 }
 
 function indexationLabel(extraction: NonNullable<AiLeaseQueueItem['extraction']>): string {
@@ -35,16 +44,16 @@ function buildFinancialRows(
     {
       label: 'תחילת תקופה',
       extracted: field(extraction, 'start_date'),
-      system: existing?.start_date ?? undefined,
+      system: existing?.start_date ? formatIsoDateHe(existing.start_date.slice(0, 10)) : undefined,
     },
     {
       label: 'סיום / מועד חתימה',
       extracted: `${field(extraction, 'end_date')} · חתימה ${field(extraction, 'signature_date')}`,
-      system: existing?.end_date ?? undefined,
+      system: existing?.end_date ? formatIsoDateHe(existing.end_date.slice(0, 10)) : undefined,
     },
     {
-      label: 'מע״מ / הצגה',
-      extracted: `${field(extraction, 'vat_rate')} · ${field(extraction, 'vat_display')}`,
+      label: 'מע״מ',
+      extracted: vatLabel(extraction),
     },
     {
       label: 'פיקדון / ערבות',
@@ -117,7 +126,7 @@ export function LeaseImportApprovalSummary({
           { k: 'שוכר', v: match?.tenant_label ?? (match?.create_tenant ? 'חדש מהמסמך' : 'לא נבחר') },
           { k: 'נכס', v: match?.property_label ?? 'לא נבחר' },
           { k: 'יחידה', v: match?.unit_label ?? (match?.create_unit ? 'חדשה' : 'לא נבחרה') },
-          { k: 'חוזה', v: match?.lease_label ?? 'חדש לאחר אישור' },
+          { k: 'חוזה', v: match?.lease_label ? `${match.lease_label} · לא ישתנה בשרת` : 'לא ייווצר בשלב זה' },
           { k: 'המסמך', v: storageLabel },
           {
             k: 'שדות ממתינים',

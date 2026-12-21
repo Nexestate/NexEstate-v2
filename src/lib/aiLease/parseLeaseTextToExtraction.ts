@@ -477,6 +477,7 @@ export function parseLeaseTextToExtraction(input: {
             source_page: pageAt(text, commencement.index),
             confidence: commencement.confidence,
             source_snippet: snippet(text, Math.max(0, commencement.index)),
+            ...(commencement.derived ? { value_kind: 'inferred' as const } : {}),
           }
         : dateField(text, [
             new RegExp(

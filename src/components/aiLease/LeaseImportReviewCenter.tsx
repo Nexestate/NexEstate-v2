@@ -1,10 +1,16 @@
-import { CheckCircle2, FileSearch } from 'lucide-react';
+import { CheckCircle2, ChevronDown, FileSearch } from 'lucide-react';
 import { useState } from 'react';
-import type { AiLeaseExtractionFields, AiLeaseFieldDecisionState, AiLeaseFieldDiff } from '../../lib/aiLease/types';
-import type { FieldReviewDecision, ReviewBlocker, ReviewGate } from '../../lib/aiLease/leaseImportReviewGate';
+import type { AiLeaseFieldDecisionState, AiLeaseFieldDiff } from '../../lib/aiLease/types';
+import {
+  bulkApprovableRows,
+  type FieldReviewDecision,
+  type ReviewBlocker,
+  type ReviewGate,
+} from '../../lib/aiLease/leaseImportReviewGate';
 import type { WorkbenchFieldRow } from '../../lib/aiLease/leaseImportWorkbenchModel';
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
+import { isLeaseDateKey } from '../../lib/aiLease/leaseImportDisplayFormat';
 
 type Props = {
   gate: ReviewGate;
@@ -12,7 +18,9 @@ type Props = {
   review: Partial<Record<string, FieldReviewDecision>>;
   reconcileItems?: AiLeaseFieldDiff[];
   onDecide: (key: string, decision: FieldReviewDecision | null) => void;
-  onSaveField: (key: keyof AiLeaseExtractionFields, raw: string) => void;
+  onDecideMany: (decisions: Record<string, FieldReviewDecision>) => void;
+  /** Keys prefixed `tenant.` are tenant identity fields. */
+  onSaveField: (key: string, raw: string) => void;
   onReconcileDecision?: (field: string, d: AiLeaseFieldDecisionState) => void;
   onShowPage: (page: number) => void;
 };
@@ -29,15 +37,17 @@ export function LeaseImportReviewCenter({
   review,
   reconcileItems,
   onDecide,
+  onDecideMany,
   onSaveField,
   onReconcileDecision,
   onShowPage,
 }: Props) {
   const rowByKey = new Map(rows.map((r) => [r.key as string, r]));
+  const bulkRows = bulkApprovableRows(gate.recommended);
   const confirm = (key: string, value: string) =>
     onDecide(key, { status: 'confirmed', value, decidedAt: Date.now() });
   const chooseValue = (key: string, value: string) => {
-    onSaveField(key as keyof AiLeaseExtractionFields, value);
+    onSaveField(key, value);
     confirm(key, value);
   };
 
@@ -56,7 +66,7 @@ export function LeaseImportReviewCenter({
           כל הנתונים הנדרשים מוכנים. אפשר להמשיך לאישור.
         </p>
       ) : (
-        <ol className="space-y-3">
+        <ol className="space-y-2">
           {gate.blockers.map((b, idx) => (
             <li key={b.key} id={`review-item-${b.key}`} className="scroll-mt-28">
               {b.kind === 'existing_lease' ? (
@@ -70,7 +80,8 @@ export function LeaseImportReviewCenter({
                 <BlockerCard
                   index={idx + 1}
                   blocker={b}
-                  shownValue={rowByKey.get(b.key)?.displayValue ?? null}
+                  shownValue={rowByKey.get(b.key)?.displayValue ?? b.documentValue}
+                  defaultOpen={idx === 0}
                   onConfirm={(v) => confirm(b.key, v)}
                   onChoose={(v) => chooseValue(b.key, v)}
                   onNotInContract={() => onDecide(b.key, { status: 'not_in_contract', decidedAt: Date.now() })}
@@ -87,6 +98,28 @@ export function LeaseImportReviewCenter({
           <summary className="cursor-pointer text-base font-medium">
             מומלץ לבדוק ({gate.recommended.length}) <span className="text-sm text-muted-foreground">— לא חוסם המשך</span>
           </summary>
+          {bulkRows.length > 1 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+              <span className="flex-1 text-muted-foreground">
+                {bulkRows.length} ערכים נקראו מהמסמך עם מיקום ברור וללא סתירה. מספרים מזהים, סכומים, תאריכים וערכים
+                מחושבים אינם נכללים.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  onDecideMany(
+                    Object.fromEntries(
+                      bulkRows.map((r) => [r.key, { status: 'confirmed', value: r.displayValue, decidedAt: Date.now() }]),
+                    ),
+                  )
+                }
+              >
+                אישור {bulkRows.length} הערכים
+              </Button>
+            </div>
+          ) : null}
           <ul className="mt-3 space-y-2">
             {gate.recommended.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
@@ -170,10 +203,17 @@ function SourceLine({ blocker, onShowPage }: { blocker: ReviewBlocker; onShowPag
   return null;
 }
 
+const KIND_LABEL_HE: Record<Exclude<ReviewBlocker['kind'], 'existing_lease'>, string> = {
+  missing: 'חסר',
+  conflict: 'סתירה',
+  confirm: 'לאימות',
+};
+
 function BlockerCard({
   index,
   blocker,
   shownValue,
+  defaultOpen,
   onConfirm,
   onChoose,
   onNotInContract,
@@ -182,100 +222,126 @@ function BlockerCard({
   index: number;
   blocker: ReviewBlocker;
   shownValue: string | null;
+  defaultOpen: boolean;
   onConfirm: (value: string) => void;
   onChoose: (value: string) => void;
   onNotInContract: () => void;
   onShowPage: (page: number) => void;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState(blocker.kind === 'missing');
   const [draft, setDraft] = useState('');
   const candidates =
     blocker.kind === 'conflict' && blocker.alternateValues.length
       ? [blocker.documentValue, ...blocker.alternateValues].filter((v): v is string => Boolean(v))
       : [];
-  const value = shownValue && shownValue !== '—' ? shownValue : null;
+  const value = shownValue && shownValue !== '—' && !shownValue.startsWith('חסר') ? shownValue : null;
+  const kindLabel = blocker.kind === 'existing_lease' ? null : KIND_LABEL_HE[blocker.kind];
 
   return (
-    <div className="rounded-xl border border-warning/40 bg-card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-base font-semibold text-foreground">
-          <span className="me-1 text-muted-foreground">{index}.</span>
-          {blocker.labelHe}
-        </p>
+    <div className="rounded-xl border border-warning/40 bg-card" data-testid="review-blocker-row">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-2 text-start"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ChevronDown
+            className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+            aria-hidden
+          />
+          <span className="shrink-0 text-sm text-muted-foreground">{index}.</span>
+          <span className="shrink-0 text-[15px] font-semibold text-foreground">{blocker.labelHe}</span>
+          {kindLabel ? (
+            <span className="shrink-0 rounded-md bg-warning/15 px-1.5 py-0.5 text-xs font-medium text-warning">
+              {kindLabel}
+            </span>
+          ) : null}
+          <span className="min-w-0 truncate text-[15px] text-foreground/90">{value ?? candidates.join(' / ')}</span>
+        </button>
         <SourceLine blocker={blocker} onShowPage={onShowPage} />
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">{blocker.reasonHe}</p>
-
-      {candidates.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {candidates.map((c) => (
-            <Button key={c} type="button" variant="outline" onClick={() => onChoose(c)}>
-              {c}
-            </Button>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {value ? (
-            <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-              <p className="text-xs text-muted-foreground">בחוזה</p>
-              <p className="text-base font-medium">{value}</p>
-            </div>
-          ) : null}
-          {blocker.systemValue ? (
-            <div className="rounded-lg border border-border px-3 py-2">
-              <p className="text-xs text-muted-foreground">במערכת</p>
-              <p className="text-base font-medium">{blocker.systemValue}</p>
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {value && candidates.length === 0 ? (
-          <Button type="button" onClick={() => onConfirm(value)}>
+        {!open && value && candidates.length === 0 ? (
+          <Button type="button" size="sm" onClick={() => onConfirm(value)}>
             אישור הערך
           </Button>
         ) : null}
-        {blocker.systemValue && blocker.kind === 'conflict' ? (
-          <Button type="button" variant="outline" onClick={() => onChoose(blocker.systemValue!)}>
-            שימוש בערך מהמערכת
-          </Button>
-        ) : null}
-        {!editing ? (
-          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-            הזנת ערך אחר
-          </Button>
-        ) : null}
-        {blocker.allowNotInContract && !value ? (
-          <Button type="button" variant="ghost" onClick={onNotInContract}>
-            לא מופיע בחוזה
-          </Button>
-        ) : null}
       </div>
 
-      {editing ? (
-        <form
-          className="mt-3 flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (draft.trim()) onChoose(draft.trim());
-          }}
-        >
-          <label className="sr-only" htmlFor={`review-input-${blocker.key}`}>
-            {blocker.labelHe}
-          </label>
-          <input
-            id={`review-input-${blocker.key}`}
-            className="h-11 min-w-[12rem] flex-1 rounded-lg border border-border bg-background px-3 text-base"
-            value={draft}
-            placeholder={blocker.labelHe}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button type="submit" disabled={!draft.trim()}>
-            שמירה
-          </Button>
-        </form>
+      {open ? (
+        <div className="border-t border-border/60 px-3 pb-3 pt-2">
+          <p className="text-sm text-muted-foreground">{blocker.reasonHe}</p>
+
+          {candidates.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {candidates.map((c) => (
+                <Button key={c} type="button" variant="outline" onClick={() => onChoose(c)}>
+                  {c}
+                </Button>
+              ))}
+            </div>
+          ) : blocker.systemValue ? (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {value ? (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">בחוזה</p>
+                  <p className="text-base font-medium">{value}</p>
+                </div>
+              ) : null}
+              <div className="rounded-lg border border-border px-3 py-2">
+                <p className="text-xs text-muted-foreground">במערכת</p>
+                <p className="text-base font-medium">{blocker.systemValue}</p>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {value && candidates.length === 0 ? (
+              <Button type="button" onClick={() => onConfirm(value)}>
+                אישור הערך
+              </Button>
+            ) : null}
+            {blocker.systemValue && blocker.kind === 'conflict' ? (
+              <Button type="button" variant="outline" onClick={() => onChoose(blocker.systemValue!)}>
+                שימוש בערך מהמערכת
+              </Button>
+            ) : null}
+            {!editing ? (
+              <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+                {value ? 'תיקון הערך' : 'הזנת ערך'}
+              </Button>
+            ) : null}
+            {blocker.allowNotInContract && !value ? (
+              <Button type="button" variant="ghost" onClick={onNotInContract}>
+                לא מופיע בחוזה
+              </Button>
+            ) : null}
+          </div>
+
+          {editing ? (
+            <form
+              className="mt-3 flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (draft.trim()) onChoose(draft.trim());
+              }}
+            >
+              <label className="sr-only" htmlFor={`review-input-${blocker.key}`}>
+                {blocker.labelHe}
+              </label>
+              <input
+                id={`review-input-${blocker.key}`}
+                className="h-11 min-w-[12rem] flex-1 rounded-lg border border-border bg-background px-3 text-base"
+                value={draft}
+                placeholder={isLeaseDateKey(blocker.key) ? 'DD.MM.YYYY' : blocker.labelHe}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <Button type="submit" disabled={!draft.trim()}>
+                שמירה
+              </Button>
+            </form>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

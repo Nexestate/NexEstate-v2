@@ -1,6 +1,7 @@
 import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 import type { AiLeaseMatchRefs, AiLeaseExtractionFields } from './types';
 import { formatIncludeVatForUser } from '../vatPresentation';
+import { formatIsoDateHe } from './leaseImportDisplayFormat';
 import { formatVatRatePercentHe } from '../vatRates';
 import { preservesActiveLeasePeriod, type LeaseImportOperationKind } from './leaseImportOperationKind';
 
@@ -60,11 +61,11 @@ export function catalogSystemValueForField(
   if (key === 'net_area_sqm' && unit?.area_sqm != null) return String(unit.area_sqm);
   if (key === 'start_date' && lease?.start_date) {
     if (operationKind && preservesActiveLeasePeriod(operationKind)) return null;
-    return lease.start_date;
+    return formatIsoDateHe(lease.start_date.slice(0, 10));
   }
   if (key === 'end_date' && lease?.end_date) {
     if (operationKind && preservesActiveLeasePeriod(operationKind)) return null;
-    return lease.end_date;
+    return formatIsoDateHe(lease.end_date.slice(0, 10));
   }
   if (key === 'monthly_rent' && lease?.monthly_rent != null) return String(lease.monthly_rent);
   if (key === 'deposit' && lease?.deposit != null) return String(lease.deposit);

@@ -1,10 +1,13 @@
 import type { AiLeaseExtraction, AiLeaseExtractionFields } from './types';
+import { isLeaseDateKey, parseDisplayDateToIso } from './leaseImportDisplayFormat';
+import { vatChargeModeFromDisplay, vatChargeModeLabelHe } from '../vatPresentation';
 
 type FieldKey = keyof AiLeaseExtractionFields;
 
 function parseCorrectedValue(key: FieldKey, raw: string): unknown {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  if (isLeaseDateKey(key)) return parseDisplayDateToIso(trimmed) ?? trimmed;
   if (
     key === 'monthly_rent' ||
     key === 'deposit' ||
@@ -60,13 +63,25 @@ export function correctExtractedField(
     source_snippet: 'תיקון ידני',
     correction_history: [...previousHistory, { at: new Date().toISOString(), value }],
   };
-  return {
+  const next: AiLeaseExtraction = {
     ...extraction,
     fields: {
       ...extraction.fields,
       [key]: nextField,
     },
   };
+  if (key === 'vat_display') {
+    const mode = vatChargeModeFromDisplay(String(value ?? ''));
+    if (mode !== 'needs_verification') {
+      (nextField as { value: unknown }).value = vatChargeModeLabelHe(mode);
+      (nextField as { approved_value: unknown }).approved_value = vatChargeModeLabelHe(mode);
+    }
+    // In the extraction, include_vat means "the rent amount already includes VAT".
+    const includes = mode === 'included_in_rent' ? true : mode === 'added_on_top' ? false : null;
+    const raw = includes == null ? '' : String(includes);
+    return correctExtractedField(correctExtractedField(next, 'include_vat', raw), 'monthly_rent_includes_vat', raw);
+  }
+  return next;
 }
 
 export type TenantHintKey = keyof Pick<

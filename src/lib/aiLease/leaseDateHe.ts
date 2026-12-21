@@ -48,15 +48,28 @@ export function normalizeOcrDateToken(raw: string): string | null {
   return null;
 }
 
-export function pickLeaseStartDate(text: string): { iso: string | null; index: number; confidence: number } {
-  const candidates: Array<{ iso: string; index: number; score: number }> = [];
+export function pickLeaseStartDate(text: string): {
+  iso: string | null;
+  index: number;
+  confidence: number;
+  /** True when the date was derived (a "second year from X" clause minus one year), not written as the start. */
+  derived?: boolean;
+} {
+  const candidates: Array<{ iso: string; index: number; score: number; derived?: boolean }> = [];
   const push = (raw: string, index: number, score: number) => {
     const window = text.slice(Math.max(0, index - 90), index + 90);
     let adjusted = score;
-    if (/מהשנה\s*השנייה|שנת\s*השכירות\s*השנייה|השנה\s*השנייה/i.test(window)) adjusted -= 0.35;
+    const secondYearPattern = /מהשנה\s*השנייה|שנת\s*השכירות\s*השנייה|השנה\s*השנייה/i;
+    if (secondYearPattern.test(window)) adjusted -= 0.35;
+    const secondYear = secondYearPattern.test(text.slice(Math.max(0, index - 60), index + 1));
     if (/שנת\s*(?:ה)?שכירות\s*הראשונה|בשנה\s*הראשונה/i.test(window)) adjusted += 0.12;
     const iso = toIsoDate(raw) ?? normalizeOcrDateToken(raw);
-    if (iso) candidates.push({ iso, index, score: adjusted });
+    if (!iso) return;
+    candidates.push({ iso, index, score: adjusted });
+    if (secondYear) {
+      const firstYearStart = addYearsToIsoDate(iso, -1);
+      if (firstYearStart) candidates.push({ iso: firstYearStart, index, score: score - 0.12, derived: true });
+    }
   };
 
   const explicit = [
@@ -91,11 +104,11 @@ export function pickLeaseStartDate(text: string): { iso: string | null; index: n
     const offset = garbledFirstYear.index ?? 0;
     const ymd = chunk.match(/20(\d{2})[י]?(\d{1,2})[./:](\d{1,2})/);
     if (ymd) push(`${ymd[2]}.${ymd[3]}.20${ymd[1]}`, offset, 0.88);
-    const july2021 = chunk.match(/01[./:]*07[./:]*2021/);
-    if (july2021) push(july2021[0], offset + (july2021.index ?? 0), 0.9);
+    const glued = chunk.match(/(\d{2})[./:]*(\d{2})[./:]*(20\d{2})/);
+    if (glued) push(`${glued[1]}.${glued[2]}.${glued[3]}`, offset + (glued.index ?? 0), 0.9);
     const garbled = chunk.match(/\[?202[יי]?(\d{1,2})[:./](\d{1,2})/);
-    if (garbled) {
-      const yearFromHeader = text.slice(0, 800).match(/בשנת\s*(20\d{2})/i)?.[1] ?? '2021';
+    const yearFromHeader = text.slice(0, 800).match(/בשנת\s*(20\d{2})/i)?.[1];
+    if (garbled && yearFromHeader) {
       push(`${garbled[1]}.${garbled[2]}.${yearFromHeader}`, offset + (garbled.index ?? 0), 0.93);
     }
   }
@@ -141,7 +154,15 @@ export function pickLeaseStartDate(text: string): { iso: string | null; index: n
       if (firstYear) best = firstYear;
     }
   }
-  return { iso: best.iso, index: best.index, confidence: Math.min(1, Math.max(0, best.score)) };
+  // An explicit candidate with the same date outranks the derived one.
+  const explicitSame = candidates.find((c) => !c.derived && c.iso === best.iso);
+  if (best.derived && explicitSame) best = explicitSame;
+  return {
+    iso: best.iso,
+    index: best.index,
+    confidence: Math.min(best.derived ? 0.6 : 1, Math.max(0, best.score)),
+    derived: best.derived || undefined,
+  };
 }
 
 export function pickSignatureDate(text: string): { iso: string | null; index: number; confidence: number } {

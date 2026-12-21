@@ -12,7 +12,9 @@ test('broker can pin and reorder nav items and keep them after reload', async ({
   await expect(nav.getByText('מועדפים')).toBeVisible();
   await expect(nav.getByRole('button', { name: 'הסרת נעיצה: מרכז פעולות' }).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'עריכת תפריט' }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'אפשרויות משתמש ותפריט' }).filter({ visible: true }).first().click();
+  await page.getByRole('menuitem', { name: 'התאמה אישית של התפריט' }).click();
+  await expect(page.getByText('מצב התאמה אישית').filter({ visible: true })).toBeVisible();
   const grip = nav.getByRole('button', { name: 'גרירת חיפוש מרכזי' }).first();
   await grip.focus();
   await grip.press('ArrowDown');

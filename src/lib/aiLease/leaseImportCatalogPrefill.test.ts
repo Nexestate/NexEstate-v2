@@ -58,6 +58,6 @@ describe('leaseImportCatalogPrefill', () => {
     expect(catalogSystemValueForField('floor', slice)).toBe('2');
     expect(catalogSystemValueForField('net_area_sqm', slice)).toBe('190');
     expect(catalogSystemValueForField('monthly_rent', slice)).toBe('4180');
-    expect(catalogSystemValueForField('start_date', slice)).toBe('2021-07-01');
+    expect(catalogSystemValueForField('start_date', slice)).toBe('01.07.2021');
   });
 });
