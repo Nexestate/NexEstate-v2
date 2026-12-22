@@ -23,6 +23,8 @@ export type LeaseImportReviewRow = {
   retainedFrom?: 'prior_scan' | 'prior_parse';
   /** Values an earlier read produced that disagree with the shown value. */
   alternateValues?: string[];
+  /** Previous manual values, oldest first. Local draft only. */
+  correctionHistory?: string[];
 };
 
 export type ReviewFilter = 'needs_review' | 'conflicts' | 'missing' | 'extracted' | 'all';
@@ -139,6 +141,12 @@ export function buildLeaseImportReviewRows(input: {
               .map((v) => formatFieldValue(key, v))
               .filter((v) => v && v !== documentValue)
           : undefined,
+        correctionHistory:
+          field && 'correction_history' in field && Array.isArray(field.correction_history)
+            ? field.correction_history
+                .map((entry) => formatFieldValue(key, entry.value))
+                .filter((value) => value && value !== documentValue)
+            : undefined,
       });
     }
   }

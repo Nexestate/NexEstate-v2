@@ -26,6 +26,9 @@ describe('atomic import preview', () => {
     expect(preview.untouchedKeys).toContain('tenant.phone');
     expect(preview.untouchedKeys).toContain('lease.payment_received');
     expect(preview.inferredPayment).toBe(false);
+    expect(preview.summaryHe).toContain('דמי שכירות');
+    expect(preview.summaryHe).toContain('תשלום שהתקבל');
+    expect(preview.summaryHe).toContain('טיוטה מקומית');
   });
 
   it('restores the previous snapshot when a write fails', () => {

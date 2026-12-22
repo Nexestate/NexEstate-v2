@@ -91,10 +91,18 @@ export function buildAtomicImportPreview(input: {
     .filter((field) => !plan.untouchedKeys.includes(field.key))
     .map((field) => field.key);
 
+  const writeLabels = writeKeys.map((key) => PREVIEW_LABELS[key as (typeof PREVIEW_KEYS)[number]] ?? key);
+  const untouchedLabels = plan.untouchedKeys.map(
+    (key) => PREVIEW_LABELS[key as (typeof PREVIEW_KEYS)[number]] ?? key,
+  );
   const summaryHe =
     writeKeys.length === 0
-      ? 'אין שדות מאושרים לכתיבה. רשומות קיימות, תשלומים והיסטוריה כספית נשארים ללא שינוי.'
-      : `שדות מאושרים לכתיבה בתוכנית המבודדת: ${writeKeys.map((key) => PREVIEW_LABELS[key as (typeof PREVIEW_KEYS)[number]] ?? key).join(', ')}. תשלומים לא יוסקו מהחוזה. השמירה בפועל נשארת טיוטה מקומית.`;
+      ? `אין שדות מאושרים לכתיבה. רשומות קיימות, תשלומים והיסטוריה כספית נשארים ללא שינוי.${
+          untouchedLabels.length ? ` ללא שינוי: ${untouchedLabels.join(', ')}.` : ''
+        }`
+      : `שדות מאושרים לכתיבה בתוכנית המבודדת: ${writeLabels.join(', ')}. ללא שינוי: ${
+          untouchedLabels.join(', ') || 'אין'
+        }. תשלומים לא יוסקו מהחוזה. השמירה בפועל נשארת טיוטה מקומית.`;
 
   return {
     writeKeys,

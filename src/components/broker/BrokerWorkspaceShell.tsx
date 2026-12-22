@@ -56,7 +56,6 @@ export interface BrokerWorkspaceShellProps {
 }
 
 export function BrokerWorkspaceShell({
-  scope,
   pageHeader,
   scopeDescription,
   scopeLinks,
@@ -97,8 +96,6 @@ export function BrokerWorkspaceShell({
         <>
           {scopeDescription ? (
             <p className="text-sm text-muted-foreground">{scopeDescription}</p>
-          ) : scope === 'global' ? (
-            <p className="text-sm text-muted-foreground">מציג נתונים מכל הנכסים המורשים בחשבון</p>
           ) : null}
           {actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null}
           {kpis}

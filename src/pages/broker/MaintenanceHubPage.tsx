@@ -72,15 +72,14 @@ export function MaintenanceHubPage() {
   }
 
   return (
+    <div className="workspace-page-stack">
+      <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+        {isDemoMode()
+          ? 'מצב הדגמה — קריאות השירות במסך זה נשמרות מקומית ואינן נתוני פרודקשן.'
+          : 'קריאות שירות מקומיות. חיבור לטבלת service_requests בפרודקשן ממתין לאישור אחרי גיבוי.'}
+      </p>
     <BrokerWorkspaceShell
       scope="global"
-      pageHeader={{
-        title: 'מרכז תחזוקה',
-        titleEn: 'Maintenance',
-        description: isDemoMode()
-          ? 'קריאות שירות וספקים — נתונים מקומיים (localStorage) עד חיבור שרת'
-          : 'קריאות שירות, ספקים ותזמון — טבלת service_requests בפרוד דורשת אישור אחרי גיבוי',
-      }}
       kpis={
         <StatCardGrid className="workspace-kpi-rail">
           <StatCard label="קריאות פתוחות" value={kpis.open} icon={Wrench} color="#2563eb" />
@@ -220,5 +219,6 @@ export function MaintenanceHubPage() {
         </CardContent>
       </Card>
     </BrokerWorkspaceShell>
+    </div>
   );
 }

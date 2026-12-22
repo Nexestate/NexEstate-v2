@@ -359,6 +359,7 @@ export function LeaseImportReviewWorkbench({
                   compareSystem={row.conflict ? row.systemValue : undefined}
                   retainedFrom={row.retainedFrom}
                   alternateValues={row.alternateValues}
+                  correctionHistory={row.correctionHistory}
                   sourcePage={row.sourcePage}
                   sourceSnippet={row.sourceSnippet}
                   inferenceNote={

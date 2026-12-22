@@ -192,11 +192,6 @@ export function LeasesPage() {
     ) : null}
     <BrokerWorkspaceShell
       scope="global"
-      pageHeader={{
-        title: 'ניהול חוזים',
-        titleEn: 'Leases',
-        description: undefined,
-      }}
       actions={
         <Button onClick={() => openQuickAdd('lease')}>
           <Plus className="h-4 w-4" />
