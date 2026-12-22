@@ -4,10 +4,8 @@ import {
   ClipboardList,
   FileSignature,
   FileWarning,
-  LayoutList,
   TrendingUp,
   Users,
-  DoorOpen,
   Plus,
   UserPlus,
 } from 'lucide-react';
@@ -563,15 +561,6 @@ export function BrokerHome() {
           }
         />
         <StatCard
-          label="תפוסה"
-          value={`${portfolioStats.occupancyPercent}%`}
-          subtitle={`${vacantUnits} פנויות`}
-          icon={DoorOpen}
-          color="#14b8a6"
-          loading={loading}
-          to={globalUnitsFilterHref(kpiPropertyScope ?? null, 'available')}
-        />
-        <StatCard
           label="שוכרים עם חוזה פעיל"
           value={portfolioStats.tenants}
           icon={Users}
@@ -580,57 +569,12 @@ export function BrokerHome() {
           to={tenantsFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
         />
         <StatCard
-          label="חוזים פעילים"
-          value={activeLeaseCount}
-          icon={LayoutList}
-          color="#8b5cf6"
-          loading={loading}
-          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
-        />
-        <StatCard
-          label="חוזים שפגו"
-          value={expiredOpenLeases.length}
-          subtitle="פעילים אחרי תאריך הסיום"
-          icon={FileWarning}
-          color="#ef4444"
-          loading={loading}
-          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'expired' })}
-        />
-        <StatCard
-          label="מסתיימים בקרוב"
-          value={endingSoonLeases.length}
-          subtitle="בתוך 90 יום"
-          icon={LayoutList}
-          color="#f59e0b"
-          loading={loading}
-          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'ending' })}
-        />
-        {paymentsTracked && overdue.length > 0 ? (
-          <StatCard
-            label="תשלומים באיחור"
-            value={overdue.length}
-            subtitle={formatCurrency(sumPaymentAmounts(overdue))}
-            icon={Banknote}
-            color="#ef4444"
-            loading={loading}
-            to={paymentsFilterHref(kpiPropertyScope, 'overdue')}
-          />
-        ) : null}
-        <StatCard
           label="לידים פעילים"
           value={stats.leads}
           icon={TrendingUp}
           color="#14b8a6"
           loading={loading}
           to={leadsFilterHref('active')}
-        />
-        <StatCard
-          label="משימות פתוחות"
-          value={openTasks}
-          icon={ClipboardList}
-          color="#f59e0b"
-          loading={loading}
-          to={tasksFilterHref({ propertyId: kpiPropertyScope, status: 'not_done' })}
         />
       </StatCardGrid>
 

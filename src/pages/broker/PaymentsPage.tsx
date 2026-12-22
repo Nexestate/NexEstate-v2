@@ -1,11 +1,17 @@
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 export function PaymentsPage() {
   useSetPageHeader('תשלומים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל', { showRentVat: true });
   return (
     <div className="workspace-page-stack">
+      {isDemoMode() ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — הסכומים במסך זה אינם נתוני פרודקשן.
+        </p>
+      ) : null}
       <GlobalPortfolioBanner moduleLabel="תשלומים" globalPath="/broker/payments" />
       <ManagedPaymentsSection />
     </div>

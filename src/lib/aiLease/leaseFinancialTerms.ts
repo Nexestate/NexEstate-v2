@@ -37,7 +37,10 @@ export function extractRentPerSqm(text: string): AiLeaseExtractionFields['rent_p
 }
 
 export function extractNetAreaSqm(text: string): AiLeaseExtractionFields['net_area_sqm'] {
-  const hit = text.match(/[-–]\s*(\d{2,4})\s*מ["״']?ר\s*נטו/i) ?? text.match(/(\d{2,4})\s*מ["״']?ר\s*נטו/i);
+  const hit =
+    text.match(/[-–]\s*(\d{2,4})\s*מ["״']?ר\s*נטו/i) ??
+    text.match(/(\d{2,4})\s*מ["״']?ר\s*נטו/i) ??
+    text.match(/שטח\s*נטו\s*[:：\-]?\s*(\d{2,4})/i);
   if (!hit) return { value: null, source_page: 1, confidence: 0.15 };
   const index = hit.index ?? 0;
   const value = Number(hit[1]);

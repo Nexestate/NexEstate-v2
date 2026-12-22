@@ -123,7 +123,11 @@ function moneyNearLabel(text: string, labels: RegExp[]): { value: string; index:
     while ((match = global.exec(text))) {
       const window = text.slice(match.index, match.index + 120);
       const amount = window.match(/₪?\s*([\d]{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|\d{3,8}(?:\.\d+)?)/);
-      if (amount?.[1]) return { value: amount[1], index: match.index };
+      const raw = amount?.[1];
+      if (!raw) continue;
+      const around = window.slice(Math.max(0, (amount.index ?? 0) - 6), (amount.index ?? 0) + raw.length + 8);
+      if (/\d{1,2}[./]\d{1,2}[./]\d{2,4}/.test(around)) continue;
+      return { value: raw, index: match.index };
     }
   }
   return null;
@@ -135,6 +139,16 @@ function moneyField(text: string, patterns: RegExp[], foundConfidence = 0.72, la
     return { value: null, currency: 'ILS' as const, source_page: 1, confidence: 0.15 };
   }
   const amount = parseAmount(hit.value);
+  const nearby = snippet(text, hit.index, 120);
+  const looksLikeYearInDate =
+    amount != null &&
+    amount >= 1990 &&
+    amount <= 2100 &&
+    /\d{1,2}[./]\d{1,2}[./]\d{2,4}/.test(nearby) &&
+    !/(?:₪|ש["״']ח|ils)/i.test(nearby);
+  if (looksLikeYearInDate) {
+    return { value: null, currency: 'ILS' as const, source_page: 1, confidence: 0.15 };
+  }
   return {
     value: amount,
     currency: 'ILS' as const,
@@ -314,11 +328,12 @@ function extractAddenda(text: string): AiLeaseExtractionFields['addenda_notes'] 
 
 function cleanPartyName(value: string): string {
   return value
-    .replace(/^[\s‎\u200e\u200f\da-z.\-]{0,12}/i, '')
+    .replace(/^[\s‎\u200e\u200f\d.\-]+/, '')
+    .replace(/^(?:מצד\s*אחד|מצד\s*שני)\s*[:：\-]?\s*/i, '')
     .replace(/\s+/g, ' ')
     .replace(/\s*\((?:להלן|hereinafter)[^)]*\)\s*$/i, '')
-    .replace(/\s*,?\s*(?:השוכר|המשכיר|tenant|landlord).*$/i, '')
-    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*[פף]\.?|טלפון|דוא["״']ל).*$/i, '')
+    .replace(/\s*[,:\-]\s*(?:השוכר|המשכיר|tenant|landlord)\s*$/i, '')
+    .replace(/\s+(?:ת\.?\s*ז\.?|ח\.?\s*[פף]\.?|company\s*(?:no\.?|number)|טלפון|דוא["״']ל).*$/i, '')
     .replace(/[.,;:]+$/g, '')
     .trim()
     .slice(0, 80);
@@ -347,7 +362,7 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
   );
   const hpHits = allMatches(
     text,
-    /(?:ח\.?\s*[פףם]\.?|ח\.ם\.?|חברה\s*פרטית|company\s*(?:no|number)|ע\.?\s*מ\.?|ה\.ם\.?)\s*[:：\-]?\s*(\d{8,9})/gi,
+    /(?:ח\.?\s*[פףם]\.?|ח\.ם\.?|חברה\s*פרטית|company\s*(?:no\.?|number)|ע\.?\s*מ\.?|ה\.ם\.?)\s*[:：\-]?\s*(\d{8,9})/gi,
   );
   const tenantHpHit = hpHits.find((hit) => {
     if (partyRoleBefore(text, hit.index) === 'landlord' || partyRoleBefore(text, hit.index) === 'signatory') {
@@ -356,7 +371,9 @@ function extractTenantHint(text: string): AiLeaseTenantHint {
     if (tenantBlock.lineIndex >= 0 && hit.index - tenantBlock.lineIndex > 220) return false;
     return (
       partyRoleBefore(text, hit.index) === 'tenant' ||
-      (isCompanyIdLabelNear(text, hit.index) && hit.index > tenantBlock.lineIndex)
+      (tenantBlock.lineIndex >= 0 &&
+        isCompanyIdLabelNear(text, hit.index) &&
+        hit.index > tenantBlock.lineIndex)
     );
   });
   const looksLikePhone = (value: string) => {
@@ -481,7 +498,7 @@ export function parseLeaseTextToExtraction(input: {
           }
         : dateField(text, [
             new RegExp(
-              String.raw`(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|start\s*date|commencement)\s*[:：\-]?\s*${DATE_TOKEN}`,
+              String.raw`(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|תחילה|start\s*date|commencement)\s*[:：\-]?\s*${DATE_TOKEN}`,
               'i',
             ),
             new RegExp(String.raw`(?:מיום|החל מ(?:יום)?|החל מ-|from)\s*${DATE_TOKEN}`, 'i'),
@@ -496,7 +513,7 @@ export function parseLeaseTextToExtraction(input: {
           }
         : dateField(text, [
             new RegExp(
-              String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
+              String.raw`(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|סיום|end\s*date|expiry|expiration)\s*[:：\-]?\s*${DATE_TOKEN}`,
               'i',
             ),
             new RegExp(String.raw`(?:ועד(?:\s*יום)?|עד(?:\s*יום)?|until)\s*${DATE_TOKEN}`, 'i'),
@@ -578,7 +595,8 @@ export function parseLeaseTextToExtraction(input: {
       /(?:ברחוב|רחוב|ברח['׳]?)\s+([^\n]{3,80})/i,
     ]),
     unit_number: textField(text, [
-      /(?:מספר\s*יחידה|יחידה(?:\s*מספר)?|דירה(?:\s*מספר)?|unit(?:\s*(?:no|number))?)\s*[:：\-]?\s*([A-Za-z0-9\-\/]{1,12})/i,
+      /(?:מספר\s*יחידה|יחידה(?:\s*מספר)?|דירה(?:\s*מספר)?|unit(?:\s*(?:no\.?|number))?)\s*[:：\-]?\s*([A-Za-z0-9\-\/]{1,12})/i,
+      /(?:^|[\s,])unit\s+([A-Za-z0-9\-\/]{1,12})/i,
       /(?:^|\n)\s*(?:יחידה|unit)\s*\|\s*([A-Za-z0-9\-\/]{1,12})/i,
       /(?:משרד|דירה)\s+(?:מס['׳]?\s*)?([A-Za-z0-9\-\/]{1,12})/i,
     ]),
@@ -605,16 +623,17 @@ export function parseLeaseTextToExtraction(input: {
       const opening = extractLandlordOpeningBlock(text);
       if (opening.name) {
         return {
-          value: opening.name,
+          value: cleanPartyName(opening.name),
           source_page: 1,
           confidence: 0.68,
         };
       }
-      return textField(text, [
+      const named = textField(text, [
         /(?:^|\n)\s*(?:המשכיר|landlord)\s*[:：\-]\s*([^\n]{2,80})/i,
         /(?:המשכיר)\s*(?:הינו|הוא|הינה)\s+([^\n]{2,80})/i,
         /בין\s*[:：]?\s*([^\n]{2,80}?),\s*(?:ח\.פ\.[^\n]{0,20})?המשכיר/i,
       ]);
+      return named.value ? { ...named, value: cleanPartyName(named.value) } : named;
     })(),
     guarantor_name: textField(text, [
       /(?:^|\n)\s*(?:הערב|ערבים|guarantor)\s*[:：\-]\s*([^\n]{2,80})/i,
@@ -693,6 +712,7 @@ export function parseLeaseTextToExtraction(input: {
     ]),
     annex_effective_date: dateField(text, [
       new RegExp(String.raw`(?:תחולת\s*(?:ה)?נספח|הנספח\s*ייכנס\s*לתוקף)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
+      new RegExp(String.raw`(?:נספח[\s\S]{0,80})?תאריך\s*תחולה\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
     ]),
     option_notice_deadline: dateField(text, [
       new RegExp(String.raw`(?:מועד\s*אחרון\s*למימוש\s*(?:ה)?אופציה|הודעה\s*על\s*מימוש\s*אופציה\s*עד)\s*[:：\-]?\s*${DATE_TOKEN}`, 'i'),
@@ -733,6 +753,13 @@ export function parseLeaseTextToExtraction(input: {
       /(?:מורשה\s*חתימה\s*(?:של\s*)?המשכיר)\s*[:：\-]\s*([^\n]{2,80})/i,
     ]),
   };
+  if (
+    fields.monthly_rent?.value != null &&
+    fields.monthly_rent.value < 500 &&
+    /למ["״']?ר/.test(fields.monthly_rent.source_snippet ?? text)
+  ) {
+    fields.monthly_rent = { value: null, currency: 'ILS', source_page: 1, confidence: 0.15 };
+  }
   const filled = fillMissingLeaseFields(text, fields);
   if (vatInclusion.value != null && filled.include_vat?.value == null) {
     filled.include_vat = {
@@ -759,6 +786,23 @@ export function parseLeaseTextToExtraction(input: {
   if (rentSqm?.value != null) filled.rent_per_sqm = rentSqm;
   const netArea = extractNetAreaSqm(text);
   if (netArea?.value != null) filled.net_area_sqm = netArea;
+  if (filled.monthly_rent?.value == null && filled.rent_per_sqm?.value != null) {
+    const area =
+      filled.rent_area_sqm?.value ??
+      filled.net_area_sqm?.value ??
+      filled.gross_area_sqm?.value ??
+      null;
+    if (area != null && area > 0) {
+      filled.monthly_rent = {
+        value: Math.round(filled.rent_per_sqm.value * area * 100) / 100,
+        currency: 'ILS',
+        source_page: filled.rent_per_sqm.source_page,
+        confidence: 0.48,
+        value_kind: 'inferred',
+        source_snippet: 'חושב ממחיר למ״ר והשטח שזוהו במסמך',
+      };
+    }
+  }
   const sharedPct = extractSharedAreaPercentNotes(text);
   const escalation = extractRentEscalationNotes(text);
   const arnonaNote = extractArnonaIncludedNote(text);
@@ -894,11 +938,13 @@ export function parseLeaseTextToExtraction(input: {
     const residenceInTenantHeader = text.match(/דירה\s*(\d{1,4})/i);
     const tenantBlock = extractTenantPartyBlock(text);
     const aptIndex = residenceInTenantHeader?.index ?? -1;
+    const aptContext = aptIndex >= 0 ? text.slice(Math.max(0, aptIndex - 40), aptIndex + 20) : '';
     if (
       residenceInTenantHeader?.[1] === rawUnit &&
       aptIndex >= 0 &&
       tenantBlock.lineIndex >= 0 &&
-      aptIndex < tenantBlock.lineIndex + 280
+      aptIndex < tenantBlock.lineIndex + 280 &&
+      !/(?:כתובת\s*(?:הנכס|המושכר)|הנכס|property\s*address|premises)/i.test(aptContext)
     ) {
       delete filled.unit_number;
     } else {

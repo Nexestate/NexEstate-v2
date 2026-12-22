@@ -74,7 +74,7 @@ export function pickLeaseStartDate(text: string): {
 
   const explicit = [
     ...text.matchAll(
-      /(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|start\s*date|commencement|החל\s*מ(?:יום)?)\s*[:：\-]?\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4}|\d{4}-\d{2}-\d{2})/gi,
+      /(?:תחילת(?:\s*ה?שכירות|\s*החוזה)?|תחילה|start\s*date|commencement|החל\s*מ(?:יום)?)\s*[:：\-]?\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4}|\d{4}-\d{2}-\d{2})/gi,
     ),
     ...text.matchAll(/(?:מיום|החל מ(?:יום)?)\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/gi),
   ];
@@ -250,7 +250,7 @@ export function pickLeaseEndDate(text: string): { iso: string | null; index: num
   if (range?.[2]) push(range[2], range.index ?? 0, 0.92);
 
   for (const m of text.matchAll(
-    /(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|end\s*date|expiry|expiration)\s*[:：\-]?\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/gi,
+    /(?:סיום(?:\s*ה?שכירות|\s*החוזה)?|סיום|end\s*date|expiry|expiration)\s*[:：\-]?\s*(\d{1,2}[./:\-]\d{1,2}[./:\-]\d{2,4})/gi,
   )) {
     push(m[1]!, m.index ?? 0, 0.88);
   }
