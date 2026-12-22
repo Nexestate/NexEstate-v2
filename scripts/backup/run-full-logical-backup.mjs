@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { resolvePgDump } from './lib/pg-bin.mjs';
 
 const PROJECT_REF = 'ynpdtbgmbunntckqmcaf';
 
@@ -37,26 +38,42 @@ function assertDirectUri(uri) {
   }
 }
 
+const pgTool = resolvePgDump();
+
 function runPgDump(uri, args, outPath) {
-  const result = spawnSync('pg_dump', [uri, ...args, '-f', outPath], {
-    encoding: 'utf8',
-    shell: true,
-    windowsHide: true,
-  });
+  const result =
+    pgTool?.kind === 'docker'
+      ? spawnSync('docker', ['run', '--rm', 'postgres:17', 'pg_dump', uri, ...args], {
+          encoding: 'utf8',
+          windowsHide: true,
+          maxBuffer: 64 * 1024 * 1024,
+        })
+      : spawnSync(pgTool?.bin ?? 'pg_dump', [uri, ...args, '-f', outPath], {
+          encoding: 'utf8',
+          shell: pgTool?.kind !== 'local' || pgTool.bin === 'pg_dump',
+          windowsHide: true,
+        });
   if (result.status !== 0) {
     console.error(`[backup] pg_dump failed -> ${outPath}`);
-    if (result.stderr) console.error(result.stderr.slice(0, 2000));
+    if (result.stderr) console.error(String(result.stderr).slice(0, 2000));
     return false;
   }
+  if (pgTool?.kind === 'docker') writeFileSync(outPath, result.stdout ?? '', 'utf8');
   return true;
 }
 
 function runPsql(uri, sql, outPath) {
-  const result = spawnSync('psql', [uri, '-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', sql], {
-    encoding: 'utf8',
-    shell: true,
-    windowsHide: true,
-  });
+  const result =
+    pgTool?.kind === 'docker'
+      ? spawnSync('docker', ['run', '--rm', 'postgres:17', 'psql', uri, '-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', sql], {
+          encoding: 'utf8',
+          windowsHide: true,
+        })
+      : spawnSync('psql', [uri, '-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', sql], {
+          encoding: 'utf8',
+          shell: true,
+          windowsHide: true,
+        });
   if (result.status !== 0) {
     console.error('[backup] psql query failed');
     return false;
@@ -75,12 +92,11 @@ if (!uri) {
   process.exit(2);
 }
 
-const pgDump = spawnSync('pg_dump', ['--version'], { encoding: 'utf8', shell: true });
-if (pgDump.status !== 0) {
-  console.error('[backup] Install PostgreSQL client tools first (winget install PostgreSQL.PostgreSQL).');
+if (!pgTool) {
+  console.error('[backup] PostgreSQL 17 client not found. Docker image postgres:17 is an accepted fallback.');
   process.exit(2);
 }
-console.log('[backup]', (pgDump.stdout || '').trim());
+console.log('[backup]', pgTool.version, pgTool.kind);
 
 assertDirectUri(uri);
 
@@ -139,7 +155,7 @@ let ok = true;
 const manifest = {
   project_ref: PROJECT_REF,
   created_at: new Date().toISOString(),
-  pg_dump_version: (pgDump.stdout || '').trim(),
+  pg_dump_version: pgTool.version,
   connection_mode: 'direct',
   artifacts: [],
   limitations: [

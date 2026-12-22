@@ -47,7 +47,18 @@ if (pg.status !== 0 && process.platform === 'win32') {
     pg = runPgDump(pgBin);
   }
 }
-const hasPg = pg.status === 0;
+let hasPg = pg.status === 0;
+if (!hasPg) {
+  const docker = spawnSync('docker', ['run', '--rm', 'postgres:17', 'pg_dump', '--version'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (docker.status === 0) {
+    hasPg = true;
+    pg = docker;
+    pgBin = 'docker postgres:17';
+  }
+}
 
 function uriHints(url) {
   if (!url) return { ok: false, hints: ['missing'] };

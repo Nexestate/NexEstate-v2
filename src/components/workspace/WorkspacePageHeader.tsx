@@ -12,7 +12,6 @@ type WorkspacePageHeaderProps = {
 
 export function WorkspacePageHeader({
   title,
-  titleEn,
   description,
   actions,
   kpis,
@@ -23,11 +22,6 @@ export function WorkspacePageHeader({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <h1 className="text-page-title text-foreground">{title}</h1>
-          {titleEn ? (
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground" lang="en" dir="ltr">
-              {titleEn}
-            </p>
-          ) : null}
           {description ? <p className="text-meta max-w-3xl">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}

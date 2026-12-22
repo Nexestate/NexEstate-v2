@@ -26,7 +26,7 @@ function lastMarkerIndex(haystack: string, markers: string[]): number {
 
 /** Which party label is closest before `index` in the document. */
 export function partyRoleBefore(text: string, index: number, windowSize = 160): PartyRole {
-  const before = text.slice(Math.max(0, index - windowSize), index);
+  const before = text.slice(Math.max(0, index - windowSize), index).toLowerCase();
   const signatoryAt = lastMarkerIndex(before, SIGNATORY_MARKERS);
   const tenantAt = lastMarkerIndex(before, TENANT_MARKERS);
   const landlordAt = lastMarkerIndex(before, LANDLORD_MARKERS);
@@ -56,7 +56,8 @@ export function extractTenantPartyBlock(text: string): { name?: string; companyN
     text.match(/(?:מצד\s*שני)[^\n]{0,80}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
     text.match(/(?:ובין|לבין)\s*[:：]?\s*\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
     text.match(/(?:ובין|לבין)\s*[:：]?\s*([^\n]{8,120})/i) ??
-    text.match(/מצד\s*שני[^\n]{0,40}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i);
+    text.match(/מצד\s*שני[^\n]{0,40}\n\s*([^\n]+בע["״'׳]?מ[^\n]*)/i) ??
+    text.match(/(?:^|\n)\s*(?:השוכר|tenant)\s*[:：\-]\s*([^\n]{2,120})/i);
   if (!between?.[1]) return { lineIndex: -1 };
   const line = between[1].replace(/\s+/g, ' ').trim();
   const namePart = line
@@ -113,7 +114,7 @@ export function extractLandlordOpeningBlock(text: string): { name?: string; comp
     .map((m) => m[1])
     .find((n) => /^[345]\d{8}$/.test(n) && n !== tenantHp);
   return {
-    name: name && name.length > 4 ? name.replace(/^[\s‎\u200e\u200f\da-z.\-]{0,12}/i, '').trim() : undefined,
+    name: name && name.length > 4 ? name.replace(/^[\s‎\u200e\u200f\d.\-]+/, '').trim() : undefined,
     companyNumber: fallbackHp ?? companyNumber,
   };
 }
