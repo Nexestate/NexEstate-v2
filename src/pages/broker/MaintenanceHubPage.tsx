@@ -17,7 +17,7 @@ import { formatBusinessDate } from '../../lib/datetimeIl';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 
 export function MaintenanceHubPage() {
-  useSetPageHeader('מרכז תחזוקה', 'קריאות שירות, ספקים ותזמון — מצב הדגמה עד אישור שרת');
+  useSetPageHeader('מרכז תחזוקה');
   const { user } = useAuth();
   const { vendors } = useVendorsList(user?.id);
   const [rows, setRows] = useState<OpsServiceRequestRecord[]>(() =>

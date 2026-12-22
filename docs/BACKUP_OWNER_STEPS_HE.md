@@ -3,27 +3,18 @@
 יעד: Supabase `ynpdtbgmbunntckqmcaf` בלבד. אין להדביק סיסמאות או מחרוזות חיבור בצ'אט.
 
 ## מצב נוכחי (22.12.2026)
-- `pg_dump` לא נמצא ב-PATH ולא זוהו מועמדים מקומיים.
-- `supabase/.env.backup.local` חסר.
-- הגיבוי `C:\Users\User\NexEstate-prod-backups\2026-12-18T06-33-15` כולל schema/data של public, תפקידים ו-MANIFEST. **אין בו אובייקטי Storage.** זה גיבוי חלקי.
-- התיקייה `2026-12-20T08-05-51` אינה גיבוי מלא.
+- `pg_dump` 17 זמין דרך Docker `postgres:17`. אין צורך בהתקנת PostgreSQL מקומית.
+- `supabase/.env.backup.local` עדיין חסר. בלי הקובץ אין גיבוי פרודקשן מלא.
+- הגיבוי `C:\Users\User\NexEstate-prod-backups\2026-12-18T06-33-15` חלקי: schema/data של public, בלי אובייקטי Storage.
 
-## מה הבעלים צריך לעשות ידנית
-1. להתקין כלי PostgreSQL תואם לגרסת השרת (Postgres 17) כך ש-`pg_dump` ו-`pg_restore` יהיו זמינים, או לציין נתיב מלא.
-2. להעתיק `supabase/.env.backup.local.example` אל `supabase/.env.backup.local` ולמלא את פרטי החיבור במחשב המקומי בלבד.
-3. להריץ: `node scripts/backup/discover-backup-tools.mjs` ואז `node scripts/backup/check-pg-dump-env.mjs`.
-4. להגדיר `BACKUP_PASSPHRASE` בסביבה המקומית בלבד, לא ב-Git.
-5. אחרי dump: להצפין, לחשב SHA256, לעדכן MANIFEST, ולשחזר לסביבה מבודדת — לא לפרודקשן.
+## מה לעשות במחשב המקומי
+1. לפתוח [Supabase Dashboard](https://supabase.com/dashboard/project/ynpdtbgmbunntckqmcaf) → **Project Settings** → **Database**.
+2. להעתיק את סיסמת מסד הנתונים. אם אינה ידועה: **Reset database password** באותו מסך. לא לשלוח את הסיסמה בצ'אט.
+3. באותו מסך, תחת **Connection string**, לבחור **URI** ו־**Direct connection** (לא Pooler). המארח צריך להיות `db.ynpdtbgmbunntckqmcaf.supabase.co` והפורט `5432`.
+4. להעתיק את `supabase/.env.backup.local.example` אל `supabase/.env.backup.local` ולמלא רק את השורה `NEXESTATE_DATABASE_URL=...` עם הסיסמה במקום `YOUR_DB_PASSWORD`.
+5. להריץ בתיקיית הפרויקט: `node scripts/backup/check-pg-dump-env.mjs`. הפלט לא יציג את הסיסמה.
+6. להגדיר `BACKUP_PASSPHRASE` בסביבה המקומית בלבד, לא ב-Git.
 
-## פריטים שדורשים תהליך נפרד
-- קבצי Storage (10 קובצי PDF ב-`ai-lease-imports` לפי מטא-נתונים בלבד).
-- משתמשי Auth והגדרות MFA.
-- Edge Function secrets והגדרות פריסה.
-- הרשאות/GRANT שאינן תמיד ב-dump לוגי חלקי.
+אחרי שהקובץ קיים אפשר להריץ גיבוי לוגי, הצפנה, SHA256 ושחזור מבודד. מיגרציות מוחזקות לא יוחלו לפני גיבוי מאומת ואישור.
 
-## RPO / RTO מוצעים לפיתוח פרטי
-- RPO: 24 שעות אחרי שגיבוי מלא מוכח.
-- RTO: 4 שעות לשחזור מבודד מאומת.
-- עד אז: אין מיגרציות פרודקשן ואין שינוי נתונים עסקיים.
-
-גיבוי חלקי אינו גיבוי מלא.
+גיבוי חלקי אינו גיבוי מלא. קבצי Storage, Auth וסודות Edge נשמרים בתהליך נפרד.

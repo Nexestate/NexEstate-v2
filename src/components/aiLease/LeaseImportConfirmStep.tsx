@@ -16,6 +16,7 @@ export function LeaseImportConfirmStep({
   conflictCount,
   unchangedSummary,
   workbenchStats,
+  atomicPreviewHe,
   childrenActions,
 }: {
   item: AiLeaseQueueItem;
@@ -26,6 +27,7 @@ export function LeaseImportConfirmStep({
   conflictCount?: number;
   unchangedSummary?: string[];
   workbenchStats?: WorkbenchStats | null;
+  atomicPreviewHe?: string | null;
   childrenActions?: ReactNode;
 }) {
   const storageLabel =
@@ -84,6 +86,12 @@ export function LeaseImportConfirmStep({
             </li>
           </ul>
         </div>
+        {atomicPreviewHe ? (
+          <div className="rounded-lg border border-border p-3" data-testid="atomic-import-preview">
+            <p className="font-medium">תוכנית שמירה אטומית</p>
+            <p className="text-muted-foreground">{atomicPreviewHe}</p>
+          </div>
+        ) : null}
         {unchangedSummary && unchangedSummary.length > 0 ? (
           <div className="rounded-lg border border-border p-3">
             <p className="font-medium">ללא שינוי במערכת</p>

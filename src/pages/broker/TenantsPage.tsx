@@ -6,7 +6,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 /** Global tenants list. Property-scoped URLs redirect to property detail. */
 export function TenantsPage() {
-  useSetPageHeader('ניהול שוכרים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל');
+  useSetPageHeader('ניהול שוכרים');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');

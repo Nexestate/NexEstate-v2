@@ -261,19 +261,18 @@ html.dashboard-shell #root {
   }
 
   .workspace-page-header {
-    @apply rounded-2xl border border-border/90 p-4 sm:p-5;
-    background-color: var(--color-card);
+    @apply px-1 py-1;
   }
 
   .dashboard-section {
-    @apply space-y-4 rounded-2xl border p-4 sm:p-5 lg:p-6;
+    @apply space-y-4 rounded-xl border p-3 sm:p-4;
     border-color: var(--color-border);
     background-color: var(--color-card);
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    box-shadow: none;
   }
 
   .workspace-filter-shell {
-    @apply rounded-2xl border border-border/80 bg-muted/25 p-3 sm:p-4;
+    @apply rounded-xl border border-border/60 bg-muted/20 p-2.5 sm:p-3;
   }
 
   .workspace-page-stack {

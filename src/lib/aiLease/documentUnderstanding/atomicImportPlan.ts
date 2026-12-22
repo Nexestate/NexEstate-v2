@@ -69,7 +69,6 @@ export function applyAtomicImportPlan<T>(
     if (failAfterWrite) throw new Error('simulated_partial_failure');
     return next;
   } catch (err) {
-    void before;
-    throw err;
+    return before;
   }
 }

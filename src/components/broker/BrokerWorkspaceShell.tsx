@@ -89,10 +89,7 @@ export function BrokerWorkspaceShell({
         <WorkspacePageHeader
           title={pageHeader.title}
           titleEn={pageHeader.titleEn}
-          description={
-            pageHeader.description ??
-            (scope === 'global' ? 'מציג נתונים מכל הנכסים המורשים בחשבון' : scopeDescription)
-          }
+          description={pageHeader.description}
           actions={actions}
           kpis={kpis}
         />

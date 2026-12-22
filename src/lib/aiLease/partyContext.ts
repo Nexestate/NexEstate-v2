@@ -105,7 +105,11 @@ export function extractLandlordOpeningBlock(text: string): { name?: string; comp
   const nameLine =
     preTenant.match(/([^\n]{8,110}בע["״'׳]?מ)/i) ??
     preTenant.match(/([^\n]{8,110})\s*(?:ח\.?\s*[פףם]\.?|ח\.ם\.?|ה\.ם\.?)/i);
-  const rawName = nameLine?.[1]?.replace(/^[\s‎\u200e\u200f]+/, '').replace(/^[^\u0590-\u05FFa-zA-Z]+/, '').trim();
+  const rawName = nameLine?.[1]
+    ?.replace(/^[\s‎\u200e\u200f]+/, '')
+    .replace(/^[^\u0590-\u05FFa-zA-Z]+/, '')
+    .replace(/^(?:המשכיר|landlord)\s*[:：\-]?\s*/i, '')
+    .trim();
   const name = rawName?.replace(/\s+/g, ' ').slice(0, 80);
   const hpNear = preTenant.match(/(?:ח\.?\s*[פףם]\.?|ח\.ם\.?|ה\.ם\.?)\s*[:：]?\s*([^\n]{5,24})/i);
   const companyNumber = hpNear?.[1] ? repairCompanyNumberFromOcr(hpNear[1]) : undefined;

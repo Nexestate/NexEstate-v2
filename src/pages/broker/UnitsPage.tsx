@@ -7,7 +7,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 
 /** Global units list — property-scoped URLs redirect into property workspace. */
 export function UnitsPage() {
-  useSetPageHeader('ניהול יחידות', 'כל היחידות בנכסים המורשים', { showRentVat: true });
+  useSetPageHeader('ניהול יחידות', undefined, { showRentVat: true });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
@@ -27,7 +27,7 @@ export function UnitsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="workspace-page-stack">
       <GlobalPortfolioBanner moduleLabel="יחידות" globalPath="/broker/units" />
       <ManagedUnitsSection />
     </div>

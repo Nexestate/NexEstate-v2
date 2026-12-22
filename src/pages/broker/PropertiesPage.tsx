@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import type { PropertyWithUnits } from '../../types/domain';
 
 export function PropertiesPage() {
-  useSetPageHeader('נכסים מנוהלים', 'מרכז הניהול התפעולי — יחידות, שוכרים, חוזים ותשלומים בתוך כל נכס');
+  useSetPageHeader('נכסים מנוהלים');
   const { user } = useAuth();
   const { openQuickAdd } = useQuickAdd();
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
@@ -161,7 +161,7 @@ export function PropertiesPage() {
       pageHeader={{
         title: 'נכסים מנוהלים',
         titleEn: 'Properties',
-        description: 'מרכז הניהול התפעולי — יחידות, שוכרים, חוזים ותשלומים בתוך כל נכס',
+        description: undefined,
       }}
       loading={loading}
       actions={

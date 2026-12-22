@@ -1,0 +1,51 @@
+# בדיקת בעלים — 22.12.2026
+
+גרסה מקומית לבדיקה, לפני מיזוג. אין שינוי בנתונים העסקיים.
+
+## קישורים ישירים
+
+תצוגה אחרי השינויים (בנייה מקומית):
+
+- לוח בקרה: http://localhost:4173/broker
+- נכסים: http://localhost:4173/broker/properties
+- שוכרים: http://localhost:4173/broker/tenants
+- חוזים: http://localhost:4173/broker/leases
+- ייבוא חוזה: http://localhost:4173/broker/lease-import
+- תשלומים: http://localhost:4173/broker/payments
+- דוחות: http://localhost:4173/broker/reports
+- לידים: http://localhost:4173/broker/leads
+- תחזוקה: http://localhost:4173/broker/maintenance
+- התראות: http://localhost:4173/broker/notifications
+- הגדרות: http://localhost:4173/broker/settings
+
+תצוגה לפני השינויים (`main` אחרי #214):
+
+- http://localhost:4174/broker
+- http://localhost:4174/broker/properties
+- http://localhost:4174/broker/tenants
+- http://localhost:4174/broker/leases
+- http://localhost:4174/broker/payments
+
+אתר חי: https://www.nexestate.co
+
+## צילומי לפני ואחרי
+
+| מסך | לפני | אחרי |
+|---|---|---|
+| לוח בקרה | `docs/owner-review/before-dashboard.png` | `docs/owner-review/after-dashboard.png` |
+| נכסים | `docs/owner-review/before-properties.png` | `docs/owner-review/after-properties.png` |
+| שוכרים | `docs/owner-review/before-tenants.png` | `docs/owner-review/after-tenants.png` |
+| חוזים | `docs/owner-review/before-leases.png` | `docs/owner-review/after-leases.png` |
+| תשלומים | `docs/owner-review/before-payments.png` | `docs/owner-review/after-payments.png` |
+
+## תרחישי בדיקה
+
+1. התחברות הדגמה `broker` — לוח הבקרה נטען, מדדי ההירו לחיצים, בלי כרטיסי KPI כפולים.
+2. נכסים מנוהלים — כותרת קצרה, בלי תת-כותרת ארוכה, כרטיסי נכס קריאים.
+3. שוכרים / חוזים / תשלומים — באנר תיק גלובלי בשורה אחת; תשלומים מסומנים כמצב הדגמה.
+4. לידים — באנר «מצב הדגמה» מופיע; הנתונים אינם מוצגים כפרודקשן.
+5. ייבוא חוזה — העלאת מסמך סינתטי, מעבר לשלבי התאמה/בדיקה/אישור. השמירה נשארת טיוטה מקומית. חוזה עסקי לא נוצר.
+6. בשלב האישור מופיעה תוכנית שמירה אטומית: שדות לא מאושרים ותשלומים לא נכתבים.
+7. דוחות — כשאין שורות תשלום, מדד הפיגור מציג «—» ולא אפס מטעה.
+8. התראות והגדרות נפתחות בלי שגיאה.
+9. אין לשנות את 29 החוזים הקיימים ואין להפעיל ספק AI חיצוני.

@@ -87,6 +87,10 @@ import {
   type FieldReviewDecision,
 } from '../../lib/aiLease/leaseImportReviewGate';
 import { buildApplyPlan } from '../../lib/aiLease/leaseImportApplyPlan';
+import {
+  buildAtomicImportPreview,
+  snapshotFromExistingLease,
+} from '../../lib/aiLease/documentUnderstanding/atomicImportPreview';
 import { SHOW_LEASE_DOCUMENT_EVENT } from './LeaseImportSplitPane';
 import { LeaseScanActions } from './LeaseScanActions';
 import { formatIsoDateHe } from '../../lib/aiLease/leaseImportDisplayFormat';
@@ -533,6 +537,34 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       documentSaved: selected.storageStatus === 'saved',
     });
   }, [approvedContacts, decisions, effectiveMatch, importOperationKind, selected]);
+
+  const atomicPreview = useMemo(() => {
+    if (!selected?.extraction) return null;
+    const tenant = catalog?.tenants.find((row) => row.id === effectiveMatch?.tenant_id) ?? null;
+    const unit = catalog?.units.find((row) => row.id === effectiveMatch?.unit_id) ?? null;
+    return buildAtomicImportPreview({
+      extraction: selected.extraction,
+      fieldReview: selected.fieldReview,
+      existing: {
+        ...snapshotFromExistingLease(catalogExistingLease),
+        tenant: tenant
+          ? {
+              display_name: tenant.full_name,
+              phone: tenant.phone ?? null,
+              email: tenant.email ?? null,
+              id_number: tenant.id_number ?? null,
+              company_number: tenant.company_number ?? null,
+            }
+          : null,
+        unit: unit
+          ? {
+              unit_number: unit.unit_number ?? unit.label,
+              area_sqm: unit.area_sqm ?? null,
+            }
+          : null,
+      },
+    });
+  }, [catalog, catalogExistingLease, effectiveMatch?.tenant_id, effectiveMatch?.unit_id, selected?.extraction, selected?.fieldReview]);
 
   const applyIsolated = useCallback(() => {
     if (!userId || !selected || !applyPlan) return;
@@ -1282,6 +1314,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 <LeaseImportScanMergeSummary summary={selected.scanMergeSummary} />
               ) : null}
 
+              {qualityReport?.failureLayer === 'ocr' && selected.status === 'ready' && !isScanning ? (
+                <div
+                  className="rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-sm"
+                  role="status"
+                  data-testid="ocr-weak-notice"
+                >
+                  <p className="font-medium text-foreground">הקריאה מהמסמך חלשה</p>
+                  <p className="text-muted-foreground">
+                    הטקסט שזוהה אינו מספיק לאישור אוטומטי. בדקו את המסמך, נסו סריקה משופרת, או המשיכו ידנית.
+                  </p>
+                </div>
+              ) : null}
+
               {qualityReport && selected.status === 'ready' && step < 3 && !isScanning ? (
                 <details
                   className="rounded-xl border border-border px-4 py-3"
@@ -1589,6 +1634,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   existingLease={catalogExistingLease}
                   conflictCount={reviewStats.conflicts}
                   workbenchStats={workbenchStats}
+                  atomicPreviewHe={atomicPreview?.summaryHe ?? null}
                   childrenActions={
                     <>
                       {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
