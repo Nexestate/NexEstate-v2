@@ -28,11 +28,19 @@ class MemoryStorage implements Storage {
 }
 
 if (typeof globalThis.sessionStorage === 'undefined') {
-  Object.defineProperty(globalThis, 'sessionStorage', { value: new MemoryStorage() });
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    value: new MemoryStorage(),
+    configurable: true,
+    writable: true,
+  });
 }
 
 if (typeof globalThis.localStorage === 'undefined') {
-  Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage() });
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: new MemoryStorage(),
+    configurable: true,
+    writable: true,
+  });
 }
 
 if (typeof globalThis.WebSocket === 'undefined') {
@@ -47,5 +55,9 @@ if (typeof globalThis.WebSocket === 'undefined') {
     addEventListener() {}
     removeEventListener() {}
   }
-  Object.defineProperty(globalThis, 'WebSocket', { value: TestWebSocket });
+  Object.defineProperty(globalThis, 'WebSocket', {
+    value: TestWebSocket,
+    configurable: true,
+    writable: true,
+  });
 }
