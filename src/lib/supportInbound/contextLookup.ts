@@ -1,10 +1,10 @@
-import type { InboundThreadMatch } from './threadMatching';
-import { collectMessageIdHeaders, extractProviderMessageToken } from './threadMatching';
+import type { InboundThreadMatch } from './threadMatching.ts';
+import { collectMessageIdHeaders, extractProviderMessageToken } from './threadMatching.ts';
 import type {
   ResolvedInquiryContext,
   ResolvedReplyContext,
   ResolvedTicketContext,
-} from './ticketMapping';
+} from './ticketMapping.ts';
 
 export type InboundContextLookupResult =
   | {

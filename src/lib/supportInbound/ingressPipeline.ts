@@ -2,20 +2,20 @@
  * C2 Edge ingress ordering (shared with support-inbound-email).
  * Size → signature → kill-switch → stale/parse → durable claim → process/persist.
  */
-import { verifySvixWebhookSignature } from './webhookSignature';
-import { interpretSupportInboundIngestDisabled } from './inboundKillSwitch';
-import { isStaleProviderEvent } from './replayProtection';
-import { processInboundEmailScaffold, type ResendInboundPayload } from './processInboundEmail';
-import { buildSupportInboundAuditRecord, serializeAuditRecordForQueue } from './auditHooks';
-import { inboundWebhookResponse, type SupportInboundWebhookResponse } from './webhookHttp';
-import { isInboundBodyTooLarge } from './httpLimits';
+import { verifySvixWebhookSignature } from './webhookSignature.ts';
+import { interpretSupportInboundIngestDisabled } from './inboundKillSwitch.ts';
+import { isStaleProviderEvent } from './replayProtection.ts';
+import { processInboundEmailScaffold, type ResendInboundPayload } from './processInboundEmail.ts';
+import { buildSupportInboundAuditRecord, serializeAuditRecordForQueue } from './auditHooks.ts';
+import { inboundWebhookResponse, type SupportInboundWebhookResponse } from './webhookHttp.ts';
+import { isInboundBodyTooLarge } from './httpLimits.ts';
 import {
   SUPPORT_INBOUND_PROVIDER,
   type DurableInboundEventStore,
-} from './durableStore';
-import { resolveInboundContext, type InboundContextLookup } from './contextLookup';
-import { matchInboundThread } from './threadMatching';
-import { planInboundSecurityNotification } from './notificationHook';
+} from './durableStore.ts';
+import { resolveInboundContext, type InboundContextLookup } from './contextLookup.ts';
+import { matchInboundThread } from './threadMatching.ts';
+import { planInboundSecurityNotification } from './notificationHook.ts';
 
 export const SUPPORT_INBOUND_EDGE_STAGE_ORDER = [
   'body_size',

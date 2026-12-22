@@ -1,4 +1,4 @@
-import type { InboundThreadMatch } from './threadMatching';
+import type { InboundThreadMatch } from './threadMatching.ts';
 
 export type InboundTicketMapping =
   | {

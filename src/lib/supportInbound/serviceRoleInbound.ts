@@ -1,9 +1,9 @@
-import type { InboundContextLookup } from './contextLookup';
+import type { InboundContextLookup } from './contextLookup.ts';
 import {
   createServiceRoleDurableInboundStore,
   type DurableInboundEventStore,
   type InboundServiceClient,
-} from './durableStore';
+} from './durableStore.ts';
 
 type ServiceError = { code?: string; message?: string } | null;
 

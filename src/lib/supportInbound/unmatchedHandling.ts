@@ -1,6 +1,6 @@
-import type { InboundThreadMatch } from './threadMatching';
-import type { SenderValidationResult } from './senderMatch';
-import type { InboundTicketMapping } from './ticketMapping';
+import type { InboundThreadMatch } from './threadMatching.ts';
+import type { SenderValidationResult } from './senderMatch.ts';
+import type { InboundTicketMapping } from './ticketMapping.ts';
 
 export type InboundRoutingOutcome =
   | { route: 'matched'; thread: Exclude<InboundThreadMatch, { kind: 'unmatched' }> }

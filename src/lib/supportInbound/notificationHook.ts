@@ -1,4 +1,4 @@
-import type { InboundRoutingOutcome } from './unmatchedHandling';
+import type { InboundRoutingOutcome } from './unmatchedHandling.ts';
 
 /** Internal ops hook — identifiers only, never email body/sender. Does not send mail. */
 export type PlannedInboundNotification =

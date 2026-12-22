@@ -1,15 +1,15 @@
-import type { LoopCheckResult } from './loopPrevention';
-import { evaluateInboundLoopRisk } from './loopPrevention';
-import type { InboundThreadMatch } from './threadMatching';
-import { matchInboundThread } from './threadMatching';
-import type { SenderValidationResult } from './senderMatch';
-import { validateInboundSender } from './senderMatch';
-import { resolveInboundRouting, type InboundRoutingOutcome } from './unmatchedHandling';
-import { sanitizeInboundBody, type SanitizedInboundBody } from './htmlSanitize';
-import { parseInboundAttachments, type AttachmentParseResult, type RawInboundAttachment } from './attachments';
-import { buildSupportInboundAuditRecord, type SupportInboundAuditRecord } from './auditHooks';
-import { planInboundNotification, type PlannedInboundNotification } from './notificationHook';
-import { mapInboundTicket, type InboundTicketMapping, type ResolvedInquiryContext, type ResolvedReplyContext, type ResolvedTicketContext } from './ticketMapping';
+import type { LoopCheckResult } from './loopPrevention.ts';
+import { evaluateInboundLoopRisk } from './loopPrevention.ts';
+import type { InboundThreadMatch } from './threadMatching.ts';
+import { matchInboundThread } from './threadMatching.ts';
+import type { SenderValidationResult } from './senderMatch.ts';
+import { validateInboundSender } from './senderMatch.ts';
+import { resolveInboundRouting, type InboundRoutingOutcome } from './unmatchedHandling.ts';
+import { sanitizeInboundBody, type SanitizedInboundBody } from './htmlSanitize.ts';
+import { parseInboundAttachments, type AttachmentParseResult, type RawInboundAttachment } from './attachments.ts';
+import { buildSupportInboundAuditRecord, type SupportInboundAuditRecord } from './auditHooks.ts';
+import { planInboundNotification, type PlannedInboundNotification } from './notificationHook.ts';
+import { mapInboundTicket, type InboundTicketMapping, type ResolvedInquiryContext, type ResolvedReplyContext, type ResolvedTicketContext } from './ticketMapping.ts';
 
 export type ResendInboundPayload = {
   type?: string;

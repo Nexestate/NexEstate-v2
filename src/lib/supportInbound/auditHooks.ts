@@ -1,6 +1,6 @@
-import type { InboundRoutingOutcome } from './unmatchedHandling';
-import type { InboundThreadMatch } from './threadMatching';
-import { redactInboundPii } from './piiRedact';
+import type { InboundRoutingOutcome } from './unmatchedHandling.ts';
+import type { InboundThreadMatch } from './threadMatching.ts';
+import { redactInboundPii } from './piiRedact.ts';
 
 export type SupportInboundAuditEvent =
   | 'inbound_signature_rejected'

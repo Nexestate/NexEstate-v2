@@ -1,5 +1,5 @@
-import type { InboundThreadMatch } from './threadMatching';
-import { parseEmailAddress } from './threadMatching';
+import type { InboundThreadMatch } from './threadMatching.ts';
+import { parseEmailAddress } from './threadMatching.ts';
 
 export type SenderValidationResult =
   | { ok: true }
