@@ -6,6 +6,7 @@ import { AuthShell } from '../../components/auth/AuthShell';
 import { GoogleOAuthHint } from '../../components/auth/GoogleOAuthHint';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAuthErrorDisplay } from '../../lib/authErrors';
+import { clearSavedLoginSecret } from '../../lib/clearSavedLoginSecret';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 
@@ -34,7 +35,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(false);
@@ -42,6 +42,10 @@ export function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showGoogleOAuthHint, setShowGoogleOAuthHint] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
+
+  useEffect(() => {
+    clearSavedLoginSecret();
+  }, []);
 
   useEffect(() => {
     const authError = searchParams.get('error');
@@ -202,15 +206,6 @@ export function LoginPage() {
             <Link to="/forgot-password" className="text-primary hover:underline">
               שכחת סיסמה?
             </Link>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="rounded border-border"
-              />
-              זכור אותי
-            </label>
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}

@@ -96,6 +96,11 @@ export type CreateTenantWithLeaseInput = {
   pending_document_names?: string[];
 };
 
+export type CreateTenantWithoutLeaseInput = Omit<
+  CreateTenantWithLeaseInput,
+  'start_date' | 'end_date' | 'monthly_rent'
+>;
+
 function mapLeaseRow(row: Record<string, unknown>): Lease {
   return {
     id: row.id as string,
@@ -465,6 +470,58 @@ export async function createTenant(
       company_name: payload.full_name,
       email: payload.email,
       phone: payload.phone,
+      status: 'active',
+    })
+    .select('id')
+    .single();
+  throwIfError(error);
+  if (!data) throw new ServiceError('Tenant insert returned no data');
+  return data.id as string;
+}
+
+/** Creates a tenant record without a lease and without occupying the unit. */
+export async function createTenantWithoutLease(
+  userId: string,
+  input: CreateTenantWithoutLeaseInput,
+): Promise<string> {
+  const displayName =
+    input.tenant_type === 'company' ?
+      (input.company_name?.trim() || input.full_name.trim())
+    : input.full_name.trim();
+  const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === input.property_id)?.title;
+
+  if (isDemoMode()) {
+    const tenantId = `tenant-${Date.now()}`;
+    DEMO_TENANTS.unshift({
+      id: tenantId,
+      full_name: displayName,
+      tenant_type: input.tenant_type,
+      company_name: input.company_name ?? displayName,
+      email: input.email,
+      phone: input.phone,
+      status: 'active',
+      property_title: propertyTitle,
+      property_id: input.property_id,
+      unit_id: input.unit_id,
+    });
+    return tenantId;
+  }
+
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('tenants')
+    .insert({
+      manager_id: userId,
+      broker_id: userId,
+      full_name: displayName,
+      tenant_type: input.tenant_type,
+      id_number: input.id_number?.trim() || null,
+      company_name: input.tenant_type === 'company' ? input.company_name?.trim() || displayName : displayName,
+      company_number: input.company_number?.trim() || null,
+      contact_name: input.contact_name?.trim() || null,
+      phone: input.phone?.trim() || null,
+      email: input.email?.trim() || null,
+      notes: input.notes?.trim() || null,
       status: 'active',
     })
     .select('id')

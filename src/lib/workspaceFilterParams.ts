@@ -4,7 +4,7 @@ import type { TenantListFilterId } from './tenantListViewModel';
 
 const VALID_UNIT_STATUS: UnitStatus[] = ['occupied', 'available', 'reserved', 'maintenance'];
 
-export type LeaseListFilter = 'all' | 'active' | 'renewal' | 'ended' | 'expired' | 'future';
+export type LeaseListFilter = 'all' | 'active' | 'renewal' | 'ended' | 'expired' | 'ending' | 'future';
 
 export type PaymentFocusFilter = 'overdue' | 'pending' | 'paid';
 
@@ -27,7 +27,7 @@ export function parseTenantListFilter(value: string | null): TenantListFilterId 
 }
 
 export function parseLeaseListFilter(value: string | null): LeaseListFilter {
-  const ids: LeaseListFilter[] = ['active', 'renewal', 'ended', 'expired', 'future'];
+  const ids: LeaseListFilter[] = ['active', 'renewal', 'ended', 'expired', 'ending', 'future'];
   return ids.includes(value as LeaseListFilter) ? (value as LeaseListFilter) : 'all';
 }
 

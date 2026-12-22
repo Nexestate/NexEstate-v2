@@ -10,5 +10,6 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'e2e-localdb/**'],
     // Unit tests must never reach a real Supabase project, even when .env.local points at production.
     env: { VITE_QA_DEMO: 'true', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    setupFiles: ['src/test/nodePolyfills.ts'],
   },
 });

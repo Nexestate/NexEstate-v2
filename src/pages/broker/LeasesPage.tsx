@@ -112,6 +112,8 @@ export function LeasesPage() {
         ? 'לחידוש (סיום בטווח 90 יום)'
         : filter === 'expired'
           ? 'פג תוקף'
+          : filter === 'ending'
+            ? 'מסתיימים בתוך 90 יום'
           : filter === 'future'
             ? 'חוזים עתידיים'
             : filter === 'ended'
@@ -133,6 +135,7 @@ export function LeasesPage() {
     [leases],
   );
   const futureLeases = useMemo(() => filterLeasesByListFilter(leases, 'future'), [leases]);
+  const endingSoon = useMemo(() => filterLeasesByListFilter(leases, 'ending'), [leases]);
   const incomeForecast = useMemo(() => projectLeaseIncomeForecast(leases, { monthsAhead: 6 }), [leases]);
 
   const filtered = useMemo(() => {
@@ -201,7 +204,7 @@ export function LeasesPage() {
         </Button>
       }
       kpis={
-        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-5">
+        <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
             label="חוזים פעילים"
             value={active.length}
@@ -228,6 +231,15 @@ export function LeasesPage() {
             loading={loading}
             active={filter === 'expired'}
             onClick={() => toggleLeaseFilter('expired')}
+          />
+          <StatCard
+            label="מסתיימים בתוך 90 יום"
+            value={endingSoon.length}
+            icon={RefreshCw}
+            color="#f59e0b"
+            loading={loading}
+            active={filter === 'ending'}
+            onClick={() => toggleLeaseFilter('ending')}
           />
           <StatCard
             label="עתידיים"

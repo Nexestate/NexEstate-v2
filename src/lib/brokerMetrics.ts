@@ -28,6 +28,27 @@ export function leasesEndingInFuture(
   });
 }
 
+/** חוזה פעיל שתאריך הסיום שלו עבר — נשאר פתוח עד החלטה עסקית. */
+export function leasesExpiredStillActive(leases: Lease[], propertyId?: string): Lease[] {
+  let list = activeLeases(leases);
+  if (propertyId) list = list.filter((l) => l.property_id === propertyId);
+  return list.filter((l) => daysUntilDate(l.end_date) < 0);
+}
+
+/** רשימת דשבורד: כל החוזים שפגו + חוזים שמסתיימים בחלון, בלי חיתוך מונה. */
+export function leasesForDashboardAttention(leases: Lease[], propertyId?: string): Lease[] {
+  const expired = leasesExpiredStillActive(leases, propertyId);
+  const endingSoon = leasesEndingInFuture(leases, LEASE_ATTENTION_WINDOW_DAYS, propertyId);
+  const seen = new Set<string>();
+  const merged: Lease[] = [];
+  for (const lease of [...expired, ...endingSoon]) {
+    if (seen.has(lease.id)) continue;
+    seen.add(lease.id);
+    merged.push(lease);
+  }
+  return merged.sort((a, b) => a.end_date.localeCompare(b.end_date));
+}
+
 /** שוכרים עם לפחות חוזה פעיל אחד (מזהה ייחודי) — מקור אמת ל-KPI גלובלי. */
 export function countUniqueTenantsWithActiveLease(leases: Lease[], propertyId?: string): number {
   let list = activeLeases(leases);

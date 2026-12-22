@@ -17,6 +17,8 @@ export function UnitsPage() {
     const open = searchParams.get('open');
     const params = new URLSearchParams({ tab: 'units' });
     if (open) params.set('open', open);
+    const unitStatus = searchParams.get('unitStatus');
+    if (unitStatus) params.set('unitStatus', unitStatus);
     navigate(`/broker/properties/${propertyFilter}?${params.toString()}`, { replace: true });
   }, [propertyFilter, searchParams, navigate]);
 

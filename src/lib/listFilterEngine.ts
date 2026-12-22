@@ -13,6 +13,13 @@ export function filterLeasesByListFilter(leases: Lease[], filter: LeaseListFilte
   if (filter === 'ended') return leases.filter((l) => !l.is_active);
   if (filter === 'renewal') return leases.filter((l) => l.is_active && leaseNeedsAttention(l.end_date));
   if (filter === 'expired') return leases.filter((l) => l.is_active && daysUntilDate(l.end_date) < 0);
+  if (filter === 'ending') {
+    return leases.filter((l) => {
+      if (!l.is_active) return false;
+      const d = daysUntilDate(l.end_date);
+      return d >= 0 && d <= 90;
+    });
+  }
   if (filter === 'future') return leases.filter((l) => daysUntilDate(l.start_date) > 0);
   return leases;
 }

@@ -16,6 +16,7 @@ import {
   grantPropertyAccess,
   createTask,
   createTenantWithLease,
+  createTenantWithoutLease,
   saveUnitOnboarding,
   fetchAccessiblePropertyIds,
   fetchLeasesForProperties,
@@ -452,6 +453,25 @@ export function QuickAddModals() {
               variant: 'success',
               title: 'השוכר נשמר',
               description: 'השוכר, החוזה והיחידה עודכנו ברשימה.',
+            });
+            closeAfterSuccess('tenant', closeQuickAdd);
+          } catch (err) {
+            toast({
+              variant: 'error',
+              title: 'שמירה נכשלה',
+              description: err instanceof Error ? err.message : 'נסו שוב או בדקו הרשאות',
+            });
+            throw err;
+          }
+        }}
+        onSubmitWithoutLease={async (values) => {
+          if (!user) throw new Error('not auth');
+          try {
+            await createTenantWithoutLease(user.id, values);
+            toast({
+              variant: 'success',
+              title: 'השוכר נשמר',
+              description: 'נשמר שוכר ללא חוזה. היחידה לא סומנה כתפוסה.',
             });
             closeAfterSuccess('tenant', closeQuickAdd);
           } catch (err) {

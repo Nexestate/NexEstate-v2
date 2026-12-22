@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from './Button';
+import { recordAdminTechEvent } from '../../lib/adminTechLog';
 
 type ErrorBoundaryProps = {
   children: ReactNode;
@@ -21,6 +22,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[ErrorBoundary]', error, info.componentStack);
+    recordAdminTechEvent('UI_BOUNDARY');
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {

@@ -23,6 +23,13 @@ const baseLease = (overrides: Partial<Lease>): Lease => ({
 });
 
 describe('listFilterEngine', () => {
+  it('ending filter excludes expired active leases', () => {
+    const expired = baseLease({ id: 'expired', end_date: '2020-01-01' });
+    const soon = baseLease({ id: 'soon', end_date: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
+    const list = filterLeasesByListFilter([expired, soon], 'ending');
+    expect(list.map((l) => l.id)).toEqual(['soon']);
+  });
+
   it('renewal filter matches leaseNeedsAttention window', () => {
     const soon = baseLease({ end_date: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
     const ok = baseLease({ end_date: '2035-01-01' });

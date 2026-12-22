@@ -14,6 +14,7 @@ import {
   roleLabel,
 } from '../../lib/services';
 import type { AdminDashboardStats, RoleDistributionItem } from '../../lib/services/adminStatsService';
+import { readAdminTechLog } from '../../lib/adminTechLog';
 
 const WEEKDAY = new Intl.DateTimeFormat('he-IL', { weekday: 'short' });
 
@@ -190,6 +191,29 @@ export function AdminHome() {
               ))}
             </ul>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">ניטור טכני מקומי</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {readAdminTechLog().length === 0 ? (
+            <p className="text-sm text-muted-foreground">אין אירועי תקלה בסשן הנוכחי.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {readAdminTechLog().slice(0, 8).map((row) => (
+                <li key={`${row.at}-${row.code}`} className="flex justify-between gap-3">
+                  <span className="font-medium">{row.code}</span>
+                  <span className="truncate text-muted-foreground">{row.route}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-meta mt-3 text-xs">
+            נשמרים קוד אירוע ונתיב בלבד, בסשן הדפדפן של המנהל. אין תוכן רגיש ואין שירות חיצוני.
+          </p>
         </CardContent>
       </Card>
     </div>

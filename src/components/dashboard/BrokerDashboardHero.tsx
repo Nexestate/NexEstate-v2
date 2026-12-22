@@ -23,6 +23,7 @@ type PortfolioMetric = {
   label: string;
   value: string;
   loading?: boolean;
+  to?: string;
 };
 
 type BrokerDashboardHeroProps = {
@@ -40,6 +41,9 @@ type BrokerDashboardHeroProps = {
   portfolioSubline?: string | null;
   workspaceHref?: string | null;
   secondaryMetrics?: PortfolioMetric[];
+  incomeHref?: string;
+  occupancyHref?: string;
+  activeLeasesHref?: string;
   onAddManagedProperty?: () => void;
 };
 
@@ -58,6 +62,9 @@ export function BrokerDashboardHero({
   portfolioSubline,
   workspaceHref,
   secondaryMetrics = [],
+  incomeHref,
+  occupancyHref,
+  activeLeasesHref,
   onAddManagedProperty,
 }: BrokerDashboardHeroProps) {
   const showFilter = portfolioProperties.length > 1;
@@ -119,6 +126,7 @@ export function BrokerDashboardHero({
                   label={`הכנסה חוזית (${modeLabel})`}
                   value={portfolioLoading ? '—' : monthlyIncome}
                   loading={portfolioLoading}
+                  to={incomeHref}
                 />
                 <div className="h-12 w-px bg-border/80 max-xl:hidden" aria-hidden />
                 <MetricBlock
@@ -126,24 +134,41 @@ export function BrokerDashboardHero({
                   value={portfolioLoading ? '—' : `${occupancyPercent}%`}
                   valueClassName="text-success"
                   loading={portfolioLoading}
+                  to={occupancyHref}
                 />
                 <MetricBlock
                   label="חוזים פעילים"
                   value={portfolioLoading ? '—' : String(activeLeases)}
                   loading={portfolioLoading}
+                  to={activeLeasesHref}
                 />
               </div>
 
               {!portfolioLoading && secondaryMetrics.length > 0 ? (
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                  {secondaryMetrics.map((m) => (
-                    <span key={m.label} className="tabular-nums">
-                      <span className="font-medium text-foreground/90">
-                        {m.loading ? '—' : m.value}
-                      </span>{' '}
-                      {m.label}
-                    </span>
-                  ))}
+                  {secondaryMetrics.map((m) => {
+                    const body = (
+                      <>
+                        <span className="font-medium text-foreground/90">
+                          {m.loading ? '—' : m.value}
+                        </span>{' '}
+                        {m.label}
+                      </>
+                    );
+                    return m.to ? (
+                      <Link
+                        key={m.label}
+                        to={m.to}
+                        className="tabular-nums hover:text-primary hover:underline"
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <span key={m.label} className="tabular-nums">
+                        {body}
+                      </span>
+                    );
+                  })}
                 </div>
               ) : null}
 
@@ -199,14 +224,16 @@ function MetricBlock({
   value,
   valueClassName,
   loading,
+  to,
 }: {
   label: string;
   value: string;
   valueClassName?: string;
   loading?: boolean;
+  to?: string;
 }) {
-  return (
-    <div>
+  const content = (
+    <>
       <p className="text-meta text-sm">{label}</p>
       <p
         className={cn(
@@ -217,6 +244,12 @@ function MetricBlock({
       >
         {value}
       </p>
-    </div>
+    </>
+  );
+  if (!to) return <div>{content}</div>;
+  return (
+    <Link to={to} className="rounded-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+      {content}
+    </Link>
   );
 }

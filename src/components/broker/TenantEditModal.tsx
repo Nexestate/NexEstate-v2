@@ -592,7 +592,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                 />
               </div>
               <MoneyInput
-                label='שכ"ד'
+                label="דמי שכירות"
                 value={row.monthlyRent}
                 onChange={(v) => updateNewLeaseRow(row.leaseId, { monthlyRent: v })}
                 error={errors[`rent_${row.leaseId}`]}
