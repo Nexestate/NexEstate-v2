@@ -65,7 +65,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await expectScreen(page, 'לוח בקרה');
 
     const journeys: Array<{ href: string; content: string | RegExp }> = [
-      { href: '/broker/properties', content: 'מרכז הניהול התפעולי' },
+      { href: '/broker/properties', content: 'נכסים מנוהלים' },
       { href: '/broker/notifications', content: 'סמן הכל כנקרא' },
       { href: '/broker/lease-import', content: /ייבוא חוזה|העלו חוזה/ },
       { href: '/broker/invoices', content: 'חשבוניות' },
@@ -96,11 +96,11 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await page.goto('/broker/leases');
     await expect(page).toHaveURL(/\/broker\/leases/);
     await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
-    await expectScreen(page, 'תצוגת חוזים מרוכזת');
+    await expectScreen(page, 'ניהול חוזים');
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
-    await expectScreen(page, 'תצוגת חוזים מרוכזת');
+    await expectScreen(page, 'ניהול חוזים');
 
     await clickNav(page, '/broker/reports');
     await expectScreen(page, 'דוחות וניתוח');
@@ -108,7 +108,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await page.goBack();
     await expect(page).toHaveURL(/\/broker\/leases/);
     await expect(page.getByRole('heading', { name: 'ניהול חוזים' }).first()).toBeVisible({ timeout: 15_000 });
-    await expectScreen(page, 'תצוגת חוזים מרוכזת');
+    await expectScreen(page, 'ניהול חוזים');
 
     await page.goForward();
     await expect(page).toHaveURL(/\/broker\/reports/);
@@ -119,7 +119,7 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
     await page.setViewportSize({ width: 390, height: 844 });
     await seedRoleSession(page, 'broker');
     await clickNav(page, '/broker/properties');
-    await expectScreen(page, 'מרכז הניהול התפעולי');
+    await expectScreen(page, 'נכסים מנוהלים');
     await clickNav(page, '/broker/reports');
     await expectScreen(page, 'דוחות וניתוח');
   });
