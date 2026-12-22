@@ -45,7 +45,12 @@ import {
   sumPaymentAmounts,
   vacantUnitsFromProperties,
 } from '../../lib/brokerDashboardInsights';
-import { leasesRequiringAttention } from '../../lib/brokerMetrics';
+import {
+  leasesEndingInFuture,
+  leasesExpiredStillActive,
+  leasesForDashboardAttention,
+} from '../../lib/brokerMetrics';
+import { occupancyExceptions } from '../../lib/occupancyModel';
 import {
   globalUnitsFilterHref,
   leasesFilterHref,
@@ -232,9 +237,21 @@ export function BrokerHome() {
     [scopedLeases, scopedProperties, showIncludingVat],
   );
 
-  const expiringLeases = useMemo(
-    () => leasesRequiringAttention(scopedLeases).slice(0, 8),
+  const attentionLeases = useMemo(
+    () => leasesForDashboardAttention(scopedLeases),
     [scopedLeases],
+  );
+  const expiredOpenLeases = useMemo(
+    () => leasesExpiredStillActive(scopedLeases),
+    [scopedLeases],
+  );
+  const endingSoonLeases = useMemo(
+    () => leasesEndingInFuture(scopedLeases, 90),
+    [scopedLeases],
+  );
+  const occupancyIssues = useMemo(
+    () => occupancyExceptions(scopedProperties.flatMap((p) => p.units), scopedLeases),
+    [scopedProperties, scopedLeases],
   );
   const paymentsTracked = scopedPayments.length > 0;
   const overdue = useMemo(() => overduePayments(scopedPayments), [scopedPayments]);
@@ -274,15 +291,37 @@ export function BrokerHome() {
 
   const attention = useMemo<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];
-    if (expiringLeases.length > 0) {
+    if (expiredOpenLeases.length > 0) {
+      items.push({
+        id: 'expired-leases',
+        title:
+          expiredOpenLeases.length === 1
+            ? 'חוזה פעיל אחד שפג'
+            : `${expiredOpenLeases.length} חוזים פעילים שפגו`,
+        detail: 'נדרשת החלטה עסקית — אין סגירה אוטומטית',
+        to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'expired' }),
+      });
+    }
+    if (endingSoonLeases.length > 0) {
       items.push({
         id: 'leases',
         title:
-          expiringLeases.length === 1
-            ? 'חוזה אחד לטיפול (סיום בטווח 90 יום)'
-            : `${expiringLeases.length} חוזים לטיפול (סיום בטווח 90 יום)`,
-        detail: 'חידוש או סגירה',
-        to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'renewal' }),
+          endingSoonLeases.length === 1
+            ? 'חוזה אחד מסתיים בתוך 90 יום'
+            : `${endingSoonLeases.length} חוזים מסתיימים בתוך 90 יום`,
+        detail: 'חידוש, הארכה או סיום',
+        to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'ending' }),
+      });
+    }
+    if (occupancyIssues.length > 0) {
+      items.push({
+        id: 'occupancy',
+        title:
+          occupancyIssues.length === 1
+            ? 'חריג תפוסה אחד'
+            : `${occupancyIssues.length} חריגי תפוסה`,
+        detail: 'סתירת סטטוס או חוזה פתוח — ללא תיקון אוטומטי',
+        to: globalUnitsFilterHref(kpiPropertyScope ?? null, 'occupied'),
       });
     }
     if (paymentsTracked && overdue.length > 0) {
@@ -318,9 +357,11 @@ export function BrokerHome() {
         to: '/broker/properties',
       });
     }
-    return items.slice(0, 5);
+    return items.slice(0, 8);
   }, [
-    expiringLeases.length,
+    expiredOpenLeases.length,
+    endingSoonLeases.length,
+    occupancyIssues.length,
     isSharedOnlyRole,
     kpiPropertyScope,
     overdue,
@@ -396,6 +437,9 @@ export function BrokerHome() {
         occupancyPercent={portfolioStats.occupancyPercent}
         activeLeases={activeLeaseCount}
         modeLabel={modeLabel}
+        incomeHref={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
+        occupancyHref={globalUnitsFilterHref(kpiPropertyScope ?? null, 'occupied')}
+        activeLeasesHref={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
         secondaryMetrics={
           properties.length === 0
             ? []
@@ -403,38 +447,54 @@ export function BrokerHome() {
                 {
                   label: 'יחידות תפוסות',
                   value: `${portfolioStats.occupiedUnits}/${portfolioStats.units}`,
+                  to: globalUnitsFilterHref(kpiPropertyScope ?? null, 'occupied'),
                 },
-                { label: 'יחידות פנויות', value: String(vacantUnits) },
                 {
-                  label: 'חוזים לטיפול',
-                  value: String(expiringLeases.length),
+                  label: 'יחידות פנויות',
+                  value: String(vacantUnits),
+                  to: globalUnitsFilterHref(kpiPropertyScope ?? null, 'available'),
+                },
+                {
+                  label: 'חוזים שפגו',
+                  value: String(expiredOpenLeases.length),
+                  to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'expired' }),
+                },
+                {
+                  label: 'מסתיימים בתוך 90 יום',
+                  value: String(endingSoonLeases.length),
+                  to: leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'ending' }),
                 },
                 ...(paymentsTracked
                   ? [
                       {
                         label: 'תקבולים בפועל',
                         value: formatCurrency(collectedActual),
+                        to: paymentsFilterHref(kpiPropertyScope, 'paid'),
                       },
                       {
                         label: 'יתרת חוב (באיחור)',
                         value: formatCurrency(sumPaymentAmounts(overdue)),
+                        to: paymentsFilterHref(kpiPropertyScope, 'overdue'),
                       },
                     ]
                   : []),
-                { label: 'משימות פתוחות', value: String(openTasks) },
+                {
+                  label: 'משימות פתוחות',
+                  value: String(openTasks),
+                  to: tasksFilterHref({ propertyId: kpiPropertyScope, status: 'not_done' }),
+                },
               ]
         }
         onAddManagedProperty={() => openQuickAdd('property')}
         actions={[
           { id: 'property', label: 'נכס', icon: Building2, onClick: () => openQuickAdd('property') },
-          { id: 'tenant', label: 'שוכר', icon: UserPlus, onClick: () => openQuickAdd('tenant') },
+          { id: 'tenant', label: 'קליטת שוכר', icon: UserPlus, onClick: () => openQuickAdd('tenant'), variant: 'default' },
           { id: 'lease', label: 'חוזה', icon: FileSignature, onClick: () => openQuickAdd('lease') },
           {
             id: 'payment',
             label: 'תשלום',
             icon: Banknote,
             onClick: () => openQuickAdd('payment'),
-            variant: 'default',
           },
           { id: 'task', label: 'משימה', icon: Plus, onClick: () => openQuickAdd('task') },
         ]}
@@ -528,13 +588,22 @@ export function BrokerHome() {
           to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'active' })}
         />
         <StatCard
-          label="חוזים לטיפול"
-          value={expiringLeases.length}
-          subtitle="סיום בטווח 90 יום"
+          label="חוזים שפגו"
+          value={expiredOpenLeases.length}
+          subtitle="פעילים אחרי תאריך הסיום"
+          icon={FileWarning}
+          color="#ef4444"
+          loading={loading}
+          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'expired' })}
+        />
+        <StatCard
+          label="מסתיימים בקרוב"
+          value={endingSoonLeases.length}
+          subtitle="בתוך 90 יום"
           icon={LayoutList}
           color="#f59e0b"
           loading={loading}
-          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'renewal' })}
+          to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'ending' })}
         />
         {paymentsTracked && overdue.length > 0 ? (
           <StatCard
@@ -581,36 +650,41 @@ export function BrokerHome() {
 
         <Card className="xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>חוזים לטיפול (סיום בטווח 90 יום)</CardTitle>
-            <Link to="/broker/leases?filter=renewal" className="text-link text-sm hover:underline">
+            <CardTitle>חוזים שפגו או מסתיימים</CardTitle>
+            <Link
+              to={leasesFilterHref({ propertyId: kpiPropertyScope, filter: 'expired' })}
+              className="text-link text-sm hover:underline"
+            >
               כל החוזים
             </Link>
           </CardHeader>
           <CardContent>
-            {expiringLeases.length === 0 ? (
+            {attentionLeases.length === 0 ? (
               <EmptyState
                 icon={FileWarning}
-                title="אין חוזים בטווח הטיפול (סיום בטווח 90 יום)"
+                title="אין חוזים שפגו או מסתיימים בתוך 90 יום"
                 className="py-6"
               />
             ) : (
-              <ul className="space-y-2">
-                {expiringLeases.map((lease) => (
-                  <li
-                    key={lease.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border/80 px-3 py-2 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{lease.tenant_name}</p>
-                      <p className="text-meta truncate text-xs">
-                        {lease.property_title} · יח׳ {lease.unit_number ?? '—'}
-                      </p>
-                    </div>
-                    <Badge variant={daysUntilDate(lease.end_date) < 0 ? 'destructive' : 'warning'}>
-                      {daysUntilDate(lease.end_date) < 0
-                        ? `פג לפני ${Math.abs(daysUntilDate(lease.end_date))} ימים`
-                        : `${daysUntilDate(lease.end_date)} ימים`}
-                    </Badge>
+              <ul className="max-h-80 space-y-2 overflow-y-auto">
+                {attentionLeases.map((lease) => (
+                  <li key={lease.id}>
+                    <Link
+                      to={`/broker/leases?open=${lease.id}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-border/80 px-3 py-2 text-sm hover:border-primary/40"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{lease.tenant_name}</p>
+                        <p className="text-meta truncate text-xs">
+                          {lease.property_title} · יח׳ {lease.unit_number ?? '—'}
+                        </p>
+                      </div>
+                      <Badge variant={daysUntilDate(lease.end_date) < 0 ? 'destructive' : 'warning'}>
+                        {daysUntilDate(lease.end_date) < 0
+                          ? `פג לפני ${Math.abs(daysUntilDate(lease.end_date))} ימים`
+                          : `${daysUntilDate(lease.end_date)} ימים`}
+                      </Badge>
+                    </Link>
                   </li>
                 ))}
               </ul>

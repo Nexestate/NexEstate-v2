@@ -9,7 +9,7 @@ import {
   findTenantDuplicateCandidates,
   type TenantDuplicateCandidate,
 } from '../../lib/tenantDuplicateCandidates';
-import type { CreateTenantWithLeaseInput } from '../../lib/services/leasesService';
+import type { CreateTenantWithLeaseInput, CreateTenantWithoutLeaseInput } from '../../lib/services/leasesService';
 import {
   PAYMENT_METHOD_LABELS,
   TENANT_TYPE_LABELS,
@@ -36,9 +36,16 @@ interface TenantOnboardingModalProps {
   onClose: () => void;
   propertyId?: string;
   onSubmit: (values: CreateTenantWithLeaseInput) => Promise<void>;
+  onSubmitWithoutLease?: (values: CreateTenantWithoutLeaseInput) => Promise<void>;
 }
 
-export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: TenantOnboardingModalProps) {
+export function TenantOnboardingModal({
+  open,
+  onClose,
+  propertyId,
+  onSubmit,
+  onSubmitWithoutLease,
+}: TenantOnboardingModalProps) {
   const { user } = useAuth();
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
   const [fullName, setFullName] = useState('');
@@ -64,6 +71,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [duplicateCandidates, setDuplicateCandidates] = useState<TenantDuplicateCandidate[]>([]);
+  const [withoutLease, setWithoutLease] = useState(false);
 
   const requiredDocs = useMemo(() => requirementsForTenantType(tenantType), [tenantType]);
 
@@ -147,6 +155,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     setDeposit('');
     setPaymentMethod('transfer');
     setDocFiles({});
+    setWithoutLease(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -177,16 +186,18 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
       if (!emailResult.isValid) next.email = emailResult.error!;
     }
     if (!unitId) next.unit_id = 'יש לבחור יחידה';
-    const rent = validatePositiveNumber(monthlyRent, true);
-    if (!rent.isValid) next.monthly_rent = rent.error!;
-    if (includeVat) {
-      const rate = validatePositiveNumber(vatRate, true);
-      if (!rate.isValid) next.vat_rate = rate.error!;
+    if (!withoutLease) {
+      const rent = validatePositiveNumber(monthlyRent, true);
+      if (!rent.isValid) next.monthly_rent = rent.error!;
+      if (includeVat) {
+        const rate = validatePositiveNumber(vatRate, true);
+        if (!rate.isValid) next.vat_rate = rate.error!;
+      }
+      const start = validateRequired(startDate, 'תאריך התחלה');
+      if (!start.isValid) next.start_date = start.error!;
+      const end = validateRequired(endDate, 'תאריך סיום');
+      if (!end.isValid) next.end_date = end.error!;
     }
-    const start = validateRequired(startDate, 'תאריך התחלה');
-    if (!start.isValid) next.start_date = start.error!;
-    const end = validateRequired(endDate, 'תאריך סיום');
-    if (!end.isValid) next.end_date = end.error!;
 
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -197,6 +208,27 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
 
     setSaving(true);
     try {
+      if (withoutLease) {
+        if (!onSubmitWithoutLease) {
+          setErrors({ lease: 'שמירת שוכר ללא חוזה אינה זמינה במסך זה' });
+          return;
+        }
+        await onSubmitWithoutLease({
+          property_id: propertyId,
+          unit_id: unitId,
+          tenant_type: tenantType,
+          full_name: fullName.trim(),
+          id_number: idNumber.trim() || undefined,
+          company_name: companyName.trim() || undefined,
+          company_number: companyNumber.trim() || undefined,
+          contact_name: contactName.trim() || undefined,
+          phone: phone.trim() || undefined,
+          email: email.trim() || undefined,
+          pending_document_names,
+        });
+        resetForm();
+        return;
+      }
       await onSubmit({
         property_id: propertyId,
         unit_id: unitId,
@@ -228,7 +260,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
     <SlidePanel
       open={open}
       onClose={onClose}
-      title="שוכר חדש — נכס מנוהל"
+      title="קליטת שוכר"
       className="max-w-xl"
       closeOnBackdrop={false}
       footer={
@@ -237,7 +269,7 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
             ביטול
           </Button>
           <Button type="submit" form="tenant-onboarding-form" disabled={saving || !propertyId}>
-            {saving ? 'שומר...' : 'שמור שוכר וחוזה'}
+            {saving ? 'שומר...' : withoutLease ? 'שמור שוכר ללא חוזה' : 'שמור שוכר וחוזה'}
           </Button>
         </div>
       }
@@ -346,6 +378,14 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
 
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground">יחידה וחוזה</h3>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={withoutLease}
+              onChange={(e) => setWithoutLease(e.target.checked)}
+            />
+            שמירת שוכר ללא חוזה כרגע
+          </label>
           <div className="space-y-1.5">
             <SearchableSelect
               label="יחידה בנכס"
@@ -370,6 +410,10 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
             </p>
           )}
 
+          {withoutLease ? (
+            <p className="text-meta text-sm">היחידה לא תסומן כתפוסה עד יצירת חוזה.</p>
+          ) : (
+          <>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="תאריך התחלה"
@@ -426,6 +470,8 @@ export function TenantOnboardingModal({ open, onClose, propertyId, onSubmit }: T
               ))}
             </select>
           </div>
+          </>
+          )}
         </section>
 
         <section className="space-y-4">

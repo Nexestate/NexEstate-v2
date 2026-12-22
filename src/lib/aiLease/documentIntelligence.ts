@@ -1,6 +1,6 @@
 import { assessExtractionQuality, type ExtractionQualityReport } from './extractionQuality';
 import { stampExtractionPipelineVersion } from './extractionPipelineVersion';
-import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
+import { understandLeaseDocument } from './documentUnderstanding/registry';
 import { normalizeLeaseText } from './leaseTextNormalize';
 import type { AiLeaseQueueItem } from './mockProcessingPipeline';
 import type { AiLeaseExtraction } from './types';
@@ -21,11 +21,11 @@ export function runLeaseDocumentIntelligence(input: {
   queueStatus?: string;
 }): DocumentIntelligenceResult {
   const normalized = normalizeLeaseText(input.text);
-  const extraction = parseLeaseTextToExtraction({
+  const extraction = understandLeaseDocument({
     fileName: input.fileName,
     text: normalized,
     pageCount: input.pageCount,
-  });
+  }).extraction;
   const validation = validateAiLeaseExtraction(extraction);
   const data = validation.ok ? validation.data : extraction;
   const quality = assessExtractionQuality({

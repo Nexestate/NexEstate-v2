@@ -2,7 +2,20 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
-## 21.12.2026 — גל 11–12, חלק ג׳ (**טיוטת אמת P0 · עיצוב התחלה · Playwright · גיבוי** · **#212 OPEN** · `feature/wave-12-draft-truth`)
+## 22.12.2026 — אישור פיתוח P0–P3 (**#212 MERGED** · `8c7ef27` · ענף `feature/p0-p1-foundation-import`)
+
+- **#212 ממוזג ל-main.** טיוטת אמת לייבוא פורסמה. הייבוא עדיין **לא** מסומן מושלם.
+- **נתונים עסקיים קיימים אינם מעודכנים.** אין תיקון ידני של 28 בסיסי מע״מ, 11 חוזים שפגו, או 29 החוזים. רענון הנתונים יתבצע בהמשך דרך ייבוא חוזים מבוקר.
+- **ייבוא חוזים בראש סדר העדיפויות** במקביל לאבטחה וגיבוי. ארכיטקטורת ספקים מקומית: `docs/LEASE_IMPORT_PROVIDER_ARCHITECTURE_HE.md`. ספקים חיצוניים חסומים.
+- **דשבורד:** מדדי הירו לחיצים; מונה חוזים אינו נחתך אחרי 8; מוצגים חוזים שפגו וחוזים שמסתיימים בתוך 90 יום, בלי סגירה אוטומטית.
+- **סיסמה:** הוסר מנגנון `nexestate-remember-login`. תיבת «זכור אותי» הוסרה ממסך ההתחברות.
+- **גיבוי:** עדיין חלקי. אין `pg_dump`. הוראות בעלים: `docs/BACKUP_OWNER_STEPS_HE.md`.
+- **מיגרציות מוחזקות:** Storage helper ו-tenant auth uid — לא הוחלו. אימות מבני: `docs/HELD_MIGRATIONS_ISOLATED_VALIDATION_HE.md`.
+- **Ruleset Protect main:** פעיל. אין דרישת status checks עדיין.
+- **מיתוג חי לא הוחלף.** שיווק/תיווך/אתר ציבורי נשמרים.
+- **מגבלות:** PR #118 ללא שינוי · #144/#149 HOLD · C1 kill switch פעיל · Video Studio כבוי · מיגרציה 62000 לא · אין iCount · אין push ישיר ל-main.
+
+## 21.12.2026 — גל 11–12, חלק ג׳ (**טיוטת אמת P0 · עיצוב התחלה · Playwright · גיבוי** · **#212 MERGED** · `8c7ef27`)
 
 - **מסלול A — טיוטה = אמת:** מיזוג סינכרוני ב-`useAiLeaseImportQueue`, כתיבת `fieldReview` ל-`extraction`, סשן שמירה מורחב. Vitest: `leaseImportDraftApply`, `queueItemPatchMerge`.
 - **Playwright:** `e2e/lease-import-draft-truth.spec.ts` — 9 תרחישי התמדה + בידוד מפתחות `nexestate-ai-lease-queue-meta:{userId}` + עריכות רצופות. עזרי `e2e/helpers/leaseImportDraft.ts`, `leaseImportReviewDrain.ts`. CI: `.github/workflows/playwright-qa.yml` (מצב הדגמה).

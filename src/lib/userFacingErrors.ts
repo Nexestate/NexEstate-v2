@@ -49,11 +49,11 @@ export function toUserFacingError(err: unknown, context: { savedPartially?: bool
   }
 
   if (DB_HINT.test(raw) || /PGRST|Postgres|JWT expired/i.test(raw)) {
-    const publishMsg = savedPartially
-      ? 'לא הצלחנו לפרסם את הנכס. הפרטים שהזנתם נשמרו, וניתן לנסות שוב.'
-      : 'לא הצלחנו לשמור את הנכס. בדקו את החיבור ונסו שוב.';
+    const saveMsg = savedPartially
+      ? 'הפעולה לא הושלמה. הפרטים שהזנתם נשמרו, וניתן לנסות שוב.'
+      : 'לא הצלחנו לשמור את הנתונים. בדקו את החיבור ונסו שוב.';
     return {
-      message: publishMsg,
+      message: saveMsg,
       savedPartially,
       retryable: true,
       debugCode: code ?? 'DB',
@@ -71,8 +71,8 @@ export function toUserFacingError(err: unknown, context: { savedPartially?: bool
 
   return {
     message: savedPartially
-      ? 'לא הצלחנו לפרסם את הנכס. הפרטים שהזנתם נשמרו, וניתן לנסות שוב.'
-      : 'לא הצלחנו לשמור את הנכס. נסו שוב.',
+      ? 'הפעולה לא הושלמה. הפרטים שהזנתם נשמרו, וניתן לנסות שוב.'
+      : 'לא הצלחנו להשלים את הפעולה. נסו שוב.',
     savedPartially,
     retryable: true,
     debugCode: 'UNKNOWN',

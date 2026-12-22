@@ -61,6 +61,7 @@ export {
   fetchTenantsForProperties,
   createTenant,
   createTenantWithLease,
+  createTenantWithoutLease,
   attachTenantToUnit,
   createLease,
   createRenewalLease,
@@ -71,7 +72,7 @@ export {
   fetchLeaseById,
   fetchTenantById,
 } from './leasesService';
-export type { AttachTenantToUnitInput, CreateTenantWithLeaseInput } from './leasesService';
+export type { AttachTenantToUnitInput, CreateTenantWithLeaseInput, CreateTenantWithoutLeaseInput } from './leasesService';
 export {
   fetchSigningLink,
   completeSigning,

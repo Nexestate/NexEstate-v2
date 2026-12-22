@@ -3,6 +3,8 @@ import {
   activeTenantMetric,
   countUniqueTenantsWithActiveLease,
   leasesEndingInFuture,
+  leasesExpiredStillActive,
+  leasesForDashboardAttention,
   leasesRequiringAttention,
   leaseTermVisual,
 } from './brokerMetrics';
@@ -54,5 +56,25 @@ describe('brokerMetrics', () => {
 
   it('leaseTermVisual marks expired active lease', () => {
     expect(leaseTermVisual({ is_active: true, end_date: '2020-01-01' })).toBe('expired_open');
+  });
+
+  it('dashboard attention includes expired leases older than 90 days and does not cap the count', () => {
+    const old = new Date();
+    old.setDate(old.getDate() - 120);
+    const recent = new Date();
+    recent.setDate(recent.getDate() - 10);
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 20);
+    const leases = [
+      lease({ id: 'old', end_date: old.toISOString().slice(0, 10) }),
+      lease({ id: 'recent', end_date: recent.toISOString().slice(0, 10) }),
+      lease({ id: 'soon', end_date: soon.toISOString().slice(0, 10) }),
+      ...Array.from({ length: 9 }, (_, i) =>
+        lease({ id: `extra-${i}`, end_date: soon.toISOString().slice(0, 10) }),
+      ),
+    ];
+    expect(leasesExpiredStillActive(leases).map((l) => l.id).sort()).toEqual(['old', 'recent']);
+    expect(leasesRequiringAttention(leases).some((l) => l.id === 'old')).toBe(false);
+    expect(leasesForDashboardAttention(leases).length).toBe(12);
   });
 });

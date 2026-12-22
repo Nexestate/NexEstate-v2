@@ -89,6 +89,10 @@ export function LeaseImportReviewCenter({
         </ol>
       )}
 
+      <p className="text-sm text-muted-foreground">
+        מוצגים קודם חריגים וחוסרים. אפשר לפתוח סקירה מלאה של כל השדות שזוהו, בלי לאשר ערך קריטי שגוי אוטומטית.
+      </p>
+
       {gate.recommended.length > 0 ? (
         <details className="rounded-xl border border-border/80 px-4 py-3">
           <summary className="cursor-pointer text-base font-medium">
