@@ -6,6 +6,7 @@ import { AuthShell } from '../../components/auth/AuthShell';
 import { GoogleOAuthHint } from '../../components/auth/GoogleOAuthHint';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAuthErrorDisplay } from '../../lib/authErrors';
+import { clearSavedLoginSecret } from '../../lib/clearSavedLoginSecret';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 
@@ -43,11 +44,7 @@ export function LoginPage() {
   const [mfaCode, setMfaCode] = useState('');
 
   useEffect(() => {
-    try {
-      localStorage.removeItem('nexestate-remember-login');
-    } catch {
-      /* ignore quota / private mode */
-    }
+    clearSavedLoginSecret();
   }, []);
 
   useEffect(() => {
