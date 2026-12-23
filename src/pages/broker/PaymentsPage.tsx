@@ -1,5 +1,6 @@
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { ManagedPaymentsSection } from '../../components/broker/ManagedPaymentsSection';
+import { PortfolioLedgerSummary } from '../../components/finance/PortfolioLedgerSummary';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 
@@ -13,6 +14,7 @@ export function PaymentsPage() {
         </p>
       ) : null}
       <GlobalPortfolioBanner moduleLabel="תשלומים" globalPath="/broker/payments" />
+      <PortfolioLedgerSummary />
       <ManagedPaymentsSection />
     </div>
   );

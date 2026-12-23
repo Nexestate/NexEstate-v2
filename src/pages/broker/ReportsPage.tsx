@@ -45,6 +45,7 @@ import {
 } from '../../lib/workspaceFilterParams';
 import { formatCurrency, getOccupancyPercent } from '../../lib/utils';
 import { FinanceCapabilitiesStrip } from '../../components/finance/FinanceCapabilitiesStrip';
+import { PortfolioLedgerSummary } from '../../components/finance/PortfolioLedgerSummary';
 import { RevenueForecastPanel } from '../../components/finance/RevenueForecastPanel';
 import { RevenueVariancePanel } from '../../components/finance/RevenueVariancePanel';
 import { buildMonthlyVariancePoints } from '../../lib/finance/revenueVariance';
@@ -348,6 +349,7 @@ export function ReportsPage() {
         </p>
       ) : null}
       <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
+      <PortfolioLedgerSummary />
       <RevenueVariancePanel points={variancePoints} />
       <RevenueForecastPanel
         leases={scopedLeases.map((l) => ({
