@@ -1,10 +1,25 @@
 # בדיקת בעלים — 22.12.2026
 
-גרסה מקומית לבדיקה, לפני מיזוג. אין שינוי בנתונים העסקיים.
+#215 פורסם לפרודקשן ב-23.12.2026. אין שינוי בנתונים העסקיים.
 
 ## קישורים ישירים
 
-תצוגה אחרי השינויים (בנייה מקומית):
+אתר חי אחרי #215:
+
+- לוח בקרה: https://www.nexestate.co/broker
+- נכסים: https://www.nexestate.co/broker/properties
+- שוכרים: https://www.nexestate.co/broker/tenants
+- חוזים: https://www.nexestate.co/broker/leases
+- יחידות: https://www.nexestate.co/broker/units
+- ייבוא חוזה: https://www.nexestate.co/broker/lease-import
+- תשלומים: https://www.nexestate.co/broker/payments
+- דוחות: https://www.nexestate.co/broker/reports
+- לידים: https://www.nexestate.co/broker/leads
+- תחזוקה: https://www.nexestate.co/broker/maintenance
+- התראות: https://www.nexestate.co/broker/notifications
+- הגדרות: https://www.nexestate.co/broker/settings
+
+תצוגה מקומית אחרי השינויים:
 
 - לוח בקרה: http://localhost:4173/broker
 - נכסים: http://localhost:4173/broker/properties

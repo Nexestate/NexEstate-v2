@@ -2,7 +2,7 @@
 
 יעד: Supabase `ynpdtbgmbunntckqmcaf` בלבד. אין להדביק סיסמאות או מחרוזות חיבור בצ'אט.
 
-## מצב נוכחי (22.12.2026)
+## מצב נוכחי (23.12.2026)
 - `pg_dump` 17 זמין דרך Docker `postgres:17`. אין צורך בהתקנת PostgreSQL מקומית.
 - `supabase/.env.backup.local` עדיין חסר. בלי הקובץ אין גיבוי פרודקשן מלא.
 - הגיבוי `C:\Users\User\NexEstate-prod-backups\2026-12-18T06-33-15` חלקי: schema/data של public, בלי אובייקטי Storage.
