@@ -3,6 +3,7 @@
 -- Atomic lease-import persist. Requires lease_rental_history.
 -- Does not transfer payments, debts, guarantees, or deposits between tenants.
 -- Does not enable VITE_ENABLE_AI_LEASE_PERSIST.
+-- Matches production enums: tenant_type, tenant_status, finance_rent_amount_basis.
 
 CREATE OR REPLACE FUNCTION public.apply_lease_import_atomic(p_payload jsonb)
 RETURNS jsonb
@@ -38,12 +39,19 @@ DECLARE
   v_existing public.lease_rental_history%ROWTYPE;
   v_new_lease_id uuid;
   v_overlap int;
+  v_before jsonb;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
   END IF;
   IF v_key IS NULL OR v_operation IS NULL OR v_property_id IS NULL OR v_unit_id IS NULL THEN
     RAISE EXCEPTION 'missing required persist fields';
+  END IF;
+  IF v_operation NOT IN (
+    'new_lease', 'update', 'tenant_replacement', 'future_lease', 'replace_lease',
+    'lease_extension', 'import_annex', 'agreed_end'
+  ) THEN
+    RAISE EXCEPTION 'invalid persist operation';
   END IF;
   IF v_start IS NULL OR v_rent IS NULL THEN
     RAISE EXCEPTION 'missing start date or monthly rent';
@@ -54,6 +62,8 @@ BEGIN
   IF to_regclass('public.lease_rental_history') IS NULL THEN
     RAISE EXCEPTION 'lease_rental_history is not available';
   END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext(v_uid::text), hashtext(v_key));
 
   SELECT * INTO v_existing
   FROM public.lease_rental_history
@@ -102,12 +112,12 @@ BEGIN
       v_uid,
       v_uid,
       trim(p_payload->>'tenant_full_name'),
-      CASE WHEN nullif(p_payload->>'company_number', '') IS NULL THEN 'individual' ELSE 'company' END,
+      (CASE WHEN nullif(p_payload->>'company_number', '') IS NULL THEN 'individual' ELSE 'company' END)::public.tenant_type,
       nullif(p_payload->>'company_number', ''),
       nullif(p_payload->>'id_number', ''),
       nullif(p_payload->>'phone', ''),
       nullif(p_payload->>'email', ''),
-      'active',
+      'active'::public.tenant_status,
       v_property_id,
       v_unit_id
     )
@@ -116,7 +126,10 @@ BEGIN
 
   IF v_previous_lease_id IS NOT NULL THEN
     SELECT * INTO v_prev FROM public.leases WHERE id = v_previous_lease_id FOR UPDATE;
-    IF NOT FOUND OR v_prev.manager_id IS DISTINCT FROM v_uid OR v_prev.unit_id IS DISTINCT FROM v_unit_id THEN
+    IF NOT FOUND OR v_prev.unit_id IS DISTINCT FROM v_unit_id THEN
+      RAISE EXCEPTION 'previous lease not permitted';
+    END IF;
+    IF v_prev.manager_id IS DISTINCT FROM v_uid AND NOT public.is_admin() THEN
       RAISE EXCEPTION 'previous lease not permitted';
     END IF;
   END IF;
@@ -138,14 +151,24 @@ BEGIN
   SELECT count(*) INTO v_overlap
   FROM public.leases l
   WHERE l.unit_id = v_unit_id
-    AND l.manager_id = v_uid
-    AND l.is_active = true
     AND (v_previous_lease_id IS NULL OR l.id <> v_previous_lease_id)
     AND (v_lease_id IS NULL OR l.id <> v_lease_id)
     AND l.start_date <= coalesce(v_end, 'infinity'::date)
-    AND coalesce(l.end_date, 'infinity'::date) >= v_start;
+    AND coalesce(l.end_date, 'infinity'::date) >= v_start
+    AND (
+      (NOT v_future AND l.is_active = true)
+      OR (
+        v_future
+        AND l.is_active = false
+        AND l.start_date > v_today
+        AND coalesce(l.termination_reason, '') NOT IN ('correction', 'future_cancellation')
+      )
+    );
   IF v_overlap > 0 AND NOT v_future THEN
     RAISE EXCEPTION 'overlapping active lease';
+  END IF;
+  IF v_overlap > 0 AND v_future THEN
+    RAISE EXCEPTION 'overlapping future lease';
   END IF;
 
   IF v_previous_lease_id IS NOT NULL AND NOT v_future AND v_operation <> 'update' THEN
@@ -155,8 +178,7 @@ BEGIN
         end_date = v_agreed_end,
         termination_reason = v_operation,
         updated_at = now()
-    WHERE id = v_previous_lease_id
-      AND manager_id = v_uid;
+    WHERE id = v_previous_lease_id;
   END IF;
 
   IF v_operation = 'update' AND v_lease_id IS NOT NULL THEN
@@ -173,8 +195,8 @@ BEGIN
         END,
         updated_at = now()
     WHERE id = v_lease_id
-      AND manager_id = v_uid
-      AND unit_id = v_unit_id;
+      AND unit_id = v_unit_id
+      AND (manager_id = v_uid OR public.is_admin());
     IF NOT FOUND THEN
       RAISE EXCEPTION 'lease update not permitted';
     END IF;
@@ -185,7 +207,8 @@ BEGIN
       monthly_rent, deposit, include_vat, vat_rate, monthly_rent_amount_basis, is_active
     ) VALUES (
       v_uid, v_property_id, v_unit_id, v_tenant_id, v_start, v_end,
-      v_rent, v_deposit, v_include_vat, v_vat_rate, v_basis::public.finance_rent_amount_basis, NOT v_future
+      v_rent, v_deposit, coalesce(v_include_vat, true), coalesce(v_vat_rate, 18),
+      v_basis::public.finance_rent_amount_basis, NOT v_future
     )
     RETURNING id INTO v_new_lease_id;
   END IF;
@@ -199,6 +222,14 @@ BEGIN
     WHERE id = v_unit_id;
   END IF;
 
+  v_before := coalesce(p_payload->'before_state', '{}'::jsonb)
+    || jsonb_build_object(
+      'previousEndDate', v_prev.end_date,
+      'previousTerminatedDate', v_prev.terminated_date,
+      'previousTerminationReason', v_prev.termination_reason,
+      'previousLeaseActive', v_prev.is_active
+    );
+
   INSERT INTO public.lease_rental_history (
     manager_id, property_id, unit_id, lease_id, tenant_id,
     previous_lease_id, previous_tenant_id, operation, idempotency_key,
@@ -209,10 +240,10 @@ BEGIN
     v_previous_lease_id, v_prev.tenant_id, v_operation, v_key,
     nullif(p_payload->>'document_ref', ''),
     coalesce(p_payload->'linked_documents', '[]'::jsonb),
-    v_effective, v_uid, coalesce(nullif(p_payload->>'approved_by_user_id', '')::uuid, v_uid),
+    v_effective, v_uid, v_uid,
     nullif(p_payload->>'reason', ''),
     nullif(p_payload->>'notes', ''),
-    p_payload->'before_state',
+    v_before,
     p_payload->'after_state'
   );
 
@@ -223,6 +254,22 @@ BEGIN
     'tenant_id', v_tenant_id,
     'unit_id', v_unit_id
   );
+EXCEPTION
+  WHEN unique_violation THEN
+    SELECT * INTO v_existing
+    FROM public.lease_rental_history
+    WHERE manager_id = v_uid AND idempotency_key = v_key;
+    IF FOUND THEN
+      RETURN jsonb_build_object(
+        'ok', true,
+        'replayed', true,
+        'lease_id', v_existing.lease_id,
+        'tenant_id', v_existing.tenant_id,
+        'unit_id', v_existing.unit_id,
+        'history_id', v_existing.id
+      );
+    END IF;
+    RAISE;
 END;
 $$;
 
@@ -246,18 +293,25 @@ BEGIN
   IF nullif(trim(p_reason), '') IS NULL THEN
     RAISE EXCEPTION 'correction reason required';
   END IF;
+  IF to_regclass('public.lease_rental_history') IS NULL THEN
+    RAISE EXCEPTION 'lease_rental_history is not available';
+  END IF;
 
   SELECT * INTO v_row
   FROM public.lease_rental_history
-  WHERE id = p_history_id AND manager_id = v_uid;
+  WHERE id = p_history_id AND (manager_id = v_uid OR public.is_admin())
+  FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'history not permitted';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtext(v_uid::text), hashtext('correct:' || v_row.id::text));
+  PERFORM 1 FROM public.property_units WHERE id = v_row.unit_id FOR UPDATE;
+
   v_new_key := 'correct:' || v_row.id::text;
   IF EXISTS (
     SELECT 1 FROM public.lease_rental_history
-    WHERE manager_id = v_uid AND idempotency_key = v_new_key
+    WHERE manager_id = v_row.manager_id AND idempotency_key = v_new_key
   ) THEN
     RETURN jsonb_build_object('ok', true, 'replayed', true);
   END IF;
@@ -265,16 +319,17 @@ BEGIN
   IF v_row.operation IN ('tenant_replacement', 'replace_lease') AND v_row.previous_lease_id IS NOT NULL THEN
     UPDATE public.leases
     SET is_active = true,
-        terminated_date = NULL,
-        termination_reason = NULL,
+        end_date = coalesce((v_row.before_state->>'previousEndDate')::date, end_date),
+        terminated_date = (v_row.before_state->>'previousTerminatedDate')::date,
+        termination_reason = v_row.before_state->>'previousTerminationReason',
         updated_at = now()
-    WHERE id = v_row.previous_lease_id AND manager_id = v_uid;
+    WHERE id = v_row.previous_lease_id;
 
     UPDATE public.leases
     SET is_active = false,
         termination_reason = 'correction',
         updated_at = now()
-    WHERE id = v_row.lease_id AND manager_id = v_uid;
+    WHERE id = v_row.lease_id;
 
     UPDATE public.property_units
     SET tenant_id = v_row.previous_tenant_id,
@@ -286,7 +341,7 @@ BEGIN
     SET is_active = false,
         termination_reason = 'correction',
         updated_at = now()
-    WHERE id = v_row.lease_id AND manager_id = v_uid;
+    WHERE id = v_row.lease_id;
 
     IF v_row.operation = 'new_lease' THEN
       UPDATE public.property_units
@@ -303,7 +358,7 @@ BEGIN
     document_ref, linked_documents, effective_date, actor_user_id, approved_by_user_id,
     reason, notes, before_state, after_state
   ) VALUES (
-    v_uid, v_row.property_id, v_row.unit_id, v_row.lease_id, v_row.tenant_id,
+    v_row.manager_id, v_row.property_id, v_row.unit_id, v_row.lease_id, v_row.tenant_id,
     v_row.previous_lease_id, v_row.previous_tenant_id, 'correction', v_new_key,
     v_row.document_ref, v_row.linked_documents, (now() AT TIME ZONE 'Asia/Jerusalem')::date,
     v_uid, v_uid, p_reason, 'correction of ' || v_row.id::text,
@@ -311,6 +366,9 @@ BEGIN
   );
 
   RETURN jsonb_build_object('ok', true, 'replayed', false);
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object('ok', true, 'replayed', true);
 END;
 $$;
 
@@ -333,24 +391,29 @@ BEGIN
   IF NOT coalesce(p_approved, false) THEN
     RAISE EXCEPTION 'activation approval required';
   END IF;
+  IF to_regclass('public.lease_rental_history') IS NULL THEN
+    RAISE EXCEPTION 'lease_rental_history is not available';
+  END IF;
 
   SELECT * INTO v_lease FROM public.leases WHERE id = p_lease_id FOR UPDATE;
-  IF NOT FOUND OR v_lease.manager_id IS DISTINCT FROM v_uid THEN
+  IF NOT FOUND OR (v_lease.manager_id IS DISTINCT FROM v_uid AND NOT public.is_admin()) THEN
     RAISE EXCEPTION 'lease not permitted';
   END IF;
   IF v_lease.start_date > v_today THEN
     RAISE EXCEPTION 'future lease not yet effective';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtext(v_uid::text), hashtext('activate:' || v_lease.id::text));
+  PERFORM 1 FROM public.property_units WHERE id = v_lease.unit_id FOR UPDATE;
+
   v_key := 'activate:' || v_lease.id::text;
-  IF EXISTS (SELECT 1 FROM public.lease_rental_history WHERE manager_id = v_uid AND idempotency_key = v_key) THEN
+  IF EXISTS (SELECT 1 FROM public.lease_rental_history WHERE manager_id = v_lease.manager_id AND idempotency_key = v_key) THEN
     RETURN jsonb_build_object('ok', true, 'replayed', true, 'lease_id', v_lease.id);
   END IF;
 
   SELECT * INTO v_prev
   FROM public.leases
   WHERE unit_id = v_lease.unit_id
-    AND manager_id = v_uid
     AND is_active = true
     AND id <> v_lease.id
   ORDER BY start_date DESC
@@ -387,7 +450,7 @@ BEGIN
     previous_lease_id, previous_tenant_id, operation, idempotency_key,
     effective_date, actor_user_id, approved_by_user_id, reason, before_state, after_state
   ) VALUES (
-    v_uid, v_lease.property_id, v_lease.unit_id, v_lease.id, v_lease.tenant_id,
+    v_lease.manager_id, v_lease.property_id, v_lease.unit_id, v_lease.id, v_lease.tenant_id,
     v_prev.id, v_prev.tenant_id, 'future_activation', v_key,
     v_lease.start_date, v_uid, v_uid, 'future_activation',
     jsonb_build_object('previousLeaseId', v_prev.id, 'previousTenantId', v_prev.tenant_id),
@@ -395,6 +458,9 @@ BEGIN
   );
 
   RETURN jsonb_build_object('ok', true, 'replayed', false, 'lease_id', v_lease.id);
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object('ok', true, 'replayed', true, 'lease_id', p_lease_id);
 END;
 $$;
 

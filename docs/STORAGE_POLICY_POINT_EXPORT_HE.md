@@ -1,14 +1,16 @@
 # ייצוא נקודתי — מדיניות Storage ופונקציות מושפעות
 
-**תאריך:** 23.12.2026  
-**יעד קריאה:** Supabase `ynpdtbgmbunntckqmcaf` בלבד  
-**אין סודות בקובץ זה.** אין החלה.
+**תאריך:** 23.12.2026 16:37+  
+**יעד קריאה:** Supabase `ynpdtbgmbunntckqmcaf` · `https://ynpdtbgmbunntckqmcaf.supabase.co` בלבד  
+**אין סודות בקובץ זה.**
 
 ## ספירות בזמן הייצוא
 - חוזים 29 · שוכרים 31 · יחידות 30 · אובייקטי Storage 12
 - כל 12 האובייקטים ב-`ai-lease-imports`
+- `broker-public-media`: 0 אובייקטים
 - `broker_or_agency_media_is_public` לא קיימת
 - `authenticated`/`anon` בלי SELECT על `broker_public_profiles` ו-`agency_public_profiles`
+- ACL פרופילים: `anon=Dxtm`, `authenticated=Dxtm` (בלי SELECT/INSERT/UPDATE/DELETE)
 
 ## מדיניות `storage.objects` שיושפעו אם יוחל ה-helper
 
@@ -31,14 +33,15 @@ AND (
 
 ## פונקציות
 - `broker_public_media_user_id(p_path text)` — קיימת, לא SECURITY DEFINER
-- `broker_or_agency_media_is_public(text)` — לא קיימת בפרוד; תיווצר רק אחרי אישור
+- `broker_or_agency_media_is_public(text)` — לא קיימת בפרוד לפני החלה מאושרת
 
-## החלה מתוכננת (לא בוצעה)
+## החלה
 `supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`
 
-## Rollback
+## Rollback מאומת במבודד
 `supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql`  
-מחזיר את גוף המדיניות הקודם ומסיר את הפונקציה. לא משנה GRANT על טבלאות הפרופיל.
+מחזיר את גוף המדיניות הקודם ומסיר את הפונקציה. לא משנה GRANT על טבלאות הפרופיל.  
+Drill מבודד 23.12.2026: 42501 לפני, קריאה אחרי helper, משתמש זר חסום, בלי GRANT SELECT, rollback מחזיר 42501.
 
 ## לא להחיל
 `20261219120000_storage_profile_select_held.sql` — מחזיר DML מיותר על טבלאות הפרופיל.

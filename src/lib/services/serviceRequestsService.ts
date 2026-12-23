@@ -63,6 +63,13 @@ export function mapServiceRequestRow(
   };
 }
 
+function priorityFromNotes(notes: string | null | undefined): WorkOrderPriority {
+  const text = notes ?? '';
+  if (text.includes('דחוף')) return 'urgent';
+  if (text.includes('נמוך')) return 'low';
+  return 'normal';
+}
+
 function mapDevRecord(record: OpsServiceRequestRecord, vendors: VendorRow[]): ServiceRequestDisplay {
   const vendorName = record.vendor_id
     ? vendors.find((v) => v.id === record.vendor_id)?.name
@@ -130,6 +137,7 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
       {
         unitLabel,
         vendorName: row.vendors?.name,
+        priority: priorityFromNotes(row.notes),
       },
       'live',
     );
@@ -170,6 +178,7 @@ export async function fetchServiceRequestsForProperties(propertyIds: string[]): 
       {
         unitLabel,
         vendorName: row.vendors?.name,
+        priority: priorityFromNotes(row.notes),
       },
       'live',
     );
@@ -349,6 +358,7 @@ export async function createManagerServiceRequest(input: {
   unitId?: string | null;
   tenantId?: string | null;
   vendorId?: string | null;
+  cost?: number | null;
 }): Promise<ServiceRequestRow> {
   const notes = input.notes.trim();
   if (!notes) throw new Error('יש להזין תיאור לקריאה');
@@ -362,6 +372,7 @@ export async function createManagerServiceRequest(input: {
       tenant_id: input.tenantId ?? null,
       vendor_id: input.vendorId ?? null,
       notes,
+      cost: input.cost ?? null,
       status: 'open',
       created_by: input.userId,
     })

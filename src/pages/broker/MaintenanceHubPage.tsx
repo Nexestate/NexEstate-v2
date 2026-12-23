@@ -10,9 +10,11 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useVendorsList } from '../../hooks/useVendorsList';
 import { createDevServiceRequest, listAllDevServiceRequests } from '../../lib/maintenance/opsDevStore';
 import type { OpsServiceRequestRecord } from '../../lib/maintenance/opsModels';
-import { fetchAccessibleProperties, fetchProperties } from '../../lib/services';
+import { fetchAccessibleProperties } from '../../lib/services';
 import {
+  createManagerServiceRequest,
   fetchServiceRequestsForProperties,
+  updateServiceRequest,
   type ServiceRequestDisplay,
 } from '../../lib/services/serviceRequestsService';
 import { businessTodayYmd } from '../../lib/datetimeIl';
@@ -37,6 +39,8 @@ export function MaintenanceHubPage() {
   const [dueDate, setDueDate] = useState('');
   const [vendorId, setVendorId] = useState('');
   const [expectedCost, setExpectedCost] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const today = businessTodayYmd();
 
@@ -67,7 +71,8 @@ export function MaintenanceHubPage() {
   const kpis = useMemo(() => {
     if (!isDemoMode()) {
       const open = liveRows.filter((r) => r.status === 'open' || r.status === 'scheduled');
-      return { open: open.length, overdue: 0, dueToday: 0, costByProperty: new Map<string, number>() };
+      const urgent = open.filter((r) => r.priority === 'urgent');
+      return { open: open.length, overdue: urgent.length, dueToday: 0, costByProperty: new Map<string, number>() };
     }
     const open = rows.filter((r) => r.status === 'open' || r.status === 'scheduled');
     const overdue = open.filter((r) => r.due_date && r.due_date < today);
@@ -80,30 +85,75 @@ export function MaintenanceHubPage() {
     return { open: open.length, overdue: overdue.length, dueToday: dueToday.length, costByProperty };
   }, [liveRows, rows, today]);
 
+  async function reloadLive() {
+    if (!user?.id || isDemoMode()) return;
+    const props = await fetchAccessibleProperties(user.id, user.role).catch(() => []);
+    const result = await fetchServiceRequestsForProperties(props.map((p) => p.id)).catch(() => ({
+      orders: [] as ServiceRequestDisplay[],
+      source: 'live' as const,
+    }));
+    setLiveRows(result.orders);
+    setLiveSource(result.source);
+  }
+
   async function handleCreate() {
     if (!user?.id || !propertyId.trim() || !notes.trim()) return;
-    const props = await fetchProperties(user.id).catch(() => []);
-    const prop = props.find((p) => p.id === propertyId);
-    const record = createDevServiceRequest({
-      userId: user.id,
-      propertyId,
-      tenantId: null,
-      notes,
-      orgId: 'org-local',
-      unitLabel: '—',
+    setActionError(null);
+    const detail = [
       category,
-      priority,
-      due_date: dueDate || null,
-      vendor_id: vendorId || null,
-      expected_cost: expectedCost ? Number(expectedCost) : null,
-      quote_amount: expectedCost ? Number(expectedCost) : null,
-    });
-    setRows(listAllDevServiceRequests());
-    void record;
-    setNotes('');
-    setDueDate('');
-    setExpectedCost('');
-    void prop;
+      priority === 'urgent' ? 'דחוף' : priority === 'low' ? 'נמוך' : 'רגיל',
+      dueDate ? `יעד ${dueDate}` : null,
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    try {
+      if (isDemoMode()) {
+        createDevServiceRequest({
+          userId: user.id,
+          propertyId,
+          tenantId: null,
+          notes: detail,
+          orgId: 'org-local',
+          unitLabel: '—',
+          category,
+          priority,
+          due_date: dueDate || null,
+          vendor_id: vendorId || null,
+          expected_cost: expectedCost ? Number(expectedCost) : null,
+          quote_amount: expectedCost ? Number(expectedCost) : null,
+        });
+        setRows(listAllDevServiceRequests());
+      } else {
+        await createManagerServiceRequest({
+          userId: user.id,
+          propertyId,
+          notes: detail,
+          vendorId: vendorId || null,
+          cost: expectedCost ? Number(expectedCost) : null,
+        });
+        await reloadLive();
+      }
+      setNotes('');
+      setDueDate('');
+      setExpectedCost('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'פתיחת הקריאה נכשלה');
+    }
+  }
+
+  async function handleMarkDone(id: string) {
+    if (isDemoMode()) return;
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await updateServiceRequest({ id, status: 'done' });
+      await reloadLive();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'עדכון הסטטוס נכשל');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -113,14 +163,14 @@ export function MaintenanceHubPage() {
           ? 'מצב הדגמה — קריאות השירות במסך זה נשמרות מקומית ואינן נתוני פרודקשן.'
           : liveSource === 'loading'
             ? 'טוען קריאות שירות מהמערכת…'
-            : 'קריאות השירות נטענות מטבלת service_requests. פתיחת קריאה חדשה נשארת חסומה עד אישור כתיבה.'}
+            : 'קריאות השירות נטענות ונשמרות בטבלת service_requests לפי הרשאות הנכס.'}
       </p>
     <BrokerWorkspaceShell
       scope="global"
       kpis={
         <StatCardGrid className="workspace-kpi-rail">
           <StatCard label="קריאות פתוחות" value={kpis.open} icon={Wrench} color="#2563eb" />
-          <StatCard label="באיחור" value={kpis.overdue} icon={AlertTriangle} color="#d97706" />
+          <StatCard label={isDemoMode() ? 'באיחור' : 'דחופות'} value={kpis.overdue} icon={AlertTriangle} color="#d97706" />
           <StatCard label="להיום" value={kpis.dueToday} icon={Calendar} color="#059669" />
           <StatCard label="ספקים" value={vendors.length} icon={Wrench} color="#6366f1" to="/broker/vendors" />
         </StatCardGrid>
@@ -218,14 +268,17 @@ export function MaintenanceHubPage() {
               inputMode="decimal"
             />
           </label>
+          {actionError ? (
+            <p className="sm:col-span-2 text-sm text-destructive">{actionError}</p>
+          ) : null}
           <Button
             type="button"
             className="sm:col-span-2"
             onClick={() => void handleCreate()}
-            disabled={!isDemoMode() || !propertyId.trim() || !notes.trim()}
+            disabled={!propertyId.trim() || !notes.trim()}
           >
             <Plus className="h-4 w-4" />
-            פתיחת קריאה (הדגמה)
+            פתיחת קריאה
           </Button>
         </CardContent>
       </Card>
@@ -255,6 +308,16 @@ export function MaintenanceHubPage() {
                   <div className="flex flex-wrap gap-2">
                     <Badge variant="outline">{row.status}</Badge>
                     <Badge variant="primary">{row.priority}</Badge>
+                    {row.status !== 'done' ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busyId === row.id}
+                        onClick={() => void handleMarkDone(row.id)}
+                      >
+                        סמן כטופל
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               ))

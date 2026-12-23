@@ -1,6 +1,7 @@
 -- HELD. Do not apply without owner approval.
 -- Target: Nexestate/NexEstate-v2 · ynpdtbgmbunntckqmcaf only.
 -- Permanent append-only rental history. Does not modify existing leases/tenants/units.
+-- Direct client INSERT is revoked. Only SECURITY DEFINER persist RPCs write rows.
 
 CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -56,12 +57,6 @@ CREATE POLICY lease_rental_history_select_own ON public.lease_rental_history
   USING (manager_id = (SELECT auth.uid()) OR public.is_admin());
 
 DROP POLICY IF EXISTS lease_rental_history_insert_own ON public.lease_rental_history;
-CREATE POLICY lease_rental_history_insert_own ON public.lease_rental_history
-  FOR INSERT TO authenticated
-  WITH CHECK (
-    manager_id = (SELECT auth.uid())
-    AND (actor_user_id IS NULL OR actor_user_id = (SELECT auth.uid()))
-  );
 
 CREATE OR REPLACE FUNCTION public.lease_rental_history_forbid_mutation()
 RETURNS trigger
@@ -80,7 +75,7 @@ CREATE TRIGGER lease_rental_history_no_update
   EXECUTE FUNCTION public.lease_rental_history_forbid_mutation();
 
 REVOKE ALL ON public.lease_rental_history FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON public.lease_rental_history TO authenticated;
-REVOKE UPDATE, DELETE, TRUNCATE ON public.lease_rental_history FROM authenticated, anon, PUBLIC;
+GRANT SELECT ON public.lease_rental_history TO authenticated;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.lease_rental_history FROM authenticated, anon, PUBLIC;
 
 REVOKE ALL ON FUNCTION public.lease_rental_history_forbid_mutation() FROM PUBLIC;

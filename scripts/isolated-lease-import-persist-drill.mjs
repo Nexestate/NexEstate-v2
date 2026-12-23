@@ -113,17 +113,19 @@ CREATE TABLE public.property_units (
   monthly_rent numeric,
   updated_at timestamptz DEFAULT now()
 );
+CREATE TYPE public.tenant_type AS ENUM ('individual', 'company', 'family', 'organization', 'sole_proprietor');
+CREATE TYPE public.tenant_status AS ENUM ('active', 'inactive', 'pending_approval', 'blacklisted', 'moved_out', 'ending', 'ended');
 CREATE TABLE public.tenants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   manager_id uuid,
   broker_id uuid,
   full_name text,
-  tenant_type text,
+  tenant_type public.tenant_type NOT NULL DEFAULT 'individual',
   company_number text,
   id_number text,
   phone text,
   email text,
-  status text,
+  status public.tenant_status NOT NULL DEFAULT 'pending_approval',
   property_id uuid,
   unit_id uuid
 );
@@ -138,8 +140,11 @@ CREATE TABLE public.leases (
   end_date date,
   monthly_rent numeric,
   deposit numeric,
-  include_vat boolean,
-  vat_rate numeric,
+  include_vat boolean DEFAULT true,
+  vat_rate numeric DEFAULT 18,
+  currency text NOT NULL DEFAULT 'ILS',
+  terms jsonb NOT NULL DEFAULT '{}'::jsonb,
+  documents jsonb NOT NULL DEFAULT '[]'::jsonb,
   monthly_rent_amount_basis public.finance_rent_amount_basis NOT NULL DEFAULT 'unknown',
   is_active boolean NOT NULL DEFAULT true,
   terminated_date date,
@@ -177,9 +182,24 @@ check('apply atomic rpc migration', rpcApplied.status === 0, rpcApplied.status =
 
 const grants = psql(`
 SELECT has_table_privilege('authenticated', 'public.lease_rental_history', 'UPDATE')::text
- || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'DELETE')::text;
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'DELETE')::text
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'INSERT')::text
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'SELECT')::text;
 `);
-check('history has no UPDATE/DELETE grant', grants.value === 'false,false', grants.value);
+check('history is select-only for authenticated', grants.value === 'false,false,false,true', grants.value);
+
+const directInsert = psql(
+  `INSERT INTO public.lease_rental_history (manager_id, property_id, unit_id, operation, idempotency_key)
+   VALUES ('${MANAGER}', '${PROPERTY}', '${UNIT}', 'new_lease', 'direct-insert');`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check('direct history insert is blocked', directInsert.status !== 0, (directInsert.stderr || '').slice(0, 160));
+
+const anonExec = psql(
+  `SELECT public.apply_lease_import_atomic('{"idempotency_key":"anon-1"}'::jsonb);`,
+  { role: 'anon' },
+);
+check('anon cannot execute persist rpc', anonExec.status !== 0, (anonExec.stderr || '').slice(0, 160));
 
 psql(`
 INSERT INTO public.lease_rental_history (
@@ -217,6 +237,7 @@ const replacement = psql(
     reason: 'tenant_replacement',
     before_state: { tenantId: TENANT, monthlyRent: 4000 },
     after_state: { monthlyRent: 4200 },
+    approved_by_user_id: OTHER,
   }).replace(/'/g, "''")}'::jsonb);`,
   { role: 'authenticated', uid: MANAGER },
 );
@@ -255,6 +276,9 @@ const replay = psql(
 const leaseCount = psql(`SELECT count(*) FROM public.leases;`);
 check('duplicate persist is idempotent', replay.status === 0 && leaseCount.value === '2' && /replayed/.test(replay.stdout), leaseCount.value);
 
+const approver = psql(`SELECT approved_by_user_id FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
+check('approved_by_user_id is forced to the caller', approver.value === MANAGER, approver.value);
+
 const future = psql(
   `SELECT public.apply_lease_import_atomic('${JSON.stringify({
     idempotency_key: 'future-1',
@@ -276,6 +300,26 @@ check(
   'future lease does not replace current tenant',
   future.status === 0 && unitTenant.value !== TENANT && (futureActive.value === 'f' || futureActive.value === 'false'),
   `${future.stderr || future.stdout || ''} unit=${unitTenant.value} active=${futureActive.value}`.slice(0, 240),
+);
+
+const futureOverlap = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'future-2',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר עתידי מתחרה',
+    start_date: '2027-08-01',
+    end_date: '2028-07-31',
+    monthly_rent: 4600,
+    is_future: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'competing future lease is blocked',
+  futureOverlap.status !== 0 && /overlapping future lease/.test(futureOverlap.stderr || ''),
+  (futureOverlap.stderr || '').slice(0, 200),
 );
 
 const failMid = psql(
@@ -322,11 +366,12 @@ const afterCorrect = psql(`
 SELECT (SELECT is_active::text FROM public.leases WHERE id='${LEASE}')
  || ',' || (SELECT tenant_id::text FROM public.property_units WHERE id='${UNIT}')
  || ',' || (SELECT count(*) FROM public.lease_rental_history)::text
- || ',' || (SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}')::text;
+ || ',' || (SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}')::text
+ || ',' || (SELECT end_date::text FROM public.leases WHERE id='${LEASE}');
 `);
 check(
   'correction restores previous occupancy without deleting history or moving payments',
-  corrected.status === 0 && afterCorrect.value.startsWith(`true,${TENANT},`) && afterCorrect.value.endsWith(',1'),
+  corrected.status === 0 && afterCorrect.value.startsWith(`true,${TENANT},`) && afterCorrect.value.includes(',1,') && afterCorrect.value.endsWith('2026-12-31'),
   `${corrected.stderr || ''} ${afterCorrect.value}`.slice(0, 240),
 );
 
