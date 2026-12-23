@@ -137,6 +137,46 @@ export async function fetchServiceRequestsForProperty(propertyId: string): Promi
   return { orders, source: 'live' };
 }
 
+export async function fetchServiceRequestsForProperties(propertyIds: string[]): Promise<{
+  orders: ServiceRequestDisplay[];
+  source: OpsDataSource;
+}> {
+  if (propertyIds.length === 0) return { orders: [], source: isDemoMode() ? 'dev' : 'live' };
+  if (isDemoMode()) {
+    const orders = propertyIds.flatMap((propertyId) => devOrdersForProperty(propertyId));
+    return { orders, source: 'dev' };
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('service_requests')
+    .select(
+      'id, property_id, unit_id, tenant_id, status, assignee, vendor_id, notes, cost, created_by, created_at, updated_at, vendors(name), property_units(unit_number, unit_name)',
+    )
+    .in('property_id', propertyIds)
+    .order('created_at', { ascending: false });
+
+  if (isMissingRelation(error)) return { orders: [], source: 'live' };
+  throwIfError(error);
+
+  const orders = (data ?? []).map((raw) => {
+    const row = raw as unknown as ServiceRequestRow & {
+      vendors?: { name: string } | null;
+      property_units?: { unit_number?: string; unit_name?: string } | null;
+    };
+    const unit = row.property_units;
+    const unitLabel = unit?.unit_name ?? unit?.unit_number ?? '—';
+    return mapServiceRequestRow(
+      row,
+      {
+        unitLabel,
+        vendorName: row.vendors?.name,
+      },
+      'live',
+    );
+  });
+  return { orders, source: 'live' };
+}
+
 export async function fetchVendorsForSession(userId: string): Promise<{
   vendors: VendorDisplay[];
   source: OpsDataSource;

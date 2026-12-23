@@ -1,5 +1,5 @@
 import { AlertTriangle, Calendar, Plus, Wrench } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { Badge } from '../../components/ui/Badge';
@@ -10,7 +10,11 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useVendorsList } from '../../hooks/useVendorsList';
 import { createDevServiceRequest, listAllDevServiceRequests } from '../../lib/maintenance/opsDevStore';
 import type { OpsServiceRequestRecord } from '../../lib/maintenance/opsModels';
-import { fetchProperties } from '../../lib/services';
+import { fetchAccessibleProperties, fetchProperties } from '../../lib/services';
+import {
+  fetchServiceRequestsForProperties,
+  type ServiceRequestDisplay,
+} from '../../lib/services/serviceRequestsService';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { formatBusinessDate } from '../../lib/datetimeIl';
@@ -23,6 +27,9 @@ export function MaintenanceHubPage() {
   const [rows, setRows] = useState<OpsServiceRequestRecord[]>(() =>
     isDemoMode() ? listAllDevServiceRequests() : [],
   );
+  const [liveRows, setLiveRows] = useState<ServiceRequestDisplay[]>([]);
+  const [liveSource, setLiveSource] = useState<'live' | 'dev' | 'loading'>('loading');
+  const [properties, setProperties] = useState<Array<{ id: string; title: string }>>([]);
   const [propertyId, setPropertyId] = useState('');
   const [category, setCategory] = useState('אינסטלציה');
   const [priority, setPriority] = useState<'low' | 'normal' | 'urgent'>('normal');
@@ -33,7 +40,35 @@ export function MaintenanceHubPage() {
 
   const today = businessTodayYmd();
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    void (async () => {
+      const props = await fetchAccessibleProperties(user.id, user.role).catch(() => []);
+      if (cancelled) return;
+      setProperties(props.map((p) => ({ id: p.id, title: p.title })));
+      if (!isDemoMode()) {
+        const result = await fetchServiceRequestsForProperties(props.map((p) => p.id)).catch(() => ({
+          orders: [] as ServiceRequestDisplay[],
+          source: 'live' as const,
+        }));
+        if (cancelled) return;
+        setLiveRows(result.orders);
+        setLiveSource(result.source);
+      } else {
+        setLiveSource('dev');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role]);
+
   const kpis = useMemo(() => {
+    if (!isDemoMode()) {
+      const open = liveRows.filter((r) => r.status === 'open' || r.status === 'scheduled');
+      return { open: open.length, overdue: 0, dueToday: 0, costByProperty: new Map<string, number>() };
+    }
     const open = rows.filter((r) => r.status === 'open' || r.status === 'scheduled');
     const overdue = open.filter((r) => r.due_date && r.due_date < today);
     const dueToday = open.filter((r) => r.due_date === today);
@@ -43,7 +78,7 @@ export function MaintenanceHubPage() {
       costByProperty.set(r.property_id, (costByProperty.get(r.property_id) ?? 0) + c);
     }
     return { open: open.length, overdue: overdue.length, dueToday: dueToday.length, costByProperty };
-  }, [rows, today]);
+  }, [liveRows, rows, today]);
 
   async function handleCreate() {
     if (!user?.id || !propertyId.trim() || !notes.trim()) return;
@@ -76,7 +111,9 @@ export function MaintenanceHubPage() {
       <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
         {isDemoMode()
           ? 'מצב הדגמה — קריאות השירות במסך זה נשמרות מקומית ואינן נתוני פרודקשן.'
-          : 'קריאות שירות מקומיות. חיבור לטבלת service_requests בפרודקשן ממתין לאישור אחרי גיבוי.'}
+          : liveSource === 'loading'
+            ? 'טוען קריאות שירות מהמערכת…'
+            : 'קריאות השירות נטענות מטבלת service_requests. פתיחת קריאה חדשה נשארת חסומה עד אישור כתיבה.'}
       </p>
     <BrokerWorkspaceShell
       scope="global"
@@ -100,13 +137,19 @@ export function MaintenanceHubPage() {
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
-            מזהה נכס
-            <input
+            נכס
+            <select
               className="mt-1 h-10 w-full rounded-lg border border-border px-3"
               value={propertyId}
               onChange={(e) => setPropertyId(e.target.value)}
-              placeholder="מזהה נכס מהמערכת"
-            />
+            >
+              <option value="">בחרו נכס</option>
+              {properties.map((property) => (
+                <option key={property.id} value={property.id}>
+                  {property.title}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="text-sm">
             קטגוריה
@@ -192,8 +235,32 @@ export function MaintenanceHubPage() {
           <CardTitle className="text-base">קריאות פעילות</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">אין קריאות — במצב פרוד הטבלה תיטען מ-DB לאחר אישור.</p>
+          {!isDemoMode() ? (
+            liveRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {liveSource === 'loading' ? 'טוען קריאות…' : 'אין קריאות שירות בנכסים המורשים.'}
+              </p>
+            ) : (
+              liveRows.map((row) => (
+                <div
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2"
+                >
+                  <div>
+                    <p className="font-medium">{row.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.unitLabel} · נפתח {formatBusinessDate(row.openedAt.slice(0, 10))}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="outline">{row.status}</Badge>
+                    <Badge variant="primary">{row.priority}</Badge>
+                  </div>
+                </div>
+              ))
+            )
+          ) : rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">אין קריאות במצב ההדגמה.</p>
           ) : (
             rows.map((row) => (
               <div

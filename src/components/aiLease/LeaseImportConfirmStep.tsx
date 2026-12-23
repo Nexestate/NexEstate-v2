@@ -81,8 +81,8 @@ export function LeaseImportConfirmStep({
               {item.appliedPlanSignature ? 'נשמרה בדפדפן הזה בלבד.' : 'תישמר בדפדפן הזה בלבד.'}
             </li>
             <li>
-              <span className="text-foreground">חוזה עסקי במערכת:</span> לא ייווצר ולא ישתנה. שמירה עסקית תיפתח רק
-              אחרי הפעלת מנגנון שמירה מאובטח בשרת.
+              <span className="text-foreground">שמירה מבודדת:</span> רשומות שוכר, יחידה וחוזה ייכתבו יחד בדפדפן
+              הזה, עם ביטול מלא אם שלב נכשל. החוזים בפרודקשן לא ישתנו.
             </li>
           </ul>
         </div>
