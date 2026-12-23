@@ -1,108 +1,69 @@
-# חבילת אישור מרוכזת — גיבוי, Storage וכתיבה עסקית
+# חבילת אישור מרוכזת — Storage, שמירה עסקית וגיבוי נקודתי
 
-**יעד:** Supabase `ynpdtbgmbunntckqmcaf` בלבד · **אין** להחיל לפני שסימנתם את כל סעיפי «לפני ההחלה» למטה.
+**יעד:** Supabase `ynpdtbgmbunntckqmcaf` בלבד.  
+**אין להחיל** אף סעיף בפרודקשן לפני אישור מפורש.
 
----
+## מדיניות פיתוח (23.12.2026)
 
-## חלק א — פעולות ממך (גיבוי, ~15 דקות)
-
-1. פתחו [Database Settings](https://supabase.com/dashboard/project/ynpdtbgmbunntckqmcaf/settings/database) (לא לשלוח סיסמה בצ'אט).
-2. אם צריך: **Reset database password** → העתיקו לזיכרון מקומי בלבד.
-3. ב-**Connection string → URI** בחרו **Session pooler** (IPv4):
-   - מארח: `aws-0-eu-central-1.pooler.supabase.com`
-   - פורט: `5432`
-   - משתמש: `postgres.ynpdtbgmbunntckqmcaf`
-4. בתיקיית `NexEstate-v2-clean`:
-   ```powershell
-   copy supabase\.env.backup.local.example supabase\.env.backup.local
-   ```
-   מלאו שורה אחת: `NEXESTATE_DATABASE_URL=postgresql://postgres.ynpdtbgmbunntckqmcaf:<סיסמה>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`
-5. ```powershell
-   node scripts/backup/check-pg-dump-env.mjs
-   ```
-   צפוי: זיהוי `pg_dump` (Docker `postgres:17` אם אין מקומי).
-6. הגדירו מקומית בלבד: `$env:BACKUP_PASSPHRASE = '<מכספת>'`
-7. ```powershell
-   node scripts/backup/run-full-logical-backup.mjs
-   node scripts/backup/verify-backup-bundle.mjs <שם-תיקיית-הגיבוי>
-   ```
-
-**מה נכלל בגיבוי המלא:** תפקידים, סכימות `public`/`auth`/`storage`, נתוני public, משתמשי Auth (רגיש), מטא-דאטה Storage (לא קבצי PDF). רשימה מלאה: `docs/BACKUP_FULL_SCOPE_AND_LIMITATIONS_HE.md`.
+- המערכת בפיתוח, בלי לקוחות מסחריים פעילים. כל המשתמשים כרגע של הבעלים לבדיקה.
+- הנתונים הקיימים שייכים לנכס הבעלים. חלקם לא עדכניים. העדכון המתוכנן הוא ייבוא חוזים אמיתיים, לא תיקון ידני.
+- **אין** מחיקה, איפוס מסד, איפוס סיסמת Postgres, PAT חדש או שדרוג חבילה.
+- גיבוי מלא + שחזור מאומת הם **תנאי להשקה מסחרית**, לא תנאי לכל שינוי בפיתוח.
+- לפני שינוי רגיש: ייצוא נקודתי של הרשומות/המדיניות המושפעות.
 
 ---
 
-## חלק ב — שחזור מבודד (לפני כל שינוי בפרוד)
+## חלק א — מיגרציית Storage מוחזקת (לא הוחלה)
 
-1. פרויקט Supabase **חדש** או Postgres מקומי — **לא** על `ynpdtbgmbunntckqmcaf` בניסיון ראשון.
-2. שחזרו לפי סדר: `roles.sql` → סכימה → `data-public` → auth → storage metadata.
-3. ```powershell
-   node scripts/backup/restore-isolated-postgres-drill.mjs
-   ```
-   (או שחזור ידני לפי `docs/BACKUP_FULL_SCOPE_AND_LIMITATIONS_HE.md`)
-4. אמתו: `SELECT count(*) FROM public.leases` = **29**, RLS לדוגמה, התחברות משתמש בדיקה.
+**קובץ:** `supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`  
+**Rollback:** `supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql`  
+**לא להחיל:** `20261219120000_storage_profile_select_held.sql` (מחזיר DML מיותר).
 
----
+**שורש:** `broker_public_media_public_read` קורא ל-`broker_public_profiles` / `agency_public_profiles` בלי SELECT ל-`authenticated` → 42501 גם על `ai-lease-imports`.
 
-## חלק ג — מיגרציית Storage מוחזקת (לא להחיל עדיין)
+**בדיקה מבודדת שבוצעה:** `node scripts/local-storage-policy-helper-drill.mjs` על Docker `postgres:17`.
+- שוחזר 42501 בלי SELECT.
+- אחרי helper: קריאת `ai-lease-imports` ו-`broker-public-media` הצליחה.
+- לא נוסף GRANT SELECT על טבלאות הפרופיל.
+- משתמש זר לא קרא קבצי ייבוא של אחר.
+- Rollback החזיר 42501 והסיר את הפונקציה.
 
-**קובץ:** `supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`
+**ייצוא נקודתי לפני החלה (קריאה בלבד):**
+- הגדרת המדיניות `broker_public_media_public_read`
+- `has_table_privilege` על שתי טבלאות הפרופיל
+- ספירת אובייקטים ב-`storage.objects` לפי bucket
 
-**שורש הבעיה:** מדיניות Storage קוראת ל-`broker_public_profiles` / `agency_public_profiles` בלי SELECT ל-`authenticated` → שגיאה 42501 בהעלאה/הורדה של `ai-lease-imports`.
+**סיכון:** SECURITY DEFINER קורא פרופילים בלי לחשוף את הטבלה. נשאר `search_path` קבוע. אין שינוי בחוזים/שוכרים/יחידות.
 
-**מה המיגרציה עושה:** פונקציית `SECURITY DEFINER` `broker_or_agency_media_is_public` + עדכון מדיניות — **בלי** GRANT רחב על טבלאות הפרופיל.
-
-**גיבוי לפני:** חלק א+ב הושלמו ואומתו.
-
-**אחרי החלה (רק באישורכם):**
-```powershell
-npx supabase link --project-ref ynpdtbgmbunntckqmcaf
-npx supabase db push --include-all   # רק אחרי שהקובץ הועבר מ-migrations-held ל-migrations ואישור מפורש
-```
-בפועל: להחיל את SQL הספציפי דרך migration מבוקרת, לא ידנית בפרוד בלי תיעוד.
-
-**Rollback:** בסוף הקובץ — החזרת מדיניות קודמת, `REVOKE`/`DROP FUNCTION`.
-
-**בדיקות הרשאות אחרי החלה:**
-- broker מחובר: העלאת קובץ דמו ל-`ai-lease-imports`, הורדה, כישלון צפוי בלי session.
-- ללא שינוי בטבלאות `leases` / `tenants` / `property_units`.
+**אחרי החלה (רק באישור):** העלאה/הורדה של PDF סינתטי ל-`ai-lease-imports` עם broker, כשל בלי session, משתמש אחר חסום. ספירות 29/31/30 ללא שינוי.
 
 ---
 
-## חלק ד — אישור כתיבה עסקית (נפרד מ-Storage)
+## חלק ב — שמירה עסקית של ייבוא חוזים (לא הופעלה)
 
-רק אחרי חלקים א–ג:
+הקוד מוכן מאחורי `VITE_ENABLE_AI_LEASE_PERSIST` (כבוי בפרוד).
 
-- [ ] גיבוי מלא + SHA256 + שחזור מבודד אומתו.
-- [ ] Storage לייבוא עובד או כשל מוסבר ומתועד.
-- [ ] אין שינוי בספירות פרוד (29/31/30).
-- [ ] תוכנית rollback: כיבוי `VITE_ENABLE_AI_LEASE_PERSIST` ב-Vercel + שחזור מגיבוי אם נדרש.
+כולל: יצירה, עדכון שדות חסרים בלבד, החלפת שוכר, חוזה עתידי (`is_active=false` עד תחולה), צילום נקודתי לפני כתיבה, היסטוריה.
 
-**הפעלה ב-Vercel (רק באישור):** משתנה `VITE_ENABLE_AI_LEASE_PERSIST` = לא מוגדר / `false` כיום; להפעיל רק אחרי סימון כל התיבות למעלה.
+**תנאי להפעלה בפרוד (אישור נפרד):**
+1. החלת Storage helper אם רוצים שמירת מסמך מקורי בשרת.
+2. החלת `supabase/migrations-held/20261223160000_lease_rental_history_held.sql`. בלי הטבלה השמירה נחסמת — אין שמירה חלקית.
+3. הפעלת `VITE_ENABLE_AI_LEASE_PERSIST=true` ב-Vercel.
+4. Rollback: כיבוי הדגל; אם הוחלה היסטוריה — DROP לפי סוף קובץ ה-held; נתוני חוזים קיימים לא נמחקים אוטומטית.
 
----
-
-## חלק ה — הפרדת GitHub (פרויקט בלבד)
-
-מדריך מלא: `docs/GITHUB_ACCOUNT_SEPARATION_HE.md`
-
-סיכום קצר:
-```powershell
-cd C:\Users\User\NexEstate-v2-clean
-$env:GH_CONFIG_DIR = 'C:\Users\User\NexEstate-v2-clean\.gh-nexestate'
-gh auth login   # Nexestate
-git config --local user.name "Nexestate"
-git config --local user.email "<מייל הנכס>"
-git config --local credential.https://github.com.helper ""
-git config --local credential.https://github.com.helper "!gh auth git-credential"
-gh api user --jq .login   # צפוי Nexestate
-```
-
-**בדיקת `unit-and-build` חובה לפני מיזוג:** GitHub → Repository → Settings → Rules → Ruleset **Protect main** → הוספת required status check `unit-and-build` (ו-`playwright` אם רוצים). כיום ה-ruleset דורש PR בלבד, **ללא** בדיקות חובה — נדרש admin על `Nexestate/NexEstate-v2`.
+**סיכון:** כתיבה אמיתית ל-29/31/30. הגנה: דגל כבוי, RLS, בלי דריסת שדה קיים, בלי מחיקת שוכר/חוזה קודם, חסימה עם סיבה בעברית.
 
 ---
 
-## חיסכון ב-CI
+## חלק ג — גיבוי מלא (נדחה להשקה מסחרית)
 
-- Push מרוכז אחרי בדיקות מקומיות (`vitest` ממוקד, `tsc -b`, `npm run build`).
-- PR לתיעוד (#220, #216) — לסגור או לעדכן בלי למזג ענפים ישנים; לעדכן `MASTER_WORK_PROGRESS.md` ישירות.
-- אין להפעיל AI חיצוני / שירותים בתשלום / `VITE_ENABLE_AI_LEASE_PERSIST` ללא אישור.
+אין לאפס סיסמה ואין ליצור PAT כרגע.  
+גיבוי לוגי מלא, הצפנה אוטומטית ותרגיל שחזור מקיף יושלמו לפני פתיחה ללקוחות חיצוניים.  
+הוראות ישנות נשארות ב-`docs/BACKUP_OWNER_STEPS_HE.md` לשימוש באותו שלב בלבד.
+
+---
+
+## חלק ד — GitHub ו-CI (ללא שינוי גלובלי)
+
+מדריך: `docs/GITHUB_ACCOUNT_SEPARATION_HE.md`  
+`unit-and-build` עדיין לא required check ב-Protect main — דורש admin ב-`Nexestate`.
