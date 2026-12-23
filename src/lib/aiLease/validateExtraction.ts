@@ -120,6 +120,7 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
     'net_area_sqm',
     'gross_area_sqm',
     'shared_area_sqm',
+    'shared_area_percent',
     'lease_purpose',
     'payment_terms',
     'landlord_name',
@@ -264,7 +265,7 @@ function validateFields(issues: AiLeaseValidationIssue[], fields: unknown): fiel
       validateScalarField(issues, textKey, fields[textKey], (v) => v === null || typeof v === 'string');
     }
   }
-  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm', 'rent_area_sqm', 'payment_day'] as const) {
+  for (const numKey of ['floor', 'net_area_sqm', 'gross_area_sqm', 'shared_area_sqm', 'shared_area_percent', 'rent_area_sqm', 'payment_day'] as const) {
     if (numKey in fields) {
       validateScalarField(issues, numKey, fields[numKey], (v) => v === null || typeof v === 'number');
     }

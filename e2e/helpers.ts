@@ -11,9 +11,20 @@ export const DEMO_PROFILE = {
 export async function openMobileNav(page: Page) {
   const menu = page.getByRole('button', { name: 'תפריט' });
   await expect(page.locator('main')).toBeVisible();
-  if (await menu.isVisible().catch(() => false)) {
+  if (!(await menu.isVisible().catch(() => false))) return;
+  const drawer = page.getByRole('complementary').filter({ visible: true }).first();
+  if (await drawer.isVisible().catch(() => false)) return;
+  await menu.click();
+  try {
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('body')).toHaveClass(/mobile-menu-open/);
+  } catch {
+    if (await drawer.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape').catch(() => undefined);
+    }
     await menu.click();
-    await expect(page.getByRole('complementary').filter({ visible: true }).first()).toBeVisible();
+    await expect(drawer).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('body')).toHaveClass(/mobile-menu-open/);
   }
 }
 

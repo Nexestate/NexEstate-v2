@@ -53,7 +53,9 @@ describe('extractionPipelineVersion', () => {
     const { item, upgraded } = applyPipelineVersionUpgrade(minimalItem(stale, text));
     expect(upgraded).toBe(true);
     expect(extractionPipelineVersionOf(item.extraction)).toBe(LEASE_EXTRACTION_PIPELINE_VERSION);
-    expect(item.extraction?.fields.addenda_notes?.value).toMatch(/גוש 19159/);
+    expect(item.extraction?.fields.cadastral_gush?.value).toBe('19159');
+    expect(item.extraction?.fields.cadastral_plots?.value).toContain('12');
+    expect(String(item.extraction?.fields.addenda_notes?.value ?? '')).not.toMatch(/גוש 19159/);
     expect(String(item.extraction?.fields.rent_schedule?.value ?? '')).not.toMatch(/גוש 19159/);
     expect(item.pipelineUpgradeVersion).toBe(LEASE_EXTRACTION_PIPELINE_VERSION);
     const again = applyPipelineVersionUpgrade(item);

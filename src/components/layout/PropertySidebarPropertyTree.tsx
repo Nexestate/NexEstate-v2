@@ -29,8 +29,8 @@ const SECTION_CREATE: Partial<Record<(typeof PROPERTY_SIDEBAR_PRIMARY)[number], 
 };
 
 const SUB_LINK =
-  'flex min-h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm leading-snug whitespace-nowrap transition-colors';
-const SUB_LINK_ACTIVE = 'bg-primary/15 font-semibold text-primary';
+  'flex min-h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] leading-snug whitespace-nowrap transition-colors';
+const SUB_LINK_ACTIVE = 'bg-primary/10 font-medium text-primary';
 const SUB_LINK_IDLE = 'text-sidebar-foreground/75 hover:bg-muted hover:text-sidebar-foreground';
 
 type Props = {
@@ -91,12 +91,12 @@ export function PropertySidebarPropertyTree({
           title={prop.title}
           className={() =>
             cn(
-              'flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-lg px-2.5 py-2 text-sm transition-colors',
+              'flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 py-1.5 text-[14px] font-semibold transition-colors',
               isActiveProperty && overviewActive
-                ? 'bg-primary/10 font-semibold text-primary'
+                ? 'bg-primary/10 text-primary'
                 : isActiveProperty
-                  ? 'font-semibold text-sidebar-foreground'
-                  : 'text-sidebar-foreground/75 hover:bg-muted hover:text-sidebar-foreground',
+                  ? 'text-sidebar-foreground'
+                  : 'text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground',
             )
           }
         >
@@ -135,7 +135,7 @@ export function PropertySidebarPropertyTree({
                     >
                       <span className="truncate">{PROPERTY_SIDEBAR_LABELS[section]}</span>
                       {count != null && count > 0 ? (
-                        <span className="shrink-0 text-xs tabular-nums text-sidebar-foreground/70">{count}</span>
+                        <span className="shrink-0 text-[12px] tabular-nums text-sidebar-foreground/70">{count}</span>
                       ) : null}
                     </NavLink>
                     {create ? (
@@ -200,7 +200,7 @@ export function PropertySidebarPropertyTree({
                 >
                   <span className="truncate">{PROPERTY_SIDEBAR_LABELS[section]}</span>
                   {count != null && count > 0 ? (
-                    <span className="shrink-0 text-xs tabular-nums text-sidebar-foreground/70">{count}</span>
+                    <span className="shrink-0 text-[12px] tabular-nums text-sidebar-foreground/70">{count}</span>
                   ) : null}
                 </NavLink>
                 {create ? (

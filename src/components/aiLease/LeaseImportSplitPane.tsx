@@ -81,7 +81,7 @@ export function LeaseImportSplitPane({ data, document, className, initialRatio =
           />
           <div
             data-testid="lease-import-doc-pane"
-            className="sticky top-2 min-h-0 min-w-0 self-start overflow-hidden"
+            className="sticky top-2 z-10 min-h-0 min-w-0 self-start overflow-hidden bg-card"
             style={{ width: `${100 - ratio}%` }}
           >
             {document}

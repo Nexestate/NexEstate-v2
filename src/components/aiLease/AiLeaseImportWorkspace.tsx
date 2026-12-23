@@ -393,6 +393,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       lease_label: catalog?.leases.find((l) => l.id === leaseId)?.label ?? base.lease_label,
       create_tenant: matchDraft.create_tenant ?? base.create_tenant,
       create_unit: matchDraft.create_unit ?? base.create_unit,
+      additional_unit_ids: matchDraft.additional_unit_ids ?? base.additional_unit_ids,
     };
   }, [catalog, matchDraft, selected?.match]);
 
@@ -451,13 +452,20 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         key: item.field,
         labelHe: AI_LEASE_RECONCILE_FIELD_LABELS[item.field] ?? item.field,
       }));
+    const documentUnit = selected?.extraction?.fields.unit_number?.value;
+    const propertySelected = Boolean(effectiveMatch?.property_id);
     return buildReviewGate({
       rows: workbenchRows,
       review: selected?.fieldReview ?? {},
       existingLeasePending,
       identityChecks: selected?.extraction ? tenantIdentityChecks(selected.extraction.tenant_hint) : [],
+      unitSelection: {
+        required: propertySelected && !documentUnit,
+        selectedUnitId: effectiveMatch?.unit_id ?? (effectiveMatch?.create_unit ? 'create' : null),
+        selectedUnitLabel: effectiveMatch?.unit_label ?? null,
+      },
     });
-  }, [decisions, selected?.extraction, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
+  }, [decisions, effectiveMatch?.create_unit, effectiveMatch?.property_id, effectiveMatch?.unit_id, effectiveMatch?.unit_label, selected?.extraction, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
 
   const pendingCount = selected?.reconcile ? countPendingDecisions(selected.reconcile.items, decisions) : 0;
 
@@ -481,6 +489,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const focusReviewBlocker = useCallback((key: string, page?: number) => {
     if (page) setHighlightPage(page);
+    if (key === 'match.unit_id') {
+      document.querySelector<HTMLElement>('[data-testid="lease-import-unit-picker"] select')?.focus();
+      document.querySelector('[data-testid="lease-import-unit-picker"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const el = document.getElementById(`review-item-${key}`);
     el?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -854,7 +867,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   }, [selected?.extraction?.tenant_hint]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       {backHref ? (
         <Link
           to={backHref}
@@ -871,7 +884,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             <button
               type="button"
               className={cn(
-                'w-full rounded-xl border px-3 py-2 text-start text-sm',
+                'w-full rounded-lg border px-2.5 py-1.5 text-start text-sm',
                 step === row.id ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground',
               )}
               onClick={() => goToStep(row.id)}
@@ -1542,7 +1555,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               )}
 
               {step >= 3 ? (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2 scroll-mt-24">
                   <LeaseImportReviewWorkbench
                     item={selected}
                     importOperationKind={
@@ -1580,6 +1593,22 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       });
                     }}
                     firstIssueRef={firstReviewIssueRef}
+                    onSelectUnit={(unitId) => {
+                      const unit = catalog?.units.find((row) => row.id === unitId) ?? null;
+                      setMatchDraft((prev) => {
+                        const next = {
+                          ...prev,
+                          unit_id: unitId || null,
+                          unit_label: unit?.label ?? null,
+                          create_unit: false,
+                        };
+                        if (selected) {
+                          updateItem(selected.id, { matchOverrides: next });
+                          void persistSession({ ...selected, matchOverrides: next });
+                        }
+                        return next;
+                      });
+                    }}
                     documentActions={
                       selected.documentText ? (
                         <LeaseScanActions
@@ -2102,6 +2131,36 @@ function MatchPanel({
       />
       {unitCandidates && unitCandidates.length > 0 ? (
         <CandidateList title="יחידות מוצעות" rows={unitCandidates} onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })} />
+      ) : null}
+      {units.length > 1 ? (
+        <fieldset className="rounded-xl border border-border/70 p-3">
+          <legend className="px-1 text-xs text-muted-foreground">יחידות נוספות באותו חוזה</legend>
+          <div className="mt-1 flex flex-col gap-1">
+            {units
+              .filter((unit) => unit.id !== (draft.unit_id ?? match.unit_id))
+              .map((unit) => {
+                const checked = (draft.additional_unit_ids ?? match.additional_unit_ids ?? []).includes(unit.id);
+                return (
+                  <label key={unit.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const current = draft.additional_unit_ids ?? match.additional_unit_ids ?? [];
+                        onChange({
+                          ...draft,
+                          additional_unit_ids: e.target.checked
+                            ? [...current, unit.id]
+                            : current.filter((id) => id !== unit.id),
+                        });
+                      }}
+                    />
+                    <span>{unit.label}</span>
+                  </label>
+                );
+              })}
+          </div>
+        </fieldset>
       ) : null}
       {selectedUnit ? (
         <div className="rounded-xl border border-border bg-muted/20 p-3">

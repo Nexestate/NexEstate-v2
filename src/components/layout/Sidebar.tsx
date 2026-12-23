@@ -11,6 +11,12 @@ import {
   Pin,
   Plus,
   Shield,
+  LayoutDashboard,
+  Building2,
+  Home,
+  Briefcase,
+  User,
+  FolderOpen,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -32,6 +38,15 @@ import {
   togglePinned,
 } from '../../lib/navPreferences';
 import type { NavItem, NavSection, PermissionLevel, UserRole } from '../../types';
+import type { LucideIcon } from 'lucide-react';
+
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  ראשי: LayoutDashboard,
+  'ניהול נדל"ן': Building2,
+  'שיווק ותיווך': Home,
+  'ניהול עסקי': Briefcase,
+  חשבון: User,
+};
 import { Button } from '../ui/Button';
 import { Logo } from './Logo';
 import { SidebarUserMenu } from './SidebarUserMenu';
@@ -270,22 +285,22 @@ export function Sidebar({
             onClick={onClose}
             className={() =>
               cn(
-                'flex h-11 min-h-11 flex-1 items-center gap-2 overflow-hidden rounded-lg px-2.5 text-sm font-medium transition-colors',
+                'flex h-9 min-h-9 flex-1 items-center gap-2 overflow-hidden rounded-md px-2.5 text-[14px] font-medium transition-colors',
                 collapsed && 'justify-center px-2',
                 active && isManagedPropertiesItem && managedOpen && activePropertyId && !collapsed
                   ? 'font-semibold text-primary hover:bg-muted'
                   : active
-                    ? 'bg-primary/10 font-semibold text-primary'
+                    ? 'bg-primary/10 font-medium text-primary'
                     : 'text-sidebar-foreground/85 hover:bg-muted hover:text-sidebar-foreground',
               )
             }
           >
             <Icon className="h-5 w-5 shrink-0" />
             {!collapsed && (
-              <span className="min-w-0 flex-1 truncate whitespace-nowrap text-sm">{item.label}</span>
+              <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[14px]">{item.label}</span>
             )}
             {!collapsed && isManagedPropertiesItem && managedProperties.length > 0 ? (
-              <span className="shrink-0 text-xs tabular-nums text-sidebar-foreground/70">{managedProperties.length}</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-sidebar-foreground/70">{managedProperties.length}</span>
             ) : null}
           </NavLink>
           {!collapsed && (
@@ -403,7 +418,7 @@ export function Sidebar({
           return (
             <div
               key={section.title || 'main'}
-              className="mb-4"
+              className="mb-2 border-b border-sidebar-border/70 pb-2 last:border-b-0"
               onDragOver={(event) => event.preventDefault()}
               onDrop={() => {
                 const from = dragSection.current;
@@ -422,14 +437,18 @@ export function Sidebar({
                   onDragStart={() => {
                     dragSection.current = section.title;
                   }}
-                  className="mb-1 flex h-8 w-full items-center gap-2 overflow-hidden rounded-md px-3 text-[13px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
+                  className="mb-1 flex h-9 w-full items-center gap-2 overflow-hidden rounded-md px-2 text-[16px] font-semibold text-sidebar-foreground hover:bg-muted"
                   aria-expanded={!sectionCollapsed}
                   onClick={() => persist(toggleCollapsedSection(safePrefs, section.title))}
                 >
+                  {(() => {
+                    const SectionIcon = SECTION_ICONS[section.title] ?? FolderOpen;
+                    return <SectionIcon className="h-4 w-4 shrink-0 text-sidebar-foreground/80" />;
+                  })()}
+                  <span className="min-w-0 flex-1 truncate">{section.title}</span>
                   <ChevronLeft
                     className={cn('h-3.5 w-3.5 shrink-0 transition-transform', !sectionCollapsed && '-rotate-90')}
                   />
-                  <span className="min-w-0 truncate">{section.title}</span>
                 </button>
               )}
               {(!sectionCollapsed || collapsed) && (
@@ -565,8 +584,8 @@ export function MobileSidebarDrawer({
       className={cn(
         'fixed inset-y-0 start-0 z-50 overflow-hidden transition-[width,transform] duration-200 ease-out lg:hidden',
         open
-          ? 'w-[17.5rem] max-w-[calc(100vw-0.75rem)] translate-x-0'
-          : 'w-0 max-w-0 translate-x-full pointer-events-none',
+          ? 'visible w-[17.5rem] max-w-[calc(100vw-0.75rem)] translate-x-0'
+          : 'invisible w-0 max-w-0 translate-x-full pointer-events-none',
       )}
       aria-hidden={!open}
       tabIndex={open ? undefined : -1}

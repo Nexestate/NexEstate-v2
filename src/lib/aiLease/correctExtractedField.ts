@@ -22,6 +22,7 @@ function parseCorrectedValue(key: FieldKey, raw: string): unknown {
     key === 'net_area_sqm' ||
     key === 'gross_area_sqm' ||
     key === 'shared_area_sqm' ||
+    key === 'shared_area_percent' ||
     key === 'rent_area_sqm' ||
     key === 'promissory_note' ||
     key === 'annual_rent' ||

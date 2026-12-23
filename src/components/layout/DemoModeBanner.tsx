@@ -9,7 +9,7 @@ export function DemoModeBanner() {
   return (
     <div
       role="status"
-      className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-sm text-amber-200"
+      className="border-b border-amber-700/40 bg-amber-100 px-4 py-2 text-center text-sm text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-50"
     >
       <span className="inline-flex items-center justify-center gap-2 font-medium">
         <FlaskConical className="h-4 w-4 shrink-0" aria-hidden />

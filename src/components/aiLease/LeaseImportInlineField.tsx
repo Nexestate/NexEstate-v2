@@ -14,6 +14,7 @@ export function LeaseImportInlineField({
   onSourceClick,
   sourcePage,
   sourceSnippet,
+  sourceClause,
   inferenceNote,
   compareSystem,
   compareDocument,
@@ -35,6 +36,7 @@ export function LeaseImportInlineField({
   onSourceClick?: () => void;
   sourcePage?: number;
   sourceSnippet?: string;
+  sourceClause?: string;
   inferenceNote?: string;
   compareSystem?: string | null;
   compareDocument?: string | null;
@@ -84,7 +86,7 @@ export function LeaseImportInlineField({
               title={sourceSnippet}
               onClick={onSourceClick}
             >
-              במסמך · עמוד {sourcePage}
+              במסמך · עמוד {sourcePage}{sourceClause ? ` · סעיף ${sourceClause}` : ''}
             </button>
           ) : sourcePage ? (
             <span className="text-xs text-muted-foreground">עמוד {sourcePage}</span>

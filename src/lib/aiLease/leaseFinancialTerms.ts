@@ -18,10 +18,11 @@ export function extractRentPerSqm(text: string): AiLeaseExtractionFields['rent_p
   const haystack = section?.[0] ?? text;
   const offset = section?.index ?? 0;
   const hit =
-    haystack.match(/(\d{1,3})\s*₪\s*למ["״']?ר/i) ??
-    haystack.match(/יעמדו\s*על\s*(\d{1,3})\s*₪\s*למ/i) ??
-    text.match(/(?:שנה\s*הראשונה|בשנה\s*הראשונה)[\s\S]{0,240}?(\d{1,3})\s*₪\s*למ["״']?ר/i) ??
-    text.match(/(\d{1,3})\s*₪\s*למ["״']?ר[^\n]{0,40}(?:נטו|לחודש|לשנה)/i);
+    haystack.match(/(\d{1,3})\s*(?:₪|ש["״']ח)\s*למ["״']?ר/i) ??
+    haystack.match(/יעמדו\s*על\s*(\d{1,3})\s*(?:₪|ש["״']ח)\s*למ/i) ??
+    text.match(/(?:שנה\s*הראשונה|בשנה\s*הראשונה)[\s\S]{0,240}?(\d{1,3})\s*(?:₪|ש["״']ח)\s*למ["״']?ר/i) ??
+    text.match(/(\d{1,3})\s*(?:₪|ש["״']ח)\s*למ["״']?ר[^\n]{0,40}(?:נטו|לחודש|לשנה)/i) ??
+    text.match(/תעריף\s*(?:של\s*)?(\d{1,3})\s*(?:₪|ש["״']ח)?\s*למ["״']?ר/i);
   if (!hit) {
     return { value: null, currency: 'ILS', source_page: 1, confidence: 0.15 };
   }
@@ -85,7 +86,7 @@ export function extractVatInclusion(
   text: string,
 ): { value: boolean | null; source_page: number; confidence: number; note?: string } {
   const added = text.match(
-    /(?:יצורף|בתוספת|עם)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*(?:בתוספת|כדין)/i,
+    /(?:יצורף|בתוספת|עם|\+)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*(?:בתוספת|כדין)|(?:למ["״']?ר|לחודש)\s*\+\s*מע["״'׳]?י{0,2}מ/i,
   );
   const included = text.match(/(?:כולל|כוללים|משולם\s*עם)\s*מע["״'׳]?י{0,2}מ/i);
   const excluding = text.match(/(?:לא\s*כולל|לפני)\s*מע["״'׳]?י{0,2}מ/i);

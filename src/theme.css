@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Assistant", "Heebo", ui-sans-serif, system-ui, sans-serif;
 
@@ -14,7 +16,8 @@
   --color-primary: #2563eb;
   --color-primary-foreground: #ffffff;
   --color-success: #059669;
-  --color-warning: #d97706;
+  --color-warning: #b45309;
+  --color-warning-foreground: #78350f;
   --color-destructive: #dc2626;
   --color-accent: #2563eb;
   --color-gold: #b45309;
@@ -69,6 +72,8 @@ html.dark {
   --theme-secondary: #273244;
   --theme-secondary-foreground: #f8fafc;
   --theme-detail-panel: #1f2937;
+  --color-warning: #fbbf24;
+  --color-warning-foreground: #fde68a;
 }
 
 @layer base {

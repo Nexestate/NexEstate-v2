@@ -106,24 +106,26 @@ export function LeasePdfViewer({
 
   const fitWidth = () => setScale(compact ? 0.95 : 1.1);
   const fitPage = () => setScale(compact ? 0.95 : 1.35);
+  const dense = compact || panel;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={cn('flex flex-col', dense ? 'gap-1.5' : 'gap-3')}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         {!embedded ? <p className="text-sm font-medium">המסמך המקורי</p> : <span />}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
+            aria-label="עמוד קודם"
           >
             <ChevronRight className="h-4 w-4" />
-            עמוד קודם
+            {dense ? null : 'עמוד קודם'}
           </Button>
           <span className="text-sm text-muted-foreground" data-testid="lease-pdf-current-page">
-            עמוד {page} מתוך {Math.max(pageCount, 1)}
+            {dense ? `${page}/${Math.max(pageCount, 1)}` : `עמוד ${page} מתוך ${Math.max(pageCount, 1)}`}
           </span>
           <Button
             type="button"
@@ -131,25 +133,42 @@ export function LeasePdfViewer({
             variant="outline"
             disabled={page >= pageCount}
             onClick={() => onPageChange(page + 1)}
+            aria-label="עמוד הבא"
           >
-            עמוד הבא
+            {dense ? null : 'עמוד הבא'}
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setScale((cur) => Math.max(0.8, cur - 0.2))}>
-            הקטנה
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="הקטנה"
+            onClick={() => setScale((cur) => Math.max(0.8, cur - 0.2))}
+          >
+            {dense ? '−' : 'הקטנה'}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setScale((cur) => Math.min(2.2, cur + 0.2))}>
-            הגדלה
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="הגדלה"
+            onClick={() => setScale((cur) => Math.min(2.2, cur + 0.2))}
+          >
+            {dense ? '+' : 'הגדלה'}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={fitWidth}>
-            התאמה לרוחב
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={fitPage}>
-            עמוד שלם
-          </Button>
+          {dense ? null : (
+            <>
+              <Button type="button" size="sm" variant="outline" onClick={fitWidth}>
+                התאמה לרוחב
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={fitPage}>
+                עמוד שלם
+              </Button>
+            </>
+          )}
           {!embedded && onOpenFullscreen ? (
-            <Button type="button" size="sm" variant="outline" onClick={onOpenFullscreen}>
-              גודל מלא
+            <Button type="button" size="sm" variant="outline" onClick={onOpenFullscreen} aria-label="גודל מלא">
+              {dense ? 'מלא' : 'גודל מלא'}
             </Button>
           ) : null}
         </div>
