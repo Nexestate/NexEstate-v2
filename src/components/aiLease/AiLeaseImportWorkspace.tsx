@@ -832,7 +832,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         if (persist.saved) {
           updateItem(selected.id, { appliedPlanSignature: applyPlan.signature });
           void persistSession({ ...selected, appliedPlanSignature: applyPlan.signature });
-          onApplyPreview?.('הפעולה העסקית נשמרה בשרת עם היסטוריה. המסמך המקורי נשאר כפוף להרשאות האחסון.');
+          onApplyPreview?.(
+            selected.storageStatus === 'saved'
+              ? 'הפעולה העסקית נשמרה בשרת עם היסטוריה, והמסמך המקורי נשמר באחסון.'
+              : 'הפעולה העסקית נשמרה בשרת עם היסטוריה. שמירת המסמך המקורי לא הושלמה, ואין להציג זאת כהצלחה מלאה.',
+          );
           return;
         }
       }

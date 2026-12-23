@@ -1,6 +1,6 @@
 -- HELD. Do not apply without owner approval.
 -- Target: Nexestate/NexEstate-v2 · ynpdtbgmbunntckqmcaf only.
--- Permanent rental history for lease import. Does not modify existing leases/tenants/units.
+-- Permanent append-only rental history. Does not modify existing leases/tenants/units.
 
 CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -11,12 +11,26 @@ CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   tenant_id uuid REFERENCES public.tenants(id),
   previous_lease_id uuid REFERENCES public.leases(id),
   previous_tenant_id uuid REFERENCES public.tenants(id),
-  operation text NOT NULL,
+  operation text NOT NULL CHECK (operation IN (
+    'new_lease',
+    'update',
+    'tenant_replacement',
+    'future_lease',
+    'replace_lease',
+    'lease_extension',
+    'import_annex',
+    'agreed_end',
+    'future_activation',
+    'future_cancellation',
+    'correction'
+  )),
   idempotency_key text NOT NULL,
   document_ref text,
+  linked_documents jsonb NOT NULL DEFAULT '[]'::jsonb,
   effective_date date,
-  actor_user_id uuid,
-  approved_by_user_id uuid,
+  executed_at timestamptz NOT NULL DEFAULT now(),
+  actor_user_id uuid REFERENCES public.profiles(id),
+  approved_by_user_id uuid REFERENCES public.profiles(id),
   reason text,
   notes text,
   before_state jsonb,
@@ -24,6 +38,15 @@ CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (manager_id, idempotency_key)
 );
+
+CREATE INDEX IF NOT EXISTS lease_rental_history_manager_unit_idx
+  ON public.lease_rental_history (manager_id, unit_id, executed_at DESC);
+CREATE INDEX IF NOT EXISTS lease_rental_history_manager_tenant_idx
+  ON public.lease_rental_history (manager_id, tenant_id, executed_at DESC);
+CREATE INDEX IF NOT EXISTS lease_rental_history_manager_lease_idx
+  ON public.lease_rental_history (manager_id, lease_id, executed_at DESC);
+CREATE INDEX IF NOT EXISTS lease_rental_history_manager_property_idx
+  ON public.lease_rental_history (manager_id, property_id, executed_at DESC);
 
 ALTER TABLE public.lease_rental_history ENABLE ROW LEVEL SECURITY;
 
@@ -35,12 +58,29 @@ CREATE POLICY lease_rental_history_select_own ON public.lease_rental_history
 DROP POLICY IF EXISTS lease_rental_history_insert_own ON public.lease_rental_history;
 CREATE POLICY lease_rental_history_insert_own ON public.lease_rental_history
   FOR INSERT TO authenticated
-  WITH CHECK (manager_id = (SELECT auth.uid()));
+  WITH CHECK (
+    manager_id = (SELECT auth.uid())
+    AND (actor_user_id IS NULL OR actor_user_id = (SELECT auth.uid()))
+  );
 
-REVOKE ALL ON public.lease_rental_history FROM PUBLIC, anon;
+CREATE OR REPLACE FUNCTION public.lease_rental_history_forbid_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  RAISE EXCEPTION 'lease_rental_history is append-only';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS lease_rental_history_no_update ON public.lease_rental_history;
+CREATE TRIGGER lease_rental_history_no_update
+  BEFORE UPDATE OR DELETE ON public.lease_rental_history
+  FOR EACH ROW
+  EXECUTE FUNCTION public.lease_rental_history_forbid_mutation();
+
+REVOKE ALL ON public.lease_rental_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.lease_rental_history TO authenticated;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.lease_rental_history FROM authenticated, anon, PUBLIC;
 
--- Rollback:
--- DROP POLICY IF EXISTS lease_rental_history_insert_own ON public.lease_rental_history;
--- DROP POLICY IF EXISTS lease_rental_history_select_own ON public.lease_rental_history;
--- DROP TABLE IF EXISTS public.lease_rental_history;
+REVOKE ALL ON FUNCTION public.lease_rental_history_forbid_mutation() FROM PUBLIC;

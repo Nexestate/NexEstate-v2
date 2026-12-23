@@ -19,12 +19,13 @@ const STATUS_VARIANT: Record<string, 'success' | 'primary' | 'warning' | 'outlin
 type ManagedUnitCardProps = {
   unit: PropertyUnit & { propertyTitle: string };
   rentLabel: string;
+  occupancyLabel?: string;
   onOpen: () => void;
   onEdit: () => void;
   propertyMeta?: Pick<PropertyWithUnits, 'id' | 'title' | 'city' | 'address'>;
 };
 
-export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, propertyMeta }: ManagedUnitCardProps) {
+export function ManagedUnitCard({ unit, rentLabel, occupancyLabel, onOpen, onEdit, propertyMeta }: ManagedUnitCardProps) {
   const status = unit.unit_status as UnitStatus;
   const property = propertyMeta ?? {
     id: unit.property_id,
@@ -55,7 +56,10 @@ export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, propertyMeta 
             </p>
             {unit.unit_name ? <p className="text-meta truncate text-sm">{unit.unit_name}</p> : null}
           </div>
-          <Badge variant={STATUS_VARIANT[status] ?? 'outline'}>{UNIT_STATUS_LABELS[status]}</Badge>
+          <div className="flex flex-col items-end gap-1">
+            <Badge variant={STATUS_VARIANT[status] ?? 'outline'}>{UNIT_STATUS_LABELS[status]}</Badge>
+            {occupancyLabel ? <p className="text-meta text-xs">{occupancyLabel}</p> : null}
+          </div>
         </div>
 
         <Link
@@ -81,10 +85,10 @@ export function ManagedUnitCard({ unit, rentLabel, onOpen, onEdit, propertyMeta 
             {unit.area_sqm ? (
               <p className="text-meta text-xs">{unit.area_sqm} מ&quot;ר</p>
             ) : null}
-            {rentLabel !== '—' ? (
+            {rentLabel !== '—' && rentLabel !== 'חסר' ? (
               <p className="text-lg font-bold text-primary">{rentLabel}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">ללא שכ&quot;ד</p>
+              <p className="text-sm text-muted-foreground">{rentLabel === 'חסר' ? 'דמי שכירות חסרים' : 'ללא שכ"ד'}</p>
             )}
           </div>
           <div className="flex flex-col items-end gap-1.5">

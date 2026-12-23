@@ -18,6 +18,8 @@ import { overlayIsolatedPropertyWorkspace } from '../lib/aiLease/overlayIsolated
 import { historyTitleHe, listRentalHistory } from '../lib/aiLease/rentalHistory';
 import { formatBusinessDate } from '../lib/datetimeIl';
 import { isDemoMode } from '../lib/services/serviceHelpers';
+import { fetchRentalHistory } from '../lib/services/rentalHistoryService';
+import type { IsolatedSaveHistory } from '../lib/aiLease/isolatedAtomicSave';
 
 async function loadOptional<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -37,6 +39,7 @@ export function usePropertyWorkspace(propertyId?: string) {
   const [links, setLinks] = useState<SigningLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dbHistory, setDbHistory] = useState<IsolatedSaveHistory[]>([]);
 
   const reload = useCallback(() => {
     if (!propertyId) {
@@ -112,11 +115,30 @@ export function usePropertyWorkspace(propertyId?: string) {
     [snapshot, propertyId],
   );
 
+  useEffect(() => {
+    if (!user?.id || !propertyId || isDemoMode()) {
+      setDbHistory([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchRentalHistory(user.id, { propertyId })
+      .then((result) => {
+        if (!cancelled) setDbHistory(result.source === 'database' ? result.rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setDbHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [propertyId, user?.id]);
+
   const activity = useMemo(() => {
     const base = buildPropertyActivity({ leases, payments, links });
     if (!user?.id || !propertyId) return base;
     const isolated = loadIsolatedAtomicState(user.id);
-    const extra = listRentalHistory(isolated, { propertyId }).map((row) => ({
+    const rows = dbHistory.length > 0 ? dbHistory : listRentalHistory(isolated, { propertyId });
+    const extra = rows.map((row) => ({
       id: `rental-${row.idempotencyKey}`,
       at: new Date(row.at).toISOString(),
       title: historyTitleHe(row),
@@ -131,7 +153,7 @@ export function usePropertyWorkspace(propertyId?: string) {
         .join(' · '),
     }));
     return [...extra, ...base].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 20);
-  }, [leases, payments, links, propertyId, user?.id]);
+  }, [dbHistory, leases, payments, links, propertyId, user?.id]);
 
   return {
     property,

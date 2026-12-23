@@ -60,7 +60,7 @@ export function chronologicalLeases(
     .sort((a, b) => String(a.start_date ?? '').localeCompare(String(b.start_date ?? '')));
 }
 
-export function historyTitleHe(row: IsolatedSaveHistory): string {
+export function historyTitleHe(row: Pick<IsolatedSaveHistory, 'operation' | 'idempotencyKey'> & { operation: string }): string {
   switch (row.operation) {
     case 'tenant_replacement':
       return 'החלפת שוכר';
@@ -70,12 +70,20 @@ export function historyTitleHe(row: IsolatedSaveHistory): string {
         : row.idempotencyKey.startsWith('cancel-future:')
           ? 'ביטול חוזה עתידי'
           : 'תזמון חוזה עתידי';
+    case 'future_activation':
+      return 'הפעלת חוזה עתידי';
+    case 'future_cancellation':
+      return 'ביטול חוזה עתידי';
     case 'replace_lease':
       return 'החלפת חוזה';
     case 'lease_extension':
       return 'הארכת חוזה';
     case 'import_annex':
       return 'נספח לחוזה';
+    case 'agreed_end':
+      return 'סיום מוסכם';
+    case 'correction':
+      return 'תיקון פעולה עסקית';
     case 'update':
       return 'עדכון חוזה';
     default:

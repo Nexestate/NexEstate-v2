@@ -46,6 +46,15 @@ export function deriveUnitOccupancy(
   return 'vacant';
 }
 
+export function occupancyLabelHe(kind: DerivedOccupancy): string {
+  if (kind === 'occupied_active_lease') return 'תפוסה לפי חוזה פעיל';
+  if (kind === 'occupied_expired_open_lease') return 'חוזה פג שעדיין פתוח';
+  if (kind === 'occupied_without_lease') return 'תפוסה בלי חוזה פעיל';
+  if (kind === 'future_lease') return 'חוזה עתידי';
+  if (kind === 'status_conflict') return 'סתירת סטטוס';
+  return 'פנויה';
+}
+
 export function occupancyExceptions(
   units: Array<OccupancyUnit & Pick<PropertyUnit, 'unit_number' | 'unit_name'>>,
   leases: Array<Pick<Lease, 'unit_id' | 'is_active' | 'start_date' | 'end_date'>>,

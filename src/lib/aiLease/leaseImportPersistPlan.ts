@@ -209,3 +209,106 @@ export function buildLeaseImportPersistPlan(input: {
 
   return { ok: true, blockedReasonHe: null, ops, snapshotIds };
 }
+
+export type LeaseImportAtomicPayload = {
+  idempotency_key: string;
+  operation: string;
+  property_id: string;
+  unit_id: string;
+  tenant_id: string | null;
+  tenant_full_name: string | null;
+  company_number: string | null;
+  id_number: string | null;
+  phone: string | null;
+  email: string | null;
+  lease_id: string | null;
+  start_date: string;
+  end_date: string | null;
+  monthly_rent: number;
+  deposit: number | null;
+  include_vat: boolean | null;
+  vat_rate: number | null;
+  monthly_rent_amount_basis: 'net' | 'gross' | 'unknown';
+  is_future: boolean;
+  previous_lease_id: string | null;
+  agreed_end_date: string | null;
+  agreed_end_approved: boolean;
+  retroactive_approved: boolean;
+  document_ref: string | null;
+  linked_documents: string[];
+  reason: string | null;
+  notes: string | null;
+  approved_by_user_id: string | null;
+  effective_date: string | null;
+  before_state: Record<string, unknown> | null;
+  after_state: Record<string, unknown> | null;
+};
+
+export function buildLeaseImportAtomicPayload(input: {
+  persistEnabled: boolean;
+  historyTableReady: boolean;
+  before: IsolatedBusinessState;
+  result: IsolatedAtomicSaveResult;
+  retroactiveApproved?: boolean;
+}): { ok: true; payload: LeaseImportAtomicPayload } | { ok: false; blockedReasonHe: string } {
+  const plan = buildLeaseImportPersistPlan(input);
+  if (!plan.ok) return { ok: false, blockedReasonHe: plan.blockedReasonHe ?? 'השמירה לשרת נחסמה.' };
+
+  const after = input.result.state;
+  const history = after.history[after.history.length - 1];
+  const tenant = after.tenants.find((row) => row.id === input.result.tenantId);
+  const unit = after.units.find((row) => row.id === input.result.unitId);
+  const lease = after.leases.find((row) => row.id === input.result.leaseId);
+  if (!history || !tenant || !unit || !lease || !lease.start_date || lease.monthly_rent == null) {
+    return { ok: false, blockedReasonHe: 'חסרים נתוני שמירה להעברה לשרת.' };
+  }
+
+  const unitId = unit.catalog_unit_id ?? unit.id;
+  const propertyId = lease.property_id ?? unit.property_id ?? history.propertyId ?? null;
+  if (!isCatalogUuid(unitId) || !isCatalogUuid(propertyId)) {
+    return { ok: false, blockedReasonHe: 'חסר מזהה נכס או יחידה מהמערכת.' };
+  }
+
+  const catalogTenantId = isCatalogUuid(tenant.id) ? tenant.id : history.catalogTenantId;
+  const previousLease = history.previousLeaseId
+    ? after.leases.find((row) => row.id === history.previousLeaseId)
+    : null;
+  const basis = 'unknown' as const;
+
+  return {
+    ok: true,
+    payload: {
+      idempotency_key: history.idempotencyKey,
+      operation: history.operation,
+      property_id: propertyId,
+      unit_id: unitId,
+      tenant_id: catalogTenantId && isCatalogUuid(catalogTenantId) ? catalogTenantId : null,
+      tenant_full_name: tenant.display_name,
+      company_number: tenant.company_number ?? null,
+      id_number: tenant.id_number ?? null,
+      phone: tenant.phone ?? null,
+      email: tenant.email ?? null,
+      lease_id: lease.catalogLeaseId ?? (isCatalogUuid(lease.id) ? lease.id : null),
+      start_date: lease.start_date,
+      end_date: lease.end_date ?? null,
+      monthly_rent: lease.monthly_rent,
+      deposit: lease.deposit ?? null,
+      include_vat: lease.include_vat ?? null,
+      vat_rate: lease.vat_rate ?? null,
+      monthly_rent_amount_basis: basis,
+      is_future: lease.status === 'future',
+      previous_lease_id: isCatalogUuid(history.previousLeaseId) ? history.previousLeaseId : null,
+      agreed_end_date: previousLease?.agreed_end_date ?? previousLease?.end_date ?? null,
+      agreed_end_approved: Boolean(previousLease?.status === 'ended' || history.operation === 'update'),
+      retroactive_approved: Boolean(input.retroactiveApproved),
+      document_ref: history.documentRef,
+      linked_documents: history.linkedDocuments ?? (history.documentRef ? [history.documentRef] : []),
+      reason: history.reason ?? history.operation,
+      notes: history.notes ?? null,
+      approved_by_user_id: history.approvedByUserId ?? history.actorUserId ?? null,
+      effective_date: history.effectiveDate ?? lease.start_date,
+      before_state: history.before ?? null,
+      after_state: history.after ?? null,
+    },
+  };
+}
