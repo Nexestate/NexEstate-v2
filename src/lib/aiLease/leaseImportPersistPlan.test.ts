@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyIsolatedAtomicSave, createEmptyIsolatedBusinessState } from './isolatedAtomicSave';
 import type { ApprovedImportField } from './documentUnderstanding/atomicImportPlan';
-import { buildLeaseImportPersistPlan } from './leaseImportPersistPlan';
+import { buildLeaseImportAtomicPayload, buildLeaseImportPersistPlan } from './leaseImportPersistPlan';
 
 function fields(values: Record<string, unknown>): ApprovedImportField[] {
   return Object.entries(values).map(([key, documentValue]) => ({
@@ -125,5 +125,18 @@ describe('lease import persist plan', () => {
     expect(plan.ops.some((op) => op.kind === 'end_lease')).toBe(true);
     expect(plan.ops.some((op) => op.kind === 'insert_history')).toBe(true);
     expect(plan.ops.some((op) => op.kind === 'occupy_unit')).toBe(true);
+    const payload = buildLeaseImportAtomicPayload({
+      persistEnabled: true,
+      historyTableReady: true,
+      before,
+      result,
+    });
+    expect(payload.ok).toBe(true);
+    if (payload.ok) {
+      expect(payload.payload.operation).toBe('tenant_replacement');
+      expect(payload.payload.monthly_rent).toBe(4200);
+      expect(payload.payload.monthly_rent_amount_basis).toBe('unknown');
+      expect(payload.payload.previous_lease_id).toBe(leaseId);
+    }
   });
 });

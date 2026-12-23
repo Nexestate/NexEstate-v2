@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+/**
+ * Isolated Postgres drill for held history + atomic lease-import RPCs.
+ * Uses Docker postgres:17 only. Never connects to production.
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const NAME = 'nexestate-lease-import-persist-drill';
+const MANAGER = '11111111-1111-1111-1111-111111111111';
+const OTHER = '22222222-2222-2222-2222-222222222222';
+const PROPERTY = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const UNIT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const TENANT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const LEASE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+function docker(args, input) {
+  return spawnSync('docker', args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    input,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+}
+
+function lastLine(text) {
+  const lines = String(text ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines[lines.length - 1] ?? '';
+}
+
+function heldSql(path) {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+}
+
+function psql(sql, { role, uid } = {}) {
+  const setup = [
+    uid ? `SELECT set_config('request.jwt.claim.sub', '${uid}', false);` : '',
+    role ? `SET ROLE ${role};` : '',
+    sql,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const result = docker(
+    ['exec', '-i', NAME, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-t', '-A'],
+    setup,
+  );
+  return { ...result, value: lastLine(result.stdout) };
+}
+
+function stop() {
+  docker(['rm', '-f', NAME]);
+}
+
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+stop();
+const start = docker(['run', '-d', '--name', NAME, '-e', 'POSTGRES_PASSWORD=drill-local-only', 'postgres:17']);
+if (start.status !== 0) {
+  console.error('FAIL start postgres:17', (start.stderr || start.stdout || '').slice(0, 400));
+  process.exit(1);
+}
+
+let ready = false;
+for (let i = 0; i < 30; i += 1) {
+  if (docker(['exec', NAME, 'pg_isready', '-U', 'postgres']).status === 0) {
+    ready = true;
+    break;
+  }
+  spawnSync(process.execPath, ['-e', 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)'], {
+    windowsHide: true,
+  });
+}
+if (!ready) {
+  console.error('FAIL postgres not ready');
+  stop();
+  process.exit(1);
+}
+
+const bootstrap = `
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE SCHEMA IF NOT EXISTS auth;
+GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$$;
+CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean
+LANGUAGE sql STABLE AS $$ SELECT false $$;
+
+CREATE TABLE public.profiles (id uuid PRIMARY KEY);
+CREATE TABLE public.properties (
+  id uuid PRIMARY KEY,
+  broker_id uuid,
+  owner_id uuid
+);
+CREATE TABLE public.property_units (
+  id uuid PRIMARY KEY,
+  property_id uuid NOT NULL REFERENCES public.properties(id),
+  unit_number text NOT NULL,
+  tenant_id uuid,
+  unit_status text,
+  monthly_rent numeric,
+  updated_at timestamptz DEFAULT now()
+);
+CREATE TYPE public.tenant_type AS ENUM ('individual', 'company', 'family', 'organization', 'sole_proprietor');
+CREATE TYPE public.tenant_status AS ENUM ('active', 'inactive', 'pending_approval', 'blacklisted', 'moved_out', 'ending', 'ended');
+CREATE TABLE public.tenants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  manager_id uuid,
+  broker_id uuid,
+  full_name text,
+  tenant_type public.tenant_type NOT NULL DEFAULT 'individual',
+  company_number text,
+  id_number text,
+  phone text,
+  email text,
+  status public.tenant_status NOT NULL DEFAULT 'pending_approval',
+  property_id uuid,
+  unit_id uuid
+);
+CREATE TYPE public.finance_rent_amount_basis AS ENUM ('net', 'gross', 'unknown');
+CREATE TABLE public.leases (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  manager_id uuid,
+  property_id uuid,
+  unit_id uuid,
+  tenant_id uuid,
+  start_date date,
+  end_date date,
+  monthly_rent numeric,
+  deposit numeric,
+  include_vat boolean DEFAULT true,
+  vat_rate numeric DEFAULT 18,
+  currency text NOT NULL DEFAULT 'ILS',
+  terms jsonb NOT NULL DEFAULT '{}'::jsonb,
+  documents jsonb NOT NULL DEFAULT '[]'::jsonb,
+  monthly_rent_amount_basis public.finance_rent_amount_basis NOT NULL DEFAULT 'unknown',
+  is_active boolean NOT NULL DEFAULT true,
+  terminated_date date,
+  termination_reason text,
+  updated_at timestamptz DEFAULT now()
+);
+CREATE TABLE public.payments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  lease_id uuid,
+  tenant_id uuid,
+  amount numeric
+);
+
+INSERT INTO public.profiles VALUES ('${MANAGER}'), ('${OTHER}');
+INSERT INTO public.properties VALUES ('${PROPERTY}', '${MANAGER}', '${MANAGER}');
+INSERT INTO public.property_units VALUES ('${UNIT}', '${PROPERTY}', '12', '${TENANT}', 'occupied', 4000, now());
+INSERT INTO public.tenants (id, manager_id, broker_id, full_name, status, property_id, unit_id)
+VALUES ('${TENANT}', '${MANAGER}', '${MANAGER}', 'שוכר קיים', 'active', '${PROPERTY}', '${UNIT}');
+INSERT INTO public.leases (id, manager_id, property_id, unit_id, tenant_id, start_date, end_date, monthly_rent, is_active)
+VALUES ('${LEASE}', '${MANAGER}', '${PROPERTY}', '${UNIT}', '${TENANT}', '2026-01-01', '2026-12-31', 4000, true);
+INSERT INTO public.payments (lease_id, tenant_id, amount) VALUES ('${LEASE}', '${TENANT}', 4000);
+
+GRANT SELECT, INSERT, UPDATE ON public.properties, public.property_units, public.tenants, public.leases, public.payments TO authenticated;
+GRANT SELECT ON public.profiles TO authenticated;
+`;
+
+const boot = psql(bootstrap);
+check('bootstrap isolated schema', boot.status === 0, boot.status === 0 ? '' : (boot.stderr || '').slice(0, 400));
+
+const historyApplied = psql(heldSql('supabase/migrations-held/20261223160000_lease_rental_history_held.sql'));
+check('apply history migration', historyApplied.status === 0, historyApplied.status === 0 ? '' : (historyApplied.stderr || '').slice(0, 400));
+
+const rpcApplied = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_held.sql'));
+check('apply atomic rpc migration', rpcApplied.status === 0, rpcApplied.status === 0 ? '' : (rpcApplied.stderr || '').slice(0, 400));
+
+const grants = psql(`
+SELECT has_table_privilege('authenticated', 'public.lease_rental_history', 'UPDATE')::text
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'DELETE')::text
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'INSERT')::text
+ || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'SELECT')::text;
+`);
+check('history is select-only for authenticated', grants.value === 'false,false,false,true', grants.value);
+
+const directInsert = psql(
+  `INSERT INTO public.lease_rental_history (manager_id, property_id, unit_id, operation, idempotency_key)
+   VALUES ('${MANAGER}', '${PROPERTY}', '${UNIT}', 'new_lease', 'direct-insert');`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check('direct history insert is blocked', directInsert.status !== 0, (directInsert.stderr || '').slice(0, 160));
+
+const anonExec = psql(
+  `SELECT public.apply_lease_import_atomic('{"idempotency_key":"anon-1"}'::jsonb);`,
+  { role: 'anon' },
+);
+check('anon cannot execute persist rpc', anonExec.status !== 0, (anonExec.stderr || '').slice(0, 160));
+
+psql(`
+INSERT INTO public.lease_rental_history (
+  manager_id, property_id, unit_id, operation, idempotency_key
+) VALUES ('${MANAGER}', '${PROPERTY}', '${UNIT}', 'new_lease', 'seed-history');
+`);
+const mutate = psql(`UPDATE public.lease_rental_history SET notes = 'x' WHERE idempotency_key='seed-history';`);
+const del = psql(`DELETE FROM public.lease_rental_history WHERE idempotency_key='seed-history';`);
+check(
+  'history update and delete blocked',
+  mutate.status !== 0 && del.status !== 0,
+  `${(mutate.stderr || '').slice(0, 80)} | ${(del.stderr || '').slice(0, 80)}`,
+);
+psql(`ALTER TABLE public.lease_rental_history DISABLE TRIGGER lease_rental_history_no_update; DELETE FROM public.lease_rental_history WHERE idempotency_key='seed-history'; ALTER TABLE public.lease_rental_history ENABLE TRIGGER lease_rental_history_no_update;`);
+
+const replacement = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'replace-1',
+    operation: 'tenant_replacement',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר מחליף',
+    start_date: '2026-04-01',
+    end_date: '2027-03-31',
+    monthly_rent: 4200,
+    include_vat: true,
+    vat_rate: 18,
+    monthly_rent_amount_basis: 'net',
+    previous_lease_id: LEASE,
+    agreed_end_date: '2026-03-31',
+    agreed_end_approved: true,
+    retroactive_approved: true,
+    document_ref: 'user/imports/q1/original.pdf',
+    linked_documents: ['user/imports/q1/original.pdf'],
+    reason: 'tenant_replacement',
+    before_state: { tenantId: TENANT, monthlyRent: 4000 },
+    after_state: { monthlyRent: 4200 },
+    approved_by_user_id: OTHER,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check('replacement persist succeeds', replacement.status === 0, (replacement.value || replacement.stderr || '').slice(0, 240));
+
+const afterReplace = psql(`
+SELECT (SELECT count(*) FROM public.leases)::text
+ || ',' || (SELECT is_active::text FROM public.leases WHERE id='${LEASE}')
+ || ',' || (SELECT tenant_id::text FROM public.property_units WHERE id='${UNIT}')
+ || ',' || (SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}')::text
+ || ',' || (SELECT count(*) FROM public.lease_rental_history)::text;
+`);
+const replaceParts = afterReplace.value.split(',');
+check(
+  'replacement keeps prior lease and payments, writes history',
+  replaceParts[0] === '2' && replaceParts[1] === 'false' && replaceParts[2] !== TENANT && replaceParts[3] === '1' && replaceParts[4] === '1',
+  afterReplace.value,
+);
+
+const replay = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'replace-1',
+    operation: 'tenant_replacement',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר מחליף',
+    start_date: '2026-04-01',
+    monthly_rent: 4200,
+    previous_lease_id: LEASE,
+    agreed_end_date: '2026-03-31',
+    agreed_end_approved: true,
+    retroactive_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const leaseCount = psql(`SELECT count(*) FROM public.leases;`);
+check('duplicate persist is idempotent', replay.status === 0 && leaseCount.value === '2' && /replayed/.test(replay.stdout), leaseCount.value);
+
+const approver = psql(`SELECT approved_by_user_id FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
+check('approved_by_user_id is forced to the caller', approver.value === MANAGER, approver.value);
+
+const future = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'future-1',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: TENANT,
+    start_date: '2027-06-01',
+    end_date: '2028-05-31',
+    monthly_rent: 4500,
+    is_future: true,
+    previous_lease_id: LEASE,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const unitTenant = psql(`SELECT tenant_id FROM public.property_units WHERE id='${UNIT}';`);
+const futureActive = psql(`SELECT is_active FROM public.leases WHERE start_date='2027-06-01';`);
+check(
+  'future lease does not replace current tenant',
+  future.status === 0 && unitTenant.value !== TENANT && (futureActive.value === 'f' || futureActive.value === 'false'),
+  `${future.stderr || future.stdout || ''} unit=${unitTenant.value} active=${futureActive.value}`.slice(0, 240),
+);
+
+const futureOverlap = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'future-2',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר עתידי מתחרה',
+    start_date: '2027-08-01',
+    end_date: '2028-07-31',
+    monthly_rent: 4600,
+    is_future: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'competing future lease is blocked',
+  futureOverlap.status !== 0 && /overlapping future lease/.test(futureOverlap.stderr || ''),
+  (futureOverlap.stderr || '').slice(0, 200),
+);
+
+const failMid = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'fail-1',
+    operation: 'new_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר כשל',
+    start_date: '2026-05-01',
+    monthly_rent: 1000,
+    retroactive_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterFail = psql(`SELECT count(*) FROM public.tenants WHERE full_name='שוכר כשל';`);
+check(
+  'overlap failure leaves no partial tenant',
+  failMid.status !== 0 && afterFail.value === '0' && /overlapping active lease/.test(failMid.stderr || ''),
+  (failMid.stderr || '').slice(0, 200),
+);
+
+const foreign = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'foreign-1',
+    operation: 'new_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'זר',
+    start_date: '2028-01-01',
+    monthly_rent: 1000,
+    is_future: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: OTHER },
+);
+check('foreign manager cannot persist', foreign.status !== 0, (foreign.stderr || '').slice(0, 200));
+
+const historyId = psql(`SELECT id FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
+const corrected = psql(
+  `SELECT public.correct_lease_import_atomic('${historyId.value}'::uuid, 'טעות ייבוא', true);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterCorrect = psql(`
+SELECT (SELECT is_active::text FROM public.leases WHERE id='${LEASE}')
+ || ',' || (SELECT tenant_id::text FROM public.property_units WHERE id='${UNIT}')
+ || ',' || (SELECT count(*) FROM public.lease_rental_history)::text
+ || ',' || (SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}')::text
+ || ',' || (SELECT end_date::text FROM public.leases WHERE id='${LEASE}');
+`);
+check(
+  'correction restores previous occupancy without deleting history or moving payments',
+  corrected.status === 0 && afterCorrect.value.startsWith(`true,${TENANT},`) && afterCorrect.value.includes(',1,') && afterCorrect.value.endsWith('2026-12-31'),
+  `${corrected.stderr || ''} ${afterCorrect.value}`.slice(0, 240),
+);
+
+const otherHistory = psql(`SELECT count(*) FROM public.lease_rental_history;`, { role: 'authenticated', uid: OTHER });
+check('foreign manager cannot read history', otherHistory.status === 0 && otherHistory.value === '0', otherHistory.value);
+
+const rolledRpc = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_rollback_held.sql'));
+const rpcGone = psql(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='apply_lease_import_atomic';`);
+check('rpc rollback drops function', rolledRpc.status === 0 && rpcGone.value === '0', rpcGone.value);
+
+const rolledHistory = psql(heldSql('supabase/migrations-held/20261223160000_lease_rental_history_rollback_held.sql'));
+const historyGone = psql(`SELECT to_regclass('public.lease_rental_history') IS NULL;`);
+const leasesKept = psql(`SELECT count(*) FROM public.leases;`);
+check('history rollback keeps leases', rolledHistory.status === 0 && historyGone.value === 't' && Number(leasesKept.value) >= 2, leasesKept.value);
+
+stop();
+const failed = results.filter((row) => !row.ok);
+console.log(failed.length ? `FAIL ${failed.length}` : `PASS ${results.length}/${results.length}`);
+process.exit(failed.length ? 1 : 0);

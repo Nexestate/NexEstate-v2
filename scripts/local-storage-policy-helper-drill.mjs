@@ -18,26 +18,10 @@ const heldSql = readFileSync('supabase/migrations-held/20261219130000_storage_po
   .filter((line) => !line.trim().startsWith('--'))
   .join('\n');
 
-const rollbackSql = `
-DROP POLICY IF EXISTS broker_public_media_public_read ON storage.objects;
-CREATE POLICY broker_public_media_public_read ON storage.objects
-  FOR SELECT TO anon, authenticated
-  USING (
-    bucket_id = 'broker-public-media'
-    AND (
-      EXISTS (
-        SELECT 1 FROM public.broker_public_profiles bpp
-        WHERE bpp.user_id = public.broker_public_media_user_id(name) AND bpp.is_published = true
-      )
-      OR EXISTS (
-        SELECT 1 FROM public.agency_public_profiles ap
-        WHERE ap.owner_user_id = public.broker_public_media_user_id(name) AND ap.is_published = true
-      )
-    )
-  );
-REVOKE ALL ON FUNCTION public.broker_or_agency_media_is_public(text) FROM PUBLIC;
-DROP FUNCTION IF EXISTS public.broker_or_agency_media_is_public(text);
-`;
+const rollbackSql = readFileSync('supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql', 'utf8')
+  .split('\n')
+  .filter((line) => !line.trim().startsWith('--'))
+  .join('\n');
 
 function docker(args, opts = {}) {
   return spawnSync('docker', args, { encoding: 'utf8', windowsHide: true, ...opts });
@@ -123,7 +107,9 @@ GRANT ALL ON public.broker_public_profiles TO postgres;
 GRANT ALL ON public.agency_public_profiles TO postgres;
 
 INSERT INTO public.broker_public_profiles (user_id, is_published)
-VALUES ('11111111-1111-1111-1111-111111111111', true);
+VALUES
+  ('11111111-1111-1111-1111-111111111111', true),
+  ('33333333-3333-3333-3333-333333333333', false);
 
 CREATE OR REPLACE FUNCTION public.broker_public_media_user_id(p_path text)
 RETURNS uuid LANGUAGE sql IMMUTABLE AS $$
@@ -134,14 +120,17 @@ GRANT EXECUTE ON FUNCTION public.broker_public_media_user_id(text) TO anon, auth
 CREATE TABLE storage.objects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   bucket_id text NOT NULL,
-  name text NOT NULL
+  name text NOT NULL,
+  UNIQUE (bucket_id, name)
 );
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON storage.objects TO anon, authenticated;
 
 INSERT INTO storage.objects (bucket_id, name) VALUES
   ('broker-public-media', '11111111-1111-1111-1111-111111111111/logo.png'),
-  ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/original.pdf');
+  ('broker-public-media', '33333333-3333-3333-3333-333333333333/hidden.png'),
+  ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/original.pdf'),
+  ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/imports/q-he/original.pdf');
 
 CREATE POLICY broker_public_media_public_read ON storage.objects
   FOR SELECT TO anon, authenticated
@@ -162,6 +151,13 @@ CREATE POLICY broker_public_media_public_read ON storage.objects
 CREATE POLICY ai_lease_imports_select_own ON storage.objects
   FOR SELECT TO authenticated
   USING (
+    bucket_id = 'ai-lease-imports'
+    AND split_part(name, '/', 1) = (SELECT auth.uid())::text
+  );
+
+CREATE POLICY ai_lease_imports_insert_own ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
     bucket_id = 'ai-lease-imports'
     AND split_part(name, '/', 1) = (SELECT auth.uid())::text
   );
@@ -186,8 +182,38 @@ check('apply held helper migration', applied.status === 0, applied.status === 0 
 const afterLease = psql(`SELECT count(*) FROM storage.objects WHERE bucket_id = 'ai-lease-imports';`, { role: 'authenticated' });
 check(
   'ai-lease-imports readable after helper',
-  afterLease.status === 0 && afterLease.value === '1',
+  afterLease.status === 0 && afterLease.value === '2',
   (afterLease.value || afterLease.stderr || '').slice(0, 200),
+);
+
+const hebrewName = psql(
+  `SELECT count(*) FROM storage.objects WHERE name = '11111111-1111-1111-1111-111111111111/imports/q-he/original.pdf';`,
+  { role: 'authenticated' },
+);
+check('hebrew original stored under technical ASCII key', hebrewName.status === 0 && hebrewName.value === '1', hebrewName.value);
+
+const unpublished = psql(
+  `SELECT count(*) FROM storage.objects WHERE name = '33333333-3333-3333-3333-333333333333/hidden.png';`,
+  { role: 'anon' },
+);
+check('unpublished public media stays hidden', unpublished.status === 0 && unpublished.value === '0', unpublished.value);
+
+const ownerUpload = psql(
+  `INSERT INTO storage.objects (bucket_id, name) VALUES ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/imports/q-retry/original.pdf');`,
+  { role: 'authenticated' },
+);
+const retryUpload = psql(
+  `INSERT INTO storage.objects (bucket_id, name) VALUES ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/imports/q-retry/original.pdf');`,
+  { role: 'authenticated' },
+);
+const retryCount = psql(
+  `SELECT count(*) FROM storage.objects WHERE name = '11111111-1111-1111-1111-111111111111/imports/q-retry/original.pdf';`,
+  { role: 'authenticated' },
+);
+check(
+  'duplicate upload retry does not create a second object',
+  ownerUpload.status === 0 && retryCount.value === '1',
+  `first=${ownerUpload.status} retry=${retryUpload.status} count=${retryCount.value}`,
 );
 
 const afterPublic = psql(`SELECT count(*) FROM storage.objects WHERE bucket_id = 'broker-public-media';`, { role: 'authenticated' });
@@ -215,6 +241,12 @@ check(
   foreign.status === 0 && foreign.value === '0',
   (foreign.value || foreign.stderr || '').slice(0, 200),
 );
+
+const foreignInsert = psql(
+  `INSERT INTO storage.objects (bucket_id, name) VALUES ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/imports/q-foreign/original.pdf');`,
+  { role: 'authenticated' },
+);
+check('foreign user cannot upload into another owner path', foreignInsert.status !== 0, (foreignInsert.stderr || '').slice(0, 160));
 
 const rolled = psql(rollbackSql);
 check('rollback helper and restore previous policy', rolled.status === 0, rolled.status === 0 ? '' : (rolled.stderr || '').slice(0, 400));

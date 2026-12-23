@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { loadIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
@@ -10,6 +10,8 @@ import {
 } from '../../lib/aiLease/rentalHistory';
 import { activateDueFutureLeases } from '../../lib/aiLease/futureLeaseActivation';
 import { saveIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
+import { fetchRentalHistory, type RentalHistorySource } from '../../lib/services/rentalHistoryService';
+import type { IsolatedSaveHistory } from '../../lib/aiLease/isolatedAtomicSave';
 
 function tenantName(state: ReturnType<typeof loadIsolatedAtomicState>, id?: string | null): string {
   if (!id) return '—';
@@ -33,6 +35,9 @@ export function RentalHistoryPanel({
 }) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
+  const [dbHistory, setDbHistory] = useState<IsolatedSaveHistory[] | null>(null);
+  const [source, setSource] = useState<RentalHistorySource>('isolated');
+
   const view = useMemo(() => {
     if (!userId) return { history: [], leases: [], blocked: [] as string[], state: null };
     const state = loadIsolatedAtomicState(userId);
@@ -49,12 +54,40 @@ export function RentalHistoryPanel({
     };
   }, [scope.leaseId, scope.propertyId, scope.tenantId, scope.unitId, userId]);
 
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void fetchRentalHistory(userId, scope)
+      .then((result) => {
+        if (cancelled) return;
+        setSource(result.source);
+        setDbHistory(result.source === 'database' ? result.rows : null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSource('unavailable');
+          setDbHistory(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope.leaseId, scope.propertyId, scope.tenantId, scope.unitId, userId]);
+
   if (!userId || !view.state) return null;
   const state = view.state;
+  const history = dbHistory ?? view.history;
+  const sourceLabel =
+    source === 'database'
+      ? 'היסטוריה קבועה ממסד הנתונים.'
+      : source === 'unavailable'
+        ? 'טבלת ההיסטוריה עדיין לא הוחלה בשרת. מוצגת היסטוריה מבודדת במכשיר זה בלבד.'
+        : 'היסטוריה מבודדת במכשיר זה. אינה מחליפה את רשומות המערכת.';
 
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card/60 p-3" data-testid="rental-history-panel">
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <p className="text-xs text-muted-foreground">{sourceLabel}</p>
       {view.blocked.length > 0 ? (
         <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="alert">
           {view.blocked.map((line) => (
@@ -75,16 +108,16 @@ export function RentalHistoryPanel({
                 {' – '}
                 {lease.end_date ? formatBusinessDate(lease.end_date) : '—'}
               </span>
-              <span className="text-muted-foreground">{lease.monthly_rent != null ? `${lease.monthly_rent} ₪` : '—'}</span>
+              <span className="text-muted-foreground">{lease.monthly_rent != null ? `${lease.monthly_rent} ₪` : 'חסר'}</span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-muted-foreground">אין עדיין היסטוריית ייבוא מבודדת לרשומה זו.</p>
+        <p className="text-sm text-muted-foreground">אין עדיין היסטוריית ייבוא לרשומה זו.</p>
       )}
-      {view.history.length > 0 ? (
+      {history.length > 0 ? (
         <ul className="space-y-2">
-          {view.history.map((row) => (
+          {history.map((row) => (
             <li key={`${row.idempotencyKey}-${row.at}`} className="rounded-lg border border-border/70 px-3 py-2 text-sm">
               <p className="font-medium">{historyTitleHe(row)}</p>
               <p className="text-muted-foreground">
@@ -100,13 +133,13 @@ export function RentalHistoryPanel({
               <p className="text-muted-foreground">יחידות: {unitLabel(state, row.unitIds, row.unitId)}</p>
               {row.actorUserId ? <p className="text-muted-foreground">בוצע על ידי: {row.actorUserId}</p> : null}
               {row.approvedByUserId ? <p className="text-muted-foreground">אושר על ידי: {row.approvedByUserId}</p> : null}
-              {row.reason ? <p>סיבה: {historyTitleHe(row)}</p> : null}
+              {row.reason ? <p>סיבה: {row.reason}</p> : null}
               {row.notes ? <p>הערות: {row.notes}</p> : null}
               {row.before || row.after ? (
                 <p className="text-muted-foreground">
-                  לפני: שוכר {tenantName(state, String(row.before?.tenantId ?? ''))} · שכירות {String(row.before?.monthlyRent ?? '—')}
+                  לפני: שוכר {tenantName(state, String(row.before?.tenantId ?? ''))} · שכירות {String(row.before?.monthlyRent ?? 'חסר')}
                   {' · '}
-                  אחרי: שוכר {tenantName(state, String(row.after?.tenantId ?? ''))} · שכירות {String(row.after?.monthlyRent ?? '—')}
+                  אחרי: שוכר {tenantName(state, String(row.after?.tenantId ?? ''))} · שכירות {String(row.after?.monthlyRent ?? 'חסר')}
                 </p>
               ) : null}
               {row.linkedDocuments?.length ? <p>מסמכים: {row.linkedDocuments.join(', ')}</p> : null}

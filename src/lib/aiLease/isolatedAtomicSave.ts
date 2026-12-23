@@ -91,7 +91,11 @@ export type IsolatedSaveOperation =
   | 'update'
   | 'tenant_replacement'
   | 'future_lease'
-  | 'replace_lease';
+  | 'replace_lease'
+  | 'agreed_end'
+  | 'future_activation'
+  | 'future_cancellation'
+  | 'correction';
 
 export type IsolatedAtomicSaveInput = {
   approved: boolean;

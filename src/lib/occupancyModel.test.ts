@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveUnitOccupancy, occupancyExceptions } from './occupancyModel';
+import { deriveUnitOccupancy, occupancyExceptions, occupancyLabelHe } from './occupancyModel';
 
 describe('occupancyModel', () => {
   it('keeps an expired active lease open instead of vacating the unit', () => {
@@ -16,5 +16,10 @@ describe('occupancyModel', () => {
       [{ unit_id: 'u1', is_active: true, start_date: '2026-01-01', end_date: '2027-01-01' }],
     );
     expect(rows.some((r) => r.kind === 'dual_status_mismatch')).toBe(true);
+  });
+
+  it('labels occupancy from leases and effective dates', () => {
+    expect(occupancyLabelHe('future_lease')).toBe('חוזה עתידי');
+    expect(occupancyLabelHe('occupied_expired_open_lease')).toBe('חוזה פג שעדיין פתוח');
   });
 });

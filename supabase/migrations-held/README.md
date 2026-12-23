@@ -16,6 +16,9 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261219130000_storage_policy_helper_held.sql` | **STORAGE-POLICY** SECURITY DEFINER helper only · no table DML restore · held |
 | `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
 | `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · held until persist approval |
+| `20261223160000_lease_rental_history_rollback_held.sql` | **LEASE-HISTORY rollback** drops history table only · held |
+| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · held until persist approval |
+| `20261223170000_lease_import_atomic_rpc_rollback_held.sql` | **LEASE-PERSIST-RPC rollback** drops functions only · does not undo saved rows |
 | `20261219140000_tenant_auth_uid_only_held.sql` | **TENANT-LINK** auth.uid() + explicit `auth_user_id` · no email fallback · held |
 | `20261229110000_wave_b_plus_production_rollback.sql` | rollback helper for Wave B+ |
 

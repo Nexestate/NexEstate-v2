@@ -2,7 +2,7 @@ import { CreditCard, MessageCircle, NotebookPen, Pencil, Phone, Send, Share2 } f
 import { useMemo, useState } from 'react';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 import { enrichLeasesWithUnitMonthlyRent, leaseRentDisplayAmount } from '../../lib/leaseRentDisplay';
-import { formatBusinessDate } from '../../lib/datetimeIl';
+import { businessTodayYmd, formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import type { Lease, Payment, Tenant } from '../../types/domain';
 import {
@@ -325,7 +325,13 @@ export function TenantDetailWorkspace({
               <div key={lease.id} className="mb-3 rounded-xl border border-border/80 bg-card/50 p-3 last:mb-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <Badge variant={lease.is_active ? 'success' : 'outline'}>
-                    {lease.is_active ? 'פעיל' : 'נסגר / הוחלף'}
+                    {lease.start_date > businessTodayYmd()
+                      ? 'עתידי'
+                      : lease.is_active && lease.end_date < businessTodayYmd()
+                        ? 'פג ועדיין פתוח'
+                        : lease.is_active
+                          ? 'פעיל'
+                          : 'הסתיים / הוחלף'}
                   </Badge>
                   <span className="text-xs text-muted-foreground">
                     {formatDate(lease.start_date)} — {formatDate(lease.end_date)}

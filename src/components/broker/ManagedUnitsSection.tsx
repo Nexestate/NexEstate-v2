@@ -15,7 +15,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
-import { attachTenantToUnit, fetchAccessibleProperties, fetchTenants, fetchTenantsForProperties, updateUnit } from '../../lib/services';
+import { attachTenantToUnit, fetchAccessibleProperties, fetchLeasesForProperties, fetchTenants, fetchTenantsForProperties, updateUnit } from '../../lib/services';
+import { deriveUnitOccupancy, occupancyLabelHe } from '../../lib/occupancyModel';
+import type { Lease } from '../../types/domain';
 import { prepareTenantsForUnitPicker } from '../../lib/tenantPicker';
 import { groupOccupiedUnitsByTenant, unitShowsTenant } from '../../lib/unitOccupancy';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
@@ -63,12 +65,17 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
   const [properties, setProperties] = useState<PropertyWithUnits[]>([]);
   const [editingUnit, setEditingUnit] = useState<(PropertyUnit & { propertyTitle: string }) | null>(null);
   const [unitTenants, setUnitTenants] = useState<Tenant[]>([]);
+  const [scopedLeases, setScopedLeases] = useState<Lease[]>([]);
 
   const load = useCallback(() => {
     if (!user?.id) return;
     setLoading(true);
     fetchAccessibleProperties(user.id, user.role).then((data) => {
       setProperties(data);
+      const ids = data.map((property) => property.id);
+      void fetchLeasesForProperties(ids)
+        .then(setScopedLeases)
+        .catch(() => setScopedLeases([]));
       setLoading(false);
     });
   }, [user?.id, user?.role]);
@@ -440,7 +447,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
               <ManagedUnitCard
                 key={unit.id}
                 unit={unit}
-                rentLabel={unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
+                rentLabel={unit.monthly_rent == null ? 'חסר' : formatUnitRent(unit, activeLeases)}
+                occupancyLabel={occupancyLabelHe(deriveUnitOccupancy(unit, scopedLeases))}
                 onOpen={() =>
                   openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
                 }
@@ -490,9 +498,12 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                       </TableCell>
                     )}
                     <TableCell>
-                      <Badge variant={STATUS_VARIANT[unit.unit_status] ?? 'outline'}>
-                        {UNIT_STATUS_LABELS[unit.unit_status]}
-                      </Badge>
+                      <div className="space-y-1">
+                        <Badge variant={STATUS_VARIANT[unit.unit_status] ?? 'outline'}>
+                          {UNIT_STATUS_LABELS[unit.unit_status]}
+                        </Badge>
+                        <p className="text-meta text-xs">{occupancyLabelHe(deriveUnitOccupancy(unit, scopedLeases))}</p>
+                      </div>
                     </TableCell>
                     {!propertyFilter && (
                       <TableCell>
@@ -514,7 +525,7 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
                     </TableCell>
                     <TableCell>{unit.area_sqm ? `${unit.area_sqm} מ"ר` : '—'}</TableCell>
                     <TableCell className="font-medium text-primary">
-                      {unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
+                      {unit.monthly_rent == null ? 'חסר' : unit.monthly_rent === 0 ? '0' : formatUnitRent(unit, activeLeases)}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <UnitMarketingButton
@@ -557,7 +568,8 @@ export function ManagedUnitsSection({ propertyId: scopedPropertyId }: ManagedUni
           <ManagedUnitCard
             key={unit.id}
             unit={unit}
-            rentLabel={unit.monthly_rent ? formatUnitRent(unit, activeLeases) : '—'}
+            rentLabel={unit.monthly_rent == null ? 'חסר' : formatUnitRent(unit, activeLeases)}
+            occupancyLabel={occupancyLabelHe(deriveUnitOccupancy(unit, scopedLeases))}
             onOpen={() =>
               openUnit({ ...unit, propertyTitle: unit.propertyTitle, property_id: unit.property_id })
             }
