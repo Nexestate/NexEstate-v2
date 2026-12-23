@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { QuickAddProvider } from '../../contexts/QuickAddContext';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { EntityDetailProvider } from '../../contexts/EntityDetailContext';
 import { UnitListingDraftProvider } from '../../contexts/UnitListingDraftContext';
 import type { NavSection, PermissionLevel } from '../../types';
@@ -40,6 +40,8 @@ export function DashboardLayout({
   const bottomNav = mobileNav === 'partner' ? 'broker' : mobileNav;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
+  const locationKey = `${location.pathname}${location.search}`;
+  const sidebarOpenedAt = useRef(locationKey);
   const { user } = useAuth();
   useRealtimeNotifications(user?.id);
 
@@ -55,12 +57,16 @@ export function DashboardLayout({
   }, [sidebarOpen]);
 
   useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname, location.search]);
+    if (!sidebarOpen) return;
+    if (sidebarOpenedAt.current !== locationKey) setSidebarOpen(false);
+  }, [locationKey, sidebarOpen]);
 
   const header = (
     <Header
-      onMenuClick={() => setSidebarOpen(true)}
+      onMenuClick={() => {
+        sidebarOpenedAt.current = locationKey;
+        setSidebarOpen(true);
+      }}
       notificationsPath={notificationsPath}
       className="pb-0"
     />

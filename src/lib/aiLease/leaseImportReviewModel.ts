@@ -20,6 +20,7 @@ export type LeaseImportReviewRow = {
   critical: boolean;
   sourcePage?: number;
   sourceSnippet?: string;
+  sourceClause?: string;
   retainedFrom?: 'prior_scan' | 'prior_parse';
   /** Values an earlier read produced that disagree with the shown value. */
   alternateValues?: string[];
@@ -47,6 +48,22 @@ function formatFieldValue(
   if (key === 'rent_schedule') {
     return monetaryRentScheduleText(String(value)) ?? String(value);
   }
+  if (
+    typeof value === 'number' &&
+    (key === 'monthly_rent' ||
+      key === 'annual_rent' ||
+      key === 'deposit' ||
+      key === 'guarantee_amount' ||
+      key === 'rent_per_sqm' ||
+      key === 'management_fee' ||
+      key === 'arnona' ||
+      key === 'extra_payments' ||
+      key === 'promissory_note')
+  ) {
+    const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+  }
+  if (key === 'shared_area_percent' && typeof value === 'number') return `${value}%`;
   return String(value);
 }
 
@@ -135,6 +152,8 @@ export function buildLeaseImportReviewRows(input: {
         sourcePage: field && 'source_page' in field ? field.source_page : undefined,
         sourceSnippet:
           field && 'source_snippet' in field ? field.source_snippet : undefined,
+        sourceClause:
+          field && 'source_clause' in field ? field.source_clause : undefined,
         retainedFrom: field?.retained_from,
         alternateValues: scanConflict
           ? (field?.alternate_values ?? [])

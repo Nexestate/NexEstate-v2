@@ -285,7 +285,8 @@ describe('parseLeaseTextToExtraction', () => {
     expect(extracted.fields.rent_per_sqm?.value).toBe(22);
     expect(extracted.fields.include_vat?.value).toBe(false);
     expect(extracted.fields.cadastral_gush?.value).toBe('19159');
-    expect(extracted.fields.rent_schedule?.value).toContain('15%');
+    expect(extracted.fields.shared_area_percent?.value).toBe(15);
+    expect(String(extracted.fields.rent_schedule?.value ?? '')).not.toContain('15%');
     expect(String(extracted.fields.rent_schedule?.value)).not.toContain('גוש 19159');
     expect(extracted.fields.rent_schedule?.value).toMatch(/עלייה שנתית|מ-01\/07\/2022/);
     expect(extracted.fields.utilities_notes?.value).toContain('חשמל');

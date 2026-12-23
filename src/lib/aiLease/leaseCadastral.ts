@@ -40,14 +40,23 @@ export function extractCadastralGush(text: string): AiLeaseExtractionFields['cad
 }
 
 export function extractCadastralPlots(text: string): AiLeaseExtractionFields['cadastral_plots'] | undefined {
-  const plots = [...text.matchAll(/חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4})/gi)];
-  if (plots.length === 0) return undefined;
-  const first = plots[0];
+  const listHit = text.match(
+    /חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4}(?:\s*(?:,|ו[־\-]?)\s*\d{1,4})+)/i,
+  );
+  const ids = new Set<string>();
+  if (listHit?.[1]) {
+    for (const id of listHit[1].match(/\d{1,4}/g) ?? []) ids.add(id);
+  }
+  for (const hit of text.matchAll(/חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4})/gi)) {
+    if (hit[1]) ids.add(hit[1]);
+  }
+  if (ids.size === 0) return undefined;
+  const firstIndex = listHit?.index ?? text.search(/חלק(?:ה|ות)/i);
   return {
-    value: plots.map((m) => m[1]).slice(0, 8).join(', '),
-    source_page: pageAt(text, first?.index ?? 0),
+    value: [...ids].slice(0, 8).join(', '),
+    source_page: pageAt(text, firstIndex >= 0 ? firstIndex : 0),
     confidence: 0.84,
     value_kind: 'extracted',
-    source_snippet: plots[0]?.[0]?.trim(),
+    source_snippet: (listHit?.[0] ?? `חלקות ${[...ids].join(', ')}`).trim(),
   };
 }

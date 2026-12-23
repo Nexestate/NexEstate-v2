@@ -10,7 +10,10 @@ function pageAt(text: string, index: number): number {
 
 export function extractParcelNotes(text: string): string | null {
   const gush = text.match(/גוש\s*[:：]?\s*(\d{3,6})/i)?.[1];
-  const plots = [...text.matchAll(/חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4})/gi)].map((m) => m[1]);
+  const list = text.match(/חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4}(?:\s*(?:,|ו[־\-]?)\s*\d{1,4})+)/i)?.[1];
+  const plots = list
+    ? (list.match(/\d{1,4}/g) ?? [])
+    : [...text.matchAll(/חלק(?:ה|ות)\s*[:：]?\s*(\d{1,4})/gi)].map((m) => m[1]);
   if (!gush && plots.length === 0) return null;
   const plotPart = plots.length ? `חלקות ${plots.slice(0, 4).join(', ')}` : '';
   return [gush ? `גוש ${gush}` : '', plotPart].filter(Boolean).join(' · ');

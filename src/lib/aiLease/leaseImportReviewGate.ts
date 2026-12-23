@@ -169,6 +169,7 @@ export function buildReviewGate(input: {
   review: FieldReviewState;
   existingLeasePending?: Array<{ key: string; labelHe: string }>;
   identityChecks?: IdentityCheck[];
+  unitSelection?: { required: boolean; selectedUnitId: string | null; selectedUnitLabel: string | null };
 }): ReviewGate {
   const blockers: ReviewBlocker[] = [];
   const recommended: WorkbenchFieldRow[] = [];
@@ -201,6 +202,19 @@ export function buildReviewGate(input: {
       reasonHe: check.reasonHe,
       documentValue: check.value,
       systemValue: null,
+      alternateValues: [],
+      allowNotInContract: false,
+    });
+  }
+
+  if (input.unitSelection?.required && !input.unitSelection.selectedUnitId) {
+    blockers.push({
+      key: 'match.unit_id',
+      labelHe: 'יחידה במערכת',
+      kind: 'missing',
+      reasonHe: 'בחוזה לא מופיע מספר יחידה. בחרו יחידה קיימת מהנכס שנבחר.',
+      documentValue: null,
+      systemValue: input.unitSelection.selectedUnitLabel,
       alternateValues: [],
       allowNotInContract: false,
     });

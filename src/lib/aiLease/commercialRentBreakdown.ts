@@ -39,7 +39,9 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
 
   push('שטח נטו (מ"ר)', f.net_area_sqm, (v) => `${v}`);
   push('שטח לחיוב / שכירות (מ"ר)', f.rent_area_sqm, (v) => `${v}`);
-  if (f.shared_area_sqm?.value != null) {
+  if (f.shared_area_percent?.value != null) {
+    push('שטחים משותפים (%)', f.shared_area_percent, (v) => `${v}%`);
+  } else if (f.shared_area_sqm?.value != null) {
     push('שטחים משותפים (מ"ר)', f.shared_area_sqm);
   } else if (f.rent_schedule?.value && /%/.test(String(f.rent_schedule.value))) {
     const scheduleText = monetaryRentScheduleText(String(f.rent_schedule.value)) ?? String(f.rent_schedule.value);
@@ -87,9 +89,11 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
     });
   }
 
-  const addenda = f.addenda_notes?.value ? String(f.addenda_notes.value) : '';
-  if (/גוש\s*\d/i.test(addenda)) {
-    rows.push({ label: 'גוש וחלקה (מטא-דאטה)', value: addenda, source: 'document' });
+  const cadastral = [f.cadastral_gush?.value ? `גוש ${f.cadastral_gush.value}` : '', f.cadastral_plots?.value ? `חלקות ${f.cadastral_plots.value}` : '']
+    .filter(Boolean)
+    .join(' · ');
+  if (cadastral) {
+    rows.push({ label: 'גוש וחלקה (מטא-דאטה)', value: cadastral, source: 'document' });
   }
 
   if (f.vat_display?.value) {

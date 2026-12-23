@@ -36,7 +36,7 @@ describe('lease import UX metrics (amertek corpus)', () => {
       pageCount: 8,
     });
     expect(withTerm.fields.end_date?.value).toBe('2026-07-01');
-    expect(String(withTerm.fields.rent_schedule?.value ?? '')).toMatch(/15%/);
+    expect(withTerm.fields.shared_area_percent?.value ?? Number(String(withTerm.fields.rent_schedule?.value ?? '').match(/(\d+)%/)?.[1])).toBe(15);
   });
 
   it('models #195 duplicate blocks vs workbench focus density', () => {

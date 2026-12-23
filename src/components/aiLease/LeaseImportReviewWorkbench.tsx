@@ -62,6 +62,7 @@ export function LeaseImportReviewWorkbench({
   importOperationKind,
   reviewCenter,
   documentActions,
+  onSelectUnit,
 }: {
   item: AiLeaseQueueItem;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
@@ -86,6 +87,7 @@ export function LeaseImportReviewWorkbench({
   reviewCenter?: React.ReactNode;
   /** Scan actions shown above the document viewer. */
   documentActions?: React.ReactNode;
+  onSelectUnit?: (unitId: string) => void;
 }) {
   const [viewMode, setViewMode] = useState<WorkbenchViewMode>('focus');
   const extraction = item.extraction;
@@ -180,6 +182,30 @@ export function LeaseImportReviewWorkbench({
           </p>
         ) : null}
       </div>}
+
+      {!extraction.fields.unit_number?.value && match?.property_id && onSelectUnit ? (
+        <section className="rounded-lg border border-border/80 p-3" data-testid="lease-import-unit-picker">
+          <h3 className="text-sm font-semibold">שיוך יחידה מהמערכת</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            מספר יחידה פנימי לא מופיע בחוזה. בחרו יחידה קיימת בנכס — המקור יישאר מהמערכת, לא מהמסמך.
+          </p>
+          <select
+            className="mt-2 h-10 w-full rounded-lg border border-border bg-input px-3 text-sm"
+            value={match.unit_id ?? ''}
+            onChange={(e) => onSelectUnit(e.target.value)}
+          >
+            <option value="">בחרו יחידה</option>
+            {(catalog?.units ?? [])
+              .filter((unit) => unit.property_id === match.property_id)
+              .map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.label}
+                  {unit.unit_number ? ` · ${unit.unit_number}` : ''}
+                </option>
+              ))}
+          </select>
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -362,6 +388,7 @@ export function LeaseImportReviewWorkbench({
                   correctionHistory={row.correctionHistory}
                   sourcePage={row.sourcePage}
                   sourceSnippet={row.sourceSnippet}
+                  sourceClause={row.sourceClause}
                   inferenceNote={
                     row.source === 'inferred' && row.sourceSnippet ? row.sourceSnippet : undefined
                   }

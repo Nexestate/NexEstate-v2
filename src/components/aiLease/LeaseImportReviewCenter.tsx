@@ -306,7 +306,7 @@ function BlockerCard({
                 שימוש בערך מהמערכת
               </Button>
             ) : null}
-            {!editing ? (
+            {blocker.key !== 'match.unit_id' && !editing ? (
               <Button type="button" variant="outline" onClick={() => setEditing(true)}>
                 {value ? 'תיקון הערך' : 'הזנת ערך'}
               </Button>

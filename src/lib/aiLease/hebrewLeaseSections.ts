@@ -11,16 +11,18 @@ export type LeaseTextSection = {
 };
 
 const SECTION_START =
-  /(?:^|\n)\s*(?:סעיף|ס'\s*|סעיפים\s*)(\d{1,3})[.:\s)\-–—]*\s*([^\n]{0,120})?/gim;
+  /(?:^|\n)\s*(?:(?:סעיף|ס'\s*|סעיפים\s*)(\d{1,3}(?:\.\d{1,2})?)|(\d{1,2}\.\d{1,2})|(\d{1,2}))\s*[.:()\-–—]+\s*([^\n]{0,120})?/gim;
 
 export function splitHebrewLeaseSections(text: string): LeaseTextSection[] {
-  const hits: Array<{ num: number; title: string; index: number }> = [];
+  const hits: Array<{ id: string; title: string; index: number }> = [];
   let m: RegExpExecArray | null;
   const re = new RegExp(SECTION_START.source, SECTION_START.flags);
   while ((m = re.exec(text))) {
+    const raw = m[1] ?? m[2] ?? m[3];
+    if (!raw) continue;
     hits.push({
-      num: Number(m[1]),
-      title: (m[2] ?? '').trim(),
+      id: raw,
+      title: (m[4] ?? '').trim(),
       index: m.index,
     });
   }
@@ -32,8 +34,8 @@ export function splitHebrewLeaseSections(text: string): LeaseTextSection[] {
     const cur = hits[i]!;
     const end = i + 1 < hits.length ? hits[i + 1]!.index : text.length;
     sections.push({
-      id: String(cur.num),
-      title: cur.title || `סעיף ${cur.num}`,
+      id: cur.id,
+      title: cur.title || `סעיף ${cur.id}`,
       body: text.slice(cur.index, end),
       startIndex: cur.index,
     });

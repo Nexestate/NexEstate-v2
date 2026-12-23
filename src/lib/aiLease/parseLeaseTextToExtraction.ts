@@ -3,12 +3,11 @@ import {
   extractNetAreaSqm,
   extractRentEscalationNotes,
   extractRentPerSqm,
-  extractSharedAreaPercentNotes,
   extractUtilitiesNotes,
   extractVatInclusion,
 } from './leaseFinancialTerms';
 import { extractCadastralGush, extractCadastralPlots } from './leaseCadastral';
-import { extractParcelNotes, extractPropertyCityFromAddress } from './leaseLegalMeta';
+import { extractPropertyCityFromAddress } from './leaseLegalMeta';
 import {
   pickDateFromFileName,
   addYearsToIsoDate,
@@ -30,6 +29,8 @@ import { resolveTenantDisplayName, stripCompanyNumberFromName } from './entityNo
 import { enrichTenantHint, fillMissingLeaseFields } from './leaseUnderstanding';
 import { sanitizeExtractedUnitNumber } from './unitNumberHe';
 import { displayTextLooksGarbled } from './ocrTextCleanup';
+import { looksLikeClauseAmount, parseMoneyAmount, roundMoney } from './moneyAmount';
+import { applyLeaseSemanticUnderstanding } from './leaseSemanticUnderstanding';
 import type { AiLeaseExtraction, AiLeaseExtractionFields, AiLeaseIndexationValue, AiLeaseTenantHint } from './types';
 
 function detectLanguage(text: string): 'he' | 'en' | 'he-en' {
@@ -54,10 +55,7 @@ function pageAt(text: string, index: number): number {
 }
 
 function parseAmount(raw: string): number | null {
-  const normalized = raw.replace(/[,\s]/g, '').replace(/[^\d.]/g, '');
-  if (!normalized) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
+  return parseMoneyAmount(raw);
 }
 
 function isValidYmd(year: number, month: number, day: number): boolean {
@@ -122,7 +120,9 @@ function moneyNearLabel(text: string, labels: RegExp[]): { value: string; index:
     let match: RegExpExecArray | null;
     while ((match = global.exec(text))) {
       const window = text.slice(match.index, match.index + 120);
-      const amount = window.match(/₪?\s*([\d]{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|\d{3,8}(?:\.\d+)?)/);
+      const cut = window.search(/(?:ערבות|פיקדון|דמי\s*ניהול|ארנונה|שיק\s*ביטחון)/i);
+      const scoped = cut > 8 ? window.slice(0, cut) : window;
+      const amount = scoped.match(/₪?\s*([\d]{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|\d{3,8}(?:\.\d+)?)/);
       const raw = amount?.[1];
       if (!raw) continue;
       const around = window.slice(Math.max(0, (amount.index ?? 0) - 6), (amount.index ?? 0) + raw.length + 8);
@@ -140,6 +140,9 @@ function moneyField(text: string, patterns: RegExp[], foundConfidence = 0.72, la
   }
   const amount = parseAmount(hit.value);
   const nearby = snippet(text, hit.index, 120);
+  if (amount != null && looksLikeClauseAmount(hit.value, nearby)) {
+    return { value: null, currency: 'ILS' as const, source_page: 1, confidence: 0.15 };
+  }
   const looksLikeYearInDate =
     amount != null &&
     amount >= 1990 &&
@@ -313,7 +316,7 @@ function extractRentSchedule(text: string): AiLeaseExtractionFields['rent_schedu
 }
 
 function extractAddenda(text: string): AiLeaseExtractionFields['addenda_notes'] {
-  const hits = allMatches(text, /(?:נספח|תוספת|amendment|addendum)\s*[:：\-]?\s*([^\n]{3,160})/gi);
+  const hits = allMatches(text, /(?:נספח|(?<!ב)תוספת|amendment|addendum)\s*[:：\-]?\s*([^\n]{3,160})/gi);
   if (hits.length === 0) return { value: null, source_page: 1, confidence: 0.15 };
   return {
     value: hits
@@ -533,8 +536,8 @@ export function parseLeaseTextToExtraction(input: {
     monthly_rent: moneyField(
       text,
       [
-        /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*(?:הינם|הם|בסך|של)?\s*[:：\-]?\s*₪?\s*([\d,.\s]+)/i,
-        /(?:^|\n)\s*(?:דמי\s*שכירות|monthly\s*rent)\s*\|\s*₪?\s*([\d,.\s]+)/i,
+        /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכירות\s*חודשית|שכ["״']ד|monthly\s*rent)\s*(?:הינם|הם|בסך|של)?\s*[:：\-]?\s*₪?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{2,8}(?:\.\d+)?)/i,
+        /(?:^|\n)\s*(?:דמי\s*שכירות|monthly\s*rent)\s*\|\s*₪?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{3,8}(?:\.\d+)?)/i,
         /(?:דמי\s*ה?שכירות(?:\s*ה?חודשי(?:ים|ת))?|שכ["״']ד)[^\n]{0,48}?([\d]{1,3}(?:[,\s]\d{3})+|\d{3,8})\s*(?:₪|ש["״']ח)?/i,
       ],
       0.72,
@@ -755,8 +758,9 @@ export function parseLeaseTextToExtraction(input: {
   };
   if (
     fields.monthly_rent?.value != null &&
-    fields.monthly_rent.value < 500 &&
-    /למ["״']?ר/.test(fields.monthly_rent.source_snippet ?? text)
+    (fields.monthly_rent.value < 50 ||
+      /למ["״']?ר/.test(fields.monthly_rent.source_snippet ?? '') ||
+      (fields.monthly_rent.value < 500 && /למ["״']?ר/.test(fields.monthly_rent.source_snippet ?? text)))
   ) {
     fields.monthly_rent = { value: null, currency: 'ILS', source_page: 1, confidence: 0.15 };
   }
@@ -794,7 +798,7 @@ export function parseLeaseTextToExtraction(input: {
       null;
     if (area != null && area > 0) {
       filled.monthly_rent = {
-        value: Math.round(filled.rent_per_sqm.value * area * 100) / 100,
+        value: roundMoney(filled.rent_per_sqm.value * area),
         currency: 'ILS',
         source_page: filled.rent_per_sqm.source_page,
         confidence: 0.48,
@@ -803,7 +807,6 @@ export function parseLeaseTextToExtraction(input: {
       };
     }
   }
-  const sharedPct = extractSharedAreaPercentNotes(text);
   const escalation = extractRentEscalationNotes(text);
   const arnonaNote = extractArnonaIncludedNote(text);
   const utilityNote = extractUtilitiesNotes(text);
@@ -811,16 +814,6 @@ export function parseLeaseTextToExtraction(input: {
   if (gushField) filled.cadastral_gush = gushField;
   const plotsField = extractCadastralPlots(text);
   if (plotsField) filled.cadastral_plots = plotsField;
-  const parcelNote = extractParcelNotes(text);
-  if (parcelNote) {
-    const prevAddenda = filled.addenda_notes?.value ? String(filled.addenda_notes.value) : '';
-    filled.addenda_notes = {
-      value: [prevAddenda, parcelNote].filter(Boolean).join(' · ') || parcelNote,
-      source_page: filled.addenda_notes?.source_page ?? 1,
-      confidence: Math.max(0.72, filled.addenda_notes?.confidence ?? 0.72),
-      value_kind: 'extracted',
-    };
-  }
   if (filled.end_date?.value == null && filled.start_date?.value) {
     const term = pickLeaseTermYears(text);
     const inferredEnd = addYearsToIsoDate(String(filled.start_date.value), term.years ?? 0);
@@ -843,8 +836,15 @@ export function parseLeaseTextToExtraction(input: {
     const pct = Number(sharedPctNum);
     const net = Number(filled.net_area_sqm.value);
     if (pct > 0 && pct < 50 && Number.isFinite(net)) {
+      filled.shared_area_percent = {
+        value: pct,
+        source_page: filled.net_area_sqm.source_page ?? 1,
+        confidence: 0.7,
+        value_kind: 'extracted',
+        source_snippet: `${pct}% שטחים משותפים`,
+      };
       filled.shared_area_sqm = {
-        value: Math.round((net * pct) / 100),
+        value: roundMoney((net * pct) / 100),
         source_page: filled.net_area_sqm.source_page ?? 1,
         confidence: 0.45,
         value_kind: 'inferred',
@@ -852,7 +852,7 @@ export function parseLeaseTextToExtraction(input: {
       };
     }
   }
-  const scheduleParts = [filled.rent_schedule?.value, sharedPct, escalation, arnonaNote].filter(Boolean);
+  const scheduleParts = [filled.rent_schedule?.value, escalation, arnonaNote].filter(Boolean);
   if (scheduleParts.length) {
     filled.rent_schedule = {
       value: scheduleParts.join(' · ') || null,
@@ -923,7 +923,7 @@ export function parseLeaseTextToExtraction(input: {
     const area = Number(filled.net_area_sqm.value);
     if (Number.isFinite(perSqm) && Number.isFinite(area) && perSqm > 0 && area > 0) {
       filled.monthly_rent = {
-        value: Math.round(perSqm * area),
+        value: roundMoney(perSqm * area),
         currency: 'ILS',
         source_page: filled.rent_per_sqm.source_page ?? filled.net_area_sqm.source_page ?? 1,
         confidence: Math.min(0.55, filled.rent_per_sqm.confidence, filled.net_area_sqm.confidence),
@@ -965,6 +965,8 @@ export function parseLeaseTextToExtraction(input: {
     }
   }
 
+  const understood = applyLeaseSemanticUnderstanding(text, filled);
+
   const titleBase = input.fileName.replace(/\.[^.]+$/, '') || 'חוזה שהועלה';
 
   return {
@@ -978,6 +980,6 @@ export function parseLeaseTextToExtraction(input: {
       upload_filename_date_hint: fileDateHint.iso ?? null,
     },
     tenant_hint: tenantHint,
-    fields: filled,
+    fields: understood,
   };
 }

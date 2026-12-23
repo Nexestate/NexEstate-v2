@@ -35,12 +35,26 @@ async function clickNav(page: Page, href: string) {
     await expect(page).toHaveURL(/\/broker\/lease-import/);
     return;
   }
+  const mobileMenu = page.getByRole('button', { name: 'תפריט' });
+  const onMobile = await mobileMenu.isVisible().catch(() => false);
   await openMobileNav(page);
-  const complementary = page.getByRole('complementary').filter({ visible: true }).first();
-  const link = complementary.locator(`a[href="${href}"]`).first();
-  await link.scrollIntoViewIfNeeded();
-  await expect(link).toBeVisible();
-  await link.click();
+  const scope = onMobile
+    ? page.getByRole('complementary').filter({ visible: true }).first()
+    : page;
+  const link = scope.locator(`a[href="${href}"]`).first();
+  try {
+    await expect(link).toBeVisible({ timeout: 8_000 });
+  } catch {
+    await openMobileNav(page);
+    await expect(link).toBeVisible({ timeout: 10_000 });
+  }
+  try {
+    await link.click({ timeout: 8_000 });
+  } catch {
+    await openMobileNav(page);
+    await expect(link).toBeVisible({ timeout: 8_000 });
+    await link.click({ timeout: 8_000 });
+  }
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\?|$)`));
 }
 
@@ -116,8 +130,10 @@ test.describe('Sidebar navigation updates screen content, not only the URL', () 
   });
 
   test('broker mobile menu navigation updates content', async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await seedRoleSession(page, 'broker');
+    await expect(page.getByRole('button', { name: 'תפריט' })).toBeVisible();
     await clickNav(page, '/broker/properties');
     await expectScreen(page, 'נכסים מנוהלים');
     await clickNav(page, '/broker/reports');

@@ -3,6 +3,8 @@ export type AiLeaseFieldProvenance = {
   source_page: number;
   confidence: number;
   source_snippet?: string;
+  /** Numbered clause in the document, e.g. 7.2. */
+  source_clause?: string;
   original_value?: unknown;
   approved_value?: unknown;
   value_kind?: 'extracted' | 'inferred' | 'corrected';
@@ -64,6 +66,8 @@ export type AiLeaseExtractionFields = {
   net_area_sqm?: AiLeaseScalarField<number | null>;
   gross_area_sqm?: AiLeaseScalarField<number | null>;
   shared_area_sqm?: AiLeaseScalarField<number | null>;
+  /** Explicit shared-area loading percent from the contract, e.g. 15. */
+  shared_area_percent?: AiLeaseScalarField<number | null>;
   lease_purpose?: AiLeaseScalarField<string | null>;
   payment_terms?: AiLeaseScalarField<string | null>;
   landlord_name?: AiLeaseScalarField<string | null>;
@@ -145,6 +149,8 @@ export type AiLeaseMatchRefs = {
   lease_label: string | null;
   create_tenant?: boolean;
   create_unit?: boolean;
+  /** Extra units when the lease covers more than one unit. */
+  additional_unit_ids?: string[];
 };
 
 export type AiLeaseFieldDecisionState = 'pending' | 'approved' | 'rejected';

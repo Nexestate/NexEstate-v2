@@ -238,7 +238,7 @@ export function fillMissingLeaseFields(text: string, fields: AiLeaseExtractionFi
   ]);
   if (next.annual_rent?.value == null && next.monthly_rent?.value != null) {
     next.annual_rent = {
-      value: next.monthly_rent.value * 12,
+      value: Math.round(next.monthly_rent.value * 12 * 100) / 100,
       currency: 'ILS',
       source_page: next.monthly_rent.source_page,
       confidence: Math.min(0.5, next.monthly_rent.confidence),
