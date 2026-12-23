@@ -19,6 +19,7 @@ import {
   type AiLeaseMatchSuggestion,
 } from './mockMatchCatalog';
 import type { AiLeaseExtraction, AiLeaseExistingLeaseSnapshot, AiLeaseMatchRefs } from './types';
+import { DEMO_LEASES, DEMO_PROPERTIES, DEMO_TENANTS } from '../../data/demoData.extended';
 
 export type AiLeaseMatchCatalog = {
   properties: AiLeaseCatalogProperty[];
@@ -27,13 +28,60 @@ export type AiLeaseMatchCatalog = {
   leases: AiLeaseCatalogLease[];
 };
 
+function mergeById<T extends { id: string }>(primary: T[], extra: T[]): T[] {
+  const seen = new Set(primary.map((row) => row.id));
+  return [...primary, ...extra.filter((row) => !seen.has(row.id))];
+}
+
+function demoPortfolioCatalog(): AiLeaseMatchCatalog {
+  const leaseByTenant = new Map(DEMO_LEASES.map((lease) => [lease.tenant_id, lease]));
+  return {
+    properties: DEMO_PROPERTIES.filter((property) => property.units.length > 0).map((property) => ({
+      id: property.id,
+      title: property.title,
+      address: property.address ?? null,
+      city: property.city ?? null,
+    })),
+    units: DEMO_PROPERTIES.flatMap((property) =>
+      property.units.map((unit) => ({
+        id: unit.id,
+        property_id: unit.property_id,
+        label: unit.unit_name || unit.unit_number || 'יחידה',
+        unit_number: unit.unit_number ?? null,
+        floor: null,
+        area_sqm: unit.area_sqm ?? null,
+      })),
+    ),
+    tenants: DEMO_TENANTS.map((tenant) => ({
+      id: tenant.id,
+      property_id: leaseByTenant.get(tenant.id)?.property_id ?? '',
+      full_name: tenant.full_name,
+      phone: tenant.phone ?? null,
+      email: tenant.email ?? null,
+      company_name: tenant.company_name ?? null,
+    })),
+    leases: DEMO_LEASES.map((lease) => ({
+      id: lease.id,
+      property_id: lease.property_id,
+      unit_id: lease.unit_id,
+      tenant_id: lease.tenant_id,
+      label: `${lease.tenant_name ?? 'חוזה'} · יח׳ ${lease.unit_number ?? ''}`.trim(),
+      start_date: lease.start_date,
+      end_date: lease.end_date,
+      monthly_rent: lease.monthly_rent,
+      deposit: lease.deposit,
+    })),
+  };
+}
+
 export async function loadAiLeaseMatchCatalog(): Promise<AiLeaseMatchCatalog> {
   if (isDemoMode()) {
+    const portfolio = demoPortfolioCatalog();
     return {
-      properties: AI_LEASE_DEMO_CATALOG.properties,
-      units: AI_LEASE_DEMO_CATALOG.units,
-      tenants: AI_LEASE_DEMO_CATALOG.tenants,
-      leases: AI_LEASE_DEMO_CATALOG.leases,
+      properties: mergeById<AiLeaseCatalogProperty>(AI_LEASE_DEMO_CATALOG.properties, portfolio.properties),
+      units: mergeById<AiLeaseCatalogUnit>(AI_LEASE_DEMO_CATALOG.units, portfolio.units),
+      tenants: mergeById<AiLeaseCatalogTenant>(AI_LEASE_DEMO_CATALOG.tenants, portfolio.tenants),
+      leases: mergeById<AiLeaseCatalogLease>(AI_LEASE_DEMO_CATALOG.leases, portfolio.leases),
     };
   }
 

@@ -12,7 +12,7 @@ type Props = {
   agreedEndApproved?: boolean;
   requireAgreedEnd?: boolean;
   onAgreedEndDate: (value: string) => void;
-  onAgreedEndApproved: (value: boolean) => void;
+  onAgreedEndApproved: (value: boolean, agreedEndDate?: string) => void;
 };
 
 export function LeaseImportOccupiedUnitPanel({
@@ -103,7 +103,7 @@ export function LeaseImportOccupiedUnitPanel({
             <input
               type="checkbox"
               checked={Boolean(agreedEndApproved)}
-              onChange={(event) => onAgreedEndApproved(event.target.checked)}
+              onChange={(event) => onAgreedEndApproved(event.target.checked, proposed || undefined)}
             />
             אני מאשר את מועד הסיום המוסכם לשכירות הקודמת
           </label>

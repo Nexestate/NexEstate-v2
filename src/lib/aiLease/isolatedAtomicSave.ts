@@ -1,5 +1,6 @@
 import { businessTodayYmd } from '../datetimeIl';
 import { buildAtomicImportPlan, type ApprovedImportField, type LinkedRecordSnapshot } from './documentUnderstanding/atomicImportPlan';
+import { dayBefore } from './leaseReplacementPreview';
 
 export type IsolatedTenantRow = {
   id: string;
@@ -17,6 +18,8 @@ export type IsolatedUnitRow = {
   tenant_id?: string | null;
   monthly_rent?: number | null;
   unit_status?: 'vacant' | 'occupied';
+  property_id?: string | null;
+  catalog_unit_id?: string | null;
 };
 
 export type IsolatedLeaseStatus = 'active' | 'future' | 'ended' | 'cancelled';
@@ -32,9 +35,19 @@ export type IsolatedLeaseRow = {
   monthly_rent?: number | null;
   deposit?: number | null;
   include_vat?: boolean | null;
+  vat_rate?: number | null;
   document_ref?: string | null;
   status?: IsolatedLeaseStatus;
   version: number;
+  property_id?: string | null;
+  catalog_lease_id?: string | null;
+  catalogTenantId?: string | null;
+  catalogUnitId?: string | null;
+  catalogLeaseId?: string | null;
+  catalogPropertyId?: string | null;
+  approved_prior_lease_id?: string | null;
+  approved_prior_lease_version?: number | null;
+  approved_prior_end_date?: string | null;
 };
 
 export type IsolatedSaveHistory = {
@@ -45,6 +58,22 @@ export type IsolatedSaveHistory = {
   unitId: string;
   leaseId: string;
   documentRef: string | null;
+  previousTenantId?: string | null;
+  previousLeaseId?: string | null;
+  propertyId?: string | null;
+  unitIds?: string[];
+  effectiveDate?: string | null;
+  actorUserId?: string | null;
+  approvedByUserId?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  linkedDocuments?: string[];
+  catalogTenantId?: string | null;
+  catalogUnitId?: string | null;
+  catalogLeaseId?: string | null;
+  catalogPropertyId?: string | null;
 };
 
 export type IsolatedBusinessState = {
@@ -80,6 +109,14 @@ export type IsolatedAtomicSaveInput = {
   agreedEndApproved?: boolean;
   today?: string;
   failAfter?: 'tenant' | 'unit' | 'lease' | null;
+  propertyId?: string | null;
+  catalogTenantId?: string | null;
+  catalogUnitId?: string | null;
+  catalogLeaseId?: string | null;
+  actorUserId?: string | null;
+  approvedByUserId?: string | null;
+  reason?: string | null;
+  notes?: string | null;
 };
 
 export type IsolatedAtomicSaveResult = {
@@ -105,7 +142,11 @@ function emptyToNull(value: unknown): unknown {
 
 function findTenant(state: IsolatedBusinessState, input: IsolatedAtomicSaveInput, writes: LinkedRecordSnapshot) {
   if (input.existing?.tenantId) {
-    return state.tenants.find((row) => row.id === input.existing?.tenantId) ?? null;
+    return (
+      state.tenants.find((row) => row.id === input.existing?.tenantId) ??
+      state.tenants.find((row) => row.id === input.catalogTenantId) ??
+      null
+    );
   }
   const company = String(writes.tenant?.company_number ?? '').trim();
   const idNumber = String(writes.tenant?.id_number ?? '').trim();
@@ -119,8 +160,13 @@ function findTenant(state: IsolatedBusinessState, input: IsolatedAtomicSaveInput
 }
 
 function findUnit(state: IsolatedBusinessState, input: IsolatedAtomicSaveInput, writes: LinkedRecordSnapshot) {
-  if (input.existing?.unitId) {
-    return state.units.find((row) => row.id === input.existing?.unitId) ?? null;
+  const catalogUnitId = input.existing?.unitId ?? input.catalogUnitId ?? null;
+  if (catalogUnitId) {
+    return (
+      state.units.find((row) => row.id === catalogUnitId) ??
+      state.units.find((row) => row.catalog_unit_id === catalogUnitId) ??
+      null
+    );
   }
   const unitNumber = String(writes.unit?.unit_number ?? '').trim();
   return unitNumber ? state.units.find((row) => row.unit_number === unitNumber) ?? null : null;
@@ -128,9 +174,52 @@ function findUnit(state: IsolatedBusinessState, input: IsolatedAtomicSaveInput, 
 
 function findLease(state: IsolatedBusinessState, input: IsolatedAtomicSaveInput, tenantId: string, unitId: string) {
   if (input.existing?.leaseId) {
-    return state.leases.find((row) => row.id === input.existing?.leaseId) ?? null;
+    return (
+      state.leases.find((row) => row.id === input.existing?.leaseId) ??
+      state.leases.find((row) => row.catalogLeaseId === input.existing?.leaseId) ??
+      null
+    );
   }
   return state.leases.find((row) => row.tenant_id === tenantId && row.unit_id === unitId) ?? null;
+}
+
+export type IsolatedCatalogSeed = {
+  tenants?: IsolatedTenantRow[];
+  units?: IsolatedUnitRow[];
+  leases?: IsolatedLeaseRow[];
+};
+
+/** Copy selected catalog records into isolated state so a chosen unit can be saved even if the document omitted the unit number. */
+export function hydrateIsolatedCatalogRecords(
+  state: IsolatedBusinessState,
+  seed: IsolatedCatalogSeed,
+): IsolatedBusinessState {
+  const next = cloneState(state);
+  for (const tenant of seed.tenants ?? []) {
+    if (!next.tenants.some((row) => row.id === tenant.id)) next.tenants.push(tenant);
+  }
+  for (const unit of seed.units ?? []) {
+    const existing = next.units.find((row) => row.id === unit.id || row.catalog_unit_id === unit.id);
+    if (!existing) {
+      next.units.push({ ...unit, catalog_unit_id: unit.catalog_unit_id ?? unit.id });
+    }
+  }
+  for (const lease of seed.leases ?? []) {
+    if (!next.leases.some((row) => row.id === lease.id || row.catalogLeaseId === lease.id)) {
+      next.leases.push({
+        ...lease,
+        catalogLeaseId: lease.catalogLeaseId ?? lease.id,
+        version: lease.version || 1,
+        status: lease.status ?? 'active',
+      });
+    }
+  }
+  return next;
+}
+
+function storedVatRatePercent(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return value <= 1 ? Math.round(value * 10000) / 100 : value;
 }
 
 function mergeRecord<T extends Record<string, unknown>>(existing: T, writes: Record<string, unknown> | null): T {
@@ -169,6 +258,21 @@ export function loadIsolatedAtomicState(userId: string): IsolatedBusinessState {
 
 export function saveIsolatedAtomicState(userId: string, state: IsolatedBusinessState): void {
   localStorage.setItem(`${STORAGE_PREFIX}${userId || 'anon'}`, JSON.stringify(state));
+}
+
+export function loadDemoIsolatedAtomicState(): IsolatedBusinessState {
+  try {
+    const preferred = localStorage.getItem(`${STORAGE_PREFIX}demo-user-1`);
+    if (preferred) return loadIsolatedAtomicState('demo-user-1');
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(STORAGE_PREFIX)) continue;
+      return loadIsolatedAtomicState(key.slice(STORAGE_PREFIX.length));
+    }
+  } catch {
+    return createEmptyIsolatedBusinessState();
+  }
+  return createEmptyIsolatedBusinessState();
 }
 
 /** Isolated atomic save. Production tables are never touched. Missing fields never overwrite. Payment is never inferred. */
@@ -222,7 +326,12 @@ export function applyIsolatedAtomicSave(
     const tenantWrites = plan.writes.tenant ?? {};
     let tenant: IsolatedTenantRow;
     if (matchedTenant) {
-      tenant = mergeRecord(matchedTenant, tenantWrites) as IsolatedTenantRow;
+      tenant = mergeRecord(matchedTenant, {
+        company_number: matchedTenant.company_number ? null : tenantWrites.company_number,
+        id_number: matchedTenant.id_number ? null : tenantWrites.id_number,
+        phone: matchedTenant.phone ? null : tenantWrites.phone,
+        email: matchedTenant.email ? null : tenantWrites.email,
+      }) as IsolatedTenantRow;
       next.tenants = next.tenants.map((row) => (row.id === tenant.id ? tenant : row));
     } else {
       const displayName = String(tenantWrites.display_name ?? '').trim();
@@ -244,16 +353,21 @@ export function applyIsolatedAtomicSave(
     let unit: IsolatedUnitRow;
     if (matchedUnit) {
       unit = mergeRecord(matchedUnit, unitWrites) as IsolatedUnitRow;
+      unit.property_id = unit.property_id ?? input.propertyId ?? null;
+      unit.catalog_unit_id = unit.catalog_unit_id ?? input.catalogUnitId ?? null;
     } else {
       const unitNumber = String(unitWrites.unit_number ?? '').trim();
-      if (!unitNumber) throw new Error('unit_identity_missing');
+      const catalogUnitId = input.existing?.unitId ?? input.catalogUnitId ?? null;
+      if (!unitNumber && !catalogUnitId) throw new Error('unit_identity_missing');
       unit = {
-        id: `iso-unit-${next.units.length + 1}`,
-        unit_number: unitNumber,
+        id: catalogUnitId ?? `iso-unit-${next.units.length + 1}`,
+        unit_number: unitNumber || catalogUnitId || 'יחידה',
         area_sqm: typeof unitWrites.area_sqm === 'number' ? unitWrites.area_sqm : null,
         tenant_id: null,
         monthly_rent: null,
         unit_status: 'vacant',
+        property_id: input.propertyId ?? null,
+        catalog_unit_id: input.catalogUnitId ?? null,
       };
       next.units.push(unit);
     }
@@ -285,6 +399,48 @@ export function applyIsolatedAtomicSave(
         leaseId: occupyingLease.id,
       };
     }
+    if (input.propertyId && unit.property_id && unit.property_id !== input.propertyId) {
+      return {
+        ok: false,
+        replayed: false,
+        rolledBack: true,
+        conflict: 'unit_property_mismatch',
+        state: before,
+        tenantId: unit.tenant_id ?? null,
+        unitId: unit.id,
+        leaseId: occupyingLease?.id ?? null,
+      };
+    }
+    const competingFuture = next.leases.find(
+      (row) =>
+        row.status === 'future' &&
+        (row.unit_id === unit.id || row.unit_ids?.includes(unit.id)) &&
+        row.id !== input.existing?.leaseId,
+    );
+    if ((input.operation === 'future_lease' || futureStart) && competingFuture) {
+      return {
+        ok: false,
+        replayed: false,
+        rolledBack: true,
+        conflict: 'competing_future_lease',
+        state: before,
+        tenantId: competingFuture.tenant_id,
+        unitId: unit.id,
+        leaseId: competingFuture.id,
+      };
+    }
+    if (input.operation === 'future_lease' && !futureStart) {
+      return {
+        ok: false,
+        replayed: false,
+        rolledBack: true,
+        conflict: 'future_start_required',
+        state: before,
+        tenantId: occupyingLease?.tenant_id ?? tenant.id,
+        unitId: unit.id,
+        leaseId: occupyingLease?.id ?? null,
+      };
+    }
     if (replacement && occupyingLease && !input.agreedEndApproved) {
       return {
         ok: false,
@@ -312,15 +468,18 @@ export function applyIsolatedAtomicSave(
       };
     }
 
+    const resolvedAgreedEnd =
+      input.agreedEndDate ?? (startDate ? dayBefore(startDate) : null) ?? occupyingLease?.end_date ?? null;
+
     if (replacement && occupyingLease) {
-      const agreed = input.agreedEndDate ?? occupyingLease.end_date ?? null;
+      const agreed = resolvedAgreedEnd;
       next.leases = next.leases.map((row) =>
         row.id === occupyingLease.id
           ? {
               ...row,
               agreed_end_date: agreed,
               end_date: agreed ?? row.end_date,
-              status: futureStart ? row.status ?? 'active' : agreed && agreed < today ? 'ended' : row.status ?? 'active',
+              status: futureStart ? row.status ?? 'active' : 'ended',
               version: row.version + 1,
             }
           : row,
@@ -332,6 +491,7 @@ export function applyIsolatedAtomicSave(
     let lease: IsolatedLeaseRow;
     if (matchedLease) {
       lease = mergeRecord(matchedLease, leaseWrites) as IsolatedLeaseRow;
+      lease.vat_rate = storedVatRatePercent(lease.vat_rate);
       lease.version = matchedLease.version + 1;
       lease.document_ref = input.documentRef ?? matchedLease.document_ref ?? null;
       lease.unit_ids = extraUnits;
@@ -348,9 +508,18 @@ export function applyIsolatedAtomicSave(
         monthly_rent: typeof leaseWrites.monthly_rent === 'number' ? leaseWrites.monthly_rent : null,
         deposit: typeof leaseWrites.deposit === 'number' ? leaseWrites.deposit : null,
         include_vat: typeof leaseWrites.include_vat === 'boolean' ? leaseWrites.include_vat : null,
+        vat_rate: storedVatRatePercent(leaseWrites.vat_rate),
         document_ref: input.documentRef ?? null,
         status: futureStart || input.operation === 'future_lease' ? 'future' : 'active',
         version: 1,
+        property_id: input.propertyId ?? unit.property_id ?? null,
+        catalogTenantId: input.catalogTenantId ?? null,
+        catalogUnitId: input.catalogUnitId ?? null,
+        catalogLeaseId: input.catalogLeaseId ?? null,
+        catalogPropertyId: input.propertyId ?? null,
+        approved_prior_lease_id: occupyingLease?.id ?? null,
+        approved_prior_lease_version: occupyingLease ? occupyingLease.version + 1 : null,
+        approved_prior_end_date: resolvedAgreedEnd,
       };
       next.leases.push(lease);
     }
@@ -376,6 +545,32 @@ export function applyIsolatedAtomicSave(
       unitId: unit.id,
       leaseId: lease.id,
       documentRef: input.documentRef ?? null,
+      previousTenantId: occupyingLease?.tenant_id ?? null,
+      previousLeaseId: occupyingLease?.id ?? null,
+      propertyId: input.propertyId ?? unit.property_id ?? null,
+      unitIds: extraUnits,
+      effectiveDate: startDate,
+      actorUserId: input.actorUserId ?? null,
+      approvedByUserId: input.approvedByUserId ?? input.actorUserId ?? null,
+      reason: input.reason ?? input.operation,
+      notes: input.notes ?? null,
+      before: {
+        tenantId: occupyingLease?.tenant_id ?? matchedTenant?.id ?? null,
+        leaseId: occupyingLease?.id ?? matchedLease?.id ?? null,
+        unitTenantId: matchedUnit?.tenant_id ?? null,
+        monthlyRent: occupyingLease?.monthly_rent ?? matchedLease?.monthly_rent ?? null,
+      },
+      after: {
+        tenantId: tenant.id,
+        leaseId: lease.id,
+        unitTenantId: activateNow ? tenant.id : matchedUnit?.tenant_id ?? null,
+        monthlyRent: lease.monthly_rent ?? null,
+      },
+      linkedDocuments: input.documentRef ? [input.documentRef] : [],
+      catalogTenantId: input.catalogTenantId ?? null,
+      catalogUnitId: input.catalogUnitId ?? null,
+      catalogLeaseId: input.catalogLeaseId ?? null,
+      catalogPropertyId: input.propertyId ?? null,
     });
     next.appliedKeys.push(input.idempotencyKey);
 

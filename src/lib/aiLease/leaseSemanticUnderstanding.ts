@@ -129,19 +129,25 @@ export function extractGrossAreaSqm(text: string): AiLeaseScalarField<number | n
 }
 
 export function extractVatAddedOnTop(text: string): {
-  includeVat: boolean;
+  includeVat: boolean | null;
   display: string;
   index: number;
 } | null {
-  const added = text.match(
-    /(?:\+|בתוספת|יצורף|plus)\s*מע["״'׳]?מ|מע["״'׳]?מ\s*(?:בתוספת|כדין)|למ["״']?ר\s*\+\s*מע["״'׳]?מ|לחודש\s*\+\s*מע["״'׳]?מ/i,
+  const rentAt = text.search(/דמי\s*ה?שכירות|שכירות\s*חודשית/i);
+  const window = rentAt >= 0 ? text.slice(rentAt, rentAt + 900) : text;
+  const offset = rentAt >= 0 ? rentAt : 0;
+  const added = window.match(
+    /(?:\+|בתוספת|יצורף|plus)\s*מע["״'׳]?מ|מע["״'׳]?מ\s*בתוספת|למ["״']?ר\s*\+\s*מע["״'׳]?מ|לחודש\s*\+\s*מע["״'׳]?מ/i,
   );
-  if (added?.index != null) {
-    return { includeVat: false, display: 'מע״מ בתוספת', index: added.index };
+  const included = window.match(/(?<!לא\s)(?:כולל|כוללים)\s*מע["״'׳]?מ/i);
+  if (added?.index != null && included?.index != null && Math.abs(added.index - included.index) > 40) {
+    return { includeVat: null, display: 'סתירת מע״מ — יש לאמת מול הסעיף', index: offset + Math.min(added.index, included.index) };
   }
-  const included = text.match(/(?<!לא\s)(?:כולל|כוללים)\s*מע["״'׳]?מ/i);
+  if (added?.index != null) {
+    return { includeVat: false, display: 'מע״מ בתוספת', index: offset + added.index };
+  }
   if (included?.index != null) {
-    return { includeVat: true, display: 'כולל מע״מ', index: included.index };
+    return { includeVat: true, display: 'כולל מע״מ', index: offset + included.index };
   }
   return null;
 }
@@ -327,9 +333,15 @@ export function applyLeaseSemanticUnderstanding(
 
   const vat = extractVatAddedOnTop(text);
   if (vat) {
-    next.include_vat = scalar(text, vat.index, vat.includeVat, 0.8);
-    next.monthly_rent_includes_vat = { ...next.include_vat };
-    next.vat_display = scalar(text, vat.index, vat.display, 0.8);
+    if (vat.includeVat == null) {
+      next.include_vat = scalar(text, vat.index, null, 0.4);
+      next.monthly_rent_includes_vat = { ...next.include_vat };
+      next.vat_display = scalar(text, vat.index, vat.display, 0.4);
+    } else {
+      next.include_vat = scalar(text, vat.index, vat.includeVat, 0.8);
+      next.monthly_rent_includes_vat = { ...next.include_vat };
+      next.vat_display = scalar(text, vat.index, vat.display, 0.8);
+    }
   }
 
   const sharedPct = extractSharedAreaPercent(text);

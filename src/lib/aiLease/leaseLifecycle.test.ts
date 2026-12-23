@@ -72,6 +72,140 @@ describe('lease lifecycle matching and activation', () => {
     expect(replay.activatedLeaseIds).toHaveLength(0);
   });
 
+  it('blocks future activation when the previous lease changed after approval', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'base',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const future = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'future',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-12-31',
+      fields: fields({
+        'tenant.display_name': 'שוכר עתידי',
+        'tenant.company_number': '516000002',
+        'lease.start_date': '2027-01-01',
+      }),
+      today: '2026-06-01',
+    });
+    const changed = {
+      ...future.state,
+      leases: future.state.leases.map((row) =>
+        row.id === first.leaseId ? { ...row, end_date: '2027-06-30', agreed_end_date: '2027-06-30', version: row.version + 1 } : row,
+      ),
+    };
+    const blocked = activateDueFutureLeases(changed, { today: '2027-01-01' });
+    expect(blocked.activatedLeaseIds).toHaveLength(0);
+    expect(blocked.blocked[0]?.code).toBe('previous_lease_changed');
+    expect(blocked.state.units[0]?.tenant_id).toBe(first.tenantId);
+  });
+
+  it('does not activate a future lease before the approved effective date', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'base-early',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const future = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'future-early',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-12-31',
+      fields: fields({
+        'tenant.display_name': 'שוכר עתידי',
+        'tenant.company_number': '516000002',
+        'lease.start_date': '2027-01-01',
+      }),
+      today: '2026-06-01',
+    });
+    const early = activateDueFutureLeases(future.state, { today: '2026-12-31' });
+    expect(early.activatedLeaseIds).toHaveLength(0);
+    expect(early.state.units[0]?.tenant_id).toBe(first.tenantId);
+    expect(early.state.leases.find((row) => row.id === future.leaseId)?.status).toBe('future');
+  });
+
+  it('blocks activation when the unit moved to another property', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'base-moved',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+      propertyId: 'prop-a',
+    });
+    const future = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'future-moved',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-12-31',
+      propertyId: 'prop-a',
+      fields: fields({
+        'tenant.display_name': 'שוכר עתידי',
+        'tenant.company_number': '516000002',
+        'lease.start_date': '2027-01-01',
+      }),
+      today: '2026-06-01',
+    });
+    const moved = {
+      ...future.state,
+      units: future.state.units.map((row) => ({ ...row, property_id: 'prop-b' })),
+    };
+    const blocked = activateDueFutureLeases(moved, { today: '2027-01-01' });
+    expect(blocked.activatedLeaseIds).toHaveLength(0);
+    expect(blocked.blocked[0]?.code).toBe('unit_property_mismatch');
+  });
+
+  it('blocks activation when a competing future lease exists', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'base-competing',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const future = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'future-competing',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-12-31',
+      fields: fields({
+        'tenant.display_name': 'שוכר עתידי',
+        'tenant.company_number': '516000002',
+        'lease.start_date': '2027-01-01',
+      }),
+      today: '2026-06-01',
+    });
+    const competing = {
+      ...future.state,
+      leases: [
+        ...future.state.leases,
+        {
+          ...future.state.leases.find((row) => row.id === future.leaseId)!,
+          id: 'future-other',
+          tenant_id: 'tenant-other',
+        },
+      ],
+    };
+    const blocked = activateDueFutureLeases(competing, { today: '2027-01-01' });
+    expect(blocked.activatedLeaseIds).toHaveLength(0);
+    expect(blocked.blocked[0]?.code).toBe('competing_future_lease');
+    expect(blocked.state.units[0]?.tenant_id).toBe(first.tenantId);
+  });
+
   it('keeps occupancy labels for hundreds of units without relying on unit names as ids', () => {
     const units = Array.from({ length: 240 }, (_, i) => ({
       id: `u-${i}`,

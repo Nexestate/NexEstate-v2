@@ -18,5 +18,12 @@ test.describe('AI lease import approval summary', () => {
     await leaseImportAdvanceToReviewStep(page);
     await expect(page.getByTestId('lease-review-center')).toBeVisible();
     await expect(page.getByRole('button', { name: 'המשך לאישור' })).toBeVisible();
+    const continueBtn = page.getByRole('button', { name: 'המשך לאישור' });
+    if (await continueBtn.isEnabled()) {
+      await continueBtn.click();
+      await expect(page.getByText('אישור לפני שמירה')).toBeVisible();
+      await expect(page.getByTestId('apply-plan-save')).toBeEnabled();
+      await expect(page.getByTestId('lease-import-confirm-compact')).toBeVisible();
+    }
   });
 });

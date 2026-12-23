@@ -465,11 +465,11 @@ export function parseLeaseTextToExtraction(input: {
   const includeVat = boolFromLeaseText(
     text,
     [
-      /(כולל\s*מע["״'׳]?י{0,2}מ|חייבת\s*במע["״'׳]?י{0,2}מ|plus\s*VAT|\+\s*VAT|VAT\s*included)/i,
+      /(כולל\s*מע["״'׳]?י{0,2}מ|VAT\s*included)/i,
     ],
     [
-      /(לא\s*כולל\s*מע["״'׳]?י{0,2}מ|לפני\s*מע["״'׳]?י{0,2}מ|excluding\s*VAT|plus\s*VAT\s*extra)/i,
-      /(?:יצורף|בתוספת)\s*מע["״'׳]?י{0,2}מ/i,
+      /(לא\s*כולל\s*מע["״'׳]?י{0,2}מ|לפני\s*מע["״'׳]?י{0,2}מ|excluding\s*VAT|plus\s*VAT|plus\s*VAT\s*extra|\+\s*VAT)/i,
+      /(?:יצורף|בתוספת|\+)\s*מע["״'׳]?י{0,2}מ/i,
     ],
   );
   const vatRateHit = firstMatch(text, [
@@ -780,6 +780,14 @@ export function parseLeaseTextToExtraction(input: {
       : vatInclusion.value === false
         ? 'מע״מ בתוספת'
         : 'מע״מ — לא זוהה במסמך');
+  if (vatInclusion.note?.includes('סתירה')) {
+    filled.include_vat = {
+      value: null,
+      source_page: vatInclusion.source_page,
+      confidence: vatInclusion.confidence,
+    };
+    filled.monthly_rent_includes_vat = { ...filled.include_vat };
+  }
   filled.vat_display = {
     value: vatDisplayLabel,
     source_page: vatInclusion.source_page,

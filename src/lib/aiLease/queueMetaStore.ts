@@ -37,7 +37,11 @@ export function sanitizeRestoredQueueItem(item: AiLeaseQueueItem): AiLeaseQueueI
 }
 
 export function saveAiLeaseQueueMeta(userId: string, items: AiLeaseQueueItem[]): void {
-  const serializable = items.map(({ ...row }) => row);
+  const serializable = items.map((row) => {
+    const { ...copy } = row as AiLeaseQueueItem & { _file?: unknown };
+    delete copy._file;
+    return copy;
+  });
   try {
     localStorage.setItem(key(userId), JSON.stringify(serializable));
   } catch {

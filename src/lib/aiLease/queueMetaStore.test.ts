@@ -52,4 +52,15 @@ describe('sanitizeRestoredQueueItem', () => {
     expect(item.errorMessage).toBe('לא ניתן לקרוא את המסמך. אפשר לנסות שוב או להמשיך ידנית.');
     expect(item.errorMessage).not.toMatch(/42501|2f1c8a10/);
   });
+
+  it('keeps review decisions on a restored local draft', () => {
+    const item = sanitizeRestoredQueueItem(
+      baseItem({
+        fieldReview: { monthly_rent: { status: 'confirmed', value: '18500', decidedAt: 1 } },
+        reconcileDecisions: { monthly_rent: 'approved' },
+      }),
+    );
+    expect(item.fieldReview?.monthly_rent?.status).toBe('confirmed');
+    expect(item.reconcileDecisions?.monthly_rent).toBe('approved');
+  });
 });

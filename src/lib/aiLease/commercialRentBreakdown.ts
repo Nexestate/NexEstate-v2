@@ -1,5 +1,6 @@
 import type { AiLeaseExtraction } from './types';
 import { formatIndexationValueHe } from './indexationPresentation';
+import { detectRentContradictions } from './rentContradiction';
 
 /** Parcel / block metadata must not appear as monetary escalation lines. */
 export function monetaryRentScheduleText(value: string | null | undefined): string | null {
@@ -115,6 +116,15 @@ export function buildCommercialRentBreakdown(extraction: AiLeaseExtraction): Ren
         ? 'לא מוצג כערך חולץ מהחוזה'
         : undefined,
   });
+
+  for (const contradiction of detectRentContradictions(f)) {
+    rows.push({
+      label: 'סתירה לבדיקה',
+      value: contradiction.summaryHe,
+      source: 'document',
+      note: contradiction.sourcesHe.join(' | '),
+    });
+  }
 
   return rows;
 }

@@ -184,7 +184,7 @@ export function LeaseImportReviewWorkbench({
         ) : null}
       </div>}
 
-      {!extraction.fields.unit_number?.value && match?.property_id && onSelectUnit ? (
+      {!extraction.fields.unit_number?.value && match?.property_id && !match.unit_id && onSelectUnit ? (
         <section className="rounded-lg border border-border/80 p-3">
           <h3 className="text-sm font-semibold">שיוך יחידה מהמערכת</h3>
           <p className="mt-1 text-xs text-muted-foreground">

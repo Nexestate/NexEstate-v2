@@ -70,3 +70,14 @@ export function preservesActiveLeasePeriod(kind: LeaseImportOperationKind): bool
     kind === 'terms_change'
   );
 }
+
+export function updatesExistingLeaseRecord(kind: LeaseImportOperationKind): boolean {
+  return (
+    preservesActiveLeasePeriod(kind) ||
+    kind === 'lease_extension'
+  );
+}
+
+export function createsReplacementLease(kind: LeaseImportOperationKind): boolean {
+  return kind === 'tenant_replacement' || kind === 'future_lease' || kind === 'replace_lease';
+}

@@ -1,0 +1,122 @@
+import { useMemo } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
+import { formatBusinessDate } from '../../lib/datetimeIl';
+import { loadIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
+import {
+  chronologicalLeases,
+  historyTitleHe,
+  listRentalHistory,
+  type RentalHistoryScope,
+} from '../../lib/aiLease/rentalHistory';
+import { activateDueFutureLeases } from '../../lib/aiLease/futureLeaseActivation';
+import { saveIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
+
+function tenantName(state: ReturnType<typeof loadIsolatedAtomicState>, id?: string | null): string {
+  if (!id) return '—';
+  return state.tenants.find((row) => row.id === id)?.display_name ?? id;
+}
+
+function unitLabel(state: ReturnType<typeof loadIsolatedAtomicState>, ids?: string[] | null, fallback?: string | null): string {
+  const list = ids?.length ? ids : fallback ? [fallback] : [];
+  if (list.length === 0) return '—';
+  return list
+    .map((id) => state.units.find((row) => row.id === id || row.catalog_unit_id === id)?.unit_number ?? id)
+    .join(', ');
+}
+
+export function RentalHistoryPanel({
+  scope,
+  title = 'היסטוריית שכירות',
+}: {
+  scope: RentalHistoryScope;
+  title?: string;
+}) {
+  const { user } = useAuth();
+  const userId = user?.id ?? '';
+  const view = useMemo(() => {
+    if (!userId) return { history: [], leases: [], blocked: [] as string[], state: null };
+    const state = loadIsolatedAtomicState(userId);
+    const activation = activateDueFutureLeases(state);
+    if (activation.activatedLeaseIds.length > 0) {
+      saveIsolatedAtomicState(userId, activation.state);
+    }
+    const next = activation.activatedLeaseIds.length > 0 ? activation.state : state;
+    return {
+      history: listRentalHistory(next, scope),
+      leases: chronologicalLeases(next, scope),
+      blocked: activation.blocked.map((row) => row.messageHe),
+      state: next,
+    };
+  }, [scope.leaseId, scope.propertyId, scope.tenantId, scope.unitId, userId]);
+
+  if (!userId || !view.state) return null;
+  const state = view.state;
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card/60 p-3" data-testid="rental-history-panel">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {view.blocked.length > 0 ? (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="alert">
+          {view.blocked.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
+      {view.leases.length > 0 ? (
+        <ol className="space-y-1 text-sm">
+          {view.leases.map((lease) => (
+            <li key={lease.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted/30 px-2 py-1.5">
+              <span>
+                {lease.timeline === 'previous' ? 'קודם' : lease.timeline === 'future' ? 'עתידי' : 'נוכחי'}
+                {' · '}
+                {tenantName(state, lease.tenant_id)}
+                {' · '}
+                {lease.start_date ? formatBusinessDate(lease.start_date) : '—'}
+                {' – '}
+                {lease.end_date ? formatBusinessDate(lease.end_date) : '—'}
+              </span>
+              <span className="text-muted-foreground">{lease.monthly_rent != null ? `${lease.monthly_rent} ₪` : '—'}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">אין עדיין היסטוריית ייבוא מבודדת לרשומה זו.</p>
+      )}
+      {view.history.length > 0 ? (
+        <ul className="space-y-2">
+          {view.history.map((row) => (
+            <li key={`${row.idempotencyKey}-${row.at}`} className="rounded-lg border border-border/70 px-3 py-2 text-sm">
+              <p className="font-medium">{historyTitleHe(row)}</p>
+              <p className="text-muted-foreground">
+                ביצוע {formatBusinessDate(new Date(row.at).toISOString())}
+                {row.effectiveDate ? ` · תחולה ${formatBusinessDate(row.effectiveDate)}` : ''}
+              </p>
+              <p className="text-muted-foreground">
+                שוכר קודם: {tenantName(state, row.previousTenantId)} · שוכר חדש: {tenantName(state, row.tenantId)}
+              </p>
+              <p className="text-muted-foreground">
+                חוזה קודם: {row.previousLeaseId ?? '—'} · חוזה חדש: {row.leaseId}
+              </p>
+              <p className="text-muted-foreground">יחידות: {unitLabel(state, row.unitIds, row.unitId)}</p>
+              {row.actorUserId ? <p className="text-muted-foreground">בוצע על ידי: {row.actorUserId}</p> : null}
+              {row.approvedByUserId ? <p className="text-muted-foreground">אושר על ידי: {row.approvedByUserId}</p> : null}
+              {row.reason ? <p>סיבה: {historyTitleHe(row)}</p> : null}
+              {row.notes ? <p>הערות: {row.notes}</p> : null}
+              {row.before || row.after ? (
+                <p className="text-muted-foreground">
+                  לפני: שוכר {tenantName(state, String(row.before?.tenantId ?? ''))} · שכירות {String(row.before?.monthlyRent ?? '—')}
+                  {' · '}
+                  אחרי: שוכר {tenantName(state, String(row.after?.tenantId ?? ''))} · שכירות {String(row.after?.monthlyRent ?? '—')}
+                </p>
+              ) : null}
+              {row.linkedDocuments?.length ? <p>מסמכים: {row.linkedDocuments.join(', ')}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        חוזים ושוכרים קודמים נשמרים. חובות, תשלומים, פיקדונות וערבויות אינם עוברים אוטומטית בין שוכרים.
+      </p>
+    </section>
+  );
+}
