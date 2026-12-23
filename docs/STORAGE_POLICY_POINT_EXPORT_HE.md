@@ -36,7 +36,8 @@ AND (
 - `broker_or_agency_media_is_public(text)` — לא קיימת בפרוד לפני החלה מאושרת
 
 ## החלה
-`supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`
+`supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`  
+**סטטוס 23.12.2026 אחרי אישור מותנה:** לא הוחל. MCP לקריאה בלבד, PAT פריסה קיים מחזיר 401, אין סיסמת DB. בפרוד עדיין `permission denied for table broker_public_profiles`. ספירות אחרי ניסיון ההחלה: 29/31/30/12.
 
 ## Rollback מאומת במבודד
 `supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql`  
