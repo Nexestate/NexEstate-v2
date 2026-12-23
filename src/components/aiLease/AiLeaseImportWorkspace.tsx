@@ -1369,6 +1369,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             {selected.storageStatus === 'saved' && selected.storageMessageHe && step < 3 && !isScanning ? (
               <p className="text-sm text-success">{selected.storageMessageHe}</p>
             ) : null}
+            {selected.fileRestoreSource === 'server' && step < 3 && !isScanning ? (
+              <p className="text-sm text-muted-foreground">המסמך נטען מהאחסון הפרטי בשרת.</p>
+            ) : null}
+            {selected.fileRestoreSource === 'device' && selected.storageStatus === 'saved' && step < 3 && !isScanning ? (
+              <p className="text-sm text-warning">המסמך נטען מהמכשיר כי הורדה מהשרת לא הצליחה. רעננו שוב אחרי בדיקת החיבור.</p>
+            ) : null}
             {selected.storageStatus === 'failed' && !isScanning && step < 2 ? (
               <Button type="button" size="sm" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
                 נסה לשמור שוב

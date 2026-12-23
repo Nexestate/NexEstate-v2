@@ -3,13 +3,6 @@ name: playwright-qa
 
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'e2e/**'
-      - 'playwright.config.ts'
-      - 'package.json'
-      - '.github/workflows/playwright-qa.yml'
-      - '.github/workflows/unit-build.yml'
   workflow_dispatch:
 
 jobs:

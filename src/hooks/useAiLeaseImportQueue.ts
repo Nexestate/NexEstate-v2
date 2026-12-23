@@ -6,6 +6,7 @@ import {
   saveAiLeaseQueueFile,
 } from '../lib/aiLease/localQueueFileStore';
 import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
+import { shouldRestoreLeaseFileFromServer } from '../lib/aiLease/restoreLeaseImportFile';
 import { extractLeaseDocumentLocally, inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
 import { replaceDocumentPage, splitDocumentPages } from '../lib/aiLease/documentPageText';
 import { fileContentHash } from '../lib/aiLease/fileContentHash';
@@ -99,25 +100,32 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     void (async () => {
       const availability: Record<string, boolean> = {};
       for (const row of restored) {
+        if (shouldRestoreLeaseFileFromServer(row) && row.storagePath) {
+          const blob = await downloadAiLeaseStorageFile(row.storagePath);
+          if (blob) {
+            const file = new File([blob], row.uploadFileName, { type: blob.type || 'application/pdf' });
+            memoryFiles.set(row.id, file);
+            availability[row.id] = true;
+            await saveAiLeaseQueueFile(row.id, file).catch(() => undefined);
+            setItems((cur) =>
+              cur.map((item) => (item.id === row.id ? { ...item, fileRestoreSource: 'server' } : item)),
+            );
+            continue;
+          }
+        }
         const local = await loadAiLeaseQueueFile(row.id).catch(() => null);
         if (local) {
           memoryFiles.set(row.id, local);
           availability[row.id] = true;
           const hash = row.contentHash || (await fileContentHash(local).catch(() => ''));
-          if (hash && hash !== row.contentHash) {
-            setItems((cur) => cur.map((item) => (item.id === row.id ? { ...item, contentHash: hash } : item)));
-          }
+          setItems((cur) =>
+            cur.map((item) =>
+              item.id === row.id
+                ? { ...item, fileRestoreSource: 'device', contentHash: hash && hash !== row.contentHash ? hash : item.contentHash }
+                : item,
+            ),
+          );
           continue;
-        }
-        if (row.storagePath) {
-          const blob = await downloadAiLeaseStorageFile(row.storagePath);
-          if (blob) {
-            const file = new File([blob], row.uploadFileName, { type: blob.type });
-            memoryFiles.set(row.id, file);
-            availability[row.id] = true;
-            await saveAiLeaseQueueFile(row.id, file).catch(() => undefined);
-            continue;
-          }
         }
         availability[row.id] = false;
       }

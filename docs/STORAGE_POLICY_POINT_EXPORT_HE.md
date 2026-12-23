@@ -4,13 +4,21 @@
 **יעד קריאה:** Supabase `ynpdtbgmbunntckqmcaf` · `https://ynpdtbgmbunntckqmcaf.supabase.co` בלבד  
 **אין סודות בקובץ זה.**
 
-## ספירות בזמן הייצוא
+## ספירות בזמן הייצוא (לפני Apply — 23.12.2026)
 - חוזים 29 · שוכרים 31 · יחידות 30 · אובייקטי Storage 12
 - כל 12 האובייקטים ב-`ai-lease-imports`
 - `broker-public-media`: 0 אובייקטים
-- `broker_or_agency_media_is_public` לא קיימת
+- `broker_or_agency_media_is_public` **לא** קיימת (לפני Apply)
 - `authenticated`/`anon` בלי SELECT על `broker_public_profiles` ו-`agency_public_profiles`
 - ACL פרופילים: `anon=Dxtm`, `authenticated=Dxtm` (בלי SELECT/INSERT/UPDATE/DELETE)
+
+## מצב אחרי Apply ידני (23.12.2026 — אומת Verify + MCP קריאה)
+- ספירות ללא שינוי: 29 / 31 / 30 / 12
+- `broker_or_agency_media_is_public(text)` קיימת · SECURITY DEFINER · `search_path=public, pg_temp`
+- EXECUTE: `anon`, `authenticated`; **לא** ל-`public`
+- עדיין **אין** SELECT ישיר על טבלאות פרופיל ל-`anon`/`authenticated`
+- `broker_public_media_public_read` משתמשת ב-`broker_or_agency_media_is_public(name)` (לא ב-SELECT ישיר לפרופיל)
+- רישום `20261219130000` ב-`schema_migrations`: להשלים עם `record-stage1-migration.sql` אחרי UAT אפליקציה
 
 ## מדיניות `storage.objects` שיושפעו אם יוחל ה-helper
 
@@ -33,11 +41,11 @@ AND (
 
 ## פונקציות
 - `broker_public_media_user_id(p_path text)` — קיימת, לא SECURITY DEFINER
-- `broker_or_agency_media_is_public(text)` — לא קיימת בפרוד לפני החלה מאושרת
+- `broker_or_agency_media_is_public(text)` — **קיימת בפרוד** אחרי Apply ידני 23.12.2026
 
 ## החלה
-`supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`  
-**סטטוס 23.12.2026 אחרי אישור מותנה:** לא הוחל. MCP לקריאה בלבד, PAT פריסה קיים מחזיר 401, אין סיסמת DB. בפרוד עדיין `permission denied for table broker_public_profiles`. ספירות אחרי ניסיון ההחלה: 29/31/30/12.
+`scripts/manual-sql-editor/stage1-storage-apply.sql` (PR #227) / `supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`  
+**סטטוס:** הוחל ידנית בפרוד 23.12.2026. Rollback: `scripts/manual-sql-editor/stage1-storage-rollback.sql` (מחזיר את גוף המדיניות **לפני** בסעיף למעלה).
 
 ## Rollback מאומת במבודד
 `supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql`  

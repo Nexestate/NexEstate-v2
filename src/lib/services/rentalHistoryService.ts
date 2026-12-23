@@ -48,6 +48,7 @@ function asOperation(value: string): IsolatedSaveOperation {
 
 export function mapHistoryRow(row: HistoryRow): IsolatedSaveHistory {
   return {
+    historyId: row.id,
     at: new Date(row.executed_at).getTime(),
     idempotencyKey: row.idempotency_key,
     operation: asOperation(row.operation),

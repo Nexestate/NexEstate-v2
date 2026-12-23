@@ -54,6 +54,7 @@ export type AiLeaseQueueItem = {
   providerTrace?: string[];
   storagePath?: string;
   storageStatus?: 'saved' | 'local_only' | 'failed';
+  fileRestoreSource?: 'server' | 'device';
   storageMessageHe?: string;
   storageDiagCode?: string;
   storageFailureHistory?: string[];

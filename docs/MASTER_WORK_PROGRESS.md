@@ -2,6 +2,22 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 23.12.2026 — סבב הפעלה ידנית, שחזור Storage מהשרת, persist כבוי
+
+- חבילת הפעלה מלאה: `docs/owner-activation-pack/README_HE.md` + SQL ב-`scripts/manual-sql-editor/` (אימות בשורות נפרדות ל-CSV). PDF סינתטי: `docs/owner-activation-pack/חוזה-בדיקת-אחסון-סינתטי.pdf`.
+- שחזור מסמך אחרי רענון קורא קודם ל-Storage כשהשמירה סומנה `saved`. הודעה בעברית מבחינה בין שרת למכשיר.
+- RPC מוחזק חוסם משתמש חסום/`is_active=false`. הפעלת חוזה עתידי בשרת רצה רק כש-persist דלוק, בטעינת לוח הבקרה. תיקון עסקי זמין מפאנל ההיסטוריה כשהכתיבה דלוקה.
+- CI: unit-build ו-Playwright רצים על כל PR, כולל תיעוד, כדי לאפשר check מחייב בלי לחסום docs.
+- persist כבוי. Stage 2/3 לא הוחלו. אין החלה מהסוכן.
+
+## 23.12.2026 — Stage 1 Storage helper הוחל ידנית בפרוד, Verify 14/14
+
+- **החלה ידנית** ב-SQL Editor (`ynpdtbgmbunntckqmcaf`): `stage1-storage-apply.sql` מ-#227. **Preflight** 12/12 ו-**Verify** 14/14 אצל הבעלים; **אימות MCP קריאה בלבד** תואם: חוזים 29, שוכרים 31, יחידות 30, Storage 12; `broker_or_agency_media_is_public` קיימת (SECURITY DEFINER, `search_path=public, pg_temp`); EXECUTE ל-`anon`/`authenticated`; אין EXECUTE ל-`public`; אין SELECT על טבלאות פרופיל; מדיניות `broker_public_media_public_read` משתמשת ב-helper.
+- **רישום מיגרציה:** `20261219130000` **עדיין לא** ב-`supabase_migrations.schema_migrations` (MCP) — להריץ `record-stage1-migration.sql` אחרי בדיקות אפליקציה (העלאה/הורדה/תצוגה).
+- **בדיקות אפליקציה:** לא בוצעו מהסוכן (אין session). הוראות מפורטות למטה בדוח זה ובתשובת הצ'אט; persist **כבוי**; Stage 2/3 **לא** הוחלו; `lease_rental_history` לא קיימת.
+- **ייצוא נקודתי:** `docs/STORAGE_POLICY_POINT_EXPORT_HE.md` עודכן עם מצב אחרי החלה (גוף מדיניות ישן נשמר ל-rollback).
+- **מודולים במקביל:** #228 — `PortfolioLedgerSummary` על תשלומים/דוחות (`finance_property_balances`); מרכז תחזוקה על `service_requests`.
+
 ## 23.12.2026 — מיזוג #225, Storage לא הוחל, persist כבוי
 
 - **#225** מוזג ל-`main` כ-`b0bb454` אחרי HEAD `9f04f4b` ו-CI ירוק: unit-and-build, Playwright, Vercel. פרוד: `https://www.nexestate.co` באנדל `index-jrLEsYnp.js`, בית והתחברות 200. ספירות ללא שינוי: חוזים 29, שוכרים 31, יחידות 30, Storage 12. C1 `true`. דגל persist כבוי (`Ra` בודק רק `"true"`, והמפתח לא מופיע במפת הסביבה). טבלת היסטוריה ו-RPC אטומי לא הוחלו.

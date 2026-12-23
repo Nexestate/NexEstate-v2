@@ -44,6 +44,15 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
   END IF;
+  IF public.admin_is_user_banned(v_uid) THEN
+    RAISE EXCEPTION 'user is banned';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = v_uid AND coalesce(p.is_active, true) = false
+  ) THEN
+    RAISE EXCEPTION 'user is inactive';
+  END IF;
   IF v_key IS NULL OR v_operation IS NULL OR v_property_id IS NULL OR v_unit_id IS NULL THEN
     RAISE EXCEPTION 'missing required persist fields';
   END IF;
@@ -287,6 +296,15 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
   END IF;
+  IF public.admin_is_user_banned(v_uid) THEN
+    RAISE EXCEPTION 'user is banned';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = v_uid AND coalesce(p.is_active, true) = false
+  ) THEN
+    RAISE EXCEPTION 'user is inactive';
+  END IF;
   IF NOT coalesce(p_approved, false) THEN
     RAISE EXCEPTION 'correction approval required';
   END IF;
@@ -387,6 +405,15 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
+  END IF;
+  IF public.admin_is_user_banned(v_uid) THEN
+    RAISE EXCEPTION 'user is banned';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = v_uid AND coalesce(p.is_active, true) = false
+  ) THEN
+    RAISE EXCEPTION 'user is inactive';
   END IF;
   IF NOT coalesce(p_approved, false) THEN
     RAISE EXCEPTION 'activation approval required';

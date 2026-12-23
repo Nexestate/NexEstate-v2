@@ -98,7 +98,9 @@ $$;
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean
 LANGUAGE sql STABLE AS $$ SELECT false $$;
 
-CREATE TABLE public.profiles (id uuid PRIMARY KEY);
+CREATE TABLE public.profiles (id uuid PRIMARY KEY, is_active boolean NOT NULL DEFAULT true);
+CREATE OR REPLACE FUNCTION public.admin_is_user_banned(p_user_id uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$ SELECT p_user_id = '33333333-3333-3333-3333-333333333333' $$;
 CREATE TABLE public.properties (
   id uuid PRIMARY KEY,
   broker_id uuid,
@@ -158,7 +160,7 @@ CREATE TABLE public.payments (
   amount numeric
 );
 
-INSERT INTO public.profiles VALUES ('${MANAGER}'), ('${OTHER}');
+INSERT INTO public.profiles VALUES ('${MANAGER}', true), ('${OTHER}', true), ('33333333-3333-3333-3333-333333333333', true);
 INSERT INTO public.properties VALUES ('${PROPERTY}', '${MANAGER}', '${MANAGER}');
 INSERT INTO public.property_units VALUES ('${UNIT}', '${PROPERTY}', '12', '${TENANT}', 'occupied', 4000, now());
 INSERT INTO public.tenants (id, manager_id, broker_id, full_name, status, property_id, unit_id)
@@ -356,6 +358,21 @@ const foreign = psql(
   { role: 'authenticated', uid: OTHER },
 );
 check('foreign manager cannot persist', foreign.status !== 0, (foreign.stderr || '').slice(0, 200));
+
+const banned = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'banned-1',
+    operation: 'new_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'חסום',
+    start_date: '2028-01-01',
+    monthly_rent: 1000,
+    is_future: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: '33333333-3333-3333-3333-333333333333' },
+);
+check('banned manager cannot persist', banned.status !== 0 && /banned/.test(banned.stderr || ''), (banned.stderr || '').slice(0, 200));
 
 const historyId = psql(`SELECT id FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
 const corrected = psql(
