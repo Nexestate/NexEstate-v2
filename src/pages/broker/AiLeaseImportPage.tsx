@@ -82,7 +82,11 @@ export function AiLeaseImportPage() {
     >
       {applyPreview ? (
         <div
-          className="mb-4 rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-success whitespace-pre-wrap"
+          className={
+            /הוחזרה|נעצרה|חסומה|נכשלה/.test(applyPreview)
+              ? 'mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive whitespace-pre-wrap'
+              : 'mb-4 rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-success whitespace-pre-wrap'
+          }
           role="status"
         >
           {applyPreview}

@@ -39,6 +39,7 @@ import { LeaseImportSplitPane } from './LeaseImportSplitPane';
 import { LeaseImportWorkbenchAnnexSection } from './LeaseImportWorkbenchAnnexSection';
 import { LeaseImportWorkbenchExtendedSection } from './LeaseImportWorkbenchExtendedSection';
 import { LeasePdfViewer } from './LeasePdfViewer';
+import { LeaseImportUnitPicker } from './LeaseImportUnitPicker';
 
 export function LeaseImportReviewWorkbench({
   item,
@@ -183,27 +184,22 @@ export function LeaseImportReviewWorkbench({
         ) : null}
       </div>}
 
-      {!extraction.fields.unit_number?.value && match?.property_id && onSelectUnit ? (
-        <section className="rounded-lg border border-border/80 p-3" data-testid="lease-import-unit-picker">
+      {!extraction.fields.unit_number?.value && match?.property_id && !match.unit_id && onSelectUnit ? (
+        <section className="rounded-lg border border-border/80 p-3">
           <h3 className="text-sm font-semibold">שיוך יחידה מהמערכת</h3>
           <p className="mt-1 text-xs text-muted-foreground">
             מספר יחידה פנימי לא מופיע בחוזה. בחרו יחידה קיימת בנכס — המקור יישאר מהמערכת, לא מהמסמך.
           </p>
-          <select
-            className="mt-2 h-10 w-full rounded-lg border border-border bg-input px-3 text-sm"
-            value={match.unit_id ?? ''}
-            onChange={(e) => onSelectUnit(e.target.value)}
-          >
-            <option value="">בחרו יחידה</option>
-            {(catalog?.units ?? [])
-              .filter((unit) => unit.property_id === match.property_id)
-              .map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.label}
-                  {unit.unit_number ? ` · ${unit.unit_number}` : ''}
-                </option>
-              ))}
-          </select>
+          <div className="mt-2">
+            <LeaseImportUnitPicker
+              catalog={catalog}
+              propertyId={match.property_id}
+              selectedUnitId={match.unit_id}
+              onSelect={(unitId) => {
+                if (unitId) onSelectUnit(unitId);
+              }}
+            />
+          </div>
         </section>
       ) : null}
 

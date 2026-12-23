@@ -151,6 +151,9 @@ export type AiLeaseMatchRefs = {
   create_unit?: boolean;
   /** Extra units when the lease covers more than one unit. */
   additional_unit_ids?: string[];
+  /** Agreed end date for the previous tenancy. Never applied without explicit approval. */
+  agreed_end_date?: string | null;
+  agreed_end_approved?: boolean;
 };
 
 export type AiLeaseFieldDecisionState = 'pending' | 'approved' | 'rejected';

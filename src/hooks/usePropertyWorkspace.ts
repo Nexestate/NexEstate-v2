@@ -13,6 +13,11 @@ import {
   buildWorkspaceSnapshot,
 } from '../lib/propertyWorkspace';
 import type { Lease, Payment, PropertyWithUnits, SigningLink, Tenant } from '../types/domain';
+import { loadIsolatedAtomicState } from '../lib/aiLease/isolatedAtomicSave';
+import { overlayIsolatedPropertyWorkspace } from '../lib/aiLease/overlayIsolatedWorkspace';
+import { historyTitleHe, listRentalHistory } from '../lib/aiLease/rentalHistory';
+import { formatBusinessDate } from '../lib/datetimeIl';
+import { isDemoMode } from '../lib/services/serviceHelpers';
 
 async function loadOptional<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -59,8 +64,6 @@ export function usePropertyWorkspace(propertyId?: string) {
           return;
         }
 
-        setProperty(p);
-
         const [t, l, pay, allLinks] = await Promise.all([
           loadOptional('tenants', () => fetchTenantsForProperties([propertyId], user.id), [] as Tenant[]),
           loadOptional('leases', () => fetchLeasesForProperties([propertyId]), [] as Lease[]),
@@ -68,8 +71,18 @@ export function usePropertyWorkspace(propertyId?: string) {
           loadOptional('signing links', () => fetchSigningLinks(user.id), [] as SigningLink[]),
         ]);
 
-        setTenants(t);
-        setLeases(l);
+        const overlaid = isDemoMode()
+          ? overlayIsolatedPropertyWorkspace({
+              property: p,
+              tenants: t,
+              leases: l,
+              state: loadIsolatedAtomicState(user.id),
+            })
+          : { property: p, tenants: t, leases: l };
+
+        setProperty(overlaid.property);
+        setTenants(overlaid.tenants);
+        setLeases(overlaid.leases);
         setPayments(pay);
         setLinks(allLinks.filter((link) => link.property_id === propertyId));
       } catch (err) {
@@ -99,10 +112,26 @@ export function usePropertyWorkspace(propertyId?: string) {
     [snapshot, propertyId],
   );
 
-  const activity = useMemo(
-    () => buildPropertyActivity({ leases, payments, links }),
-    [leases, payments, links],
-  );
+  const activity = useMemo(() => {
+    const base = buildPropertyActivity({ leases, payments, links });
+    if (!user?.id || !propertyId) return base;
+    const isolated = loadIsolatedAtomicState(user.id);
+    const extra = listRentalHistory(isolated, { propertyId }).map((row) => ({
+      id: `rental-${row.idempotencyKey}`,
+      at: new Date(row.at).toISOString(),
+      title: historyTitleHe(row),
+      detail: [
+        row.previousTenantId
+          ? `${isolated.tenants.find((tenant) => tenant.id === row.previousTenantId)?.display_name ?? row.previousTenantId} → ${isolated.tenants.find((tenant) => tenant.id === row.tenantId)?.display_name ?? row.tenantId}`
+          : null,
+        row.effectiveDate ? `תחולה ${formatBusinessDate(row.effectiveDate)}` : null,
+        row.notes,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    }));
+    return [...extra, ...base].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 20);
+  }, [leases, payments, links, propertyId, user?.id]);
 
   return {
     property,

@@ -14,7 +14,7 @@
 | GitHub CLI פעיל | `Adwrks365`. החשבון `Nexestate` מחובר אך לא פעיל |
 | Push | `credential.https://github.com.helper` מפעיל את `gh auth git-credential`, ולכן משתמש בחשבון הפעיל `Adwrks365` |
 | Git Credential Manager | `git credential-manager github list` מציג `Nexestate` |
-| פתיחת PR ומיזוג | `#213`–`#215` נפתחו ומוזגו על ידי `Adwrks365` |
+| פתיחת PR ומיזוג | `#213`–`#219` נפתחו ומוזגו על ידי `Adwrks365`. `#221` נפתח על ידי `Adwrks365`. בבדיקה ב-23.12.2026 החשבון הפעיל עדיין `Adwrks365`; `Nexestate` מחובר ב-keyring אך לא פעיל |
 | Vercel | פריסות נוצרות על ידי `vercel[bot]`. אין תלות שנמדדה בטוקן Git של `Adwrks365` לפריסה עצמה. חיבור GitHub של פרויקט Vercel לא נבדק בלי CLI של Vercel |
 | MCP | `supabase-nexestate` מחובר לפרויקט `ynpdtbgmbunntckqmcaf` |
 

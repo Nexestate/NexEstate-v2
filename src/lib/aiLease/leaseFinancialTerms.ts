@@ -82,20 +82,60 @@ export function extractRentEscalationNotes(text: string): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
+const VAT_ADDED =
+  /(?:יצורף|בתוספת|\+)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*בתוספת|(?:למ["״']?ר|לחודש)\s*\+\s*מע["״'׳]?י{0,2}מ/i;
+const VAT_INCLUDED = /(?:כולל|כוללים|משולם\s*עם)\s*מע["״'׳]?י{0,2}מ/i;
+const VAT_EXCLUDED = /(?:לא\s*כולל|לפני)\s*מע["״'׳]?י{0,2}מ/i;
+const VAT_NOT_CHARGED = /מע["״'׳]?י{0,2}מ\s*לא\s*חל|פטור\s*ממע["״'׳]?י{0,2}מ/i;
+
+function rentClauseWindow(text: string): { window: string; offset: number } {
+  const rent = text.search(/דמי\s*ה?שכירות|שכירות\s*חודשית|monthly\s*rent/i);
+  if (rent < 0) return { window: text, offset: 0 };
+  return { window: text.slice(rent, rent + 900), offset: rent };
+}
+
 export function extractVatInclusion(
   text: string,
 ): { value: boolean | null; source_page: number; confidence: number; note?: string } {
-  const added = text.match(
-    /(?:יצורף|בתוספת|עם|\+)\s*מע["״'׳]?י{0,2}מ|מע["״'׳]?י{0,2}מ\s*(?:בתוספת|כדין)|(?:למ["״']?ר|לחודש)\s*\+\s*מע["״'׳]?י{0,2}מ/i,
-  );
-  const included = text.match(/(?:כולל|כוללים|משולם\s*עם)\s*מע["״'׳]?י{0,2}מ/i);
-  const excluding = text.match(/(?:לא\s*כולל|לפני)\s*מע["״'׳]?י{0,2}מ/i);
-  const notCharged = text.match(/מע["״'׳]?י{0,2}מ\s*לא\s*חל|פטור\s*ממע["״'׳]?י{0,2}מ/i);
-  if (added && !included) {
+  const { window, offset } = rentClauseWindow(text);
+  const addedNear = window.match(VAT_ADDED);
+  const includedNear = window.match(VAT_INCLUDED);
+  if (addedNear && includedNear) {
+    const addedAt = (addedNear.index ?? 0) + offset;
+    const includedAt = (includedNear.index ?? 0) + offset;
+    if (Math.abs(addedAt - includedAt) > 40) {
+      return {
+        value: addedAt < includedAt ? false : true,
+        source_page: pageAt(text, Math.min(addedAt, includedAt)),
+        confidence: 0.42,
+        note: 'סתירת מע״מ — יש לאמת מול הסעיף',
+      };
+    }
+  }
+  if (addedNear) {
+    return { value: false, source_page: pageAt(text, (addedNear.index ?? 0) + offset), confidence: 0.78, note: 'מע״מ בתוספת' };
+  }
+  if (includedNear) {
+    return { value: true, source_page: pageAt(text, (includedNear.index ?? 0) + offset), confidence: 0.76, note: 'כולל מע״מ' };
+  }
+
+  const added = text.match(VAT_ADDED);
+  const included = text.match(VAT_INCLUDED);
+  const excluding = text.match(VAT_EXCLUDED);
+  const notCharged = text.match(VAT_NOT_CHARGED);
+  if (added && included) {
+    return {
+      value: null,
+      source_page: pageAt(text, added.index ?? 0),
+      confidence: 0.35,
+      note: 'סתירת מע״מ — יש לאמת מול הסעיף',
+    };
+  }
+  if (added) {
     return { value: false, source_page: pageAt(text, added.index ?? 0), confidence: 0.68, note: 'מע״מ בתוספת' };
   }
   if (included) {
-    return { value: true, source_page: pageAt(text, included.index ?? 0), confidence: 0.66 };
+    return { value: true, source_page: pageAt(text, included.index ?? 0), confidence: 0.66, note: 'כולל מע״מ' };
   }
   if (excluding) {
     return { value: false, source_page: pageAt(text, excluding.index ?? 0), confidence: 0.64 };

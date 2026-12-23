@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
-import { explainMatch, rankTenantMatches, uniqueTop } from './matchLeaseRecords';
+import { explainMatch, rankTenantMatches, rankUnitMatches, uniqueTop } from './matchLeaseRecords';
 import type { AiLeaseMatchCatalog } from './liveMatchCatalog';
 
 const catalog: AiLeaseMatchCatalog = {
@@ -74,5 +74,19 @@ describe('matchLeaseRecords', () => {
     ]);
     expect(ranked[0]?.row.id).toBe('amartek');
     expect(ranked[0]?.score).toBeGreaterThan(ranked[1]?.score ?? 0);
+  });
+
+  it('does not treat a large area gap as a certain unit match', () => {
+    const extraction = parseLeaseTextToExtraction({
+      fileName: 'lease.pdf',
+      text: 'שטח נטו 80 מ"ר\nקומה 2\nדמי שכירות: 8000',
+      pageCount: 1,
+    });
+    const ranked = rankUnitMatches(extraction, [
+      { id: 'small', property_id: 'p1', label: 'מחסן', floor: 2, area_sqm: 20 },
+      { id: 'fit', property_id: 'p1', label: 'משרד', floor: 2, area_sqm: 80 },
+    ]);
+    expect(ranked[0]?.row.id).toBe('fit');
+    expect(ranked.find((row) => row.row.id === 'small')?.score ?? 0).toBeLessThan(25);
   });
 });

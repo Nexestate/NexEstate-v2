@@ -153,7 +153,14 @@ function blockerFor(row: WorkbenchFieldRow): ReviewBlocker | null {
   }
   if (!row.critical) return null;
   if (row.empty) {
-    return { ...base, kind: 'missing', reasonHe: 'נתון נדרש שלא נמצא במסמך.' };
+    return {
+      ...base,
+      kind: 'missing',
+      reasonHe:
+        row.key === 'unit_number'
+          ? 'מספר יחידה לא מופיע בחוזה. בחרו יחידה קיימת במערכת — אין צורך להמציא מספר מהמסמך.'
+          : 'נתון נדרש שלא נמצא במסמך.',
+    };
   }
   if (row.hasDocumentValue && row.source === 'inferred') {
     return { ...base, kind: 'confirm', reasonHe: 'הערך חושב ולא נכתב במפורש בחוזה — אשרו או תקנו.' };

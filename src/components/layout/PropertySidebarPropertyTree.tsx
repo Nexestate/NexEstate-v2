@@ -29,7 +29,7 @@ const SECTION_CREATE: Partial<Record<(typeof PROPERTY_SIDEBAR_PRIMARY)[number], 
 };
 
 const SUB_LINK =
-  'flex min-h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] leading-snug whitespace-nowrap transition-colors';
+  'flex min-h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm leading-snug whitespace-nowrap transition-colors';
 const SUB_LINK_ACTIVE = 'bg-primary/10 font-medium text-primary';
 const SUB_LINK_IDLE = 'text-sidebar-foreground/75 hover:bg-muted hover:text-sidebar-foreground';
 

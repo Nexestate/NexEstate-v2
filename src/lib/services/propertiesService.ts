@@ -3,6 +3,7 @@ import { presentationUnit } from '../unitOccupancy';
 import type { PropertyUnit, PropertyWithUnits } from '../../types/domain';
 import { isManagedPortfolioProperty } from '../propertyPortfolioScope';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
+import { overlayIsolatedLeases, overlayIsolatedProperty } from '../aiLease/overlayIsolatedWorkspace';
 
 type LeaseLink = { id: string; tenant_id: string; tenant_name: string };
 
@@ -46,7 +47,7 @@ function mapUnitRow(u: Record<string, unknown>): PropertyUnit {
 
 function demoLeasesByUnit(propertyId: string): Map<string, LeaseLink> {
   const map = new Map<string, LeaseLink>();
-  for (const lease of DEMO_LEASES) {
+  for (const lease of overlayIsolatedLeases(DEMO_LEASES)) {
     if (lease.property_id === propertyId && lease.is_active && lease.unit_id) {
       map.set(lease.unit_id, {
         id: lease.id,
@@ -157,9 +158,11 @@ export async function fetchProperties(
   const portfolio = opts.portfolio ?? 'managed';
   if (isDemoMode()) {
     return DEMO_PROPERTIES.map((prop) =>
-      mapProperty(
-        prop,
-        enrichUnitsWithLeases(prop.units, demoLeasesByUnit(prop.id)),
+      overlayIsolatedProperty(
+        mapProperty(
+          prop,
+          enrichUnitsWithLeases(prop.units, demoLeasesByUnit(prop.id)),
+        ),
       ),
     );
   }
@@ -211,7 +214,7 @@ export async function fetchProperty(id: string): Promise<PropertyWithUnits | und
   if (isDemoMode()) {
     const prop = getDemoProperty(id);
     if (!prop) return undefined;
-    return mapProperty(prop, enrichUnitsWithLeases(prop.units, demoLeasesByUnit(prop.id)));
+    return overlayIsolatedProperty(mapProperty(prop, enrichUnitsWithLeases(prop.units, demoLeasesByUnit(prop.id))));
   }
 
   const client = requireSupabase();

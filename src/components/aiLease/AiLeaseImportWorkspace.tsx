@@ -11,7 +11,6 @@ import {
   applyBlockedReasonHe,
   canPreviewApplyToLease,
   reconcileDiff,
-  countPendingDecisions,
   listSyntheticFixtureIds,
   resolveSyntheticFixtureId,
   syntheticFixtureLabelHe,
@@ -49,9 +48,13 @@ import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import {
   applyIsolatedAtomicSave,
+  hydrateIsolatedCatalogRecords,
   loadIsolatedAtomicState,
   saveIsolatedAtomicState,
 } from '../../lib/aiLease/isolatedAtomicSave';
+import { buildLeaseImportSaveGate, isolatedSaveConflictHe } from '../../lib/aiLease/leaseImportSaveGate';
+import { detectRentContradictions } from '../../lib/aiLease/rentContradiction';
+import { dayBefore } from '../../lib/aiLease/leaseReplacementPreview';
 import type { ApprovedImportField } from '../../lib/aiLease/documentUnderstanding/atomicImportPlan';
 import {
   buildIsolatedLeasePayload,
@@ -85,8 +88,17 @@ import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
 import { LeaseImportReviewCenter } from './LeaseImportReviewCenter';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
+import { LeaseImportUnitPicker } from './LeaseImportUnitPicker';
+import { LeaseImportOccupiedUnitPanel } from './LeaseImportOccupiedUnitPanel';
+import { describeUnitOccupancy } from '../../lib/aiLease/leaseUnitOccupancy';
+import { detectLeaseDocumentKind } from '../../lib/aiLease/detectLeaseDocumentKind';
 import { LeaseImportScanMergeSummary } from './LeaseImportScanMergeSummary';
-import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import {
+  defaultOperationKind,
+  updatesExistingLeaseRecord,
+  type LeaseImportOperationKind,
+} from '../../lib/aiLease/leaseImportOperationKind';
+import { businessTodayYmd } from '../../lib/datetimeIl';
 import {
   buildReviewGate,
   tenantIdentityChecks,
@@ -261,12 +273,12 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   }, [contextPropertyId, selected, updateItem]);
 
   useEffect(() => {
-    setDecisions({});
+    setDecisions(selected?.reconcileDecisions ?? {});
     setMatchDraft(selected?.matchOverrides ?? {});
     setHighlightPage(1);
     const leaseId = selected?.match?.refs.lease_id;
     setIsolated(leaseId && userId ? loadIsolatedApplyRecord(userId, leaseId) : null);
-  }, [selectedId, selected?.matchOverrides, selected?.match?.refs.lease_id, selected?.status, userId]);
+  }, [selectedId, selected?.matchOverrides, selected?.reconcileDecisions, selected?.match?.refs.lease_id, selected?.status, userId]);
 
   useEffect(() => {
     if (!selected) return;
@@ -378,30 +390,68 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const effectiveMatch: AiLeaseMatchRefs | null = useMemo(() => {
     if (!selected?.match) return null;
     const base = selected.match.refs;
-    const propertyId = matchDraft.property_id ?? base.property_id;
-    const unitId = matchDraft.unit_id ?? base.unit_id;
-    const tenantId = matchDraft.tenant_id ?? base.tenant_id;
-    const leaseId = matchDraft.lease_id ?? base.lease_id;
+    const assigned = <K extends keyof AiLeaseMatchRefs>(key: K): AiLeaseMatchRefs[K] =>
+      key in matchDraft ? (matchDraft[key] as AiLeaseMatchRefs[K]) : base[key];
+    const propertyId = assigned('property_id');
+    const unitId = assigned('unit_id');
+    const tenantId = assigned('tenant_id');
+    const leaseId = assigned('lease_id');
     return {
       property_id: propertyId,
-      property_label: catalog?.properties.find((p) => p.id === propertyId)?.title ?? base.property_label,
+      property_label: catalog?.properties.find((p) => p.id === propertyId)?.title ?? (propertyId ? base.property_label : null),
       unit_id: unitId,
-      unit_label: catalog?.units.find((u) => u.id === unitId)?.label ?? base.unit_label,
+      unit_label: catalog?.units.find((u) => u.id === unitId)?.label ?? (unitId ? base.unit_label : null),
       tenant_id: tenantId,
-      tenant_label: catalog?.tenants.find((t) => t.id === tenantId)?.full_name ?? base.tenant_label,
+      tenant_label: catalog?.tenants.find((t) => t.id === tenantId)?.full_name ?? (tenantId ? base.tenant_label : null),
       lease_id: leaseId,
-      lease_label: catalog?.leases.find((l) => l.id === leaseId)?.label ?? base.lease_label,
-      create_tenant: matchDraft.create_tenant ?? base.create_tenant,
-      create_unit: matchDraft.create_unit ?? base.create_unit,
-      additional_unit_ids: matchDraft.additional_unit_ids ?? base.additional_unit_ids,
+      lease_label: catalog?.leases.find((l) => l.id === leaseId)?.label ?? (leaseId ? base.lease_label : null),
+      create_tenant: assigned('create_tenant'),
+      create_unit: assigned('create_unit'),
+      additional_unit_ids: assigned('additional_unit_ids'),
+      agreed_end_date: assigned('agreed_end_date'),
+      agreed_end_approved: assigned('agreed_end_approved'),
     };
   }, [catalog, matchDraft, selected?.match]);
 
+  const selectedUnitOccupancy = useMemo(() => {
+    if (!catalog || !effectiveMatch?.unit_id) return null;
+    const unit = catalog.units.find((row) => row.id === effectiveMatch.unit_id);
+    return unit ? describeUnitOccupancy(unit, catalog.leases, catalog.tenants) : null;
+  }, [catalog, effectiveMatch?.unit_id]);
+
+  const importOperationKind =
+    selected?.importOperationKind ??
+    defaultOperationKind(Boolean(effectiveMatch?.lease_id), {
+      occupiedUnit: Boolean(selectedUnitOccupancy && selectedUnitOccupancy.kind !== 'vacant'),
+      differentTenant: Boolean(
+        selectedUnitOccupancy?.tenantId &&
+          effectiveMatch?.tenant_id &&
+          selectedUnitOccupancy.tenantId !== effectiveMatch.tenant_id,
+      ),
+      futureStart: Boolean(
+        selected?.extraction?.fields.start_date?.value &&
+          selected.extraction.fields.start_date.value > businessTodayYmd(),
+      ),
+      documentKind: selected?.documentText
+        ? detectLeaseDocumentKind(selected.documentText, selected.uploadFileName)
+        : undefined,
+    });
+
   const catalogExistingLease = useMemo(() => {
-    const fromCatalog = resolveCatalogLeaseSnapshot(catalog, effectiveMatch?.lease_id);
-    if (fromCatalog) return fromCatalog;
-    return selected?.match?.existingLease ?? null;
-  }, [catalog, effectiveMatch?.lease_id, selected?.match?.existingLease]);
+    if (!updatesExistingLeaseRecord(importOperationKind)) return null;
+    return resolveCatalogLeaseSnapshot(catalog, effectiveMatch?.lease_id);
+  }, [catalog, effectiveMatch?.lease_id, importOperationKind]);
+
+  const occupyingCatalogLease = useMemo(() => {
+    if (!catalog || !effectiveMatch?.unit_id) return null;
+    const unitLeases = catalog.leases.filter((row) => row.unit_id === effectiveMatch.unit_id);
+    return (
+      unitLeases.find((row) => !row.end_date || row.end_date >= businessTodayYmd()) ??
+      unitLeases[0] ??
+      (effectiveMatch.lease_id ? catalog.leases.find((row) => row.id === effectiveMatch.lease_id) : null) ??
+      null
+    );
+  }, [catalog, effectiveMatch?.lease_id, effectiveMatch?.unit_id]);
 
   const reviewRows = useMemo(() => {
     if (!selected?.extraction) return [];
@@ -412,9 +462,6 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   }, [catalogExistingLease, selected?.extraction]);
 
   const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
-
-  const importOperationKind =
-    selected?.importOperationKind ?? defaultOperationKind(Boolean(effectiveMatch?.lease_id));
 
   const workbenchRows = useMemo(() => {
     if (!selected?.extraction) return null;
@@ -441,7 +488,11 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const reviewGate = useMemo(() => {
     if (!workbenchRows) return null;
-    const existingLeasePending = (selected?.reconcile?.items ?? [])
+    const liveReconcile =
+      catalogExistingLease && selected?.extraction
+        ? reconcileDiff(catalogExistingLease, selected.extraction)
+        : null;
+    const existingLeasePending = (liveReconcile?.items ?? [])
       .filter(
         (item) =>
           item.status !== 'unchanged' &&
@@ -465,9 +516,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         selectedUnitLabel: effectiveMatch?.unit_label ?? null,
       },
     });
-  }, [decisions, effectiveMatch?.create_unit, effectiveMatch?.property_id, effectiveMatch?.unit_id, effectiveMatch?.unit_label, selected?.extraction, selected?.fieldReview, selected?.reconcile?.items, workbenchRows]);
+  }, [catalogExistingLease, decisions, effectiveMatch?.create_unit, effectiveMatch?.property_id, effectiveMatch?.unit_id, effectiveMatch?.unit_label, selected?.extraction, selected?.fieldReview, workbenchRows]);
 
-  const pendingCount = selected?.reconcile ? countPendingDecisions(selected.reconcile.items, decisions) : 0;
+  const pendingCount = reviewGate?.counts.needsDecision ?? 0;
 
   const setFieldReviews = useCallback(
     (changes: Record<string, FieldReviewDecision | null>) => {
@@ -490,7 +541,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const focusReviewBlocker = useCallback((key: string, page?: number) => {
     if (page) setHighlightPage(page);
     if (key === 'match.unit_id') {
-      document.querySelector<HTMLElement>('[data-testid="lease-import-unit-picker"] select')?.focus();
+      document.querySelector<HTMLElement>('[data-testid="lease-import-unit-picker"] input')?.focus();
       document.querySelector('[data-testid="lease-import-unit-picker"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -551,11 +602,42 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           : effectiveMatch?.unit_label,
       },
       propertyLabel: effectiveMatch?.property_label,
-      existingLeaseLabel: selected.match?.existingLease ? (effectiveMatch?.lease_label ?? 'הקיים') : null,
+      existingLeaseLabel: catalogExistingLease ? (effectiveMatch?.lease_label ?? 'הקיים') : null,
+      previousLeaseLabel: occupyingCatalogLease?.label ?? null,
       approvedLeaseChanges: Object.values(decisions).filter((d) => d === 'approved').length,
       documentSaved: selected.storageStatus === 'saved',
+      propertyId: effectiveMatch?.property_id ?? null,
+      unitId: effectiveMatch?.unit_id ?? null,
+      tenantId: effectiveMatch?.tenant_id ?? null,
+      leaseId: catalogExistingLease?.id ?? occupyingCatalogLease?.id ?? null,
     });
-  }, [approvedContacts, decisions, effectiveMatch, importOperationKind, selected]);
+  }, [approvedContacts, catalogExistingLease, decisions, effectiveMatch, importOperationKind, occupyingCatalogLease, selected]);
+
+  const saveGate = useMemo(
+    () =>
+      buildLeaseImportSaveGate({
+        operationKind: importOperationKind,
+        storageStatus: selected?.storageStatus ?? null,
+        storageMessageHe: selected?.storageMessageHe ?? null,
+        alreadySavedSignature: Boolean(applyPlan && selected?.appliedPlanSignature === applyPlan.signature),
+        hasApplyPlan: Boolean(applyPlan),
+      }),
+    [applyPlan, importOperationKind, selected?.appliedPlanSignature, selected?.storageMessageHe, selected?.storageStatus],
+  );
+
+  const isolatedAtomicSummary = useMemo(() => {
+    if (!userId || !selected?.appliedPlanSignature) return null;
+    const state = loadIsolatedAtomicState(userId);
+    const history = [...state.history].reverse().find((row) => row.idempotencyKey === selected.appliedPlanSignature);
+    if (!history) return null;
+    const lease = state.leases.find((row) => row.id === history.leaseId);
+    return `הפעולה נשמרה בסביבה המבודדת. חוזה ${history.leaseId}. דמי שכירות ${lease?.monthly_rent ?? '—'}.`;
+  }, [selected?.appliedPlanSignature, userId]);
+
+  const rentContradictions = useMemo(
+    () => (selected?.extraction ? detectRentContradictions(selected.extraction.fields) : []),
+    [selected?.extraction],
+  );
 
   const atomicPreview = useMemo(() => {
     if (!selected?.extraction) return null;
@@ -564,6 +646,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     return buildAtomicImportPreview({
       extraction: selected.extraction,
       fieldReview: selected.fieldReview,
+      acceptedKeys: workbenchRows?.filter((row) => row.hasDocumentValue).map((row) => row.key),
       existing: {
         ...snapshotFromExistingLease(catalogExistingLease),
         tenant: tenant
@@ -583,7 +666,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           : null,
       },
     });
-  }, [catalog, catalogExistingLease, effectiveMatch?.tenant_id, effectiveMatch?.unit_id, selected?.extraction, selected?.fieldReview]);
+  }, [catalog, catalogExistingLease, effectiveMatch?.tenant_id, effectiveMatch?.unit_id, selected?.extraction, selected?.fieldReview, workbenchRows]);
 
   const applyIsolated = useCallback(() => {
     if (!userId || !selected || !applyPlan) return;
@@ -601,40 +684,134 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         documentValue,
         foundInDocument: documentValue != null && String(documentValue).trim() !== '',
       });
-      const atomic = applyIsolatedAtomicSave(loadIsolatedAtomicState(userId), {
+      const catalogUnit = catalog?.units.find((row) => row.id === effectiveMatch?.unit_id) ?? null;
+      const catalogTenant = catalog?.tenants.find((row) => row.id === effectiveMatch?.tenant_id) ?? null;
+      const occupyingCatalogLease =
+        catalog?.leases.find((row) => row.unit_id === effectiveMatch?.unit_id) ??
+        (updatesExistingLeaseRecord(importOperationKind)
+          ? catalog?.leases.find((row) => row.id === effectiveMatch?.lease_id)
+          : null) ??
+        null;
+      const occupyingCatalogTenant = occupyingCatalogLease?.tenant_id
+        ? catalog?.tenants.find((row) => row.id === occupyingCatalogLease.tenant_id) ?? null
+        : null;
+      const hydrated = hydrateIsolatedCatalogRecords(loadIsolatedAtomicState(userId), {
+        tenants: [catalogTenant, occupyingCatalogTenant]
+          .filter((row): row is NonNullable<typeof row> => Boolean(row))
+          .map((row) => ({
+            id: row.id,
+            display_name: row.full_name,
+            company_number: row.company_number ?? null,
+            id_number: row.id_number ?? null,
+            phone: row.phone ?? null,
+            email: row.email ?? null,
+          })),
+        units: catalogUnit
+          ? [
+              {
+                id: catalogUnit.id,
+                unit_number: catalogUnit.unit_number ?? catalogUnit.label,
+                area_sqm: catalogUnit.area_sqm ?? null,
+                tenant_id: occupyingCatalogLease?.tenant_id ?? null,
+                monthly_rent: occupyingCatalogLease?.monthly_rent ?? null,
+                unit_status: occupyingCatalogLease ? 'occupied' : 'vacant',
+                property_id: catalogUnit.property_id,
+                catalog_unit_id: catalogUnit.id,
+              },
+            ]
+          : [],
+        leases: occupyingCatalogLease
+          ? [
+              {
+                id: occupyingCatalogLease.id,
+                tenant_id: occupyingCatalogLease.tenant_id ?? catalogTenant?.id ?? '',
+                unit_id: occupyingCatalogLease.unit_id ?? catalogUnit?.id ?? '',
+                start_date: occupyingCatalogLease.start_date ?? null,
+                end_date: occupyingCatalogLease.end_date ?? null,
+                monthly_rent: occupyingCatalogLease.monthly_rent ?? null,
+                deposit: occupyingCatalogLease.deposit ?? null,
+                include_vat: occupyingCatalogLease.include_vat ?? null,
+                vat_rate: occupyingCatalogLease.vat_rate ?? null,
+                status: 'active',
+                version: 1,
+                property_id: occupyingCatalogLease.property_id,
+                catalogLeaseId: occupyingCatalogLease.id,
+                catalogTenantId: occupyingCatalogLease.tenant_id ?? null,
+                catalogUnitId: occupyingCatalogLease.unit_id ?? catalogUnit?.id ?? null,
+                catalogPropertyId: occupyingCatalogLease.property_id,
+              },
+            ]
+          : [],
+      });
+      const atomic = applyIsolatedAtomicSave(hydrated, {
         approved: true,
         idempotencyKey: applyPlan.signature,
         operation:
-          selected.importOperationKind === 'lease_extension'
+          importOperationKind === 'lease_extension'
             ? 'lease_extension'
-            : selected.importOperationKind === 'import_annex'
+            : importOperationKind === 'import_annex'
               ? 'import_annex'
-              : selected.match?.existingLease
-                ? 'update'
-                : 'new_lease',
+              : importOperationKind === 'tenant_replacement'
+                ? 'tenant_replacement'
+                : importOperationKind === 'future_lease'
+                  ? 'future_lease'
+                  : importOperationKind === 'replace_lease'
+                    ? 'replace_lease'
+                    : updatesExistingLeaseRecord(importOperationKind)
+                      ? 'update'
+                      : 'new_lease',
+        additionalUnitIds: effectiveMatch?.additional_unit_ids,
+        agreedEndDate:
+          effectiveMatch?.agreed_end_date ??
+          (typeof extraction.fields.start_date?.value === 'string' && extraction.fields.start_date.value
+            ? dayBefore(extraction.fields.start_date.value.slice(0, 10))
+            : null),
+        agreedEndApproved: Boolean(effectiveMatch?.agreed_end_approved),
         existing: {
           tenantId: effectiveMatch?.tenant_id ?? null,
           unitId: effectiveMatch?.unit_id ?? null,
-          leaseId: effectiveMatch?.lease_id ?? selected.match?.existingLease?.id ?? null,
+          leaseId: updatesExistingLeaseRecord(importOperationKind)
+            ? (effectiveMatch?.lease_id ?? null)
+            : (occupyingCatalogLease?.id ?? null),
         },
         documentRef: selected.contentHash ?? selected.id,
+        propertyId: effectiveMatch?.property_id ?? null,
+        catalogTenantId: effectiveMatch?.tenant_id ?? null,
+        catalogUnitId: effectiveMatch?.unit_id ?? null,
+        catalogLeaseId: updatesExistingLeaseRecord(importOperationKind)
+          ? (effectiveMatch?.lease_id ?? null)
+          : null,
+        actorUserId: userId,
+        approvedByUserId: userId,
+        reason: importOperationKind,
+        notes: effectiveMatch?.agreed_end_date
+          ? `מועד סיום מוסכם ${effectiveMatch.agreed_end_date}`
+          : typeof extraction.fields.start_date?.value === 'string' && extraction.fields.start_date.value
+            ? `מועד סיום מוסכם ${dayBefore(extraction.fields.start_date.value.slice(0, 10))}`
+            : null,
         fields: [
           field('tenant.display_name', extraction.tenant_hint.display_name),
           field('tenant.company_number', extraction.tenant_hint.company_number),
           field('tenant.id_number', extraction.tenant_hint.id_number),
           field('tenant.phone', extraction.tenant_hint.phone),
           field('tenant.email', extraction.tenant_hint.email),
-          field('unit.unit_number', extraction.fields.unit_number?.value),
+          field(
+            'unit.unit_number',
+            extraction.fields.unit_number?.value ?? catalogUnit?.unit_number ?? catalogUnit?.label ?? null,
+          ),
           field('unit.area_sqm', extraction.fields.net_area_sqm?.value),
           field('lease.start_date', extraction.fields.start_date?.value),
           field('lease.end_date', extraction.fields.end_date?.value),
           field('lease.monthly_rent', extraction.fields.monthly_rent?.value),
           field('lease.deposit', extraction.fields.deposit?.value),
           field('lease.include_vat', extraction.fields.include_vat?.value),
+          field('lease.vat_rate', extraction.fields.vat_rate?.value),
         ],
       });
       if (!atomic.ok && atomic.conflict !== 'duplicate_lease') {
-        onApplyPreview?.('השמירה המבודדת נעצרה והוחזרה למצב הקודם. החוזים במערכת לא השתנו.');
+        onApplyPreview?.(
+          `${isolatedSaveConflictHe(atomic.conflict)} השמירה הוחזרה למצב הקודם. החוזים במערכת לא השתנו.`,
+        );
         return;
       }
       if (atomic.ok) saveIsolatedAtomicState(userId, atomic.state);
@@ -697,7 +874,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     onApplyPreview?.(
       'הטיוטה נשמרה בדפדפן הזה בלבד. החוזים הקיימים במערכת לא השתנו, ולא נוצרו רשומות עסקיות בשרת.',
     );
-  }, [applyPlan, approvedContacts, catalog, decisions, effectiveMatch, onApplyPreview, persistSession, selected, updateItem, userId]);
+  }, [applyPlan, approvedContacts, catalog, decisions, effectiveMatch, importOperationKind, onApplyPreview, persistSession, selected, updateItem, userId]);
 
   const restoreIsolated = useCallback(() => {
     const leaseId = selected?.match?.refs.lease_id;
@@ -1505,7 +1682,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 </Card>
               ) : null}
 
-              {selected && step >= 2 ? (
+              {selected && step >= 2 && step < 4 ? (
                 <LeaseImportWizardHeader
                   item={selected}
                   step={step}
@@ -1527,11 +1704,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {selected.status === 'ready' && step === 2 && (
                 <>
                   <LeaseImportOperationPicker
-                    value={
-                      selected.importOperationKind ??
-                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
-                    }
+                    value={importOperationKind}
                     hasExistingLease={Boolean(effectiveMatch?.lease_id)}
+                    occupiedUnit={Boolean(selectedUnitOccupancy && selectedUnitOccupancy.kind !== 'vacant')}
                     onChange={(kind) => {
                       updateItem(selected.id, { importOperationKind: kind });
                       void persistSession({ ...selected, importOperationKind: kind });
@@ -1548,20 +1723,28 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       propertyCandidates={selected.match?.propertyCandidates}
                       unitCandidates={selected.match?.unitCandidates}
                       documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
+                      documentGrossAreaSqm={selected.extraction?.fields.gross_area_sqm?.value ?? null}
+                      newStart={selected.extraction?.fields.start_date?.value ?? null}
+                      newEnd={selected.extraction?.fields.end_date?.value ?? null}
+                      extractedTenant={{
+                        name: selected.extraction?.tenant_hint.company_name || selected.extraction?.tenant_hint.display_name,
+                        companyNumber: selected.extraction?.tenant_hint.company_number,
+                        idNumber: selected.extraction?.tenant_hint.id_number,
+                        phone: selected.extraction?.tenant_hint.phone,
+                        email: selected.extraction?.tenant_hint.email,
+                      }}
+                      operationKind={importOperationKind}
                       onChange={setMatchDraft}
                     />
                   </LeaseImportMatchStep>
                 </>
               )}
 
-              {step >= 3 ? (
+              {step === 3 ? (
                 <div className="flex flex-col gap-2 scroll-mt-24">
                   <LeaseImportReviewWorkbench
                     item={selected}
-                    importOperationKind={
-                      selected.importOperationKind ??
-                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
-                    }
+                    importOperationKind={importOperationKind}
                     existingLease={catalogExistingLease}
                     catalog={catalog}
                     match={effectiveMatch}
@@ -1676,6 +1859,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         propertyCandidates={selected.match?.propertyCandidates}
                         unitCandidates={selected.match?.unitCandidates}
                         documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
+                        documentGrossAreaSqm={selected.extraction?.fields.gross_area_sqm?.value ?? null}
+                        newStart={selected.extraction?.fields.start_date?.value ?? null}
+                        newEnd={selected.extraction?.fields.end_date?.value ?? null}
+                        extractedTenant={{
+                          name: selected.extraction?.tenant_hint.company_name || selected.extraction?.tenant_hint.display_name,
+                          companyNumber: selected.extraction?.tenant_hint.company_number,
+                          idNumber: selected.extraction?.tenant_hint.id_number,
+                          phone: selected.extraction?.tenant_hint.phone,
+                          email: selected.extraction?.tenant_hint.email,
+                        }}
+                        operationKind={importOperationKind}
                         onChange={setMatchDraft}
                       />
                       {effectiveMatch?.tenant_id && catalog ? (
@@ -1719,26 +1913,27 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   pendingFieldCount={pendingCount}
                   existingLease={catalogExistingLease}
                   conflictCount={reviewStats.conflicts}
-                  workbenchStats={workbenchStats}
                   atomicPreviewHe={atomicPreview?.summaryHe ?? null}
                   childrenActions={
                     <>
-                      {effectiveMatch?.tenant_id && selected.extraction && catalog ? (
-                        <div className="space-y-2 rounded-xl border border-border p-3">
-                          <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
-                          <p className="text-xs text-muted-foreground">
-                            אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.
-                          </p>
-                          {compareTenantContacts(
-                            catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
-                              id: '',
-                              property_id: '',
-                              full_name: '',
-                            },
-                            selected.extraction,
-                          )
-                            .filter((row) => row.status === 'proposed')
-                            .map((row) => (
+                      {(() => {
+                        if (!effectiveMatch?.tenant_id || !selected.extraction || !catalog) return null;
+                        const proposedContacts = compareTenantContacts(
+                          catalog.tenants.find((row) => row.id === effectiveMatch.tenant_id) ?? {
+                            id: '',
+                            property_id: '',
+                            full_name: '',
+                          },
+                          selected.extraction,
+                        ).filter((row) => row.status === 'proposed');
+                        if (proposedContacts.length === 0) return null;
+                        return (
+                          <div className="space-y-2 rounded-xl border border-border p-3">
+                            <p className="font-medium">עדכון פרטי קשר — אישור לפי שדה</p>
+                            <p className="text-xs text-muted-foreground">
+                              אין דריסה אוטומטית של טלפון, דוא״ל או כתובת קיימים.
+                            </p>
+                            {proposedContacts.map((row) => (
                               <label key={row.field} className="flex items-start gap-2 text-sm">
                                 <input
                                   type="checkbox"
@@ -1758,22 +1953,29 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                                 </span>
                               </label>
                             ))}
+                          </div>
+                        );
+                      })()}
+                      {rentContradictions.length > 0 ? (
+                        <div className="space-y-1 rounded-xl border border-warning/40 bg-warning/10 p-3" data-testid="rent-contradictions">
+                          {rentContradictions.map((row) => (
+                            <div key={row.kind}>
+                              <p className="font-medium">{row.summaryHe}</p>
+                              <p className="text-xs text-muted-foreground">{row.sourcesHe.join(' · ')}</p>
+                            </div>
+                          ))}
                         </div>
                       ) : null}
                       {applyPlan ? (
-                        <div className="space-y-2 rounded-xl border border-primary/30 p-3" data-testid="apply-plan">
-                          <p className="font-medium">מה יקרה בלחיצה על השמירה</p>
+                        <div className="space-y-1 rounded-xl border border-primary/30 p-3" data-testid="apply-plan">
+                          <p className="font-medium">מה ישתנה</p>
                           <ul className="list-disc space-y-1 ps-5">
                             {applyPlan.stepsHe.map((line) => (
                               <li key={line}>{line}</li>
                             ))}
                           </ul>
-                          <p className="text-muted-foreground">
-                            לא ישתנו: {applyPlan.untouchedHe.join(' · ')}.
-                          </p>
-                          <p className="text-muted-foreground">
-                            בשלב זה השמירה היא טיוטה בדפדפן הזה בלבד, ואינה יוצרת רשומות בשרת.
-                          </p>
+                          <p className="text-muted-foreground">לא ישתנו: {applyPlan.untouchedHe.join(' · ')}.</p>
+                          <p className="text-muted-foreground">{saveGate.productionWriteHe}</p>
                         </div>
                       ) : null}
                       <details className="text-muted-foreground">
@@ -1792,22 +1994,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         <Button
                           type="button"
                           onClick={applyIsolated}
-                          disabled={
-                            selected.storageStatus === 'failed' ||
-                            !applyPlan ||
-                            selected.appliedPlanSignature === applyPlan.signature
-                          }
+                          disabled={!saveGate.canSaveBusiness}
                           data-testid="apply-plan-save"
                         >
-                          {applyPlan && selected.appliedPlanSignature === applyPlan.signature
-                            ? 'הטיוטה נשמרה — אין שינויים חדשים'
-                            : (applyPlan?.buttonHe ?? 'שמירת טיוטה')}
+                          {saveGate.businessButtonHe}
                         </Button>
-                        {selected.storageStatus === 'failed' ? (
-                          <p className="text-sm text-destructive">
-                            אי אפשר לשמור עד שהמסמך יישמר בחשבון שלך. אפשר לנסות שוב מההודעה בראש המסך.
-                          </p>
+                        {saveGate.canRetryDocument ? (
+                          <Button type="button" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
+                            שמירת המסמך המקורי שוב
+                          </Button>
                         ) : null}
+                        {saveGate.blockedReasonHe ? (
+                          <p className="text-sm text-destructive" data-testid="save-block-reason">
+                            {saveGate.blockedReasonHe}
+                            {saveGate.nextActionHe ? ` ${saveGate.nextActionHe}` : ''}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{saveGate.documentStatusHe}</p>
+                        )}
                         <Button
                           type="button"
                           variant="outline"
@@ -1817,7 +2021,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           שחזור גרסה
                         </Button>
                       </div>
-                      {isolated ? (
+                      {isolatedAtomicSummary ? (
+                        <p className="text-muted-foreground">{isolatedAtomicSummary}</p>
+                      ) : isolated ? (
                         <p className="text-muted-foreground">
                           גרסאות שמורות: {isolated.versions.length}. דמי שכירות מבודדים{' '}
                           {isolated.current.monthly_rent ?? '—'}.
@@ -2064,6 +2270,11 @@ function MatchPanel({
   propertyCandidates,
   unitCandidates,
   documentNetAreaSqm,
+  documentGrossAreaSqm,
+  newStart,
+  newEnd,
+  extractedTenant,
+  operationKind,
   onChange,
 }: {
   catalog: AiLeaseMatchCatalog | null;
@@ -2075,20 +2286,43 @@ function MatchPanel({
   propertyCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   unitCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   documentNetAreaSqm?: number | null;
+  documentGrossAreaSqm?: number | null;
+  newStart?: string | null;
+  newEnd?: string | null;
+  extractedTenant?: {
+    name?: string | null;
+    companyNumber?: string | null;
+    idNumber?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  };
+  operationKind?: LeaseImportOperationKind;
   onChange: (d: Partial<AiLeaseMatchRefs>) => void;
 }) {
   if (!match) return null;
   const properties = catalog?.properties ?? [];
-  const selectedPropertyId = draft.property_id ?? match.property_id;
+  const selectedPropertyId = 'property_id' in draft ? draft.property_id : match.property_id;
   const units = (catalog?.units ?? []).filter((u) => !selectedPropertyId || u.property_id === selectedPropertyId);
   const tenants = catalog?.tenants ?? [];
   const leases = (catalog?.leases ?? []).filter((l) => !selectedPropertyId || !l.property_id || l.property_id === selectedPropertyId);
-  const selectedTenant = tenants.find((t) => t.id === (draft.tenant_id ?? match.tenant_id));
-  const selectedUnit = units.find((u) => u.id === (draft.unit_id ?? match.unit_id));
+  const selectedTenant = tenants.find((t) => t.id === ('tenant_id' in draft ? draft.tenant_id : match.tenant_id));
+  const selectedUnit = units.find((u) => u.id === ('unit_id' in draft ? draft.unit_id : match.unit_id));
+  const visibleUnitCandidates = (unitCandidates ?? []).filter((candidate) => {
+    const unit = catalog?.units.find((row) => row.id === candidate.id);
+    return !selectedPropertyId || !unit || unit.property_id === selectedPropertyId;
+  });
   const pickProperty = (id: string | null) => {
-    const unitId = draft.unit_id ?? match.unit_id;
+    const unitId = 'unit_id' in draft ? draft.unit_id : match.unit_id;
+    const leaseId = 'lease_id' in draft ? draft.lease_id : match.lease_id;
     const unitStays = !unitId || (catalog?.units ?? []).some((u) => u.id === unitId && u.property_id === id);
-    onChange({ ...draft, property_id: id, ...(unitStays ? {} : { unit_id: null }) });
+    const leaseStays =
+      !leaseId || (catalog?.leases ?? []).some((lease) => lease.id === leaseId && (!lease.property_id || lease.property_id === id));
+    onChange({
+      ...draft,
+      property_id: id,
+      ...(unitStays ? {} : { unit_id: null, unit_label: null }),
+      ...(leaseStays ? {} : { lease_id: null, lease_label: null }),
+    });
   };
 
   return (
@@ -2108,60 +2342,32 @@ function MatchPanel({
         placeholder="חפשו נכס לפי שם או כתובת"
         onChange={pickProperty}
       />
-      {selectedPropertyId && !(draft.unit_id ?? match.unit_id) && !draft.create_unit && units.length > 0 ? (
+      {selectedPropertyId && !('unit_id' in draft ? draft.unit_id : match.unit_id) && !draft.create_unit && units.length > 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="lease-import-unit-hint">
           לא נבחרה יחידה. בחרו מתוך {units.length} היחידות של הנכס — השטח מהחוזה מוצג להשוואה אחרי הבחירה.
         </p>
       ) : null}
-      <SearchableSelect
-        label="יחידה"
-        value={draft.unit_id ?? match.unit_id}
-        options={units.map((u) => ({
-          id: u.id,
-          title: u.label,
-          subtitle: [u.unit_number, u.floor != null ? `קומה ${u.floor}` : null, u.area_sqm != null ? `${u.area_sqm} מ״ר` : null]
-            .filter(Boolean)
-            .join(' · '),
-          keywords: [u.unit_number],
-        }))}
-        placeholder="חפשו יחידה"
+      {visibleUnitCandidates.length > 0 ? (
+        <CandidateList
+          title="יחידות מוצעות"
+          rows={visibleUnitCandidates.map((row) => ({
+            ...row,
+            reasonHe: row.score < 25 ? `${row.reasonHe} · התאמה חלקית` : row.reasonHe,
+          }))}
+          onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        />
+      ) : null}
+      <LeaseImportUnitPicker
+        catalog={catalog}
+        propertyId={selectedPropertyId ?? null}
+        selectedUnitId={draft.create_unit ? null : (('unit_id' in draft ? draft.unit_id : match.unit_id) ?? null)}
+        additionalUnitIds={draft.additional_unit_ids ?? match.additional_unit_ids ?? []}
+        allowMultiple
         createLabel={createUnitProposed ? 'יצירת יחידה חדשה' : undefined}
         onCreate={createUnitProposed ? () => onChange({ ...draft, create_unit: true, unit_id: null }) : undefined}
-        onChange={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        onSelect={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        onAdditionalChange={(ids) => onChange({ ...draft, additional_unit_ids: ids })}
       />
-      {unitCandidates && unitCandidates.length > 0 ? (
-        <CandidateList title="יחידות מוצעות" rows={unitCandidates} onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })} />
-      ) : null}
-      {units.length > 1 ? (
-        <fieldset className="rounded-xl border border-border/70 p-3">
-          <legend className="px-1 text-xs text-muted-foreground">יחידות נוספות באותו חוזה</legend>
-          <div className="mt-1 flex flex-col gap-1">
-            {units
-              .filter((unit) => unit.id !== (draft.unit_id ?? match.unit_id))
-              .map((unit) => {
-                const checked = (draft.additional_unit_ids ?? match.additional_unit_ids ?? []).includes(unit.id);
-                return (
-                  <label key={unit.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        const current = draft.additional_unit_ids ?? match.additional_unit_ids ?? [];
-                        onChange({
-                          ...draft,
-                          additional_unit_ids: e.target.checked
-                            ? [...current, unit.id]
-                            : current.filter((id) => id !== unit.id),
-                        });
-                      }}
-                    />
-                    <span>{unit.label}</span>
-                  </label>
-                );
-              })}
-          </div>
-        </fieldset>
-      ) : null}
       {selectedUnit ? (
         <div className="rounded-xl border border-border bg-muted/20 p-3">
           <p className="text-xs text-muted-foreground">יחידה שנבחרה במערכת</p>
@@ -2170,14 +2376,39 @@ function MatchPanel({
           selectedUnit.area_sqm != null &&
           Math.abs(Number(selectedUnit.area_sqm) - Number(documentNetAreaSqm)) >= 3 ? (
             <p className="mt-2 text-xs text-warning">
-              שטח במסמך: {documentNetAreaSqm} מ״ר · במערכת: {selectedUnit.area_sqm} מ״ר — נדרש אימות התאמה
+              שטח נטו במסמך: {documentNetAreaSqm} מ״ר · במערכת: {selectedUnit.area_sqm} מ״ר — נדרש אימות התאמה
             </p>
+          ) : null}
+          {documentGrossAreaSqm != null && selectedUnit.area_sqm != null ? (
+            <p className="mt-1 text-xs text-muted-foreground">שטח ברוטו במסמך: {documentGrossAreaSqm} מ״ר</p>
           ) : null}
         </div>
       ) : null}
+      <LeaseImportOccupiedUnitPanel
+        catalog={catalog}
+        unitId={('unit_id' in draft ? draft.unit_id : match.unit_id) ?? null}
+        newTenantLabel={selectedTenant?.full_name ?? extractedTenant?.name}
+        newStart={newStart}
+        newEnd={newEnd}
+        agreedEndDate={draft.agreed_end_date ?? match.agreed_end_date}
+        agreedEndApproved={draft.agreed_end_approved ?? match.agreed_end_approved}
+        requireAgreedEnd={
+          operationKind === 'tenant_replacement' ||
+          operationKind === 'future_lease' ||
+          operationKind === 'replace_lease'
+        }
+        onAgreedEndDate={(value) => onChange({ ...draft, agreed_end_date: value, agreed_end_approved: false })}
+        onAgreedEndApproved={(value, agreedEndDate) =>
+          onChange({
+            ...draft,
+            agreed_end_approved: value,
+            agreed_end_date: value ? (agreedEndDate ?? draft.agreed_end_date ?? match.agreed_end_date ?? null) : draft.agreed_end_date,
+          })
+        }
+      />
       <SearchableSelect
         label="שוכר"
-        value={draft.tenant_id ?? match.tenant_id}
+        value={('tenant_id' in draft ? draft.tenant_id : match.tenant_id) ?? null}
         options={tenants.map((t) => ({
           id: t.id,
           title: t.full_name,
@@ -2204,11 +2435,23 @@ function MatchPanel({
             {[selectedTenant.phone, selectedTenant.email, selectedTenant.company_number].filter(Boolean).join(' · ') ||
               'אין פרטי קשר שמורים'}
           </p>
+          {extractedTenant ? (
+            <dl className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">במערכת</dt>
+                <dd>{[selectedTenant.full_name, selectedTenant.company_number, selectedTenant.id_number, selectedTenant.phone].filter(Boolean).join(' · ')}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">בחוזה</dt>
+                <dd>{[extractedTenant.name, extractedTenant.companyNumber, extractedTenant.idNumber, extractedTenant.phone].filter(Boolean).join(' · ') || 'לא זוהה'}</dd>
+              </div>
+            </dl>
+          ) : null}
         </div>
       ) : null}
       <SearchableSelect
         label="חוזה קיים"
-        value={draft.lease_id ?? match.lease_id}
+        value={('lease_id' in draft ? draft.lease_id : match.lease_id) ?? null}
         options={leases.map((l) => ({
           id: l.id,
           title: l.label,

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { fetchProperty } from '../lib/services/propertiesService';
-import { fetchLeases, fetchTenantById, fetchTenants } from '../lib/services/leasesService';
+import { fetchLeases, fetchTenantById } from '../lib/services/leasesService';
 import { fetchPayments } from '../lib/services/auctionsService';
 import type { Lease, Payment, PropertyUnit, Tenant } from '../types/domain';
 
@@ -28,29 +28,6 @@ interface EntityDetailContextValue {
 }
 
 const EntityDetailContext = createContext<EntityDetailContextValue | null>(null);
-
-function mergeTenantWithLease(tenant: Tenant | undefined, lease: Lease): Tenant {
-  return {
-    id: lease.tenant_id,
-    full_name: tenant?.full_name ?? lease.tenant_name,
-    tenant_type: tenant?.tenant_type,
-    company_name: tenant?.company_name,
-    contact_name: tenant?.contact_name,
-    id_number: tenant?.id_number,
-    email: tenant?.email,
-    phone: tenant?.phone,
-    status: tenant?.status ?? (lease.is_active ? 'active' : 'ended'),
-    property_id: lease.property_id,
-    property_title: lease.property_title ?? tenant?.property_title,
-    unit_id: lease.unit_id ?? tenant?.unit_id,
-    unit_number: lease.unit_number ?? tenant?.unit_number,
-    lease_id: lease.id,
-    monthly_rent: lease.monthly_rent,
-    notes: tenant?.notes,
-    document_files: tenant?.document_files,
-    company_number: tenant?.company_number,
-  };
-}
 
 export function EntityDetailProvider({
   children,
@@ -98,8 +75,7 @@ export function EntityDetailProvider({
     try {
       const lease = (await fetchLeases(userId)).find((l) => l.id === leaseId);
       if (!lease) return;
-      const tenant = (await fetchTenants(userId)).find((t) => t.id === lease.tenant_id);
-      setView({ kind: 'tenant', data: mergeTenantWithLease(tenant, lease) });
+      setView({ kind: 'lease', data: lease });
     } finally {
       setLoading(false);
     }

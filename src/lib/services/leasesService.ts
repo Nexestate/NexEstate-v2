@@ -14,6 +14,7 @@ import {
 } from '../leaseRenewalWrite';
 import { rentAmountBasisForLeaseStorage, type FinanceRentAmountBasis } from '../rentVat';
 import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
+import { overlayIsolatedLeases, overlayIsolatedTenants } from '../aiLease/overlayIsolatedWorkspace';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
 import { releaseUnitOccupancy, updateUnit } from './unitsService';
@@ -129,7 +130,7 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
 export async function fetchLeasesForProperties(propertyIds: string[]): Promise<Lease[]> {
   if (!propertyIds.length) return [];
   if (isDemoMode()) {
-    return DEMO_LEASES.filter((l) => propertyIds.includes(l.property_id));
+    return overlayIsolatedLeases(DEMO_LEASES.filter((l) => propertyIds.includes(l.property_id)));
   }
 
   const client = requireSupabase();
@@ -171,7 +172,10 @@ export async function fetchTenantsForProperties(
         unit_number: lease.is_active ? lease.unit_number : undefined,
       });
     }
-    return out.sort((a, b) => a.full_name.localeCompare(b.full_name, 'he'));
+    return overlayIsolatedTenants(
+      out.sort((a, b) => a.full_name.localeCompare(b.full_name, 'he')),
+      overlayIsolatedLeases(DEMO_LEASES.filter((l) => propertyIds.includes(l.property_id))),
+    );
   }
 
   const client = requireSupabase();
@@ -422,7 +426,7 @@ export async function fetchTenantsForProperties(
 }
 
 export async function fetchLeases(managerId?: string): Promise<Lease[]> {
-  if (isDemoMode()) return DEMO_LEASES;
+  if (isDemoMode()) return overlayIsolatedLeases(DEMO_LEASES);
 
   const client = requireSupabase();
   let query = client
@@ -934,15 +938,18 @@ export async function createRenewalLease(managerId: string, input: RenewalLeaseI
 
 export async function fetchTenants(managerId?: string): Promise<Tenant[]> {
   if (isDemoMode()) {
-    return DEMO_TENANTS.map((tenant) => {
-      const lease = DEMO_LEASES.find((l) => l.tenant_id === tenant.id && l.is_active);
-      return {
-        ...tenant,
-        property_id: lease?.property_id,
-        unit_id: lease?.unit_id,
-        lease_id: lease?.id,
-      };
-    });
+    return overlayIsolatedTenants(
+      DEMO_TENANTS.map((tenant) => {
+        const lease = DEMO_LEASES.find((l) => l.tenant_id === tenant.id && l.is_active);
+        return {
+          ...tenant,
+          property_id: lease?.property_id,
+          unit_id: lease?.unit_id,
+          lease_id: lease?.id,
+        };
+      }),
+      overlayIsolatedLeases(DEMO_LEASES),
+    );
   }
 
   const client = requireSupabase();

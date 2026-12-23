@@ -30,4 +30,23 @@ describe('buildApplyPlan', () => {
   it('states that the original document is not on the server', () => {
     expect(buildApplyPlan({ ...base, documentSaved: false }).untouchedHe).toContain('המסמך המקורי לא נשמר בשרת');
   });
+
+  it('changes signature when the assigned unit changes', () => {
+    const a = buildApplyPlan({ ...base, unitId: 'unit-a' }).signature;
+    expect(buildApplyPlan({ ...base, unitId: 'unit-b' }).signature).not.toBe(a);
+  });
+
+  it('describes tenant replacement as ending the previous lease without deleting it', () => {
+    const plan = buildApplyPlan({
+      ...base,
+      operationKind: 'tenant_replacement',
+      previousLeaseLabel: 'חוזה קודם',
+      unitId: 'unit-1',
+    });
+    expect(plan.stepsHe.some((line) => line.includes('החלפת שוכר'))).toBe(true);
+    expect(plan.stepsHe.some((line) => line.includes('סיום החוזה הקודם חוזה קודם'))).toBe(true);
+    expect(plan.untouchedHe).toContain('רשומת השוכר והחוזה הקודמים נשמרות בהיסטוריה');
+    expect(plan.untouchedHe).not.toContain('החוזה הקודם חוזה קודם');
+    expect(plan.stepsHe.some((line) => line.includes('שינויים שאישרת בחוזה'))).toBe(false);
+  });
 });

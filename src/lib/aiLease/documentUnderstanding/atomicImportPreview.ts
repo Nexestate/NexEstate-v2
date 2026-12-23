@@ -27,21 +27,25 @@ function fieldValue(extraction: AiLeaseExtraction, key: string): unknown {
   return null;
 }
 
-function isApproved(review: FieldReviewState | undefined, key: string): boolean {
-  const decision = review?.[key] ?? review?.[key.replace(/^(tenant|lease|unit)\./, '')];
-  return decision?.status === 'confirmed';
+function isApproved(review: FieldReviewState | undefined, key: string, acceptedKeys?: string[]): boolean {
+  const shortKey = key.replace(/^(tenant|lease|unit)\./, '');
+  const decision = review?.[key] ?? review?.[shortKey];
+  if (decision?.status === 'not_in_contract' || decision?.status === 'not_relevant') return false;
+  if (decision?.status === 'confirmed') return true;
+  return Boolean(acceptedKeys?.includes(key) || acceptedKeys?.includes(shortKey));
 }
 
 function approvedField(
   extraction: AiLeaseExtraction,
   review: FieldReviewState | undefined,
   key: string,
+  acceptedKeys?: string[],
 ): ApprovedImportField {
   const documentValue = fieldValue(extraction, key);
   const foundInDocument = documentValue != null && String(documentValue).trim() !== '';
   return {
     key,
-    approved: isApproved(review, key),
+    approved: isApproved(review, key, acceptedKeys),
     documentValue,
     foundInDocument,
   };
@@ -82,9 +86,10 @@ const PREVIEW_LABELS: Record<(typeof PREVIEW_KEYS)[number], string> = {
 export function buildAtomicImportPreview(input: {
   extraction: AiLeaseExtraction;
   fieldReview?: FieldReviewState;
+  acceptedKeys?: string[];
   existing: LinkedRecordSnapshot;
 }): AtomicImportPreview {
-  const fields = PREVIEW_KEYS.map((key) => approvedField(input.extraction, input.fieldReview, key));
+  const fields = PREVIEW_KEYS.map((key) => approvedField(input.extraction, input.fieldReview, key, input.acceptedKeys));
   const plan = buildAtomicImportPlan(input.existing, fields);
   const writeKeys = fields
     .filter((field) => field.approved && field.foundInDocument && field.documentValue != null && field.documentValue !== '')
@@ -102,7 +107,7 @@ export function buildAtomicImportPreview(input: {
         }`
       : `שדות מאושרים לכתיבה בתוכנית המבודדת: ${writeLabels.join(', ')}. ללא שינוי: ${
           untouchedLabels.join(', ') || 'אין'
-        }. תשלומים לא יוסקו מהחוזה. השמירה בפועל נשארת טיוטה מקומית.`;
+        }. תשלומים לא יוסקו מהחוזה. השמירה העסקית מתבצעת בסביבה המבודדת, וכתיבת פרודקשן נשארת חסומה.`;
 
   return {
     writeKeys,

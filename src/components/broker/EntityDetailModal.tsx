@@ -31,6 +31,7 @@ import {
 } from '../../types/domain';
 import { TenantDetailWorkspace } from './TenantDetailWorkspace';
 import { LeaseContractInsights } from './LeaseContractInsights';
+import { RentalHistoryPanel } from './RentalHistoryPanel';
 import { UnitFormModal } from '../property/UnitFormModal';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -149,7 +150,7 @@ export function EntityDetailModal() {
   const titles = {
     unit: 'פרטי יחידה',
     tenant: 'פרטי שוכר',
-    lease: 'פרטי שוכר',
+    lease: 'פרטי חוזה',
     payment: 'פרטי תשלום',
   };
 
@@ -303,6 +304,30 @@ export function EntityDetailModal() {
                 />
               </div>
             ) : null}
+            <div className="mt-3">
+              <RentalHistoryPanel
+                scope={{ unitId: view.data.id, propertyId: view.data.property_id }}
+              />
+            </div>
+          </DetailPanel>
+        )}
+
+        {view?.kind === 'lease' && (
+          <DetailPanel>
+            <DetailRow label="שוכר" value={view.data.tenant_name ?? '—'} />
+            <DetailRow label="נכס" value={view.data.property_title ?? '—'} />
+            <DetailRow label="יחידה" value={view.data.unit_number ?? '—'} />
+            <DetailRow label="תקופה" value={`${formatDate(view.data.start_date)} – ${formatDate(view.data.end_date)}`} />
+            <DetailRow label="דמי שכירות" value={formatRent(view.data.monthly_rent, leaseRentTermsForDisplay(view.data))} />
+            <div className="mt-3">
+              <RentalHistoryPanel
+                scope={{
+                  unitId: view.data.unit_id,
+                  propertyId: view.data.property_id,
+                  leaseId: view.data.unit_id ? undefined : view.data.id,
+                }}
+              />
+            </div>
           </DetailPanel>
         )}
 

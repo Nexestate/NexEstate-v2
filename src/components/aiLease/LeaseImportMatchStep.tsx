@@ -7,7 +7,7 @@ import { cn } from '../../lib/utils';
 
 function Zone({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-border/80 p-4">
+    <section className="rounded-xl border border-border/70 p-3">
       <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-foreground">
         {icon}
         {title}

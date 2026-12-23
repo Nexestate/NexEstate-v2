@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyIsolatedAtomicSave, createEmptyIsolatedBusinessState } from './isolatedAtomicSave';
+import {
+  applyIsolatedAtomicSave,
+  createEmptyIsolatedBusinessState,
+  hydrateIsolatedCatalogRecords,
+} from './isolatedAtomicSave';
 import type { ApprovedImportField } from './documentUnderstanding/atomicImportPlan';
 
 function fields(overrides: Partial<Record<string, unknown>> = {}): ApprovedImportField[] {
@@ -114,5 +118,192 @@ describe('isolated atomic business save', () => {
     });
     expect(duplicate.conflict).toBe('duplicate_lease');
     expect(duplicate.state.leases).toHaveLength(1);
+  });
+
+  it('keeps the current tenant on a future replacement until activation', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'save-1',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const blocked = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'replace-blocked',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      fields: fields({
+        'tenant.display_name': 'שוכר חדש',
+        'tenant.company_number': '516000001',
+        'lease.start_date': '2027-01-01',
+        'lease.end_date': '2027-12-31',
+      }),
+      today: '2026-06-01',
+    });
+    expect(blocked.conflict).toBe('agreed_end_approval_required');
+
+    const future = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'replace-ok',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-12-31',
+      fields: fields({
+        'tenant.display_name': 'שוכר חדש',
+        'tenant.company_number': '516000001',
+        'lease.start_date': '2027-01-01',
+        'lease.end_date': '2027-12-31',
+      }),
+      today: '2026-06-01',
+    });
+    expect(future.ok).toBe(true);
+    expect(future.state.tenants).toHaveLength(2);
+    expect(future.state.leases).toHaveLength(2);
+    expect(future.state.units[0]?.tenant_id).toBe(first.tenantId);
+    expect(future.state.leases.find((row) => row.id === future.leaseId)?.status).toBe('future');
+    expect(future.state.leases.find((row) => row.id === first.leaseId)?.document_ref ?? null).toBe(
+      first.state.leases[0]?.document_ref ?? null,
+    );
+    expect(future.state.history[future.state.history.length - 1]?.previousTenantId).toBe(first.tenantId);
+    expect(future.state.history[future.state.history.length - 1]?.previousLeaseId).toBe(first.leaseId);
+    expect(future.state.tenants.some((row) => row.id === first.tenantId)).toBe(true);
+  });
+
+  it('blocks a future lease whose start date is not after today', () => {
+    const first = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'save-1',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const blocked = applyIsolatedAtomicSave(first.state, {
+      approved: true,
+      idempotencyKey: 'future-retro',
+      operation: 'future_lease',
+      existing: { unitId: first.unitId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-05-31',
+      fields: fields({
+        'tenant.display_name': 'שוכר רטרואקטיבי',
+        'tenant.company_number': '516000009',
+        'lease.start_date': '2026-05-01',
+        'lease.end_date': '2027-04-30',
+      }),
+      today: '2026-06-01',
+    });
+    expect(blocked.ok).toBe(false);
+    expect(blocked.conflict).toBe('future_start_required');
+    expect(blocked.state.leases).toHaveLength(1);
+    expect(blocked.state.units[0]?.tenant_id).toBe(first.tenantId);
+  });
+
+  it('saves a catalog-selected unit even when the document omitted the unit number', () => {
+    const hydrated = hydrateIsolatedCatalogRecords(createEmptyIsolatedBusinessState(), {
+      tenants: [{ id: 'tenant-demo-1', display_name: 'שוכר קיים' }],
+      units: [
+        {
+          id: 'unit-demo-12',
+          unit_number: '12A',
+          tenant_id: 'tenant-demo-1',
+          unit_status: 'occupied',
+          property_id: 'prop-demo-tlv',
+          catalog_unit_id: 'unit-demo-12',
+        },
+      ],
+      leases: [
+        {
+          id: 'lease-demo-1',
+          tenant_id: 'tenant-demo-1',
+          unit_id: 'unit-demo-12',
+          start_date: '2025-01-01',
+          end_date: '2028-02-29',
+          monthly_rent: 17000,
+          status: 'active',
+          version: 1,
+          property_id: 'prop-demo-tlv',
+          catalogLeaseId: 'lease-demo-1',
+          catalogUnitId: 'unit-demo-12',
+        },
+      ],
+    });
+    const saved = applyIsolatedAtomicSave(hydrated, {
+      approved: true,
+      idempotencyKey: 'catalog-unit',
+      operation: 'tenant_replacement',
+      existing: { tenantId: 'tenant-demo-1', unitId: 'unit-demo-12', leaseId: 'lease-demo-1' },
+      catalogTenantId: 'tenant-demo-1',
+      catalogUnitId: 'unit-demo-12',
+      catalogLeaseId: null,
+      propertyId: 'prop-demo-tlv',
+      agreedEndApproved: true,
+      agreedEndDate: '2025-02-28',
+      fields: fields({ 'unit.unit_number': '', 'tenant.display_name': 'שוכר קיים' }),
+      today: '2026-06-01',
+    });
+    expect(saved.ok).toBe(true);
+    expect(saved.state.units.some((row) => row.id === 'unit-demo-12' || row.catalog_unit_id === 'unit-demo-12')).toBe(true);
+    expect(saved.state.leases.some((row) => row.id === 'lease-demo-1')).toBe(true);
+    expect(saved.state.history[saved.state.history.length - 1]?.previousLeaseId).toBe('lease-demo-1');
+    expect(saved.state.leases.find((row) => row.id === 'lease-demo-1')?.status).toBe('ended');
+    expect(saved.state.tenants.find((row) => row.id === 'tenant-demo-1')?.display_name).toBe('שוכר קיים');
+    expect(saved.state.leases.find((row) => row.id === saved.leaseId)?.catalogLeaseId ?? null).toBeNull();
+    expect(saved.state.leases.find((row) => row.id === 'lease-demo-1')?.catalogLeaseId).toBe('lease-demo-1');
+  });
+
+  it('uses the day before the new start when replacement is approved without a stored agreed end', () => {
+    const hydrated = hydrateIsolatedCatalogRecords(createEmptyIsolatedBusinessState(), {
+      tenants: [{ id: 'tenant-1', display_name: 'שוכר קודם' }],
+      units: [
+        {
+          id: 'unit-1',
+          unit_number: '1',
+          tenant_id: 'tenant-1',
+          unit_status: 'occupied',
+          property_id: 'prop-1',
+          catalog_unit_id: 'unit-1',
+        },
+      ],
+      leases: [
+        {
+          id: 'lease-1',
+          tenant_id: 'tenant-1',
+          unit_id: 'unit-1',
+          start_date: '2024-01-01',
+          end_date: '2026-12-31',
+          monthly_rent: 12500,
+          status: 'active',
+          version: 1,
+          property_id: 'prop-1',
+          catalogLeaseId: 'lease-1',
+        },
+      ],
+    });
+    const saved = applyIsolatedAtomicSave(hydrated, {
+      approved: true,
+      idempotencyKey: 'agreed-end-fallback',
+      operation: 'tenant_replacement',
+      existing: { tenantId: 'tenant-2', unitId: 'unit-1', leaseId: 'lease-1' },
+      catalogTenantId: 'tenant-2',
+      catalogUnitId: 'unit-1',
+      catalogLeaseId: null,
+      propertyId: 'prop-1',
+      agreedEndApproved: true,
+      fields: fields({
+        'tenant.display_name': 'שוכר חדש',
+        'lease.start_date': '2025-03-01',
+        'lease.end_date': '2028-02-29',
+        'lease.monthly_rent': 18500,
+        'lease.include_vat': true,
+        'lease.vat_rate': 0.18,
+      }),
+      today: '2026-06-01',
+    });
+    expect(saved.ok).toBe(true);
+    expect(saved.state.leases.find((row) => row.id === 'lease-1')?.agreed_end_date).toBe('2025-02-28');
+    expect(saved.state.leases.find((row) => row.id === 'lease-1')?.end_date).toBe('2025-02-28');
+    expect(saved.state.leases.find((row) => row.id === saved.leaseId)?.vat_rate).toBe(18);
   });
 });

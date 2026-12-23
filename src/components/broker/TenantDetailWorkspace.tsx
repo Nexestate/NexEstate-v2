@@ -29,6 +29,7 @@ import { createTenantCardShare } from '../../lib/services/tenantCardShareService
 import { useToast } from '../../contexts/ToastContext';
 import { TenantFinancePanel } from '../finance/TenantFinancePanel';
 import { LeaseContractInsights } from './LeaseContractInsights';
+import { RentalHistoryPanel } from './RentalHistoryPanel';
 import { KpiSection } from '../dashboard/KpiSection';
 import { StatCard } from '../dashboard/StatCard';
 
@@ -303,6 +304,12 @@ export function TenantDetailWorkspace({
                 .join(' · ') || '—'}
             />
           </DetailSection>
+          <div className="mt-4">
+            <RentalHistoryPanel
+              scope={{ tenantId: tenant.id, propertyId }}
+              title="חוזים קודמים, נוכחיים ועתידיים"
+            />
+          </div>
         </>
       )}
 
@@ -407,6 +414,10 @@ export function TenantDetailWorkspace({
       {tab === 'documents' && (
         <TenantDocumentsChecklist tenant={tenant} managerId={managerId} />
       )}
+
+      {tab === 'leases' ? (
+        <RentalHistoryPanel scope={{ tenantId: tenant.id, propertyId }} title="חוזים קודמים, נוכחיים ועתידיים" />
+      ) : null}
 
       {tab === 'notes' && (
         <DetailSection title="הערות ותיעוד">

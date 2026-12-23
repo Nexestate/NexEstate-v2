@@ -28,7 +28,22 @@ describe('atomic import preview', () => {
     expect(preview.inferredPayment).toBe(false);
     expect(preview.summaryHe).toContain('דמי שכירות');
     expect(preview.summaryHe).toContain('תשלום שהתקבל');
-    expect(preview.summaryHe).toContain('טיוטה מקומית');
+    expect(preview.summaryHe).toContain('סביבה המבודדת');
+  });
+
+  it('treats review-accepted document fields as writable after the review gate passed', () => {
+    const { extraction } = runLeaseDocumentIntelligence({
+      fileName: 'residential.pdf',
+      text: SYNTHETIC_RESIDENTIAL_HEBREW,
+      pageCount: 1,
+    });
+    const preview = buildAtomicImportPreview({
+      extraction,
+      acceptedKeys: ['monthly_rent', 'start_date'],
+      existing: { tenant: null, unit: null, lease: null },
+    });
+    expect(preview.writeKeys).toContain('lease.monthly_rent');
+    expect(preview.summaryHe).not.toContain('אין שדות מאושרים לכתיבה');
   });
 
   it('restores the previous snapshot when a write fails', () => {
