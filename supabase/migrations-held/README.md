@@ -14,7 +14,9 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261218150000_ai_lease_import_jobs_held.sql` | **AI-LEASE-JOBS** import job tracking · held until backup + approval |
 | `20261219120000_storage_profile_select_held.sql` | **STORAGE-GRANT** earlier draft; includes unused DML restore · do not apply blindly |
 | `20261219130000_storage_policy_helper_held.sql` | **STORAGE-POLICY** SECURITY DEFINER helper only · no table DML restore · held |
+| `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
+| `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · held until persist approval |
 | `20261219140000_tenant_auth_uid_only_held.sql` | **TENANT-LINK** auth.uid() + explicit `auth_user_id` · no email fallback · held |
 | `20261229110000_wave_b_plus_production_rollback.sql` | rollback helper for Wave B+ |
 
-Do not apply sensitive GRANT/RLS/RPC changes without a verified backup, isolated restore, and owner approval.
+Do not apply sensitive GRANT/RLS/RPC changes without owner approval. During development, take a point-in-time export of the affected records and policies. Full commercial backup and verified restore are required before external-customer launch, not before every development change.
