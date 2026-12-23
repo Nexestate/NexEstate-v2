@@ -15,7 +15,7 @@
 
 ## חלק א — מיגרציית Storage מוחזקת (אושרה מותנית, לא הוחלה בפועל)
 
-**חסם החלה 23.12.2026:** אין נתיב כתיבה תקף לפרוד. MCP לקריאה בלבד, כלי `apply_migration` לא זמין, PAT הפריסה הקיים מחזיר 401, ואין `supabase/.env.backup.local`. אין ליצור PAT חדש ואין לאפס סיסמה. בפרוד עדיין נכשל Storage עם `permission denied for table broker_public_profiles`.
+**חסם החלה 23.12.2026:** אין נתיב כתיבה תקף לפרוד מהסוכן. ההפעלה המאושרת היא ידנית ב-SQL Editor של הבעלים. חבילה: `docs/MANUAL_SQL_EDITOR_APPLY_PACK_HE.md` ו-`scripts/manual-sql-editor/`. אין ליצור PAT חדש ואין לאפס סיסמה. בפרוד עדיין נכשל Storage עם `permission denied for table broker_public_profiles` עד שלב 1.
 
 **קובץ:** `supabase/migrations-held/20261219130000_storage_policy_helper_held.sql`  
 **Rollback:** `supabase/migrations-held/20261219130000_storage_policy_helper_rollback_held.sql`  
