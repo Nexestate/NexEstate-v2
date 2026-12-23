@@ -89,6 +89,7 @@ export function extractVatInclusion(
   );
   const included = text.match(/(?:כולל|כוללים|משולם\s*עם)\s*מע["״'׳]?י{0,2}מ/i);
   const excluding = text.match(/(?:לא\s*כולל|לפני)\s*מע["״'׳]?י{0,2}מ/i);
+  const notCharged = text.match(/מע["״'׳]?י{0,2}מ\s*לא\s*חל|פטור\s*ממע["״'׳]?י{0,2}מ/i);
   if (added && !included) {
     return { value: false, source_page: pageAt(text, added.index ?? 0), confidence: 0.68, note: 'מע״מ בתוספת' };
   }
@@ -97,6 +98,9 @@ export function extractVatInclusion(
   }
   if (excluding) {
     return { value: false, source_page: pageAt(text, excluding.index ?? 0), confidence: 0.64 };
+  }
+  if (notCharged) {
+    return { value: false, source_page: pageAt(text, notCharged.index ?? 0), confidence: 0.7, note: 'מע״מ לא חל' };
   }
   return { value: null, source_page: 1, confidence: 0.15 };
 }

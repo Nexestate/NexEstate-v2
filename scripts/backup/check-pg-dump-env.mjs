@@ -79,8 +79,8 @@ function uriHints(url) {
 const uri = uriHints(dbUrl);
 
 console.log('[backup-check] pg_dump:', hasPg ? `${pg.stdout.trim()} (${pgBin})` : 'NOT FOUND');
-if (!hasPg && process.platform === 'win32') {
-  console.log('[backup-check] install: winget install PostgreSQL.PostgreSQL  (then open a new terminal)');
+if (!hasPg) {
+  console.log('[backup-check] pg_dump missing. Use Docker image postgres:17; do not install a paid service.');
 }
 console.log('[backup-check] NEXESTATE_DATABASE_URL:', dbUrl ? 'set (value hidden)' : 'MISSING');
 if (dbUrl) console.log('[backup-check] URI hints:', uri.hints.join(', '));

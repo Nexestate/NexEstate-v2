@@ -33,6 +33,12 @@ describe('leaseDateHe commercial patterns', () => {
     expect(sig.iso).toBe('2021-05-09');
   });
 
+  it('reads extension start and end dates', () => {
+    const text = 'תחילת ההארכה: 01.03.2027\nסיום ההארכה: 28.02.2028';
+    expect(pickLeaseStartDate(text).iso).toBe('2027-03-01');
+    expect(pickLeaseEndDate(text).iso).toBe('2028-02-28');
+  });
+
   it('reads lease end from Hebrew range', () => {
     const end = pickLeaseEndDate(
       'תקופת השכירות החל מיום 01/03/2026 ועד יום 28/02/2027',

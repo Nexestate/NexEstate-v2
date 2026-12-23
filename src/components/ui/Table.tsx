@@ -2,8 +2,8 @@ import { cn } from '../../lib/utils';
 
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="elevation-card overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className={cn('w-full min-w-[520px] text-base', className)} {...props} />
+    <div className="overflow-x-auto rounded-xl border border-border/70 bg-card">
+      <table className={cn('w-full min-w-[520px] text-sm', className)} {...props} />
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
   return (
     <th
       className={cn(
-        'px-4 py-3 text-start text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:px-5 sm:py-3.5 sm:text-sm sm:normal-case sm:tracking-normal',
+        'px-3 py-2.5 text-start text-xs font-semibold text-muted-foreground sm:px-4 sm:text-sm',
         className,
       )}
       {...props}
@@ -43,5 +43,5 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
 }
 
 export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-5 py-4 align-middle', className)} {...props} />;
+  return <td className={cn('px-3 py-2.5 align-middle sm:px-4', className)} {...props} />;
 }

@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchClients, fetchLeads } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import type { Client, Lead, LeadStatus } from '../../types/domain';
@@ -33,7 +34,7 @@ function formatDate(iso: string) {
 }
 
 export function LeadsPage() {
-  useSetPageHeader('לידים ולקוחות', 'משפך מכירות וניהול קשרי לקוחות');
+  useSetPageHeader('לידים ולקוחות');
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -236,6 +237,11 @@ export function LeadsPage() {
 
   return (
     <>
+      {isDemoMode() ? (
+        <p className="mb-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — הלידים והלקוחות במסך זה אינם נתוני פרודקשן.
+        </p>
+      ) : null}
       <BrokerWorkspaceShell
         scope="global"
         loading={loading}

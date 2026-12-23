@@ -329,7 +329,7 @@ function extractAddenda(text: string): AiLeaseExtractionFields['addenda_notes'] 
 function cleanPartyName(value: string): string {
   return value
     .replace(/^[\s‎\u200e\u200f\d.\-]+/, '')
-    .replace(/^(?:מצד\s*אחד|מצד\s*שני)\s*[:：\-]?\s*/i, '')
+    .replace(/^(?:מצד\s*אחד|מצד\s*שני|המשכיר|השוכר|השוכרת|landlord|tenant)\s*[:：\-]?\s*/i, '')
     .replace(/\s+/g, ' ')
     .replace(/\s*\((?:להלן|hereinafter)[^)]*\)\s*$/i, '')
     .replace(/\s*[,:\-]\s*(?:השוכר|המשכיר|tenant|landlord)\s*$/i, '')

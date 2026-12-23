@@ -19,6 +19,7 @@ export function LeaseImportInlineField({
   compareDocument,
   retainedFrom,
   alternateValues,
+  correctionHistory,
   options,
   placeholder,
 }: {
@@ -39,6 +40,7 @@ export function LeaseImportInlineField({
   compareDocument?: string | null;
   retainedFrom?: 'prior_scan' | 'prior_parse';
   alternateValues?: string[];
+  correctionHistory?: string[];
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -150,6 +152,11 @@ export function LeaseImportInlineField({
           </Button>
         </div>
       )}
+      {correctionHistory?.length && !editing ? (
+        <p className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+          תיקונים קודמים: {correctionHistory.slice(-3).join(' · ')}
+        </p>
+      ) : null}
       {alternateValues?.length && !editing ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2 text-sm">
           <span className="text-muted-foreground">קריאה אחרת של המסמך:</span>

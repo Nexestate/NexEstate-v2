@@ -576,8 +576,8 @@ export function ReportsPage() {
         />
         <StatCard
           label="תשלומים באיחור"
-          value={formatCurrency(sumPaymentAmounts(overdue))}
-          subtitle={`${overdue.length} פריטים · מצב נוכחי`}
+          value={scopedPayments.length === 0 ? '—' : formatCurrency(sumPaymentAmounts(overdue))}
+          subtitle={scopedPayments.length === 0 ? 'אין רשומות תשלום — הסכום אינו ידוע' : `${overdue.length} פריטים · מצב נוכחי`}
           icon={AlertCircle}
           color="#ef4444"
           loading={loading}

@@ -4,7 +4,7 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 export function PaymentsPage() {
-  useSetPageHeader('תשלומים', 'תצוגה מרוכזת — מומלץ דרך נכס מנוהל', { showRentVat: true });
+  useSetPageHeader('תשלומים', undefined, { showRentVat: true });
   return (
     <div className="workspace-page-stack">
       {isDemoMode() ? (
