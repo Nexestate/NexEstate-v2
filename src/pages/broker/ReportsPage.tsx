@@ -25,6 +25,7 @@ import {
   fetchManagedPropertySidebar,
 } from '../../lib/services/brokerStatsService';
 import { fetchLeases, fetchPayments, fetchTenants } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { Payment } from '../../types/domain';
 import type { PropertyWithUnits } from '../../types/domain';
 import {
@@ -341,6 +342,11 @@ export function ReportsPage() {
 
   return (
     <div className="workspace-page-stack">
+      {isDemoMode() ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — הדוחות והתחזיות במסך זה מבוססים על נתונים מקומיים ואינם נתוני פרודקשן.
+        </p>
+      ) : null}
       <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
       <RevenueVariancePanel points={variancePoints} />
       <RevenueForecastPanel

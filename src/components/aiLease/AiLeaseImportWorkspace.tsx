@@ -53,6 +53,7 @@ import {
   saveIsolatedAtomicState,
 } from '../../lib/aiLease/isolatedAtomicSave';
 import { buildLeaseImportSaveGate, isolatedSaveConflictHe } from '../../lib/aiLease/leaseImportSaveGate';
+import { persistLeaseImportIfEnabled } from '../../lib/aiLease/leaseImportPersist';
 import { detectRentContradictions } from '../../lib/aiLease/rentContradiction';
 import { dayBefore } from '../../lib/aiLease/leaseReplacementPreview';
 import type { ApprovedImportField } from '../../lib/aiLease/documentUnderstanding/atomicImportPlan';
@@ -668,7 +669,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     });
   }, [catalog, catalogExistingLease, effectiveMatch?.tenant_id, effectiveMatch?.unit_id, selected?.extraction, selected?.fieldReview, workbenchRows]);
 
-  const applyIsolated = useCallback(() => {
+  const applyIsolated = useCallback(async () => {
     if (!userId || !selected || !applyPlan) return;
     if (selected.appliedPlanSignature === applyPlan.signature) return;
     const extraction = selected.extraction;
@@ -815,6 +816,26 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         return;
       }
       if (atomic.ok) saveIsolatedAtomicState(userId, atomic.state);
+      if (atomic.ok && userId) {
+        const persist = await persistLeaseImportIfEnabled({
+          userId,
+          before: hydrated,
+          result: atomic,
+        });
+        if (persist.attempted && !persist.saved) {
+          onApplyPreview?.(
+            persist.blockedReasonHe ??
+              'השמירה לשרת נעצרה. הסביבה המבודדת נשמרה, והחוזים במערכת לא סומנו כמעודכנים.',
+          );
+          return;
+        }
+        if (persist.saved) {
+          updateItem(selected.id, { appliedPlanSignature: applyPlan.signature });
+          void persistSession({ ...selected, appliedPlanSignature: applyPlan.signature });
+          onApplyPreview?.('הפעולה העסקית נשמרה בשרת עם היסטוריה. המסמך המקורי נשאר כפוף להרשאות האחסון.');
+          return;
+        }
+      }
     }
     const actions = [];
     if (effectiveMatch?.create_tenant && selected?.extraction) {

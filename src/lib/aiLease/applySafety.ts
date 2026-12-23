@@ -6,11 +6,10 @@ export function isDemoCatalogLeaseId(leaseId: string): boolean {
   return leaseId.startsWith(DEMO_LEASE_ID_PREFIX);
 }
 
-/** Always false in this wave — real lease writes require Production approval (#149). */
+/** Real lease writes stay behind the persist flag. Existing catalog IDs are allowed only when the flag is on. */
 export function canPersistAiLeaseApply(leaseId: string | null | undefined): boolean {
-  if (!leaseId) return false;
-  if (!isDemoCatalogLeaseId(leaseId)) return false;
-  return isAiLeasePersistToDatabaseEnabled();
+  if (!isAiLeasePersistToDatabaseEnabled()) return false;
+  return Boolean(leaseId);
 }
 
 /** Local preview is allowed for matched leases; DB persist stays blocked. */
@@ -22,9 +21,6 @@ export function applyBlockedReasonHe(leaseId: string | null | undefined): string
   if (!leaseId) return 'לא נבחר חוזה להתאמה';
   if (!isAiLeasePersistToDatabaseEnabled()) {
     return 'אישור אנושי נשמר במסך בלבד — החוזים הקיימים לא משתנים בלי אישור נפרד לכתיבה.';
-  }
-  if (!isDemoCatalogLeaseId(leaseId)) {
-    return 'כתיבה לחוזה קיים חסומה עד אישור נפרד.';
   }
   return null;
 }

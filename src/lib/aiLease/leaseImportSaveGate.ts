@@ -109,7 +109,7 @@ export function buildLeaseImportSaveGate(input: LeaseImportSaveGateInput): Lease
       documentStatusHe,
       productionWriteHe: persistEnabled
         ? 'כתיבה עסקית לשרת מאופשרת רק אחרי אישור נפרד.'
-        : 'כתיבה עסקית לפרודקשן חסומה עד גיבוי מאומת ואישור בעלים.',
+        : 'כתיבה עסקית לפרודקשן כבויה עד אישור בעלים נפרד.',
     };
   }
 
@@ -124,7 +124,7 @@ export function buildLeaseImportSaveGate(input: LeaseImportSaveGateInput): Lease
       documentStatusHe,
       productionWriteHe: persistEnabled
         ? 'כתיבה עסקית לשרת מאופשרת רק אחרי אישור נפרד.'
-        : 'כתיבה עסקית לפרודקשן חסומה עד גיבוי מאומת ואישור בעלים.',
+        : 'כתיבה עסקית לפרודקשן כבויה עד אישור בעלים נפרד.',
     };
   }
 
@@ -142,6 +142,6 @@ export function buildLeaseImportSaveGate(input: LeaseImportSaveGateInput): Lease
     documentStatusHe,
     productionWriteHe: persistEnabled
       ? 'כתיבה עסקית לשרת מאופשרת רק אחרי אישור נפרד.'
-      : 'כתיבה עסקית לפרודקשן חסומה עד גיבוי מאומת ואישור בעלים.',
+      : 'כתיבה עסקית לפרודקשן כבויה עד אישור בעלים נפרד.',
   };
 }
