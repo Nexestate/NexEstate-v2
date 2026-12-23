@@ -48,6 +48,12 @@ import { buildAiLeaseSessionPersistPayload } from '../../lib/aiLease/sessionPers
 import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import {
+  applyIsolatedAtomicSave,
+  loadIsolatedAtomicState,
+  saveIsolatedAtomicState,
+} from '../../lib/aiLease/isolatedAtomicSave';
+import type { ApprovedImportField } from '../../lib/aiLease/documentUnderstanding/atomicImportPlan';
+import {
   buildIsolatedLeasePayload,
   buildIsolatedTenantCard,
   compareTenantContacts,
@@ -569,6 +575,57 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const applyIsolated = useCallback(() => {
     if (!userId || !selected || !applyPlan) return;
     if (selected.appliedPlanSignature === applyPlan.signature) return;
+    const extraction = selected.extraction;
+    if (extraction) {
+      const review = selected.fieldReview;
+      const approved = (key: string) => {
+        const decision = review?.[key] ?? review?.[key.replace(/^(tenant|lease|unit)\./, '')];
+        return decision?.status !== 'not_in_contract' && decision?.status !== 'not_relevant';
+      };
+      const field = (key: string, documentValue: unknown): ApprovedImportField => ({
+        key,
+        approved: approved(key),
+        documentValue,
+        foundInDocument: documentValue != null && String(documentValue).trim() !== '',
+      });
+      const atomic = applyIsolatedAtomicSave(loadIsolatedAtomicState(userId), {
+        approved: true,
+        idempotencyKey: applyPlan.signature,
+        operation:
+          selected.importOperationKind === 'lease_extension'
+            ? 'lease_extension'
+            : selected.importOperationKind === 'import_annex'
+              ? 'import_annex'
+              : selected.match?.existingLease
+                ? 'update'
+                : 'new_lease',
+        existing: {
+          tenantId: effectiveMatch?.tenant_id ?? null,
+          unitId: effectiveMatch?.unit_id ?? null,
+          leaseId: effectiveMatch?.lease_id ?? selected.match?.existingLease?.id ?? null,
+        },
+        documentRef: selected.contentHash ?? selected.id,
+        fields: [
+          field('tenant.display_name', extraction.tenant_hint.display_name),
+          field('tenant.company_number', extraction.tenant_hint.company_number),
+          field('tenant.id_number', extraction.tenant_hint.id_number),
+          field('tenant.phone', extraction.tenant_hint.phone),
+          field('tenant.email', extraction.tenant_hint.email),
+          field('unit.unit_number', extraction.fields.unit_number?.value),
+          field('unit.area_sqm', extraction.fields.net_area_sqm?.value),
+          field('lease.start_date', extraction.fields.start_date?.value),
+          field('lease.end_date', extraction.fields.end_date?.value),
+          field('lease.monthly_rent', extraction.fields.monthly_rent?.value),
+          field('lease.deposit', extraction.fields.deposit?.value),
+          field('lease.include_vat', extraction.fields.include_vat?.value),
+        ],
+      });
+      if (!atomic.ok && atomic.conflict !== 'duplicate_lease') {
+        onApplyPreview?.('השמירה המבודדת נעצרה והוחזרה למצב הקודם. החוזים במערכת לא השתנו.');
+        return;
+      }
+      if (atomic.ok) saveIsolatedAtomicState(userId, atomic.state);
+    }
     const actions = [];
     if (effectiveMatch?.create_tenant && selected?.extraction) {
       actions.push({

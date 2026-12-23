@@ -36,6 +36,8 @@ test.describe('Local commercial scan (owner machine only)', () => {
         v && typeof v === 'object' && v !== null && 'value' in v ? (v as { value: unknown }).value : v;
       return {
         uploadFileName: ready.uploadFileName,
+        pageCount: ready.pageCount ?? null,
+        method: ready.extractMethod ?? ready.processingProviderId ?? null,
         documentTextLen: typeof ready.documentText === 'string' ? ready.documentText.length : 0,
         tenant_hint: extraction?.tenant_hint ?? null,
         fields: fields ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, pick(v)])) : null,

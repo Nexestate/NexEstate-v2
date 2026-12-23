@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { classifyDatabaseUri } from './lib/db-uri.mjs';
 
 const envFile = resolve('supabase', '.env.backup.local');
 let dbUrl = process.env.NEXESTATE_DATABASE_URL?.trim();
@@ -60,23 +61,7 @@ if (!hasPg) {
   }
 }
 
-function uriHints(url) {
-  if (!url) return { ok: false, hints: ['missing'] };
-  const hints = [];
-  try {
-    const u = new URL(url.replace(/^postgres:/, 'postgresql:'));
-    if (u.port === '6543' || u.hostname.includes('pooler')) {
-      hints.push('pooler-detected-use-direct-5432');
-    }
-    if (u.port === '5432' || !u.port) hints.push('direct-or-default-port');
-    if (u.protocol.startsWith('postgres')) hints.push('scheme-ok');
-  } catch {
-    hints.push('parse-failed');
-  }
-  return { ok: !hints.includes('pooler-detected-use-direct-5432') && !hints.includes('parse-failed'), hints };
-}
-
-const uri = uriHints(dbUrl);
+const uri = classifyDatabaseUri(dbUrl);
 
 console.log('[backup-check] pg_dump:', hasPg ? `${pg.stdout.trim()} (${pgBin})` : 'NOT FOUND');
 if (!hasPg) {

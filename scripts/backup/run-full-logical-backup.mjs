@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { resolvePgDump } from './lib/pg-bin.mjs';
+import { classifyDatabaseUri } from './lib/db-uri.mjs';
 
 const PROJECT_REF = 'ynpdtbgmbunntckqmcaf';
 
@@ -29,13 +30,15 @@ function loadDatabaseUrl() {
   return dbUrl;
 }
 
-function assertDirectUri(uri) {
-  if (uri.includes(':6543/') || uri.includes('pooler')) {
+function assertBackupUri(uri) {
+  const classified = classifyDatabaseUri(uri);
+  if (!classified.ok) {
     console.error(
-      '[backup] FAIL: use DIRECT connection (db.*.supabase.co:5432), not Session pooler :6543.',
+      '[backup] FAIL: use Direct db.*.supabase.co:5432, or Session pooler aws-0-eu-central-1.pooler.supabase.com:5432. Transaction pooler :6543 is rejected.',
     );
     process.exit(2);
   }
+  console.log(`[backup] URI kind: ${classified.kind} (value hidden)`);
 }
 
 const pgTool = resolvePgDump();
@@ -98,7 +101,7 @@ if (!pgTool) {
 }
 console.log('[backup]', pgTool.version, pgTool.kind);
 
-assertDirectUri(uri);
+assertBackupUri(uri);
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const dest = join(homedir(), 'NexEstate-prod-backups', stamp);
