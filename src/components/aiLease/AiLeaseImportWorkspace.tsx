@@ -44,6 +44,10 @@ import {
   mergeFieldReviewState,
 } from '../../lib/aiLease/leaseImportDraftApply';
 import { buildAiLeaseSessionPersistPayload } from '../../lib/aiLease/sessionPersistPayload';
+import {
+  extractLeaseContractTerms,
+  leaseContractApprovedFields,
+} from '../../lib/aiLease/leaseContractFields';
 import { ImportDraftActions } from './ImportDraftActions';
 import { applyIsolatedBusinessActions } from '../../lib/aiLease/isolatedBusinessApply';
 import {
@@ -168,6 +172,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     fileAvailability,
     pipelineRefreshNoticeHe,
     dismissPipelineRefreshNotice,
+    sessionRestoreNoticeHe,
+    sessionConflicts,
+    resolveSessionConflict,
     reparseFromStoredText,
     restoreScanArchive,
     rescanPage,
@@ -316,13 +323,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const persistSession = useCallback(
     async (item: AiLeaseQueueItem) => {
       if (!userId || item.storageStatus !== 'saved') return;
-      await uploadAiLeaseSessionJson({
+      const payload = buildAiLeaseSessionPersistPayload(item);
+      const saved = await uploadAiLeaseSessionJson({
         userId,
         queueItemId: item.id,
-        payload: buildAiLeaseSessionPersistPayload(item),
+        payload,
       });
+      if (saved) {
+        updateItem(item.id, { sessionRevision: payload.revision, sessionSavedAt: payload.savedAt });
+      }
     },
-    [userId],
+    [updateItem, userId],
   );
 
   const startProcessing = useCallback(async () => {
@@ -807,6 +818,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
           field('lease.deposit', extraction.fields.deposit?.value),
           field('lease.include_vat', extraction.fields.include_vat?.value),
           field('lease.vat_rate', extraction.fields.vat_rate?.value),
+          ...leaseContractApprovedFields(extractLeaseContractTerms(extraction)),
         ],
       });
       if (!atomic.ok && atomic.conflict !== 'duplicate_lease') {
@@ -836,6 +848,15 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             selected.storageStatus === 'saved'
               ? 'הפעולה העסקית נשמרה בשרת עם היסטוריה, והמסמך המקורי נשמר באחסון.'
               : 'הפעולה העסקית נשמרה בשרת עם היסטוריה. שמירת המסמך המקורי לא הושלמה, ואין להציג זאת כהצלחה מלאה.',
+          );
+          return;
+        }
+        if (atomic.ok) {
+          updateItem(selected.id, { appliedPlanSignature: applyPlan.signature });
+          void persistSession({ ...selected, appliedPlanSignature: applyPlan.signature });
+          onApplyPreview?.(
+            persist.blockedReasonHe ??
+              'הטיוטה נשמרה בסביבה המבודדת במכשיר זה בלבד. החוזים במערכת לא השתנו, ולא נוצרו רשומות עסקיות בשרת.',
           );
           return;
         }
@@ -1372,6 +1393,25 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             {selected.fileRestoreSource === 'server' && step < 3 && !isScanning ? (
               <p className="text-sm text-muted-foreground">המסמך נטען מהאחסון הפרטי בשרת.</p>
             ) : null}
+            {sessionRestoreNoticeHe ? <p className="text-sm text-muted-foreground">{sessionRestoreNoticeHe}</p> : null}
+            {selected.sessionRestoreSource === 'server' ? (
+              <p className="text-sm text-muted-foreground">טיוטת החילוץ וההחלטות שוחזרו מהשרת.</p>
+            ) : null}
+            {sessionConflicts
+              .filter((row) => row.itemId === selected.id)
+              .map((row) => (
+                <div key={row.itemId} className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+                  <p>{row.messageHe}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => resolveSessionConflict(row.itemId, 'local')}>
+                      המשך עם הטיוטה במכשיר
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => resolveSessionConflict(row.itemId, 'server')}>
+                      המשך עם טיוטת השרת
+                    </Button>
+                  </div>
+                </div>
+              ))}
             {selected.fileRestoreSource === 'device' && selected.storageStatus === 'saved' && step < 3 && !isScanning ? (
               <p className="text-sm text-warning">המסמך נטען מהמכשיר כי הורדה מהשרת לא הצליחה. רעננו שוב אחרי בדיקת החיבור.</p>
             ) : null}

@@ -238,7 +238,7 @@ export function cancelFutureLease(
   next.history.push({
     at: Date.now(),
     idempotencyKey: `cancel-future:${leaseId}:${next.history.length}`,
-    operation: 'update',
+    operation: 'future_cancellation',
     tenantId: lease.tenant_id,
     unitId: lease.unit_id,
     leaseId: lease.id,

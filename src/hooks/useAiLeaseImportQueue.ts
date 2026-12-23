@@ -5,8 +5,11 @@ import {
   loadAiLeaseQueueFile,
   saveAiLeaseQueueFile,
 } from '../lib/aiLease/localQueueFileStore';
-import { downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
+import { buildAiLeaseImportStoragePath, downloadAiLeaseStorageFile } from '../lib/aiLease/aiLeaseStorageUpload';
 import { shouldRestoreLeaseFileFromServer } from '../lib/aiLease/restoreLeaseImportFile';
+import { loadServerSessionDrafts, mergeQueueWithServerDrafts } from '../lib/aiLease/restoreAiLeaseServerDrafts';
+import { applyChosenSessionDraft } from '../lib/aiLease/sessionDraftRestore';
+import type { AiLeaseSessionPersistPayload } from '../lib/aiLease/sessionPersistPayload';
 import { extractLeaseDocumentLocally, inspectLeasePdfPageCount } from '../lib/aiLease/extractLeaseDocument';
 import { replaceDocumentPage, splitDocumentPages } from '../lib/aiLease/documentPageText';
 import { fileContentHash } from '../lib/aiLease/fileContentHash';
@@ -58,6 +61,11 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   const [duplicateConflict, setDuplicateConflict] = useState<DuplicateImportConflict | null>(null);
   const [fileAvailability, setFileAvailability] = useState<Record<string, boolean>>({});
   const [pipelineRefreshNoticeHe, setPipelineRefreshNoticeHe] = useState<string | null>(null);
+  const [sessionRestoreNoticeHe, setSessionRestoreNoticeHe] = useState<string | null>(null);
+  const [sessionConflicts, setSessionConflicts] = useState<
+    Array<{ itemId: string; server: AiLeaseSessionPersistPayload; messageHe: string }>
+  >([]);
+  const serverDraftsRef = useRef<AiLeaseSessionPersistPayload[]>([]);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -81,34 +89,61 @@ export function useAiLeaseImportQueue(userId?: string | null) {
   useEffect(() => {
     const raw = loadAiLeaseQueueMeta(uid) as InternalItem[];
     restoredRef.current = true;
-    if (raw.length === 0) return;
-    let upgradedCount = 0;
-    const restored = raw.map((row) => {
-      const { item, upgraded } = applyPipelineVersionUpgrade(row);
-      if (upgraded) upgradedCount += 1;
-      return item;
-    });
-    if (upgradedCount > 0) {
-      setPipelineRefreshNoticeHe(
-        `עודכן מנוע קריאת החוזה — ${upgradedCount} מסמך/ים רועננו מהטקסט השמור (ללא העלאה מחדש).`,
-      );
-    }
-    setItems(restored);
-    setDraftPending(true);
-    setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
-    setFileAvailability(Object.fromEntries(restored.map((row) => [row.id, false])));
+    let cancelled = false;
     void (async () => {
+      let upgradedCount = 0;
+      let restored = raw.map((row) => {
+        const { item, upgraded } = applyPipelineVersionUpgrade(row);
+        if (upgraded) upgradedCount += 1;
+        return item;
+      });
+      if (uid !== 'anon') {
+        const serverDrafts = await loadServerSessionDrafts(uid).catch(() => []);
+        if (cancelled) return;
+        serverDraftsRef.current = serverDrafts;
+        const merged = mergeQueueWithServerDrafts(restored, serverDrafts);
+        restored = merged.items as InternalItem[];
+        setSessionConflicts(
+          merged.conflicts.map((row) => ({
+            itemId: row.item.id,
+            server: serverDrafts.find((draft) => draft.queueItemId === row.item.id)!,
+            messageHe: row.messageHe,
+          })),
+        );
+        if (merged.noticesHe[0]) setSessionRestoreNoticeHe(merged.noticesHe[0]);
+        else if (serverDrafts.length > 0 && raw.length === 0) {
+          setSessionRestoreNoticeHe('הטיוטות שוחזרו מהשרת. אפשר להמשיך ממכשיר זה או אחרי התחברות מחדש.');
+        }
+      }
+      if (cancelled) return;
+      if (restored.length === 0) return;
+      if (upgradedCount > 0) {
+        setPipelineRefreshNoticeHe(
+          `עודכן מנוע קריאת החוזה — ${upgradedCount} מסמך/ים רועננו מהטקסט השמור (ללא העלאה מחדש).`,
+        );
+      }
+      setItems(restored);
+      setDraftPending(true);
+      setSelectedId(restored.find((row) => row.status !== 'duplicate_blocked')?.id ?? restored[0]?.id ?? null);
+      setFileAvailability(Object.fromEntries(restored.map((row) => [row.id, false])));
       const availability: Record<string, boolean> = {};
       for (const row of restored) {
-        if (shouldRestoreLeaseFileFromServer(row) && row.storagePath) {
-          const blob = await downloadAiLeaseStorageFile(row.storagePath);
+        const serverPath =
+          row.storagePath ??
+          (uid !== 'anon' ? buildAiLeaseImportStoragePath(uid, row.id, row.uploadFileName) : undefined);
+        if ((shouldRestoreLeaseFileFromServer(row) || row.storageStatus === 'saved' || Boolean(row.sessionRestoreSource === 'server')) && serverPath) {
+          const blob = await downloadAiLeaseStorageFile(serverPath);
           if (blob) {
             const file = new File([blob], row.uploadFileName, { type: blob.type || 'application/pdf' });
             memoryFiles.set(row.id, file);
             availability[row.id] = true;
             await saveAiLeaseQueueFile(row.id, file).catch(() => undefined);
             setItems((cur) =>
-              cur.map((item) => (item.id === row.id ? { ...item, fileRestoreSource: 'server' } : item)),
+              cur.map((item) =>
+                item.id === row.id
+                  ? { ...item, fileRestoreSource: 'server', storagePath: serverPath, storageStatus: 'saved' }
+                  : item,
+              ),
             );
             continue;
           }
@@ -129,17 +164,19 @@ export function useAiLeaseImportQueue(userId?: string | null) {
         }
         availability[row.id] = false;
       }
+      if (cancelled) return;
       setFileAvailability(availability);
       setFileEpoch((n) => n + 1);
-    })();
-    if (upgradedCount > 0) {
-      void (async () => {
+      if (upgradedCount > 0) {
         const catalogReady = await loadAiLeaseMatchCatalog();
         void catalogReady;
         const next = await Promise.all(restored.map((row) => refreshMatchAfterReparse(row)));
-        setItems(next);
-      })();
-    }
+        if (!cancelled) setItems(next);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [refreshMatchAfterReparse, uid]);
 
   const persistFile = useCallback(async (queueId: string, file: File) => {
@@ -659,6 +696,19 @@ export function useAiLeaseImportQueue(userId?: string | null) {
     fileAvailability,
     pipelineRefreshNoticeHe,
     dismissPipelineRefreshNotice: () => setPipelineRefreshNoticeHe(null),
+    sessionRestoreNoticeHe,
+    sessionConflicts,
+    resolveSessionConflict: (itemId: string, choice: 'local' | 'server') => {
+      const conflict = sessionConflicts.find((row) => row.itemId === itemId);
+      if (!conflict) return;
+      setItems((cur) =>
+        cur.map((item) => (item.id === itemId ? applyChosenSessionDraft(item, conflict.server, choice) : item)),
+      );
+      setSessionConflicts((cur) => cur.filter((row) => row.itemId !== itemId));
+      setSessionRestoreNoticeHe(
+        choice === 'server' ? 'נבחרה טיוטת השרת.' : 'נשמרה הטיוטה המקומית. עותק השרת לא דרס את השינויים.',
+      );
+    },
     reparseFromStoredText,
     rescanPage,
     cancelPageRescan,

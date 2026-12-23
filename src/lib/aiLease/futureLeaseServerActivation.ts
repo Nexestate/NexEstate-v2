@@ -40,6 +40,14 @@ export async function activateDueFutureLeasesOnServerIfPersistEnabled(
     };
   }
 
+  const batch = await client.rpc('activate_due_future_leases_batch', { p_approved: true });
+  if (!batch.error && batch.data && typeof batch.data === 'object') {
+    const activated = Array.isArray((batch.data as { activated?: unknown }).activated)
+      ? ((batch.data as { activated: string[] }).activated)
+      : [];
+    return { attempted: true, activatedLeaseIds: activated, blockedReasonHe: null };
+  }
+
   const activatedLeaseIds: string[] = [];
   for (const row of data ?? []) {
     const { error: rpcError } = await client.rpc('activate_due_future_lease_atomic', {

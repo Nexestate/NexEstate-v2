@@ -5,31 +5,39 @@
 **persist נשאר כבוי** עד אישור נפרד לשלב 4.
 
 תיקיית SQL: `scripts/manual-sql-editor/`  
-עותק זהה לחבילה: `docs/owner-activation-pack/sql/`
+עותק זהה לחבילה: `docs/owner-activation-pack/sql/`  
+PDF סינתטי: `docs/owner-activation-pack/חוזה-בדיקת-אחסון-סינתטי.pdf`
 
-## מצב נוכחי (לא לחזור עליו)
+## מצב נוכחי (23.12.2026)
 
-- Stage 1 helper הוחל. Verify 14/14 עבר.
-- רישום `20261219130000` עדיין ממתין ל-UAT אפליקציה.
+- Stage 1 helper הוחל. Verify 14/14 עבר. אין לחזור על ההחלה.
+- העלאת UAT בממשק הצליחה: «המסמך נשמר בהצלחה» ו«מקור נשמר ואומת בשרת».
+- אימות MCP קריאה בלבד מצא את שני אובייקטי הבדיקה:
+  - `…/imports/f92639cc-d1af-43aa-b89b-aeb23a810cb8/original.pdf` · 703 בתים · `application/pdf`
+  - `…/session.json` · 6315 בתים · `application/json`
+  - שניהם בתיקיית המשתמש `9e68d936-b863-4563-9b47-713bfdb1c37a`
+- ספירות: חוזים 29 · שוכרים 31 · יחידות 30 · Storage 14 (12 קודמים + PDF + session).
+- רישום `20261219130000` עדיין לא בוצע.
 - Stage 2 / 3 לא הוחלו. persist כבוי.
-- ספירות בסיס: חוזים 29 · שוכרים 31 · יחידות 30 · Storage 12.
+- נותר לבעלים: רענון שמוכיח טעינה מהשרת, בידוד buyer/חלון פרטי, ואז ניקוי שני אובייקטי הבדיקה בלבד.
 
 ## סדר פעולות לבעלים
 
-### שלב 1 — UAT Storage (הקוד כבר הוחל)
+### שלב 1 — השלמת UAT Storage
 
 1. היכנסו כ-broker אל `https://www.nexestate.co/broker/lease-import`.
-2. העלו את הקובץ `חוזה-בדיקת-אחסון-סינתטי.pdf` מהתיקייה הזו.
-   - השם בעברית. **אין** להשתמש בשם שמכיל `synthetic-lease-` כי אז ההעלאה לשרת מדולגת.
-3. הצלחה: ההודעה «המסמך נשמר בהצלחה». ב-Network: העלאה ל-`ai-lease-imports` בלי `42501`.
-4. רענון הדף: צריכה להופיע השורה «המסמך נטען מהאחסון הפרטי בשרת.» אם מופיע «נטען מהמכשיר» — הבדיקה לא הוכיחה קריאה מהשרת.
-5. SQL Editor: `sql/stage1-storage-uat-list.sql` — אמור להופיע אובייקט חדש; חוזים/שוכרים/יחידות נשארים 29/31/30.
-6. בידוד בלי `window.supabase`:
-   - התנתקו. היכנסו כ-buyer (קיים בפרוד; אין ליצור חשבון ואין לאפס סיסמה).
+2. רענון הדף: צריכה להופיע השורה «המסמך נטען מהאחסון הפרטי בשרת.» אם מופיע «נטען מהמכשיר» — הבדיקה לא הוכיחה קריאה מהשרת.
+3. אחרי פרסום שחזור `session.json`: רענון / מכשיר אחר / התנתקות והתחברות צריכים לשחזר גם את טיוטת החילוץ וההחלטות, לא רק את הקובץ.
+4. SQL Editor: `sql/stage1-storage-uat-verify.sql` — שני האובייקטים קיימים, ספירות 29/31/30, Storage 14 עד הניקוי.
+5. בידוד:
+   - `sql/stage1-storage-isolation-readonly.sql`
+   - התנתקו. היכנסו כ-buyer אם הסיסמה זמינה. אין ליצור חשבון ואין לאפס סיסמה.
    - buyer לא אמור לפתוח `/broker/lease-import`.
-   - אם אין סיסמת buyer זמינה: אחרי התנתקות פתחו חלון פרטי בלי התחברות — המסמך הפרטי לא אמור להיפתח. בנוסף הריצו את רשימת המדיניות באותו קובץ UAT: `ai_lease_imports_select_own` לפי התיקייה הראשונה = המשתמש.
-7. ניקוי: ב-Supabase Storage מחקו **רק** את אובייקט הבדיקה החדש תחת התיקייה שלכם (`…/imports/…/original.pdf` ו-`session.json` אם נוצר). אין למחוק את 12 האובייקטים הקודמים.
-8. רק אחרי UAT מוצלח: `sql/record-stage1-migration.sql`.
+   - אם אין סיסמת buyer: חלון פרטי בלי התחברות — המסמך הפרטי לא אמור להיפתח.
+6. ניקוי אחרי UAT: מחקו **רק** את שני אובייקטי הבדיקה. אין למחוק את 12 האובייקטים הקודמים.
+   - עדיף: Storage UI לפי הנתיבים המדויקים למעלה.
+   - חלופה: `sql/stage1-storage-uat-cleanup.sql`
+7. רק אחרי UAT מוצלח וניקוי: `sql/record-stage1-migration.sql`.
 
 Rollback לשלב 1 רק אם יש רגרסיה: `sql/stage1-storage-rollback.sql` ואז `sql/unrecord-stage1-migration.sql` אם כבר נרשם.
 
@@ -48,6 +56,8 @@ Rollback לשלב 1 רק אם יש רגרסיה: `sql/stage1-storage-rollback.sq
 3. `sql/stage3-atomic-rpc-verify.sql`
 4. `sql/record-stage3-migration.sql`
 5. Rollback: `sql/stage3-atomic-rpc-rollback.sql` + `sql/unrecord-stage3-migration.sql`. Rollback אינו מוחק חוזים שכבר נשמרו.
+
+שדות חוזה נוספים, הפעלת חוזה עתידי באצווה, הוצאות תפעול ודלי חשבוניות נמצאים ב-`supabase/migrations-held/` ואינם חלק מהחלה זו.
 
 ### שלב 4 — persist (אישור נפרד)
 

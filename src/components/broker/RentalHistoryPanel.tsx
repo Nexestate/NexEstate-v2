@@ -82,13 +82,15 @@ export function RentalHistoryPanel({
 
   if (!userId || !view.state) return null;
   const state = view.state;
-  const history = dbHistory ?? view.history;
+  const liveHistory = source === 'database' ? (dbHistory ?? []) : [];
+  const isolatedHistory = source === 'database' ? [] : view.history;
+  const history = liveHistory;
   const sourceLabel =
     source === 'database'
       ? 'היסטוריה קבועה ממסד הנתונים.'
       : source === 'unavailable'
-        ? 'טבלת ההיסטוריה עדיין לא הוחלה בשרת. מוצגת היסטוריה מבודדת במכשיר זה בלבד.'
-        : 'היסטוריה מבודדת במכשיר זה. אינה מחליפה את רשומות המערכת.';
+        ? 'טבלת ההיסטוריה אינה זמינה בשרת. לא מוצגת היסטוריה מקומית כאילו היא היסטוריה עסקית.'
+        : 'אין היסטוריה עסקית מהשרת במצב זה.';
 
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card/60 p-3" data-testid="rental-history-panel">
@@ -101,26 +103,45 @@ export function RentalHistoryPanel({
           ))}
         </div>
       ) : null}
-      {view.leases.length > 0 ? (
-        <ol className="space-y-1 text-sm">
-          {view.leases.map((lease) => (
-            <li key={lease.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted/30 px-2 py-1.5">
-              <span>
-                {lease.timeline === 'previous' ? 'קודם' : lease.timeline === 'future' ? 'עתידי' : 'נוכחי'}
-                {' · '}
-                {tenantName(state, lease.tenant_id)}
-                {' · '}
-                {lease.start_date ? formatBusinessDate(lease.start_date) : '—'}
-                {' – '}
-                {lease.end_date ? formatBusinessDate(lease.end_date) : '—'}
-              </span>
-              <span className="text-muted-foreground">{lease.monthly_rent != null ? `${lease.monthly_rent} ₪` : 'חסר'}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="text-sm text-muted-foreground">אין עדיין היסטוריית ייבוא לרשומה זו.</p>
-      )}
+      {source !== 'database' ? (
+        <p className="text-sm text-muted-foreground">
+          {source === 'unavailable'
+            ? 'אין כרגע היסטוריית שכירות מהשרת להצגה.'
+            : 'היסטוריה עסקית מהשרת אינה מוצגת במצב הדגמה.'}
+        </p>
+      ) : view.leases.length === 0 && history.length === 0 ? (
+        <p className="text-sm text-muted-foreground">אין עדיין היסטוריית שכירות לרשומה זו.</p>
+      ) : null}
+      {source !== 'database' && (view.leases.length > 0 || isolatedHistory.length > 0) ? (
+        <div className="rounded-lg border border-dashed border-border px-3 py-2">
+          <p className="text-xs font-medium text-muted-foreground">סביבה מבודדת במכשיר — אינה היסטוריה מהשרת</p>
+          {view.leases.length > 0 ? (
+            <ol className="mt-2 space-y-1 text-sm">
+              {view.leases.map((lease) => (
+                <li key={lease.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted/30 px-2 py-1.5">
+                  <span>
+                    {lease.timeline === 'previous' ? 'קודם' : lease.timeline === 'future' ? 'עתידי' : 'נוכחי'}
+                    {' · '}
+                    {tenantName(state, lease.tenant_id)}
+                    {' · '}
+                    {lease.start_date ? formatBusinessDate(lease.start_date) : '—'}
+                    {' – '}
+                    {lease.end_date ? formatBusinessDate(lease.end_date) : '—'}
+                  </span>
+                  <span className="text-muted-foreground">{lease.monthly_rent != null ? `${lease.monthly_rent} ₪` : 'חסר'}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {isolatedHistory.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+              {isolatedHistory.map((row) => (
+                <li key={`${row.idempotencyKey}-${row.at}`}>{historyTitleHe(row)}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {history.length > 0 ? (
         <ul className="space-y-2">
           {history.map((row) => (

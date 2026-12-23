@@ -232,6 +232,15 @@ export interface Lease {
   monthly_rent_amount_basis?: 'net' | 'gross' | 'unknown' | null;
   payment_method?: PaymentMethod;
   finance_hints?: LeaseFinanceAutomationHints;
+  payment_frequency?: string | null;
+  payment_day?: number | null;
+  index_linked?: boolean | null;
+  special_terms?: string | null;
+  notice_period_days?: number | null;
+  security_deposit_amount?: number | null;
+  security_deposit_details?: string | null;
+  terms?: Record<string, unknown> | null;
+  terminated_date?: string | null;
 }
 
 export interface SigningLink {

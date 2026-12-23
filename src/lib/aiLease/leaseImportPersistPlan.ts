@@ -1,4 +1,5 @@
 import type { IsolatedAtomicSaveResult, IsolatedBusinessState, IsolatedLeaseRow, IsolatedSaveHistory } from './isolatedAtomicSave';
+import { leaseContractTermsToDbPatch } from './leaseContractFields';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,7 @@ export type LeaseImportPersistOp =
       include_vat: boolean | null;
       vat_rate: number | null;
       is_active: boolean;
+      contract?: Record<string, unknown>;
     }
   | {
       kind: 'update_lease_missing_only';
@@ -177,6 +179,7 @@ export function buildLeaseImportPersistPlan(input: {
       deposit: lease.deposit,
       include_vat: lease.include_vat,
       vat_rate: lease.vat_rate,
+      ...leaseContractTermsToDbPatch(lease.contractTerms),
     });
     ops.push({ kind: 'update_lease_missing_only', leaseId: existingLeaseId, patch });
   } else {
@@ -193,6 +196,7 @@ export function buildLeaseImportPersistPlan(input: {
       include_vat: lease.include_vat ?? null,
       vat_rate: lease.vat_rate ?? null,
       is_active: lease.status !== 'future',
+      contract: leaseContractTermsToDbPatch(lease.contractTerms),
     });
   }
 
@@ -242,6 +246,7 @@ export type LeaseImportAtomicPayload = {
   effective_date: string | null;
   before_state: Record<string, unknown> | null;
   after_state: Record<string, unknown> | null;
+  contract_fields: Record<string, unknown>;
 };
 
 export function buildLeaseImportAtomicPayload(input: {
@@ -309,6 +314,7 @@ export function buildLeaseImportAtomicPayload(input: {
       effective_date: history.effectiveDate ?? lease.start_date,
       before_state: history.before ?? null,
       after_state: history.after ?? null,
+      contract_fields: leaseContractTermsToDbPatch(lease.contractTerms),
     },
   };
 }

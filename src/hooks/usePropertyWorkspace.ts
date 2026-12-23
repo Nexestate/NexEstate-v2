@@ -15,7 +15,7 @@ import {
 import type { Lease, Payment, PropertyWithUnits, SigningLink, Tenant } from '../types/domain';
 import { loadIsolatedAtomicState } from '../lib/aiLease/isolatedAtomicSave';
 import { overlayIsolatedPropertyWorkspace } from '../lib/aiLease/overlayIsolatedWorkspace';
-import { historyTitleHe, listRentalHistory } from '../lib/aiLease/rentalHistory';
+import { historyTitleHe } from '../lib/aiLease/rentalHistory';
 import { formatBusinessDate } from '../lib/datetimeIl';
 import { isDemoMode } from '../lib/services/serviceHelpers';
 import { fetchRentalHistory } from '../lib/services/rentalHistoryService';
@@ -136,16 +136,12 @@ export function usePropertyWorkspace(propertyId?: string) {
   const activity = useMemo(() => {
     const base = buildPropertyActivity({ leases, payments, links });
     if (!user?.id || !propertyId) return base;
-    const isolated = loadIsolatedAtomicState(user.id);
-    const rows = dbHistory.length > 0 ? dbHistory : listRentalHistory(isolated, { propertyId });
-    const extra = rows.map((row) => ({
+    const extra = dbHistory.map((row) => ({
       id: `rental-${row.idempotencyKey}`,
       at: new Date(row.at).toISOString(),
       title: historyTitleHe(row),
       detail: [
-        row.previousTenantId
-          ? `${isolated.tenants.find((tenant) => tenant.id === row.previousTenantId)?.display_name ?? row.previousTenantId} → ${isolated.tenants.find((tenant) => tenant.id === row.tenantId)?.display_name ?? row.tenantId}`
-          : null,
+        row.previousTenantId ? `שוכר קודם ${row.previousTenantId} → ${row.tenantId}` : null,
         row.effectiveDate ? `תחולה ${formatBusinessDate(row.effectiveDate)}` : null,
         row.notes,
       ]

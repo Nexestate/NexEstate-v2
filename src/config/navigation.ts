@@ -44,6 +44,7 @@ export const BROKER_NAV: NavSection[] = [
       { to: '/broker/invoices', label: 'חשבוניות', icon: Receipt, addNewTo: '/broker/invoices', addNewLabel: 'הוספת חשבונית' },
       { to: '/broker/assistant', label: 'עוזר תפעולי', icon: MessageSquare },
       { to: '/broker/reports', label: 'דוחות וניתוחים', icon: BarChart3 },
+      { to: '/broker/maintenance', label: 'מרכז תחזוקה', icon: Wrench },
       { to: '/broker/vendors', label: 'ספקי תחזוקה', icon: Wrench, addNewTo: '/broker/vendors', addNewLabel: 'הוספת ספק' },
     ],
   },

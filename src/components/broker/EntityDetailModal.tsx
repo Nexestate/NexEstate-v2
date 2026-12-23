@@ -319,6 +319,17 @@ export function EntityDetailModal() {
             <DetailRow label="יחידה" value={view.data.unit_number ?? '—'} />
             <DetailRow label="תקופה" value={`${formatDate(view.data.start_date)} – ${formatDate(view.data.end_date)}`} />
             <DetailRow label="דמי שכירות" value={formatRent(view.data.monthly_rent, leaseRentTermsForDisplay(view.data))} />
+            {view.data.payment_frequency ? <DetailRow label="תדירות תשלום" value={view.data.payment_frequency} /> : null}
+            {view.data.notice_period_days != null ? (
+              <DetailRow label="הודעה מוקדמת" value={`${view.data.notice_period_days} ימים`} />
+            ) : null}
+            {view.data.index_linked != null ? (
+              <DetailRow label="הצמדה למדד" value={view.data.index_linked ? 'כן' : 'לא'} />
+            ) : null}
+            {view.data.special_terms ? <DetailRow label="תנאים מיוחדים" value={view.data.special_terms} /> : null}
+            {view.data.security_deposit_amount != null ? (
+              <DetailRow label="פיקדון / ערבות" value={String(view.data.security_deposit_amount)} />
+            ) : null}
             <div className="mt-3">
               <RentalHistoryPanel
                 scope={{
