@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseLeaseTextToExtraction } from './parseLeaseTextToExtraction';
 import {
   HELD_OUT_SEMANTIC_PERIOD_LEASE,
+  HELD_OUT_VAT_INCLUDED_LEASE,
   SEMANTIC_COMMERCIAL_OVERRIDE_LEASE,
 } from './fixtures/semanticCommercialLease';
 import { looksLikeClauseAmount, roundMoney } from './moneyAmount';
@@ -36,7 +37,10 @@ describe('semantic commercial lease understanding', () => {
     expect(extracted.fields.monthly_rent?.source_clause).toBe('7.2');
     expect(extracted.fields.unit_number?.value ?? null).toBeNull();
     expect(extracted.fields.start_date?.value).toBe('2027-03-01');
+    expect(extracted.fields.start_date?.source_page).toBe(2);
     expect(extracted.fields.end_date?.value).toBe('2028-02-28');
+    expect(extracted.fields.end_date?.source_page).toBe(2);
+    expect(extracted.fields.property_address?.source_page).toBeTruthy();
     expect(extracted.fields.rent_schedule?.value ?? '').not.toMatch(/12%\s*שטחים/);
     expect(extracted.fields.renewal_options?.value).toMatch(/12/);
     expect(extracted.fields.option_conditions?.value).toMatch(/חודשיים|2 חודשים/);
@@ -63,6 +67,20 @@ describe('semantic commercial lease understanding', () => {
     expect(extracted.fields.guarantee_amount?.value).toBe(7200);
     expect(extracted.fields.renewal_options?.value).toMatch(/12/);
     expect(extracted.fields.option_conditions?.value).toMatch(/חודשיים|2 חודשים/);
+  });
+
+  it('reads a held-out VAT-included lease without treating management fee as rent', () => {
+    const extracted = parseLeaseTextToExtraction({
+      fileName: 'heldout-vat-included.pdf',
+      text: HELD_OUT_VAT_INCLUDED_LEASE,
+      pageCount: 3,
+    });
+    expect(extracted.fields.monthly_rent?.value).toBe(6200);
+    expect(extracted.fields.include_vat?.value).toBe(true);
+    expect(extracted.fields.management_fee?.value).toBe(450);
+    expect(extracted.fields.start_date?.source_page).toBe(1);
+    expect(extracted.tenant_hint.company_number).toBe('522222222');
+    expect(extracted.fields.monthly_rent?.value).not.toBe(450);
   });
 
   it('rounds money to two decimals and rejects clause-like amounts', () => {

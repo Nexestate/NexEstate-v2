@@ -25,6 +25,9 @@ const BUTTON_HE: Record<LeaseImportOperationKind, string> = {
   import_annex: 'שמירת טיוטת הנספח',
   lease_extension: 'שמירת טיוטת הארכת החוזה',
   terms_change: 'שמירת טיוטת שינוי התנאים',
+  tenant_replacement: 'שמירת טיוטת החלפת שוכר',
+  future_lease: 'שמירת טיוטת חוזה עתידי',
+  replace_lease: 'שמירת טיוטת החלפת חוזה',
 };
 
 export function buildApplyPlan(input: ApplyPlanInput): ApplyPlan {

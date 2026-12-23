@@ -4,7 +4,10 @@ export type LeaseImportOperationKind =
   | 'enrich_existing'
   | 'import_annex'
   | 'lease_extension'
-  | 'terms_change';
+  | 'terms_change'
+  | 'tenant_replacement'
+  | 'future_lease'
+  | 'replace_lease';
 
 export const LEASE_IMPORT_OPERATION_OPTIONS: Array<{
   id: LeaseImportOperationKind;
@@ -25,10 +28,38 @@ export const LEASE_IMPORT_OPERATION_OPTIONS: Array<{
   { id: 'import_annex', labelHe: 'ייבוא נספח', descriptionHe: 'שינוי ממוקד לפי תאריך תחולת נספח.' },
   { id: 'lease_extension', labelHe: 'הארכת חוזה', descriptionHe: 'מתאריך סיום או אופציה — דורש אישור מפורש.' },
   { id: 'terms_change', labelHe: 'שינוי תנאים', descriptionHe: 'שכירות, מע״מ או שטחים — ללא הנחת מימוש אופציה.' },
+  {
+    id: 'tenant_replacement',
+    labelHe: 'החלפת שוכר',
+    descriptionHe: 'שוכר חדש ביחידה תפוסה. השוכר והחוזה הקודמים נשמרים. נדרש אישור למועד סיום.',
+  },
+  {
+    id: 'future_lease',
+    labelHe: 'חוזה עתידי',
+    descriptionHe: 'השיוך נשמר ומופעל במועד התחולה. השוכר הנוכחי לא מוחלף מיד.',
+  },
+  {
+    id: 'replace_lease',
+    labelHe: 'החלפת חוזה קיים',
+    descriptionHe: 'חוזה חדש במקום חוזה קיים, בלי מחיקת המסמך וההיסטוריה הקודמים.',
+  },
 ];
 
-export function defaultOperationKind(hasExistingLease: boolean): LeaseImportOperationKind {
-  return hasExistingLease ? 'enrich_existing' : 'new_lease';
+export function defaultOperationKind(
+  hasExistingLease: boolean,
+  context?: {
+    occupiedUnit?: boolean;
+    differentTenant?: boolean;
+    futureStart?: boolean;
+    documentKind?: 'lease' | 'annex' | 'extension';
+  },
+): LeaseImportOperationKind {
+  if (context?.documentKind === 'annex') return 'import_annex';
+  if (context?.documentKind === 'extension') return 'lease_extension';
+  if (context?.futureStart && context.occupiedUnit) return 'future_lease';
+  if (context?.occupiedUnit && context.differentTenant) return 'tenant_replacement';
+  if (hasExistingLease) return 'enrich_existing';
+  return 'new_lease';
 }
 
 export function preservesActiveLeasePeriod(kind: LeaseImportOperationKind): boolean {

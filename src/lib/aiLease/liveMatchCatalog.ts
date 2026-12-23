@@ -114,7 +114,11 @@ export function suggestMatchFromCatalog(
   const tenantAuto = identifierTenantHit(tenantRanked);
   const propertyHit = uniqueTop(rankPropertyMatches(extraction, catalog.properties));
   const unitHit = uniqueTop(
-    rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantAuto?.row.property_id ?? tenantHit?.row.property_id),
+    rankUnitMatches(extraction, catalog.units, propertyHit?.row.id ?? tenantAuto?.row.property_id ?? tenantHit?.row.property_id, {
+      leases: catalog.leases,
+      tenants: catalog.tenants,
+      tenantId: tenantAuto?.row.id ?? tenantHit?.row.id,
+    }),
   );
   const preferredLease = options?.preferLeaseId
     ? catalog.leases.find((row) => row.id === options.preferLeaseId)
@@ -139,7 +143,9 @@ export function suggestMatchFromCatalog(
   const unitFromLease =
     leaseStrong && leaseHit?.row.unit_id ? catalog.units.find((u) => u.id === leaseHit.row.unit_id) : undefined;
   const unitFromDoc =
-    unitHit && unitHit.score >= 25 && !unitHit.reasons.some((r) => r.reasonHe.includes('נדרש אימות'))
+    unitHit &&
+    unitHit.score >= 30 &&
+    !unitHit.reasons.some((r) => r.reasonHe.includes('נדרש אימות') || r.reasonHe.includes('התאמה חלקית'))
       ? unitHit.row
       : undefined;
   const unit = unitFromLease ?? unitFromDoc ?? undefined;
@@ -204,6 +210,7 @@ export function suggestMatchFromCatalog(
       extraction,
       catalog.units,
       property?.id ?? tenantAuto?.row.property_id,
+      { leases: catalog.leases, tenants: catalog.tenants, tenantId: tenantAuto?.row.id },
     )
       .slice(0, 5)
       .map((row) => ({

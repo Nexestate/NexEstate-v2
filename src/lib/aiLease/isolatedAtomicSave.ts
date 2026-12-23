@@ -1,3 +1,4 @@
+import { businessTodayYmd } from '../datetimeIl';
 import { buildAtomicImportPlan, type ApprovedImportField, type LinkedRecordSnapshot } from './documentUnderstanding/atomicImportPlan';
 
 export type IsolatedTenantRow = {
@@ -18,16 +19,21 @@ export type IsolatedUnitRow = {
   unit_status?: 'vacant' | 'occupied';
 };
 
+export type IsolatedLeaseStatus = 'active' | 'future' | 'ended' | 'cancelled';
+
 export type IsolatedLeaseRow = {
   id: string;
   tenant_id: string;
   unit_id: string;
+  unit_ids?: string[];
   start_date?: string | null;
   end_date?: string | null;
+  agreed_end_date?: string | null;
   monthly_rent?: number | null;
   deposit?: number | null;
   include_vat?: boolean | null;
   document_ref?: string | null;
+  status?: IsolatedLeaseStatus;
   version: number;
 };
 
@@ -49,7 +55,14 @@ export type IsolatedBusinessState = {
   appliedKeys: string[];
 };
 
-export type IsolatedSaveOperation = 'new_lease' | 'lease_extension' | 'import_annex' | 'update';
+export type IsolatedSaveOperation =
+  | 'new_lease'
+  | 'lease_extension'
+  | 'import_annex'
+  | 'update'
+  | 'tenant_replacement'
+  | 'future_lease'
+  | 'replace_lease';
 
 export type IsolatedAtomicSaveInput = {
   approved: boolean;
@@ -62,6 +75,10 @@ export type IsolatedAtomicSaveInput = {
     leaseId?: string | null;
   };
   documentRef?: string | null;
+  additionalUnitIds?: string[];
+  agreedEndDate?: string | null;
+  agreedEndApproved?: boolean;
+  today?: string;
   failAfter?: 'tenant' | 'unit' | 'lease' | null;
 };
 
@@ -242,7 +259,46 @@ export function applyIsolatedAtomicSave(
     }
     if (input.failAfter === 'unit') throw new Error('simulated_failure_after_unit');
 
-    const matchedLease = findLease(next, input, tenant.id, unit.id);
+    const today = input.today ?? businessTodayYmd();
+    const startDate = String((plan.writes.lease ?? {}).start_date ?? '').slice(0, 10) || null;
+    const futureStart = Boolean(startDate && startDate > today);
+    const replacement =
+      input.operation === 'tenant_replacement' ||
+      input.operation === 'future_lease' ||
+      input.operation === 'replace_lease';
+    const occupyingLease = next.leases.find(
+      (row) =>
+        (row.unit_id === unit.id || row.unit_ids?.includes(unit.id)) &&
+        row.status !== 'ended' &&
+        row.status !== 'cancelled' &&
+        row.status !== 'future',
+    );
+    if (occupyingLease && occupyingLease.tenant_id !== tenant.id && !replacement && input.operation === 'new_lease') {
+      return {
+        ok: false,
+        replayed: false,
+        rolledBack: true,
+        conflict: 'occupied_unit_requires_replacement',
+        state: before,
+        tenantId: occupyingLease.tenant_id,
+        unitId: unit.id,
+        leaseId: occupyingLease.id,
+      };
+    }
+    if (replacement && occupyingLease && !input.agreedEndApproved) {
+      return {
+        ok: false,
+        replayed: false,
+        rolledBack: true,
+        conflict: 'agreed_end_approval_required',
+        state: before,
+        tenantId: occupyingLease.tenant_id,
+        unitId: unit.id,
+        leaseId: occupyingLease.id,
+      };
+    }
+
+    const matchedLease = replacement ? null : findLease(next, input, tenant.id, unit.id);
     if (matchedLease && input.operation === 'new_lease' && !input.existing?.leaseId) {
       return {
         ok: false,
@@ -256,34 +312,61 @@ export function applyIsolatedAtomicSave(
       };
     }
 
+    if (replacement && occupyingLease) {
+      const agreed = input.agreedEndDate ?? occupyingLease.end_date ?? null;
+      next.leases = next.leases.map((row) =>
+        row.id === occupyingLease.id
+          ? {
+              ...row,
+              agreed_end_date: agreed,
+              end_date: agreed ?? row.end_date,
+              status: futureStart ? row.status ?? 'active' : agreed && agreed < today ? 'ended' : row.status ?? 'active',
+              version: row.version + 1,
+            }
+          : row,
+      );
+    }
+
     const leaseWrites = plan.writes.lease ?? {};
+    const extraUnits = [...new Set([unit.id, ...(input.additionalUnitIds ?? [])])];
     let lease: IsolatedLeaseRow;
     if (matchedLease) {
       lease = mergeRecord(matchedLease, leaseWrites) as IsolatedLeaseRow;
       lease.version = matchedLease.version + 1;
       lease.document_ref = input.documentRef ?? matchedLease.document_ref ?? null;
+      lease.unit_ids = extraUnits;
+      lease.status = futureStart ? 'future' : 'active';
       next.leases = next.leases.map((row) => (row.id === lease.id ? lease : row));
     } else {
       lease = {
         id: `iso-lease-${next.leases.length + 1}`,
         tenant_id: tenant.id,
         unit_id: unit.id,
+        unit_ids: extraUnits,
         start_date: (leaseWrites.start_date as string | null) ?? null,
         end_date: (leaseWrites.end_date as string | null) ?? null,
         monthly_rent: typeof leaseWrites.monthly_rent === 'number' ? leaseWrites.monthly_rent : null,
         deposit: typeof leaseWrites.deposit === 'number' ? leaseWrites.deposit : null,
         include_vat: typeof leaseWrites.include_vat === 'boolean' ? leaseWrites.include_vat : null,
         document_ref: input.documentRef ?? null,
+        status: futureStart || input.operation === 'future_lease' ? 'future' : 'active',
         version: 1,
       };
       next.leases.push(lease);
     }
     if (input.failAfter === 'lease') throw new Error('simulated_failure_after_lease');
 
-    unit.tenant_id = tenant.id;
-    unit.unit_status = 'occupied';
-    if (typeof lease.monthly_rent === 'number') unit.monthly_rent = lease.monthly_rent;
-    next.units = next.units.map((row) => (row.id === unit.id ? unit : row));
+    const activateNow = lease.status !== 'future';
+    next.units = next.units.map((row) => {
+      if (!extraUnits.includes(row.id) && row.id !== unit.id) return row;
+      if (!activateNow) return row.id === unit.id ? { ...unit, ...row } : row;
+      return {
+        ...(row.id === unit.id ? unit : row),
+        tenant_id: tenant.id,
+        unit_status: 'occupied',
+        monthly_rent: typeof lease.monthly_rent === 'number' ? lease.monthly_rent : row.monthly_rent,
+      };
+    });
 
     next.history.push({
       at: Date.now(),

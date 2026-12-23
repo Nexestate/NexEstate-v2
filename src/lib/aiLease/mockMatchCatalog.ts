@@ -33,14 +33,19 @@ export type AiLeaseCatalogLease = AiLeaseExistingLeaseSnapshot & {
 /** קטלוג מקומי לפיילוט — מוחלף בנתוני Supabase בשלב עתידי. */
 export const AI_LEASE_DEMO_CATALOG = {
   properties: [
-    { id: 'prop-demo-tlv', title: 'מגדל לדוגמה — תל אביב' },
-    { id: 'prop-demo-haifa', title: 'מרכז מסחרי לדוגמה — חיפה' },
-    { id: 'prop-demo-logistics', title: 'מתחם לוגיסטיקה לדוגמה — דרום' },
+    { id: 'prop-demo-tlv', title: 'מגדל לדוגמה — תל אביב', address: 'הרצל 1', city: 'תל אביב' },
+    { id: 'prop-demo-haifa', title: 'מרכז מסחרי לדוגמה — חיפה', address: 'הנמל 8', city: 'חיפה' },
+    { id: 'prop-demo-logistics', title: 'מתחם לוגיסטיקה לדוגמה — דרום', address: 'התעשייה 3', city: 'באר שבע' },
   ] satisfies AiLeaseCatalogProperty[],
   units: [
-    { id: 'unit-demo-12', property_id: 'prop-demo-tlv', label: 'קומה 12 — משרד A' },
-    { id: 'unit-demo-g1', property_id: 'prop-demo-haifa', label: 'חנות כניסה G1' },
-    { id: 'unit-demo-wh7', property_id: 'prop-demo-logistics', label: 'מחסן 7' },
+    { id: 'unit-demo-12', property_id: 'prop-demo-tlv', label: 'קומה 12 — משרד A', unit_number: '12A', floor: 12, area_sqm: 86 },
+    { id: 'unit-demo-12b', property_id: 'prop-demo-tlv', label: 'קומה 12 — משרד B', unit_number: '12B', floor: 12, area_sqm: 64 },
+    { id: 'unit-demo-11a', property_id: 'prop-demo-tlv', label: 'קומה 11 — משרד A', unit_number: '11A', floor: 11, area_sqm: 90 },
+    { id: 'unit-demo-11b', property_id: 'prop-demo-tlv', label: 'קומה 11 — משרד B', unit_number: '11B', floor: 11, area_sqm: 72 },
+    { id: 'unit-demo-10a', property_id: 'prop-demo-tlv', label: 'קומה 10 — משרד A', unit_number: '10A', floor: 10, area_sqm: 110 },
+    { id: 'unit-demo-09a', property_id: 'prop-demo-tlv', label: 'קומה 9 — משרד A', unit_number: '9A', floor: 9, area_sqm: 80 },
+    { id: 'unit-demo-g1', property_id: 'prop-demo-haifa', label: 'חנות כניסה G1', unit_number: 'G1', floor: 0, area_sqm: 48 },
+    { id: 'unit-demo-wh7', property_id: 'prop-demo-logistics', label: 'מחסן 7', unit_number: '7', floor: 0, area_sqm: 220 },
   ] satisfies AiLeaseCatalogUnit[],
   tenants: [
     {
@@ -62,6 +67,18 @@ export const AI_LEASE_DEMO_CATALOG = {
       property_id: 'prop-demo-logistics',
       full_name: 'לוגיסטיקה לדוגמה בע"מ',
       phone: '03-000-0000',
+    },
+    {
+      id: 'tenant-demo-4',
+      property_id: 'prop-demo-tlv',
+      full_name: 'משרד עתידי לדוגמה בע"מ',
+      phone: '050-111-2222',
+    },
+    {
+      id: 'tenant-demo-5',
+      property_id: 'prop-demo-tlv',
+      full_name: 'שוכר מסתיים לדוגמה בע"מ',
+      phone: '050-333-4444',
     },
   ] satisfies AiLeaseCatalogTenant[],
   leases: [
@@ -99,6 +116,36 @@ export const AI_LEASE_DEMO_CATALOG = {
       end_date: '2025-12-31',
       monthly_rent: 9800,
       deposit: 20000,
+    },
+    {
+      id: 'lease-demo-ending',
+      property_id: 'prop-demo-tlv',
+      unit_id: 'unit-demo-11a',
+      tenant_id: 'tenant-demo-5',
+      label: 'חוזה לקראת סיום לדוגמה',
+      start_date: '2025-01-01',
+      end_date: '2027-02-28',
+      monthly_rent: 14000,
+    },
+    {
+      id: 'lease-demo-holdover',
+      property_id: 'prop-demo-tlv',
+      unit_id: 'unit-demo-10a',
+      tenant_id: 'tenant-demo-4',
+      label: 'חוזה שפג לדוגמה',
+      start_date: '2023-01-01',
+      end_date: '2025-12-31',
+      monthly_rent: 16000,
+    },
+    {
+      id: 'lease-demo-future',
+      property_id: 'prop-demo-tlv',
+      unit_id: 'unit-demo-09a',
+      tenant_id: 'tenant-demo-4',
+      label: 'חוזה עתידי לדוגמה',
+      start_date: '2027-04-01',
+      end_date: '2029-03-31',
+      monthly_rent: 15000,
     },
   ] satisfies AiLeaseCatalogLease[],
 };

@@ -85,8 +85,13 @@ import { LeaseImportReviewWorkbench } from './LeaseImportReviewWorkbench';
 import { LeaseImportReviewCenter } from './LeaseImportReviewCenter';
 import { LeaseImportConfirmStep } from './LeaseImportConfirmStep';
 import { LeaseImportOperationPicker } from './LeaseImportOperationPicker';
+import { LeaseImportUnitPicker } from './LeaseImportUnitPicker';
+import { LeaseImportOccupiedUnitPanel } from './LeaseImportOccupiedUnitPanel';
+import { describeUnitOccupancy } from '../../lib/aiLease/leaseUnitOccupancy';
+import { detectLeaseDocumentKind } from '../../lib/aiLease/detectLeaseDocumentKind';
 import { LeaseImportScanMergeSummary } from './LeaseImportScanMergeSummary';
-import { defaultOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import { defaultOperationKind, type LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import { businessTodayYmd } from '../../lib/datetimeIl';
 import {
   buildReviewGate,
   tenantIdentityChecks,
@@ -394,6 +399,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       create_tenant: matchDraft.create_tenant ?? base.create_tenant,
       create_unit: matchDraft.create_unit ?? base.create_unit,
       additional_unit_ids: matchDraft.additional_unit_ids ?? base.additional_unit_ids,
+      agreed_end_date: matchDraft.agreed_end_date ?? base.agreed_end_date,
+      agreed_end_approved: matchDraft.agreed_end_approved ?? base.agreed_end_approved,
     };
   }, [catalog, matchDraft, selected?.match]);
 
@@ -413,8 +420,29 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
 
+  const selectedUnitOccupancy = useMemo(() => {
+    if (!catalog || !effectiveMatch?.unit_id) return null;
+    const unit = catalog.units.find((row) => row.id === effectiveMatch.unit_id);
+    return unit ? describeUnitOccupancy(unit, catalog.leases, catalog.tenants) : null;
+  }, [catalog, effectiveMatch?.unit_id]);
+
   const importOperationKind =
-    selected?.importOperationKind ?? defaultOperationKind(Boolean(effectiveMatch?.lease_id));
+    selected?.importOperationKind ??
+    defaultOperationKind(Boolean(effectiveMatch?.lease_id), {
+      occupiedUnit: Boolean(selectedUnitOccupancy && selectedUnitOccupancy.kind !== 'vacant'),
+      differentTenant: Boolean(
+        selectedUnitOccupancy?.tenantId &&
+          effectiveMatch?.tenant_id &&
+          selectedUnitOccupancy.tenantId !== effectiveMatch.tenant_id,
+      ),
+      futureStart: Boolean(
+        selected?.extraction?.fields.start_date?.value &&
+          selected.extraction.fields.start_date.value > businessTodayYmd(),
+      ),
+      documentKind: selected?.documentText
+        ? detectLeaseDocumentKind(selected.documentText, selected.uploadFileName)
+        : undefined,
+    });
 
   const workbenchRows = useMemo(() => {
     if (!selected?.extraction) return null;
@@ -490,7 +518,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
   const focusReviewBlocker = useCallback((key: string, page?: number) => {
     if (page) setHighlightPage(page);
     if (key === 'match.unit_id') {
-      document.querySelector<HTMLElement>('[data-testid="lease-import-unit-picker"] select')?.focus();
+      document.querySelector<HTMLElement>('[data-testid="lease-import-unit-picker"] input')?.focus();
       document.querySelector('[data-testid="lease-import-unit-picker"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -605,13 +633,25 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         approved: true,
         idempotencyKey: applyPlan.signature,
         operation:
-          selected.importOperationKind === 'lease_extension'
+          importOperationKind === 'lease_extension'
             ? 'lease_extension'
-            : selected.importOperationKind === 'import_annex'
+            : importOperationKind === 'import_annex'
               ? 'import_annex'
-              : selected.match?.existingLease
-                ? 'update'
-                : 'new_lease',
+              : importOperationKind === 'tenant_replacement'
+                ? 'tenant_replacement'
+                : importOperationKind === 'future_lease'
+                  ? 'future_lease'
+                  : importOperationKind === 'replace_lease'
+                    ? 'replace_lease'
+                    : importOperationKind === 'enrich_existing' ||
+                        importOperationKind === 'terms_change' ||
+                        importOperationKind === 'attach_original_agreement' ||
+                        selected.match?.existingLease
+                      ? 'update'
+                      : 'new_lease',
+        additionalUnitIds: effectiveMatch?.additional_unit_ids,
+        agreedEndDate: effectiveMatch?.agreed_end_date ?? null,
+        agreedEndApproved: Boolean(effectiveMatch?.agreed_end_approved),
         existing: {
           tenantId: effectiveMatch?.tenant_id ?? null,
           unitId: effectiveMatch?.unit_id ?? null,
@@ -1527,11 +1567,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
               {selected.status === 'ready' && step === 2 && (
                 <>
                   <LeaseImportOperationPicker
-                    value={
-                      selected.importOperationKind ??
-                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
-                    }
+                    value={importOperationKind}
                     hasExistingLease={Boolean(effectiveMatch?.lease_id)}
+                    occupiedUnit={Boolean(selectedUnitOccupancy && selectedUnitOccupancy.kind !== 'vacant')}
                     onChange={(kind) => {
                       updateItem(selected.id, { importOperationKind: kind });
                       void persistSession({ ...selected, importOperationKind: kind });
@@ -1548,6 +1586,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                       propertyCandidates={selected.match?.propertyCandidates}
                       unitCandidates={selected.match?.unitCandidates}
                       documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
+                      documentGrossAreaSqm={selected.extraction?.fields.gross_area_sqm?.value ?? null}
+                      newStart={selected.extraction?.fields.start_date?.value ?? null}
+                      newEnd={selected.extraction?.fields.end_date?.value ?? null}
+                      extractedTenant={{
+                        name: selected.extraction?.tenant_hint.company_name || selected.extraction?.tenant_hint.display_name,
+                        companyNumber: selected.extraction?.tenant_hint.company_number,
+                        idNumber: selected.extraction?.tenant_hint.id_number,
+                        phone: selected.extraction?.tenant_hint.phone,
+                        email: selected.extraction?.tenant_hint.email,
+                      }}
+                      operationKind={importOperationKind}
                       onChange={setMatchDraft}
                     />
                   </LeaseImportMatchStep>
@@ -1558,10 +1607,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                 <div className="flex flex-col gap-2 scroll-mt-24">
                   <LeaseImportReviewWorkbench
                     item={selected}
-                    importOperationKind={
-                      selected.importOperationKind ??
-                      defaultOperationKind(Boolean(effectiveMatch?.lease_id))
-                    }
+                    importOperationKind={importOperationKind}
                     existingLease={catalogExistingLease}
                     catalog={catalog}
                     match={effectiveMatch}
@@ -1676,6 +1722,17 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         propertyCandidates={selected.match?.propertyCandidates}
                         unitCandidates={selected.match?.unitCandidates}
                         documentNetAreaSqm={selected.extraction?.fields.net_area_sqm?.value ?? null}
+                        documentGrossAreaSqm={selected.extraction?.fields.gross_area_sqm?.value ?? null}
+                        newStart={selected.extraction?.fields.start_date?.value ?? null}
+                        newEnd={selected.extraction?.fields.end_date?.value ?? null}
+                        extractedTenant={{
+                          name: selected.extraction?.tenant_hint.company_name || selected.extraction?.tenant_hint.display_name,
+                          companyNumber: selected.extraction?.tenant_hint.company_number,
+                          idNumber: selected.extraction?.tenant_hint.id_number,
+                          phone: selected.extraction?.tenant_hint.phone,
+                          email: selected.extraction?.tenant_hint.email,
+                        }}
+                        operationKind={importOperationKind}
                         onChange={setMatchDraft}
                       />
                       {effectiveMatch?.tenant_id && catalog ? (
@@ -2064,6 +2121,11 @@ function MatchPanel({
   propertyCandidates,
   unitCandidates,
   documentNetAreaSqm,
+  documentGrossAreaSqm,
+  newStart,
+  newEnd,
+  extractedTenant,
+  operationKind,
   onChange,
 }: {
   catalog: AiLeaseMatchCatalog | null;
@@ -2075,6 +2137,17 @@ function MatchPanel({
   propertyCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   unitCandidates?: Array<{ id: string; label: string; reasonHe: string; score: number }>;
   documentNetAreaSqm?: number | null;
+  documentGrossAreaSqm?: number | null;
+  newStart?: string | null;
+  newEnd?: string | null;
+  extractedTenant?: {
+    name?: string | null;
+    companyNumber?: string | null;
+    idNumber?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  };
+  operationKind?: LeaseImportOperationKind;
   onChange: (d: Partial<AiLeaseMatchRefs>) => void;
 }) {
   if (!match) return null;
@@ -2113,55 +2186,27 @@ function MatchPanel({
           לא נבחרה יחידה. בחרו מתוך {units.length} היחידות של הנכס — השטח מהחוזה מוצג להשוואה אחרי הבחירה.
         </p>
       ) : null}
-      <SearchableSelect
-        label="יחידה"
-        value={draft.unit_id ?? match.unit_id}
-        options={units.map((u) => ({
-          id: u.id,
-          title: u.label,
-          subtitle: [u.unit_number, u.floor != null ? `קומה ${u.floor}` : null, u.area_sqm != null ? `${u.area_sqm} מ״ר` : null]
-            .filter(Boolean)
-            .join(' · '),
-          keywords: [u.unit_number],
-        }))}
-        placeholder="חפשו יחידה"
+      {unitCandidates && unitCandidates.length > 0 ? (
+        <CandidateList
+          title="יחידות מוצעות"
+          rows={unitCandidates.map((row) => ({
+            ...row,
+            reasonHe: row.score < 25 ? `${row.reasonHe} · התאמה חלקית` : row.reasonHe,
+          }))}
+          onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        />
+      ) : null}
+      <LeaseImportUnitPicker
+        catalog={catalog}
+        propertyId={selectedPropertyId ?? null}
+        selectedUnitId={draft.create_unit ? null : (draft.unit_id ?? match.unit_id)}
+        additionalUnitIds={draft.additional_unit_ids ?? match.additional_unit_ids ?? []}
+        allowMultiple
         createLabel={createUnitProposed ? 'יצירת יחידה חדשה' : undefined}
         onCreate={createUnitProposed ? () => onChange({ ...draft, create_unit: true, unit_id: null }) : undefined}
-        onChange={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        onSelect={(id) => onChange({ ...draft, unit_id: id, create_unit: false })}
+        onAdditionalChange={(ids) => onChange({ ...draft, additional_unit_ids: ids })}
       />
-      {unitCandidates && unitCandidates.length > 0 ? (
-        <CandidateList title="יחידות מוצעות" rows={unitCandidates} onPick={(id) => onChange({ ...draft, unit_id: id, create_unit: false })} />
-      ) : null}
-      {units.length > 1 ? (
-        <fieldset className="rounded-xl border border-border/70 p-3">
-          <legend className="px-1 text-xs text-muted-foreground">יחידות נוספות באותו חוזה</legend>
-          <div className="mt-1 flex flex-col gap-1">
-            {units
-              .filter((unit) => unit.id !== (draft.unit_id ?? match.unit_id))
-              .map((unit) => {
-                const checked = (draft.additional_unit_ids ?? match.additional_unit_ids ?? []).includes(unit.id);
-                return (
-                  <label key={unit.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        const current = draft.additional_unit_ids ?? match.additional_unit_ids ?? [];
-                        onChange({
-                          ...draft,
-                          additional_unit_ids: e.target.checked
-                            ? [...current, unit.id]
-                            : current.filter((id) => id !== unit.id),
-                        });
-                      }}
-                    />
-                    <span>{unit.label}</span>
-                  </label>
-                );
-              })}
-          </div>
-        </fieldset>
-      ) : null}
       {selectedUnit ? (
         <div className="rounded-xl border border-border bg-muted/20 p-3">
           <p className="text-xs text-muted-foreground">יחידה שנבחרה במערכת</p>
@@ -2170,11 +2215,30 @@ function MatchPanel({
           selectedUnit.area_sqm != null &&
           Math.abs(Number(selectedUnit.area_sqm) - Number(documentNetAreaSqm)) >= 3 ? (
             <p className="mt-2 text-xs text-warning">
-              שטח במסמך: {documentNetAreaSqm} מ״ר · במערכת: {selectedUnit.area_sqm} מ״ר — נדרש אימות התאמה
+              שטח נטו במסמך: {documentNetAreaSqm} מ״ר · במערכת: {selectedUnit.area_sqm} מ״ר — נדרש אימות התאמה
             </p>
+          ) : null}
+          {documentGrossAreaSqm != null && selectedUnit.area_sqm != null ? (
+            <p className="mt-1 text-xs text-muted-foreground">שטח ברוטו במסמך: {documentGrossAreaSqm} מ״ר</p>
           ) : null}
         </div>
       ) : null}
+      <LeaseImportOccupiedUnitPanel
+        catalog={catalog}
+        unitId={draft.unit_id ?? match.unit_id}
+        newTenantLabel={selectedTenant?.full_name ?? extractedTenant?.name}
+        newStart={newStart}
+        newEnd={newEnd}
+        agreedEndDate={draft.agreed_end_date ?? match.agreed_end_date}
+        agreedEndApproved={draft.agreed_end_approved ?? match.agreed_end_approved}
+        requireAgreedEnd={
+          operationKind === 'tenant_replacement' ||
+          operationKind === 'future_lease' ||
+          operationKind === 'replace_lease'
+        }
+        onAgreedEndDate={(value) => onChange({ ...draft, agreed_end_date: value, agreed_end_approved: false })}
+        onAgreedEndApproved={(value) => onChange({ ...draft, agreed_end_approved: value })}
+      />
       <SearchableSelect
         label="שוכר"
         value={draft.tenant_id ?? match.tenant_id}
@@ -2204,6 +2268,18 @@ function MatchPanel({
             {[selectedTenant.phone, selectedTenant.email, selectedTenant.company_number].filter(Boolean).join(' · ') ||
               'אין פרטי קשר שמורים'}
           </p>
+          {extractedTenant ? (
+            <dl className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">במערכת</dt>
+                <dd>{[selectedTenant.full_name, selectedTenant.company_number, selectedTenant.id_number, selectedTenant.phone].filter(Boolean).join(' · ')}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">בחוזה</dt>
+                <dd>{[extractedTenant.name, extractedTenant.companyNumber, extractedTenant.idNumber, extractedTenant.phone].filter(Boolean).join(' · ') || 'לא זוהה'}</dd>
+              </div>
+            </dl>
+          ) : null}
         </div>
       ) : null}
       <SearchableSelect

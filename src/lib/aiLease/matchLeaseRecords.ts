@@ -165,6 +165,13 @@ export function rankTenantMatches(
       if (company && tenant.company_name && normalizePartyName(tenant.company_name) === normalizePartyName(company)) {
         score += 20;
         reasons.push({ entity: 'tenant', score: 20, reasonHe: 'שם חברה תואם' });
+      } else if (
+        company &&
+        tenant.company_name &&
+        normalizePartyName(company).replace(/\s/g, '') === normalizePartyName(tenant.company_name).replace(/\s/g, '')
+      ) {
+        score += 18;
+        reasons.push({ entity: 'tenant', score: 18, reasonHe: 'שם חברה תואם אחרי נירמול רווחים וקיצורים' });
       } else if (company && tenant.company_name && tokenOverlap(company, tenant.company_name).length > 0) {
         score += 14;
         reasons.push({ entity: 'tenant', score: 14, reasonHe: 'שם חברה חלקי' });
@@ -227,10 +234,17 @@ export function rankUnitMatches(
   extraction: AiLeaseExtraction,
   units: AiLeaseCatalogUnit[],
   propertyId?: string | null,
+  context?: {
+    leases?: Array<{ unit_id?: string; tenant_id?: string; start_date?: string; end_date?: string }>;
+    tenants?: Array<{ id: string; full_name: string; company_name?: string | null }>;
+    tenantId?: string | null;
+  },
 ): RankedMatch<AiLeaseCatalogUnit>[] {
   const unitNumber = normalizePartyName(extraction.fields.unit_number?.value);
   const floor = extraction.fields.floor?.value;
-  const area = extraction.fields.net_area_sqm?.value ?? extraction.fields.gross_area_sqm?.value;
+  const netArea = extraction.fields.net_area_sqm?.value;
+  const grossArea = extraction.fields.gross_area_sqm?.value;
+  const tenantName = extraction.tenant_hint.company_name || extraction.tenant_hint.display_name;
   return units
     .filter((unit) => !propertyId || unit.property_id === propertyId)
     .map((unit) => {
@@ -244,19 +258,38 @@ export function rankUnitMatches(
         score += 15;
         reasons.push({ entity: 'unit', score: 15, reasonHe: 'קומה תואמת' });
       }
-      if (area != null && unit.area_sqm != null) {
-        const diff = Math.abs(Number(unit.area_sqm) - Number(area));
-        if (diff < 0.6) {
-          score += 15;
-          reasons.push({ entity: 'unit', score: 15, reasonHe: 'שטח תואם' });
-        } else if (diff >= 3) {
+      if (unit.area_sqm != null && (netArea != null || grossArea != null)) {
+        const netDiff = netArea != null ? Math.abs(Number(unit.area_sqm) - Number(netArea)) : Number.POSITIVE_INFINITY;
+        const grossDiff = grossArea != null ? Math.abs(Number(unit.area_sqm) - Number(grossArea)) : Number.POSITIVE_INFINITY;
+        if (netDiff < 0.6) {
+          score += 18;
+          reasons.push({ entity: 'unit', score: 18, reasonHe: 'שטח נטו תואם' });
+        } else if (grossDiff < 0.6) {
+          score += 12;
+          reasons.push({ entity: 'unit', score: 12, reasonHe: 'שטח ברוטו תואם' });
+        } else if (Math.min(netDiff, grossDiff) >= 3) {
           score = Math.min(score, 8);
+          const docArea = netArea ?? grossArea;
           reasons.push({
             entity: 'unit',
             score: 0,
-            reasonHe: `שטח במערכת: ${unit.area_sqm} מ״ר · במסמך: ${area} — נדרש אימות`,
+            reasonHe: `שטח במערכת: ${unit.area_sqm} מ״ר · במסמך: ${docArea} — נדרש אימות`,
           });
         }
+      }
+      const unitLeases = (context?.leases ?? []).filter((lease) => lease.unit_id === unit.id);
+      const relatedTenant = unitLeases
+        .map((lease) => context?.tenants?.find((tenant) => tenant.id === lease.tenant_id))
+        .find(Boolean);
+      if (context?.tenantId && unitLeases.some((lease) => lease.tenant_id === context.tenantId)) {
+        score += 16;
+        reasons.push({ entity: 'unit', score: 16, reasonHe: 'השוכר המזוהה כבר משויך ליחידה' });
+      } else if (relatedTenant && tenantName && nearName(tenantName, relatedTenant.company_name || relatedTenant.full_name)) {
+        score += 10;
+        reasons.push({ entity: 'unit', score: 10, reasonHe: 'שוכר נוכחי או קודם דומה לשם בחוזה' });
+      }
+      if (score > 0 && score < 25) {
+        reasons.push({ entity: 'unit', score: 0, reasonHe: 'התאמה חלקית — יש לבחור ידנית' });
       }
       return { row: unit, score, reasons };
     })

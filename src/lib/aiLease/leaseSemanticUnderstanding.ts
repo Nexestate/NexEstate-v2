@@ -455,6 +455,21 @@ export function applyLeaseSemanticUnderstanding(
     }
   }
 
+  attachMissingSources(text, next);
   roundMoneyFields(next);
   return next;
+}
+
+function attachMissingSources(text: string, fields: AiLeaseExtractionFields): void {
+  for (const field of Object.values(fields)) {
+    if (!field || typeof field !== 'object' || !('value' in field) || field.value == null || field.value === '') continue;
+    const provenance = field as { source_page?: number; source_snippet?: string; source_clause?: string };
+    if (provenance.source_clause && provenance.source_page) continue;
+    const needle = String(provenance.source_snippet || field.value).slice(0, 40);
+    const index = needle ? text.indexOf(needle) : -1;
+    if (index < 0) continue;
+    if (!provenance.source_page) provenance.source_page = pageAt(text, index);
+    if (!provenance.source_clause) provenance.source_clause = clauseAt(text, index);
+    if (!provenance.source_snippet) provenance.source_snippet = snippet(text, index);
+  }
 }

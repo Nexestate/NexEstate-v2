@@ -41,20 +41,44 @@ export function LeaseImportReviewCenter({
 }: Props) {
   const rowByKey = new Map(rows.map((r) => [r.key as string, r]));
   const bulkRows = bulkApprovableRows(gate.recommended);
+  const [counterFilter, setCounterFilter] = useState<'identified' | 'needs' | 'missing' | 'approved' | null>(null);
   const confirm = (key: string, value: string) =>
     onDecide(key, { status: 'confirmed', value, decidedAt: Date.now() });
   const chooseValue = (key: string, value: string) => {
     confirm(key, value);
   };
+  const visibleBlockers =
+    counterFilter === 'missing'
+      ? gate.blockers.filter((b) => b.kind === 'missing')
+      : counterFilter === 'needs'
+        ? gate.blockers
+        : gate.blockers;
 
   return (
     <section className="space-y-4" aria-label="מרכז בדיקת הנתונים" data-testid="lease-review-center">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="זוהו במסמך" value={gate.counts.identified} />
-        <Stat label="דורשים החלטה" value={gate.counts.needsDecision} tone={gate.counts.needsDecision ? 'warn' : 'muted'} />
-        <Stat label="חובה חסרים" value={gate.counts.missingRequired} tone={gate.counts.missingRequired ? 'bad' : 'muted'} />
-        <Stat label="אושרו על ידך" value={gate.counts.approved} tone="ok" />
+        <Stat label="זוהו במסמך" value={gate.counts.identified} active={counterFilter === 'identified'} onClick={() => setCounterFilter('identified')} />
+        <Stat label="דורשים החלטה" value={gate.counts.needsDecision} tone={gate.counts.needsDecision ? 'warn' : 'muted'} active={counterFilter === 'needs'} onClick={() => setCounterFilter('needs')} />
+        <Stat label="חובה חסרים" value={gate.counts.missingRequired} tone={gate.counts.missingRequired ? 'bad' : 'muted'} active={counterFilter === 'missing'} onClick={() => setCounterFilter('missing')} />
+        <Stat label="אושרו על ידך" value={gate.counts.approved} tone="ok" active={counterFilter === 'approved'} onClick={() => setCounterFilter('approved')} />
       </div>
+      <p className="text-xs text-muted-foreground">
+        «זוהו במסמך» סופר שדות עם ערך מהחוזה. «דורשים החלטה» כולל חסרים, סתירות ואימות. «חובה חסרים» הוא תת-קבוצה של ההחלטות. «אושרו על ידך» יכול לחפוף לשדות שזוהו.
+      </p>
+      {counterFilter === 'identified' ? (
+        <ul className="max-h-40 overflow-y-auto rounded-lg border border-border/70 text-sm">
+          {rows.filter((row) => row.hasDocumentValue).map((row) => (
+            <li key={row.key} className="border-b border-border/50 px-3 py-1.5 last:border-b-0">{row.labelHe}: {row.displayValue}</li>
+          ))}
+        </ul>
+      ) : null}
+      {counterFilter === 'approved' ? (
+        <ul className="max-h-40 overflow-y-auto rounded-lg border border-border/70 text-sm">
+          {gate.approvedKeys.map((key) => (
+            <li key={key} className="border-b border-border/50 px-3 py-1.5 last:border-b-0">{rowByKey.get(key)?.labelHe ?? key}</li>
+          ))}
+        </ul>
+      ) : null}
 
       {gate.blockers.length === 0 ? (
         <p className="flex items-center gap-2 rounded-xl border border-success/40 bg-success/5 px-4 py-3 text-base">
@@ -63,7 +87,7 @@ export function LeaseImportReviewCenter({
         </p>
       ) : (
         <ol className="space-y-2">
-          {gate.blockers.map((b, idx) => (
+          {visibleBlockers.map((b, idx) => (
             <li key={b.key} id={`review-item-${b.key}`} className="scroll-mt-28">
               {b.kind === 'existing_lease' ? (
                 <ExistingLeaseCard
@@ -169,19 +193,34 @@ export function LeaseImportReviewCenter({
   );
 }
 
-function Stat({ label, value, tone = 'muted' }: { label: string; value: number; tone?: 'muted' | 'warn' | 'bad' | 'ok' }) {
+function Stat({
+  label,
+  value,
+  tone = 'muted',
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  tone?: 'muted' | 'warn' | 'bad' | 'ok';
+  active?: boolean;
+  onClick?: () => void;
+}) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={onClick}
       className={cn(
-        'rounded-xl border px-3 py-2',
+        'rounded-xl border px-3 py-2 text-start',
         tone === 'warn' && 'border-warning/40 bg-warning/5',
         tone === 'bad' && 'border-destructive/40 bg-destructive/5',
         (tone === 'muted' || tone === 'ok') && 'border-border',
+        active && 'ring-2 ring-primary/40',
       )}
     >
       <p className="text-2xl font-bold tabular-nums text-foreground">{value}</p>
       <p className="text-sm text-muted-foreground">{label}</p>
-    </div>
+    </button>
   );
 }
 

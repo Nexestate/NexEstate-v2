@@ -70,6 +70,12 @@ export function LeaseImportWizardHeader({
               <dd className="truncate">{match.lease_label}</dd>
             </div>
           ) : null}
+          {documentKindHe ? (
+            <div>
+              <dt className="text-muted-foreground">סוג פעולה / מסמך</dt>
+              <dd className="truncate">{documentKindHe}</dd>
+            </div>
+          ) : null}
         </dl>
       ) : null}
     </div>

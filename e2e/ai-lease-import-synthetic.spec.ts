@@ -26,7 +26,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await expect(page.getByRole('heading', { name: 'נתונים מרכזיים מהחוזה' })).toBeVisible();
 
     await page.getByRole('button', { name: /3\.\s*בדיקת נתונים/ }).click();
-    await expect(page.getByText('דורשים החלטה')).toBeVisible();
+    await expect(page.getByRole('button', { name: /דורשים החלטה/ })).toBeVisible();
     const gate = page.getByTestId('review-continue-gate');
     const cont = gate.getByRole('button', { name: 'המשך לאישור' });
     if (await cont.isDisabled()) {
@@ -67,7 +67,7 @@ test.describe('AI lease import (synthetic DEV)', () => {
     await area.fill((await area.inputValue()) + appended);
     await page.getByRole('button', { name: 'שמירת תיקון הטקסט' }).click();
     await expect(page.getByText('חברת בדיקת טקסט בע"מ').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('דורשים החלטה')).toBeVisible();
+    await expect(page.getByRole('button', { name: /דורשים החלטה/ })).toBeVisible();
     await page.getByText('כל פרטי החוזה', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'ממוקד' })).toBeVisible();
   });
