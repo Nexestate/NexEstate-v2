@@ -10,6 +10,7 @@
 - **שמירה מבודדת:** החלפת שוכר, חוזה עתידי, הפעלה אידמפוטנטית לפי Asia/Jerusalem, ביטול חוזה עתידי, בלי מחיקת שוכר/חוזה קודם ובלי העברת חובות. כתיבת פרודקשן נשארת חסומה.
 - **דיוק טקסט:** מטריצה סינתטית 58/58, held-out 29/29, 0 חסרים/שגויים/מומצאים. זה דיוק טקסט, לא OCR של חוזה אמיתי.
 - **בדיקות:** Vitest 565/565. Playwright מקומי 26/26 בדסקטופ ו-4/4 במובייל 390. באנדל QA מקומי `index-CoddEG3z.js`.
+- **PR:** https://github.com/Nexestate/NexEstate-v2/pull/221 על `f129f28`. CI: unit-and-build, Playwright, Vercel Preview — ירוק. Preview: https://nexestatev2-git-feature-lease-lifecycle-import-nexus-d804.vercel.app
 - **ספקים:** השוואה מאומתת ב-`docs/LEASE_IMPORT_PROVIDER_COMPARISON_HE.md`. אין הפעלת API חיצוני.
 - **עדיין חסום:** זהות GitHub הפעילה `Adwrks365`; חסר `supabase/.env.backup.local`; מיגרציית Storage מוחזקת; #216 לא למזג; #220 תיעוד פתוח.
 - **unit-build:** מומלץ להפוך לבדיקה מחייבת ב-Protect main אחרי PR ירוק. אין הרשאת admin לשינוי ruleset מחשבון `Adwrks365`.
