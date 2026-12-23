@@ -13,7 +13,7 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261218140000_user_ui_preferences_held.sql` | **UI-PREFS** server user preferences · held |
 | `20261218150000_ai_lease_import_jobs_held.sql` | **AI-LEASE-JOBS** import job tracking · held until backup + approval |
 | `20261219120000_storage_profile_select_held.sql` | **STORAGE-GRANT** earlier draft; includes unused DML restore · do not apply blindly |
-| `20261219130000_storage_policy_helper_held.sql` | **STORAGE-POLICY** SECURITY DEFINER helper only · no table DML restore · held |
+| `20261219130000_storage_policy_helper_held.sql` | **STORAGE-POLICY** SECURITY DEFINER helper only · no table DML restore · owner conditionally approved 23.12.2026 · not applied (no valid production write path) |
 | `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
 | `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · held until persist approval |
 | `20261223160000_lease_rental_history_rollback_held.sql` | **LEASE-HISTORY rollback** drops history table only · held |

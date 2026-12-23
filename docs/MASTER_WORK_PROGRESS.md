@@ -2,6 +2,14 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 23.12.2026 — מיזוג #225, Storage לא הוחל, persist כבוי
+
+- **#225** מוזג ל-`main` כ-`b0bb454` אחרי HEAD `9f04f4b` ו-CI ירוק: unit-and-build, Playwright, Vercel. פרוד: `https://www.nexestate.co` באנדל `index-jrLEsYnp.js`, בית והתחברות 200. ספירות ללא שינוי: חוזים 29, שוכרים 31, יחידות 30, Storage 12. C1 `true`. דגל persist כבוי (`Ra` בודק רק `"true"`, והמפתח לא מופיע במפת הסביבה). טבלת היסטוריה ו-RPC אטומי לא הוחלו.
+- **סקירת RPC לפני מיזוג:** SECURITY DEFINER, `search_path=public, pg_temp`, REVOKE מ-anon/PUBLIC, EXECUTE ל-authenticated בלבד. תוקנו לפני המיזוג: INSERT ישיר להיסטוריה נחסם, `approved_by_user_id` נכפה ל-`auth.uid()`, נעילת advisory, חסימת חוזה עתידי מתחרה, שחזור `end_date` בתיקון, התאמה ל-enum של פרוד. Drill מבודד 19/19. המיגרציות נשארו ב-`migrations-held` ולא רצות בפרסום.
+- **Storage:** תנאי האישור המותנה התקיימו בצד הייצוא, ה-rollback המבודד, והיעדר GRANT SELECT. ההחלה עצמה נחסמה: MCP `execute_sql` רץ בטרנזקציה לקריאה בלבד; `apply_migration` לא זמין; `npx supabase` נכשל ב-spawn; ה-PAT הקיים ב-`supabase/.env.deploy.local` מחזיר 401; אין סיסמת DB ואין יצירת PAT. בפרוד עדיין `permission denied for table broker_public_profiles` גם ב-GET אנונימי לנתיב סינתטי. `20261219120000` לא הוחל.
+- **מודולים:** מרכז התחזוקה קורא וכותב `service_requests` לפי RLS. Drill מבודד: בעלים יוצר ומסמן טופל, משתמש זר לא קורא ולא יוצר. כספים: `lease_payments`/`billing_charges` ריקים בפרוד, `finance_tenant_balances` מחזיר 31. דוחות קוראים חוזים ותשלומים חיים.
+- **עדיין לאישור:** נתיב כתיבה תקף להחלת Storage; החלת היסטוריה; החלת RPC; הפעלת persist; ייבוא חוזה אמיתי.
+
 ## 23.12.2026 — מיזוג #223/#224 והכנת Storage, היסטוריה ושמירה אטומית
 
 - **#223** מוזג ל-`main` כ-`7b64a5e`. **#224** מוזג אחריו כ-`2286b5c`. פרוד אחרי פריסה: `https://www.nexestate.co` באנדל `index-Hy6wJ-io.js`, התחברות 200. ספירות ללא שינוי: חוזים 29, שוכרים 31, יחידות 30, Storage 12. C1 `true`. דגל persist כבוי. טבלת `lease_rental_history` ופונקציית Storage helper לא הוחלו.
