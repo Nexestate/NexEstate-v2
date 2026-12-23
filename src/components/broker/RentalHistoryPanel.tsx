@@ -12,6 +12,9 @@ import { activateDueFutureLeases } from '../../lib/aiLease/futureLeaseActivation
 import { saveIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
 import { fetchRentalHistory, type RentalHistorySource } from '../../lib/services/rentalHistoryService';
 import type { IsolatedSaveHistory } from '../../lib/aiLease/isolatedAtomicSave';
+import { correctLeaseImportIfEnabled } from '../../lib/aiLease/leaseImportPersist';
+import { isAiLeasePersistToDatabaseEnabled } from '../../lib/productCapabilities';
+import { Button } from '../ui/Button';
 
 function tenantName(state: ReturnType<typeof loadIsolatedAtomicState>, id?: string | null): string {
   if (!id) return '—';
@@ -37,6 +40,9 @@ export function RentalHistoryPanel({
   const userId = user?.id ?? '';
   const [dbHistory, setDbHistory] = useState<IsolatedSaveHistory[] | null>(null);
   const [source, setSource] = useState<RentalHistorySource>('isolated');
+  const [correctingId, setCorrectingId] = useState<string | null>(null);
+  const [correctReason, setCorrectReason] = useState('');
+  const [correctMessage, setCorrectMessage] = useState<string | null>(null);
 
   const view = useMemo(() => {
     if (!userId) return { history: [], leases: [], blocked: [] as string[], state: null };
@@ -143,9 +149,59 @@ export function RentalHistoryPanel({
                 </p>
               ) : null}
               {row.linkedDocuments?.length ? <p>מסמכים: {row.linkedDocuments.join(', ')}</p> : null}
+              {source === 'database' && row.historyId && row.operation !== 'correction' ? (
+                <div className="mt-2 space-y-2">
+                  {correctingId === row.historyId ? (
+                    <>
+                      <label className="block text-xs text-muted-foreground">
+                        סיבת תיקון
+                        <input
+                          className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                          value={correctReason}
+                          onChange={(event) => setCorrectReason(event.target.value)}
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            void correctLeaseImportIfEnabled({
+                              historyId: row.historyId!,
+                              reason: correctReason,
+                              approved: true,
+                            }).then((result) => {
+                              setCorrectMessage(result.saved ? 'התיקון נשמר. ההיסטוריה הקודמת נשארה.' : result.blockedReasonHe);
+                              if (result.saved) {
+                                setCorrectingId(null);
+                                setCorrectReason('');
+                              }
+                            });
+                          }}
+                        >
+                          אשר תיקון
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setCorrectingId(null)}>
+                          ביטול
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setCorrectingId(row.historyId ?? null)}>
+                      תקן פעולה עסקית
+                    </Button>
+                  )}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
+      ) : null}
+      {correctMessage ? <p className="text-sm text-muted-foreground">{correctMessage}</p> : null}
+      {!isAiLeasePersistToDatabaseEnabled() ? (
+        <p className="text-xs text-muted-foreground">
+          כתיבה עסקית לשרת כבויה. כיבוי הדגל אינו מבטל שמירה שכבר בוצעה.
+        </p>
       ) : null}
       <p className="text-xs text-muted-foreground">
         חוזים ושוכרים קודמים נשמרים. חובות, תשלומים, פיקדונות וערבויות אינם עוברים אוטומטית בין שוכרים.

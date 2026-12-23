@@ -1,3 +1,5 @@
 # OCR assets are verified by SHA-256 at runtime; line-ending conversion breaks the hash.
 public/tesseract/** -text
 public/tessdata/** binary
+*.pdf binary
+*.zip binary

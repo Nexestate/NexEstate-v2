@@ -4,11 +4,12 @@
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
 **עודכן:** 23.12.2026
 
-## מצב אחרי #225 — 23.12.2026
-- #225 פורסם (`b0bb454`). persist כבוי. היסטוריה ו-RPC לא הוחלו.
-- יעד הפיתוח המרכזי נשאר ייבוא חוזים אמיתי. השמירה העסקית מוכנה כ-RPC אטומי מוחזק ומותאם לסכמת הפרוד, לא ככתיבת לקוח רציפה.
-- Storage helper אושר מותנית, אך לא הוחל כי אין נתיב כתיבה תקף לפרוד (MCP לקריאה בלבד, PAT קיים 401, אין סיסמת DB). טבלת היסטוריה ו-RPC דורשים אישור נפרד לפני פרוד.
-- CI: `unit-and-build` ו-Playwright רצים רק כשיש שינוי ב-`src/` או בקבצי הבנייה. כדי להפוך אותם למחייבים בלי לחסום PR תיעוד, נדרש check קבוע שעובר גם כשאין שינוי קוד, או חריג ל-docs בלבד. ל-`Adwrks365` אין admin לשינוי ruleset.
+## מצב אחרי Stage 1 Storage — 23.12.2026 (ערב)
+- **Stage 1 הוחל ידנית** בפרוד (`20261219130000` helper + מדיניות). Preflight/Verify עברו; MCP קריאה בלבד תואם. רישום ב-`schema_migrations` + בדיקות העלאה/הורדה באפליקציה — אחרי אישור הבעלים. Rollback: `stage1-storage-rollback.sql` / held rollback.
+- #225 פורסם (`b0bb454`). **persist כבוי.** טבלת `lease_rental_history` ו-RPC אטומי **לא** הוחלו — Stage 2/3 רק באישור נפרד; חבילת SQL: PR #227.
+- יעד הפיתוח המרכזי נשאר ייבוא חוזים אמיתי. השמירה העסקית מוכנה כ-RPC אטומי מוחזק, לא ככתיבת לקוח רציפה.
+- CI: `unit-and-build` ו-Playwright רצים על כל PR (כולל תיעוד) כדי לאפשר required checks בלי לחסום docs. ל-`Adwrks365` עדיין אין admin לשינוי ruleset.
+- חבילת הפעלה לבעלים: `docs/owner-activation-pack/README_HE.md`. persist כבוי עד אישור שלב 4.
 
 ## החלטות בעלים — 23.12.2026
 - המערכת בפיתוח, בלי לקוחות מסחריים. כל המשתמשים כרגע של הבעלים לבדיקה.
@@ -68,8 +69,8 @@
 | Backup/DR | DEVELOPMENT | PR #148 MERGED · S4/Wave2 synthetic | אין ייצוא prod · אין off-site ללא אישור |
 | Auth MFA | DISCOVERY | Email/Google/password | אין TOTP |
 | Signing/PDF | STRONG | PDF + signing links | — |
-| Storage | STRONG | media · tenant-docs · proofs | sync off-site ב־Backup WP |
-| AI Lease Import | DEVELOPMENT · #212 MERGED | טיוטת אמת · OCR מקומי · שער בדיקה · ספק מקומי ניתן להחלפה | שמירה עסקית אטומית · Storage P0 · מדידת דיוק על מסמכים סינתטיים |
+| Storage | STRONG · **helper פרוד 23.12** | media · tenant-docs · proofs · `ai-lease-imports` | רישום מיגרציה + UAT העלאה בעברית · broker-public-media UAT |
+| AI Lease Import | DEVELOPMENT · #212 MERGED | טיוטת אמת · OCR מקומי · שער בדיקה · ספק מקומי ניתן להחלפה | היסטוריה + RPC · persist · מדידת דיוק על מסמכים סינתטיים |
 | מיתוג / UI | PREVIEW | `/brand-preview` — 3 חלופות + mock דשבורד/טפסים בהיר/כהה | בחירת בעלים לפני פרוד |
 
 ### Edge Functions (רשימה)
@@ -139,9 +140,9 @@
 | סטטוס | **DEVELOPMENT / Production stabilize** · PR #184 **MERGED** (`937fc6f`) · באנדל חי `index-N0eSKyWC.js` |
 | פורסם | #178 ייצוב ייבוא · #179 נספח/מחשבון/תחזית · #180 עוזר תפעולי · #181 · #182 התאוששות טיוטות · #183–#184 שדות בדיקה מורחבים |
 | אומת בחי | HTTP 200 אחרי #184; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי; כניסה מחוברת לא אומתה בסשן |
-| סיבת כשל שמירה חדשה | מדיניות `broker_public_media_public_read` קוראת `broker_public_profiles` בלי `GRANT SELECT` ל-`authenticated` → 42501 |
-| מיגרציה מוחזקת | לא להחיל `20261219120000` (מחזירה DML). חלופה ממוקדת: `20261219130000_storage_policy_helper_held.sql` — לא הוחלה |
-| דרישות פתוחות | אימות Storage חי אחרי GRANT · OCR מסחרי דהוי · נספחים מלאים בשרת · התראות שרת · מעבר לתשתית שרת |
+| Storage helper | **הוחל 23.12** (ידני SQL Editor). שורש 42501 על קריאות שמושפעות ממדיניות הציבור — תוקן במדיניות `broker_public_media_public_read` |
+| מיגרציה מוחזקת | לא להחיל `20261219120000`. `20261219130000` הוחל בפרוד; `record-stage1-migration.sql` ממתין אחרי UAT אפליקציה |
+| דרישות פתוחות | UAT העלאה/הורדה/תצוגה · Stage 2 היסטוריה · Stage 3 RPC · OCR מסחרי · persist כבוי |
 | מסמכים | `docs/ai-lease/OCR_ENGINE_COMPARISON_HE.md` · `docs/LOCALSTORAGE_BUSINESS_INVENTORY_HE.md` |
 | תלויות | גיבוי מאומת · אישור GRANT/RLS · חשבון QA מבודד · אין ספק OCR חיצוני בלי אישור |
 | קבלה | human approve · אין overwrite · אין הכרזת Production לפני אימות אובייקט Storage |
@@ -149,7 +150,7 @@
 ### WP-FIN — Finance & Automations
 | | |
 |--|--|
-| סטטוס | **DEVELOPMENT** · PR #154 FE (העדפות localStorage בלבד — אין כתיבת כסף) |
+| סטטוס | **DEVELOPMENT** · PR #154 FE (העדפות localStorage בלבד) · ענף #228: סיכום `finance_property_balances` בתשלומים/דוחות |
 | תלויות | Finance flag · human approval |
 
 ### WP-OPS — Maintenance + Tenant Portal + Vendors

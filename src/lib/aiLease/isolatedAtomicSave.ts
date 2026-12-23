@@ -51,6 +51,7 @@ export type IsolatedLeaseRow = {
 };
 
 export type IsolatedSaveHistory = {
+  historyId?: string;
   at: number;
   idempotencyKey: string;
   operation: IsolatedSaveOperation;

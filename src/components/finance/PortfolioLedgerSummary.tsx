@@ -17,22 +17,39 @@ export function PortfolioLedgerSummary() {
   }, [user?.id, user?.role]);
 
   const { data, loading, error } = useAsyncData(load, [load]);
-  if (isDemoMode() || loading || error || !data || data.propertyCount === 0) return null;
-
-  const hasLedgerActivity = data.debtDue > 0 || data.outstanding > 0 || data.openCharges > 0;
-  if (!hasLedgerActivity) {
+  if (isDemoMode()) return null;
+  if (loading) {
     return (
       <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
-        יתרות הנהלת חשבונות נטענו מהמערכת. אין חיובים פתוחים או יתרות חוב בנכסים המורשים — תשלומי חוזה (`lease_payments`) מוצגים בטבלה למטה.
+        טוען יתרות הנהלת חשבונות מהמערכת…
+      </p>
+    );
+  }
+  if (error) {
+    return (
+      <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive" role="alert">
+        לא ניתן לטעון יתרות כספיות כרגע. הנתונים בטבלה למטה לא השתנו.
+      </p>
+    );
+  }
+  if (!data || data.propertyCount === 0) {
+    return (
+      <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+        אין נכסים מורשים לסיכום יתרות. זה אינו אומר שהיתרה היא אפס.
       </p>
     );
   }
 
   return (
-    <StatCardGrid className="workspace-kpi-rail">
-      <StatCard label="חוב לתשלום" value={formatCurrency(data.debtDue)} icon={Banknote} color="#d97706" />
-      <StatCard label="יתרה פתוחה" value={formatCurrency(data.outstanding)} icon={PiggyBank} color="#2563eb" />
-      <StatCard label="חיובים פתוחים" value={data.openCharges} icon={Receipt} color="#059669" />
-    </StatCardGrid>
+    <div className="space-y-2">
+      <StatCardGrid className="workspace-kpi-rail">
+        <StatCard label="חוב לתשלום" value={formatCurrency(data.debtDue)} icon={Banknote} color="#d97706" />
+        <StatCard label="יתרה פתוחה" value={formatCurrency(data.outstanding)} icon={PiggyBank} color="#2563eb" />
+        <StatCard label="חיובים פתוחים" value={String(data.openCharges)} icon={Receipt} color="#059669" />
+      </StatCardGrid>
+      <p className="text-xs text-muted-foreground">
+        הסכומים מגיעים מיתרות חיות. אפס כאן הוא יתרה ידועה, לא נתון חסר. תחזית אינה מוצגת כתשלום שהתקבל.
+      </p>
+    </div>
   );
 }
