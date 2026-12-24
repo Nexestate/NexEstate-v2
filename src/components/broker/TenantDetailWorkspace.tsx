@@ -20,7 +20,7 @@ import { TenantMessageModal } from './TenantMessageModal';
 import { TenantShareCardModal } from './TenantShareCardModal';
 import type { TenantMessageRecipient } from '../../lib/tenantMessaging';
 import {
-  isFinanceLedgerEnabled,
+  isFinanceLedgerReadEnabled,
   isTenantMessagingProductEnabled,
   isTenantSecureShareEnabled,
   isTenantSharePrintEnabled,
@@ -93,7 +93,7 @@ export function TenantDetailWorkspace({
   const messagingEnabled = isTenantMessagingProductEnabled();
   const secureShareEnabled = isTenantSecureShareEnabled();
   const sharePrintEnabled = isTenantSharePrintEnabled();
-  const financeLedgerEnabled = isFinanceLedgerEnabled();
+  const financeLedgerReadable = isFinanceLedgerReadEnabled();
   const { formatLeaseRent, leaseRentCaption, modeLabel, showIncludingVat } = useRentDisplay();
   const [tab, setTab] = useState('overview');
   const [messageOpen, setMessageOpen] = useState(false);
@@ -128,7 +128,7 @@ export function TenantDetailWorkspace({
     { id: 'overview', label: 'סקירה' },
     { id: 'leases', label: 'חוזים', count: leases.length },
     { id: 'payments', label: 'תשלומים', count: payments.length },
-    ...(financeLedgerEnabled ? [{ id: 'finance', label: 'כספים' }] : []),
+    ...(financeLedgerReadable ? [{ id: 'finance', label: 'כספים' }] : []),
     { id: 'documents', label: 'מסמכים' },
     { id: 'notes', label: 'הערות' },
   ];
@@ -413,7 +413,7 @@ export function TenantDetailWorkspace({
         </DetailSection>
       )}
 
-      {tab === 'finance' && financeLedgerEnabled && (
+      {tab === 'finance' && financeLedgerReadable && (
         <TenantFinancePanel tenantId={tenant.id} managerId={managerId} leases={leases} />
       )}
 

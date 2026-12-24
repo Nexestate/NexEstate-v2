@@ -30,6 +30,7 @@ import { Button } from '../ui/Button';
 import { MoneyInput } from '../ui/MoneyInput';
 import { DetailSection } from '../ui/DetailPanel';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 
 const SO_LABELS: Record<StandingOrder['status'], string> = {
   documented: 'מתועד (ידני)',
@@ -59,6 +60,7 @@ type Props = {
 };
 
 export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, onRefresh }: Props) {
+  const writesEnabled = isFinanceLedgerEnabled();
   const [catalog, setCatalog] = useState<ChargeCatalogItem[]>([]);
   const [instruments, setInstruments] = useState<PaymentInstrument[]>([]);
   const [orders, setOrders] = useState<StandingOrder[]>([]);
@@ -124,7 +126,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
     <div className="space-y-4" data-testid="tenant-finance-instruments">
       <DetailSection title="קטלוג חיובים נלווים">
         <p className="text-meta mb-2 text-xs">תבניות לחיובים חוזרים — הפקה ידנית לפי מנוי חוזה.</p>
-        {lease ? (
+        {writesEnabled && lease ? (
           <Button
             type="button"
             size="sm"
@@ -142,6 +144,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
             הפקת חיובי מנוי לחודש הנוכחי
           </Button>
         ) : null}
+        {writesEnabled ? (
         <div className="grid gap-2 sm:grid-cols-4">
           <input
             name="catalog-label"
@@ -184,6 +187,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
             הוספה לקטלוג
           </Button>
         </div>
+        ) : null}
         <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm" data-testid="charge-catalog-list">
           {catalog.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-2 py-1">
@@ -191,6 +195,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
                 {item.label} · {CHARGE_CATEGORY_LABELS[item.category]}
                 {item.default_amount != null ? ` · ${formatCurrency(item.default_amount)}` : ''}
               </span>
+              {writesEnabled ? (
               <span className="flex gap-1">
                 {lease ? (
                   <>
@@ -213,12 +218,14 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
                   הסר
                 </Button>
               </span>
+              ) : null}
             </li>
           ))}
         </ul>
       </DetailSection>
 
       <DetailSection title={`אמצעי תשלום (${instruments.length})`}>
+        {writesEnabled ? (
         <div className="grid gap-2 sm:grid-cols-4">
           <select name="instrument-kind" className={FINANCE_FIELD_CLASS} value={instKind} onChange={(e) => setInstKind(e.target.value as FinancePaymentMethod)}>
             {INSTRUMENT_KINDS.map((k) => (
@@ -247,6 +254,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
             הוספת אמצעי
           </Button>
         </div>
+        ) : null}
         <ul className="mt-2 space-y-1 text-sm">
           {instruments.map((i) => (
             <li key={i.id}>
@@ -260,6 +268,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
 
       <DetailSection title={`הוראות קבע (${orders.length})`}>
         <p className="text-meta mb-2 text-xs">מעקב ידני בלבד — לא מחובר לספק ולא מחייב אוטומטית.</p>
+        {writesEnabled ? (
         <div className="grid gap-2 sm:grid-cols-5">
           <select name="so-kind" className={FINANCE_FIELD_CLASS} value={soKind} onChange={(e) => setSoKind(e.target.value as typeof soKind)}>
             <option value="bank_standing_order">הוראת קבע בנקאית</option>
@@ -296,6 +305,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
             תיעוד הו״ק
           </Button>
         </div>
+        ) : null}
         <ul className="mt-2 space-y-2 text-sm" data-testid="standing-orders-list">
           {orders.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-2 py-1">
@@ -308,7 +318,7 @@ export function TenantFinanceInstrumentsSection({ tenantId, managerId, lease, on
                 <Badge variant={o.status === 'documented' ? 'outline' : o.status === 'cancelled' ? 'destructive' : 'warning'}>
                   {SO_LABELS[o.status]}
                 </Badge>
-                {o.status === 'documented' ? (
+                {writesEnabled && o.status === 'documented' ? (
                   <>
                     <Button type="button" size="sm" variant="ghost" onClick={() => void updateStandingOrderStatus(o.id, 'paused').then(load)}>
                       השהה

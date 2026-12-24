@@ -11,6 +11,7 @@ export function TenantsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const propertyFilter = searchParams.get('property');
+  const fromClient = searchParams.get('fromClient');
 
   useEffect(() => {
     if (!propertyFilter) {
@@ -49,6 +50,11 @@ export function TenantsPage() {
       {isDemoMode() ? (
         <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
           מצב הדגמה — השוכרים במסך זה אינם נתוני פרודקשן.
+        </p>
+      ) : null}
+      {fromClient ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מעבר מלקוח לשוכר נעשה ידנית במסך זה. אין יצירת שוכר כפול ואין שינוי אוטומטי של שיוכים קיימים.
         </p>
       ) : null}
       <GlobalPortfolioBanner moduleLabel="שוכרים" globalPath="/broker/tenants" />

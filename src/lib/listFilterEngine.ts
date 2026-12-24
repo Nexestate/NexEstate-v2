@@ -20,7 +20,9 @@ export function filterLeasesByListFilter(leases: Lease[], filter: LeaseListFilte
       return d >= 0 && d <= 90;
     });
   }
-  if (filter === 'future') return leases.filter((l) => daysUntilDate(l.start_date) > 0);
+  if (filter === 'future') {
+    return leases.filter((l) => daysUntilDate(l.start_date) > 0 && !l.terminated_date);
+  }
   return leases;
 }
 

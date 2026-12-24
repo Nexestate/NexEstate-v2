@@ -9,7 +9,8 @@ export type BusinessAlertKind =
   | 'insurance_expiry'
   | 'payment_overdue'
   | 'maintenance_due'
-  | 'open_task';
+  | 'open_task'
+  | 'future_lease';
 
 export type BusinessAlertCandidate = {
   kind: BusinessAlertKind;
@@ -22,6 +23,9 @@ export type BusinessAlertCandidate = {
 export type LeaseAlertInput = {
   id: string;
   end_date: string | null;
+  start_date?: string | null;
+  is_active?: boolean;
+  terminated_date?: string | null;
   option_notice_deadline?: string | null;
   annex_effective_date?: string | null;
   future_rent_effective_date?: string | null;
@@ -176,6 +180,26 @@ export function scanMaintenanceTasks(tasks: TaskAlertInput[], prefs: ScannerPref
     }));
 }
 
+export function scanFutureLeases(leases: LeaseAlertInput[], prefs: ScannerPrefs): BusinessAlertCandidate[] {
+  const today = prefs.today ?? businessTodayYmd();
+  const lead = prefs.leadDays;
+  return leases
+    .filter(
+      (lease) =>
+        Boolean(lease.start_date) &&
+        !lease.terminated_date &&
+        lease.is_active === false &&
+        withinLead(lease.start_date!, today, lead),
+    )
+    .map((lease) => ({
+      kind: 'future_lease' as const,
+      entityId: lease.id,
+      titleHe: 'חוזה עתידי נכנס לתוקף בקרוב',
+      dueDate: lease.start_date!,
+      dedupeKey: `future_lease:${lease.id}:${lease.start_date}`,
+    }));
+}
+
 export function scanAllBusinessAlerts(input: {
   leases: LeaseAlertInput[];
   payments: PaymentAlertInput[];
@@ -185,6 +209,7 @@ export function scanAllBusinessAlerts(input: {
 }): BusinessAlertCandidate[] {
   return dedupeBusinessAlerts([
     ...scanLeaseBusinessAlerts(input.leases, input.prefs),
+    ...scanFutureLeases(input.leases, input.prefs),
     ...scanOverduePayments(input.payments, input.prefs),
     ...scanMaintenanceTasks(input.tasks, input.prefs),
     ...scanServiceRequestsOverdue(input.serviceRequests ?? [], input.prefs),

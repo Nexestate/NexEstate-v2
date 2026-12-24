@@ -370,6 +370,9 @@ export function ReportsPage() {
       ) : null}
       <FinanceCapabilitiesStrip settingsPath="/broker/settings/finance-automations" />
       <PortfolioLedgerSummary />
+      <p className="text-meta text-xs text-muted-foreground">
+        סיכום הכרטסת נפרד מתשלומי השכירות ההיסטוריים. אין כפל ספירה בין שני המקורות.
+      </p>
       <RevenueVariancePanel points={variancePoints} />
       <RevenueForecastPanel
         leases={scopedLeases.map((l) => ({
@@ -461,17 +464,29 @@ export function ReportsPage() {
                 <li key={row.id} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
                   <p className="font-medium">{row.title}</p>
                   <p>
-                    צפוי {formatCurrency(row.expectedMonthly)} · התקבל {formatCurrency(row.collected)} · גבייה{' '}
-                    {row.collectionPercent}% · תפוסה {row.occupancyPercent}%
+                    צפוי {formatCurrency(row.expectedMonthly)} ·{' '}
+                    {payments.length === 0
+                      ? 'אין תקבולים רשומים — הסכום בפועל אינו ידוע'
+                      : `התקבל ${formatCurrency(row.collected)}`}{' '}
+                    · גבייה {payments.length === 0 ? 'לא ידוע' : `${row.collectionPercent}%`} · תפוסה {row.occupancyPercent}%
                   </p>
-                  <p className={row.variance < 0 ? 'text-destructive' : 'text-success'}>
-                    פער {formatCurrency(row.variance)}
-                  </p>
+                  {payments.length === 0 ? (
+                    <p className="text-muted-foreground">פער גבייה לא מחושב כי אין תקבולים רשומים.</p>
+                  ) : (
+                    <p className={row.variance < 0 ? 'text-destructive' : 'text-success'}>
+                      פער {formatCurrency(row.variance)}
+                    </p>
+                  )}
                   {expenses != null ? (
                     <p>
-                      הוצאות {formatCurrency(expenses)} · רווח תפעולי {formatCurrency(net ?? 0)}
+                      הוצאות {formatCurrency(expenses)}
+                      {payments.length === 0 || net == null
+                        ? ' · רווח תפעולי לא ידוע כי חסרים תקבולים רשומים'
+                        : ` · רווח תפעולי ${formatCurrency(net)}`}
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="text-muted-foreground">הוצאות תפעול חסרות — רווח תפעולי לא מוצג כאפס.</p>
+                  )}
                   {row.overdue > 0 ? <p className="text-destructive">באיחור {formatCurrency(row.overdue)}</p> : null}
                 </li>
                 );

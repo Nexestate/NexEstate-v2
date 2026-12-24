@@ -30,6 +30,22 @@ describe('listFilterEngine', () => {
     expect(list.map((l) => l.id)).toEqual(['soon']);
   });
 
+  it('future filter keeps unterminated leases whose start is after today', () => {
+    const future = baseLease({
+      id: 'future',
+      is_active: false,
+      start_date: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+    });
+    const cancelled = baseLease({
+      id: 'cancelled',
+      is_active: false,
+      start_date: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+      terminated_date: '2026-12-01',
+    });
+    const list = filterLeasesByListFilter([future, cancelled], 'future');
+    expect(list.map((l) => l.id)).toEqual(['future']);
+  });
+
   it('renewal filter matches leaseNeedsAttention window', () => {
     const soon = baseLease({ end_date: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
     const ok = baseLease({ end_date: '2035-01-01' });

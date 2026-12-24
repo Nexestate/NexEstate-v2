@@ -23,6 +23,7 @@ import { FINANCE_FIELD_COMPACT_CLASS } from './financeFieldClass';
 import { FinancePanelError } from './FinancePanelError';
 import { MeterSharedAllocationPanel } from './MeterSharedAllocationPanel';
 import { MeterTariffsPanel } from './MeterTariffsPanel';
+import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 
 const READING_STATUS: Record<MeterReading['status'], string> = {
   draft: 'נשמרה — ממתין לאישור',
@@ -42,6 +43,7 @@ type Props = { propertyId: string };
 export function PropertyMetersSection({ propertyId }: Props) {
   const { user } = useAuth();
   const managerId = user?.id;
+  const writesEnabled = isFinanceLedgerEnabled();
   const [meters, setMeters] = useState<PropertyMeter[]>([]);
   const [readingsByMeter, setReadingsByMeter] = useState<Record<string, MeterReading[]>>({});
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +149,7 @@ export function PropertyMetersSection({ propertyId }: Props) {
           </div>
         ) : null}
 
+        {writesEnabled ? (
         <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground font-medium">סוג מונה</span>
@@ -173,6 +176,9 @@ export function PropertyMetersSection({ propertyId }: Props) {
             הוספת מונה
           </Button>
         </div>
+        ) : (
+          <p className="text-meta mb-3 text-xs">קריאת מונים זמינה. הוספה, אישור וחיוב כבויים עד הפעלת כתיבת הכרטסת.</p>
+        )}
 
         <ul className="space-y-3">
           {meters.map((m) => {
@@ -197,12 +203,14 @@ export function PropertyMetersSection({ propertyId }: Props) {
                       <p className="text-meta text-xs">עדיין אין קריאות למונה זה</p>
                     )}
                   </div>
+                  {writesEnabled ? (
                   <Button type="button" size="sm" variant="outline" onClick={() => setActiveMeter(activeMeter === m.id ? null : m.id)}>
                     קריאה חדשה
                   </Button>
+                  ) : null}
                 </div>
 
-                {activeMeter === m.id ? (
+                {writesEnabled && activeMeter === m.id ? (
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                     <label className="flex flex-col gap-1 text-xs">
                       <span className="text-muted-foreground">קריאה קודמת</span>
@@ -239,12 +247,12 @@ export function PropertyMetersSection({ propertyId }: Props) {
                         <Badge variant={r.status === 'draft' ? 'outline' : r.status === 'charged' ? 'success' : 'default'}>
                           {READING_STATUS[r.status]}
                         </Badge>
-                        {r.status === 'draft' ? (
+                        {writesEnabled && r.status === 'draft' ? (
                           <Button type="button" size="sm" variant="outline" onClick={() => void confirm(r.id)}>
                             אישור צריכה
                           </Button>
                         ) : null}
-                        {r.status === 'confirmed' ? (
+                        {writesEnabled && r.status === 'confirmed' ? (
                           <Button type="button" size="sm" onClick={() => void charge(r.id)} data-testid="meter-charge-btn">
                             יצירת חיוב
                           </Button>

@@ -1,5 +1,6 @@
 import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { notifyEntityCreated } from '../../contexts/QuickAddContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatBusinessDate } from '../../lib/datetimeIl';
@@ -448,6 +449,17 @@ export function CrmDetailModal({ view, onClose, onUpdated }: CrmDetailModalProps
             onOpenTask={(t) => setLocalView({ kind: 'task', data: t })}
             onOpenLead={(lead) => setLocalView({ kind: 'lead', data: lead })}
           />
+        ) : null}
+        {localView.kind === 'client' ? (
+          <p className="text-sm">
+            מעבר לשוכר נעשה במסך השוכרים, בלי יצירה אוטומטית ובלי כפילות.{' '}
+            <Link
+              to={`/broker/tenants?fromClient=${encodeURIComponent(localView.data.id)}`}
+              className="font-medium text-primary hover:underline"
+            >
+              פתיחת מסך שוכרים
+            </Link>
+          </p>
         ) : null}
 
         {localView.kind === 'task' && (

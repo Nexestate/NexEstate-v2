@@ -9,7 +9,17 @@ import type {
   FinanceReceiptStatus,
   FinanceReceiptType,
 } from '../finance/ledger';
+import { isFinanceLedgerEnabled } from '../productCapabilities';
 import { requireSupabase, ServiceError, throwIfError } from './serviceHelpers';
+
+function assertFinanceLedgerWritesEnabled(): void {
+  if (!isFinanceLedgerEnabled()) {
+    throw new ServiceError(
+      'כתיבת כרטסת פיננסית כבויה עד אישור נפרד. הצפייה ביתרות נשארת זמינה.',
+      'FINANCE_LEDGER_WRITES_DISABLED',
+    );
+  }
+}
 
 export type FinanceLedgerPart = 'charges' | 'receipts' | 'balance' | 'checks';
 
@@ -167,6 +177,7 @@ export type NewChargeInput = {
 };
 
 export async function createCharge(input: NewChargeInput): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   const { data, error } = await client
     .from('billing_charges')
@@ -193,6 +204,7 @@ export async function createCharge(input: NewChargeInput): Promise<string> {
 }
 
 export async function voidCharge(chargeId: string): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('billing_charges').update({ status: 'void' }).eq('id', chargeId);
   throwIfError(error);
 }
@@ -211,6 +223,7 @@ export type RecordReceiptInput = {
 };
 
 export async function recordReceipt(input: RecordReceiptInput): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const { data, error } = await requireSupabase().rpc('finance_record_receipt', {
     p_idempotency_key: input.idempotencyKey,
     p_tenant_id: input.tenantId,
@@ -228,6 +241,7 @@ export async function recordReceipt(input: RecordReceiptInput): Promise<string> 
 }
 
 export async function allocateReceipt(receiptId: string, allocations: AllocationLine[]): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().rpc('finance_allocate_receipt', {
     p_receipt_id: receiptId,
     p_allocations: allocations,
@@ -236,6 +250,7 @@ export async function allocateReceipt(receiptId: string, allocations: Allocation
 }
 
 export async function voidReceipt(receiptId: string, reason: string): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().rpc('finance_void_receipt', { p_receipt_id: receiptId, p_reason: reason });
   throwIfError(error);
 }
@@ -244,6 +259,7 @@ export async function updateLeaseRentAmountBasis(
   leaseId: string,
   basis: 'net' | 'gross' | 'unknown',
 ): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase()
     .from('leases')
     .update({ monthly_rent_amount_basis: basis })
@@ -252,6 +268,7 @@ export async function updateLeaseRentAmountBasis(
 }
 
 export async function generateRentCharges(leaseId: string, from: string, to: string): Promise<number> {
+  assertFinanceLedgerWritesEnabled();
   const { data, error } = await requireSupabase().rpc('finance_generate_rent_charges', {
     p_lease_id: leaseId,
     p_from: from,
@@ -272,6 +289,7 @@ export type NewCheckInput = {
 };
 
 export async function createCheck(input: NewCheckInput): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('checks').insert({
     manager_id: input.managerId,
     tenant_id: input.tenantId,
@@ -286,6 +304,7 @@ export async function createCheck(input: NewCheckInput): Promise<void> {
 }
 
 export async function updateCheckStatus(checkId: string, status: FinanceCheckStatus): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const today = new Date().toISOString().slice(0, 10);
   const patch: Record<string, unknown> = { status };
   if (status === 'deposited') patch.deposited_date = today;
@@ -332,6 +351,7 @@ export type NewCatalogItemInput = {
 };
 
 export async function createCatalogItem(input: NewCatalogItemInput): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const { data, error } = await requireSupabase()
     .from('charge_catalog_items')
     .insert({
@@ -351,6 +371,7 @@ export async function createCatalogItem(input: NewCatalogItemInput): Promise<str
 }
 
 export async function deactivateCatalogItem(id: string): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('charge_catalog_items').update({ is_active: false }).eq('id', id);
   throwIfError(error);
 }
@@ -382,6 +403,7 @@ export async function createPaymentInstrument(input: {
   label?: string;
   isDefault?: boolean;
 }): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   if (input.isDefault) {
     await client.from('payment_instruments').update({ is_default: false }).eq('tenant_id', input.tenantId);
@@ -435,6 +457,7 @@ export async function createStandingOrder(input: {
   endDate?: string | null;
   reference?: string;
 }): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('standing_orders').insert({
     manager_id: input.managerId,
     tenant_id: input.tenantId,
@@ -455,6 +478,7 @@ export async function updateStandingOrderStatus(
   id: string,
   status: (typeof SO_STATUSES)[number],
 ): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const patch: Record<string, unknown> = { status };
   if (status === 'cancelled' || status === 'failed') patch.end_date = new Date().toISOString().slice(0, 10);
   const { error } = await requireSupabase().from('standing_orders').update(patch).eq('id', id);
@@ -470,7 +494,47 @@ export type PropertyFinanceSnapshot = {
   receipts: FinanceReceipt[];
   checks: FinanceCheck[];
   standingOrders: StandingOrder[];
+  unitLabels: Record<string, string>;
+  tenantLabels: Record<string, string>;
+  currentTenantIds: string[];
 };
+
+function tenantDisplayName(row: { full_name?: string | null; company_name?: string | null; first_name?: string | null; last_name?: string | null }): string {
+  return row.full_name?.trim() || row.company_name?.trim() || [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || 'שוכר';
+}
+
+function unitDisplayLabel(row: { unit_number?: string | null; name?: string | null }): string {
+  return row.unit_number?.trim() || row.name?.trim() || 'יחידה';
+}
+
+async function fetchPropertyFinanceCatalog(propertyId: string): Promise<{
+  unitLabels: Record<string, string>;
+  tenantLabels: Record<string, string>;
+  currentTenantIds: string[];
+  tenantIds: string[];
+}> {
+  const client = requireSupabase();
+  const [units, tenants, leases] = await Promise.all([
+    client.from('property_units').select('id, unit_number, name').eq('property_id', propertyId),
+    client.from('tenants').select('id, full_name, company_name, first_name, last_name').eq('property_id', propertyId),
+    client.from('leases').select('tenant_id, is_active').eq('property_id', propertyId),
+  ]);
+  throwIfError(units.error);
+  throwIfError(tenants.error);
+  throwIfError(leases.error);
+  const unitLabels: Record<string, string> = {};
+  for (const row of units.data ?? []) unitLabels[row.id] = unitDisplayLabel(row);
+  const tenantLabels: Record<string, string> = {};
+  const tenantIds: string[] = [];
+  for (const row of tenants.data ?? []) {
+    tenantLabels[row.id] = tenantDisplayName(row);
+    tenantIds.push(row.id);
+  }
+  const currentTenantIds = [
+    ...new Set((leases.data ?? []).filter((row) => row.is_active && row.tenant_id).map((row) => row.tenant_id as string)),
+  ];
+  return { unitLabels, tenantLabels, currentTenantIds, tenantIds };
+}
 
 export async function fetchPropertyLedger(propertyId: string): Promise<PropertyFinanceSnapshot> {
   const client = requireSupabase();
@@ -488,7 +552,8 @@ export async function fetchPropertyLedger(propertyId: string): Promise<PropertyF
     .order('due_date');
   throwIfError(chErr);
   const charges = (chargeRows ?? []) as Record<string, unknown>[];
-  const tenantIds = [...new Set(charges.map((c) => c.tenant_id).filter(Boolean))] as string[];
+  const catalog = await fetchPropertyFinanceCatalog(propertyId);
+  const tenantIds = [...new Set([...catalog.tenantIds, ...charges.map((c) => c.tenant_id).filter(Boolean)])] as string[];
   let receipts: FinanceReceipt[] = [];
   let checks: FinanceCheck[] = [];
   let standingOrders: StandingOrder[] = [];
@@ -528,10 +593,88 @@ export async function fetchPropertyLedger(propertyId: string): Promise<PropertyF
     receipts,
     checks,
     standingOrders,
+    unitLabels: catalog.unitLabels,
+    tenantLabels: catalog.tenantLabels,
+    currentTenantIds: catalog.currentTenantIds,
   };
 }
 
+export type UnitFinanceSnapshot = {
+  unit_id: string;
+  charges: FinanceCharge[];
+  receipts: FinanceReceipt[];
+  unitLabel: string;
+  tenantLabels: Record<string, string>;
+};
+
+export async function fetchUnitLedger(unitId: string): Promise<UnitFinanceSnapshot> {
+  const client = requireSupabase();
+  const [{ data: unit, error: unitErr }, { data: chargeRows, error: chErr }, { data: leases, error: leaseErr }] = await Promise.all([
+    client.from('property_units').select('id, unit_number, name, property_id').eq('id', unitId).maybeSingle(),
+    client.from('finance_charge_balances').select(CHARGE_COLS).eq('unit_id', unitId).neq('status', 'void').order('due_date'),
+    client.from('leases').select('id, tenant_id').eq('unit_id', unitId),
+  ]);
+  throwIfError(unitErr);
+  throwIfError(chErr);
+  throwIfError(leaseErr);
+  const charges = ((chargeRows ?? []) as Record<string, unknown>[]).map((c) => ({
+    ...c,
+    amount: num(c.amount),
+    paid_amount: num(c.paid_amount),
+    remaining_amount: num(c.remaining_amount),
+  })) as FinanceCharge[];
+  const tenantIds = [...new Set([...(leases ?? []).map((row) => row.tenant_id), ...charges.map((c) => c.tenant_id)].filter(Boolean))] as string[];
+  const leaseIds = [...new Set([...(leases ?? []).map((row) => row.id), ...charges.map((c) => c.lease_id)].filter(Boolean))] as string[];
+  let receipts: FinanceReceipt[] = [];
+  const tenantLabels: Record<string, string> = {};
+  if (tenantIds.length) {
+    const [tenantRows, receiptRows] = await Promise.all([
+      client.from('tenants').select('id, full_name, company_name, first_name, last_name').in('id', tenantIds),
+      leaseIds.length
+        ? client.from('finance_receipt_balances').select(RECEIPT_COLS).in('lease_id', leaseIds).order('received_at', { ascending: false })
+        : client.from('finance_receipt_balances').select(RECEIPT_COLS).in('tenant_id', tenantIds).order('received_at', { ascending: false }),
+    ]);
+    throwIfError(tenantRows.error);
+    throwIfError(receiptRows.error);
+    for (const row of tenantRows.data ?? []) tenantLabels[row.id] = tenantDisplayName(row);
+    receipts = (receiptRows.data ?? []).map((r) => ({
+      ...r,
+      amount: num(r.amount),
+      allocated_amount: num(r.allocated_amount),
+      unallocated_amount: num(r.unallocated_amount),
+    })) as FinanceReceipt[];
+  }
+  return {
+    unit_id: unitId,
+    charges,
+    receipts,
+    unitLabel: unit ? unitDisplayLabel(unit) : 'יחידה',
+    tenantLabels,
+  };
+}
+
+export type FinancialAuditRow = {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  created_at: string;
+};
+
+export async function fetchFinancialAuditLog(entityIds: string[]): Promise<FinancialAuditRow[]> {
+  if (entityIds.length === 0) return [];
+  const { data, error } = await requireSupabase()
+    .from('financial_audit_log')
+    .select('id, entity_type, entity_id, action, created_at')
+    .in('entity_id', entityIds)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  throwIfError(error);
+  return (data ?? []) as FinancialAuditRow[];
+}
+
 export async function createChargeFromCatalog(input: NewChargeInput & { catalogItemId: string }): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   const { data: cat, error: cErr } = await client
     .from('charge_catalog_items')
@@ -646,6 +789,7 @@ export async function createPropertyMeter(input: {
   label?: string;
   isShared?: boolean;
 }): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   let unitId = input.unitId ?? null;
   if (!unitId && !input.isShared) {
@@ -684,6 +828,7 @@ export async function recordMeterReading(input: {
   tariffPerUnit?: number | null;
   notes?: string;
 }): Promise<string> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   const consumption = input.currentReading - input.previousReading;
   const tariff = input.tariffPerUnit ?? null;
@@ -708,12 +853,14 @@ export async function recordMeterReading(input: {
 }
 
 export async function confirmMeterReading(readingId: string): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   const { error } = await client.from('meter_readings').update({ status: 'confirmed' }).eq('id', readingId).eq('status', 'draft');
   throwIfError(error);
 }
 
 export async function chargeMeterReading(readingId: string): Promise<string[]> {
+  assertFinanceLedgerWritesEnabled();
   const { data, error } = await requireSupabase().rpc('finance_charge_meter_reading', { p_reading_id: readingId });
   throwIfError(error);
   return (data ?? []) as string[];
@@ -726,6 +873,7 @@ export async function setMeterTariff(input: {
   tariffPerUnit: number;
   notes?: string;
 }): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('meter_tariffs').upsert(
     {
       manager_id: input.managerId,
@@ -751,6 +899,7 @@ export async function saveMeterReadingAllocations(
   readingId: string,
   lines: MeterReadingAllocationLine[],
 ): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   await client.from('meter_reading_allocations').delete().eq('reading_id', readingId);
   if (lines.length === 0) return;
@@ -768,6 +917,7 @@ export async function saveMeterReadingAllocations(
 }
 
 export async function generateAncillaryCharges(leaseId: string, month: string): Promise<number> {
+  assertFinanceLedgerWritesEnabled();
   const { data, error } = await requireSupabase().rpc('finance_generate_ancillary_charges', {
     p_lease_id: leaseId,
     p_month: month,
@@ -783,6 +933,7 @@ export async function subscribeLeaseCatalog(input: {
   customAmount?: number | null;
   billingDay?: number;
 }): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const { error } = await requireSupabase().from('lease_ancillary_subscriptions').upsert(
     {
       manager_id: input.managerId,
@@ -799,6 +950,7 @@ export async function subscribeLeaseCatalog(input: {
 
 /** Atomic renewal copy via RPC when draft 20261209233200 is applied; falls back to multi-step client inserts. */
 export async function copyRenewalFinanceTerms(_managerId: string, fromLeaseId: string, toLeaseId: string): Promise<void> {
+  assertFinanceLedgerWritesEnabled();
   const client = requireSupabase();
   const rpc = await client.rpc('finance_copy_renewal_terms', {
     p_from_lease_id: fromLeaseId,

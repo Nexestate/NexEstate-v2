@@ -84,5 +84,8 @@ describe('financeErrorMessage', () => {
     expect(financeErrorMessage({ message: 'permission denied for table billing_charges', code: '42501' })).toContain(
       'אין הרשאה',
     );
+    expect(financeErrorMessage({ message: 'כתיבת כרטסת פיננסית כבויה עד אישור נפרד.', code: 'FINANCE_LEDGER_WRITES_DISABLED' })).toContain(
+      'כבויה',
+    );
   });
 });

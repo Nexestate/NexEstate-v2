@@ -32,6 +32,7 @@ import {
 import { TenantDetailWorkspace } from './TenantDetailWorkspace';
 import { LeaseContractInsights } from './LeaseContractInsights';
 import { RentalHistoryPanel } from './RentalHistoryPanel';
+import { UnitFinanceSummary } from '../finance/UnitFinanceSummary';
 import { UnitFormModal } from '../property/UnitFormModal';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -309,6 +310,7 @@ export function EntityDetailModal() {
                 scope={{ unitId: view.data.id, propertyId: view.data.property_id }}
               />
             </div>
+            <UnitFinanceSummary unitId={view.data.id} />
           </DetailPanel>
         )}
 

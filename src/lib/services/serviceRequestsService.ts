@@ -28,6 +28,8 @@ export type {
 
 export type ServiceRequestDisplay = DemoWorkOrder & {
   source: OpsDataSource;
+  cost?: number | null;
+  unitId?: string | null;
 };
 
 export type VendorDisplay = DemoVendor & { source: OpsDataSource };
@@ -60,6 +62,8 @@ export function mapServiceRequestRow(
     openedAt: row.created_at,
     vendorName: extras?.vendorName,
     source,
+    cost: row.cost ?? null,
+    unitId: row.unit_id ?? null,
   };
 }
 

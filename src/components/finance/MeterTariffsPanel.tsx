@@ -3,10 +3,12 @@ import { financeErrorMessage } from '../../lib/finance/ledger';
 import { fetchMeterTariffs, setMeterTariff, type MeterTariff } from '../../lib/services/financeLedgerService';
 import { Button } from '../ui/Button';
 import { FINANCE_FIELD_CLASS } from './financeFieldClass';
+import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 
 type Props = { managerId: string; meterId: string };
 
 export function MeterTariffsPanel({ managerId, meterId }: Props) {
+  const writesEnabled = isFinanceLedgerEnabled();
   const [tariffs, setTariffs] = useState<MeterTariff[]>([]);
   const [from, setFrom] = useState('');
   const [rate, setRate] = useState('');
@@ -40,6 +42,7 @@ export function MeterTariffsPanel({ managerId, meterId }: Props) {
   return (
     <div className="mt-2 text-xs" data-testid="meter-tariffs-panel">
       <p className="text-meta mb-1">תעריפים היסטוריים (תאריך תחולה)</p>
+      {writesEnabled ? (
       <div className="flex flex-wrap gap-2">
         <input type="date" className={FINANCE_FIELD_CLASS} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="תחולה מ-" />
         <input className={FINANCE_FIELD_CLASS + ' max-w-28'} placeholder="תעריף" value={rate} onChange={(e) => setRate(e.target.value)} />
@@ -47,6 +50,7 @@ export function MeterTariffsPanel({ managerId, meterId }: Props) {
           הוסף תעריף
         </Button>
       </div>
+      ) : null}
       <ul className="mt-1 space-y-0.5">
         {tariffs.map((t) => (
           <li key={t.id}>

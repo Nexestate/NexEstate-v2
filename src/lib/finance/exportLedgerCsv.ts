@@ -7,10 +7,11 @@ function escapeCsv(v: string | number) {
 }
 
 export function chargesToCsv(rows: FinanceCharge[]) {
-  const header = ['תאריך לתשלום', 'קטגוריה', 'תיאור', 'סכום', 'סטטוס', 'שולם', 'יתרה'];
+  const header = ['תאריך לתשלום', 'תקופה', 'קטגוריה', 'תיאור', 'סכום', 'סטטוס', 'שולם', 'יתרה'];
   const lines = rows.map((c) =>
     [
       c.due_date,
+      c.period_start ?? '',
       CHARGE_CATEGORY_LABELS[c.category],
       c.description,
       c.amount,

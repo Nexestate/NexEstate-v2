@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   dedupeBusinessAlerts,
   scanAllBusinessAlerts,
+  scanFutureLeases,
   scanLeaseBusinessAlerts,
   scanOverduePayments,
+  scanServiceRequestsOverdue,
 } from './businessRuleScanner';
 
 describe('scanLeaseBusinessAlerts', () => {
@@ -45,5 +47,26 @@ describe('scanAllBusinessAlerts', () => {
       { leadDays: 30, today: '2026-12-20' },
     );
     expect(dedupeBusinessAlerts([...hits, ...hits])).toHaveLength(1);
+  });
+});
+
+describe('scanFutureLeases', () => {
+  it('flags inactive future leases inside the lead window', () => {
+    const hits = scanFutureLeases(
+      [{ id: 'f1', end_date: '2027-12-01', start_date: '2026-12-28', is_active: false }],
+      { leadDays: 14, today: '2026-12-20' },
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0].kind).toBe('future_lease');
+  });
+});
+
+describe('scanServiceRequestsOverdue', () => {
+  it('flags overdue open service requests', () => {
+    const hits = scanServiceRequestsOverdue(
+      [{ id: 's1', property_id: 'p1', due_date: '2026-12-01', status: 'open', title: 'דליפה' }],
+      { leadDays: 7, today: '2026-12-20' },
+    );
+    expect(hits[0].kind).toBe('maintenance_due');
   });
 });

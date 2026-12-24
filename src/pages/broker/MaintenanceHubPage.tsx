@@ -10,7 +10,8 @@ import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useVendorsList } from '../../hooks/useVendorsList';
 import { createDevServiceRequest, listAllDevServiceRequests } from '../../lib/maintenance/opsDevStore';
 import type { OpsServiceRequestRecord } from '../../lib/maintenance/opsModels';
-import { fetchAccessibleProperties } from '../../lib/services';
+import { fetchAccessibleProperties, fetchProperties } from '../../lib/services';
+import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '../../lib/maintenance/workOrdersDemo';
 import {
   createManagerServiceRequest,
   fetchServiceRequestsForProperties,
@@ -31,7 +32,9 @@ export function MaintenanceHubPage() {
   );
   const [liveRows, setLiveRows] = useState<ServiceRequestDisplay[]>([]);
   const [liveSource, setLiveSource] = useState<'live' | 'dev' | 'loading'>('loading');
-  const [properties, setProperties] = useState<Array<{ id: string; title: string }>>([]);
+  const [properties, setProperties] = useState<Array<{ id: string; title: string; units: Array<{ id: string; unit_number: string }> }>>([]);
+  const [unitId, setUnitId] = useState('');
+  const [showClosed, setShowClosed] = useState(false);
   const [propertyId, setPropertyId] = useState('');
   const [category, setCategory] = useState('אינסטלציה');
   const [priority, setPriority] = useState<'low' | 'normal' | 'urgent'>('normal');
@@ -49,8 +52,18 @@ export function MaintenanceHubPage() {
     let cancelled = false;
     void (async () => {
       const props = await fetchAccessibleProperties(user.id, user.role).catch(() => []);
+      const detailed = await fetchProperties(undefined, { portfolio: 'managed' }).catch(() => []);
       if (cancelled) return;
-      setProperties(props.map((p) => ({ id: p.id, title: p.title })));
+      setProperties(
+        props.map((p) => ({
+          id: p.id,
+          title: p.title,
+          units: (detailed.find((row) => row.id === p.id)?.units ?? []).map((unit) => ({
+            id: unit.id,
+            unit_number: unit.unit_number,
+          })),
+        })),
+      );
       if (!isDemoMode()) {
         const result = await fetchServiceRequestsForProperties(props.map((p) => p.id)).catch(() => ({
           orders: [] as ServiceRequestDisplay[],
@@ -130,6 +143,7 @@ export function MaintenanceHubPage() {
           propertyId,
           notes: detail,
           vendorId: vendorId || null,
+          unitId: unitId || null,
           cost: expectedCost ? Number(expectedCost) : null,
         });
         await reloadLive();
@@ -137,6 +151,7 @@ export function MaintenanceHubPage() {
       setNotes('');
       setDueDate('');
       setExpectedCost('');
+      setUnitId('');
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'פתיחת הקריאה נכשלה');
     }
@@ -165,7 +180,7 @@ export function MaintenanceHubPage() {
             ? 'טוען קריאות שירות מהמערכת…'
             : liveSource === 'dev'
               ? 'המסך במצב מחובר, אך מקור הקריאות סומן כהדגמה. אין להציג נתונים אלה כנתוני שרת.'
-              : 'קריאות השירות נטענות ונשמרות בטבלת service_requests לפי הרשאות הנכס. עלויות תחזוקה יירשמו כהוצאות תפעול רק אחרי החלת הטבלה ואישור.'}
+              : 'קריאות השירות נטענות ונשמרות בטבלת service_requests לפי הרשאות הנכס. עלות נשמרת על הקריאה. רישום הוצאה נפרד נעשה במסך ההוצאות אחרי אישור.'}
       </p>
     <BrokerWorkspaceShell
       scope="global"
@@ -178,9 +193,14 @@ export function MaintenanceHubPage() {
         </StatCardGrid>
       }
       actions={
-        <Link to="/broker/vendors" className="text-sm font-medium text-primary hover:underline">
-          ניהול ספקים
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/broker/vendors" className="text-sm font-medium text-primary hover:underline">
+            ניהול ספקים
+          </Link>
+          <Link to="/broker/expenses" className="text-sm font-medium text-primary hover:underline">
+            הוצאות תפעול
+          </Link>
+        </div>
       }
     >
       <Card className="dashboard-section section-flat-mobile">
@@ -193,12 +213,31 @@ export function MaintenanceHubPage() {
             <select
               className="mt-1 h-10 w-full rounded-lg border border-border px-3"
               value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
+              onChange={(e) => {
+                setPropertyId(e.target.value);
+                setUnitId('');
+              }}
             >
               <option value="">בחרו נכס</option>
               {properties.map((property) => (
                 <option key={property.id} value={property.id}>
                   {property.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            יחידה
+            <select
+              className="mt-1 h-10 w-full rounded-lg border border-border px-3"
+              value={unitId}
+              onChange={(e) => setUnitId(e.target.value)}
+              disabled={!propertyId}
+            >
+              <option value="">כל הנכס</option>
+              {(properties.find((row) => row.id === propertyId)?.units ?? []).map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  יחידה {unit.unit_number}
                 </option>
               ))}
             </select>
@@ -287,16 +326,21 @@ export function MaintenanceHubPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">קריאות פעילות</CardTitle>
+          <CardTitle className="text-base">{showClosed ? 'היסטוריית קריאות' : 'קריאות פעילות'}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => setShowClosed((cur) => !cur)}>
+            {showClosed ? 'הצגת קריאות פתוחות' : 'הצגת קריאות שטופלו'}
+          </Button>
           {!isDemoMode() ? (
-            liveRows.length === 0 ? (
+            liveRows.filter((row) => (showClosed ? row.status === 'done' : row.status !== 'done')).length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {liveSource === 'loading' ? 'טוען קריאות…' : 'אין קריאות שירות בנכסים המורשים.'}
               </p>
             ) : (
-              liveRows.map((row) => (
+              liveRows
+                .filter((row) => (showClosed ? row.status === 'done' : row.status !== 'done'))
+                .map((row) => (
                 <div
                   key={row.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2"
@@ -305,11 +349,13 @@ export function MaintenanceHubPage() {
                     <p className="font-medium">{row.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {row.unitLabel} · נפתח {formatBusinessDate(row.openedAt.slice(0, 10))}
+                      {row.vendorName ? ` · ${row.vendorName}` : ''}
+                      {row.cost == null ? ' · עלות לא ידועה' : ` · עלות ${row.cost} ₪`}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline">{row.status}</Badge>
-                    <Badge variant="primary">{row.priority}</Badge>
+                    <Badge variant="outline">{WORK_ORDER_STATUS_LABELS[row.status]}</Badge>
+                    <Badge variant="primary">{WORK_ORDER_PRIORITY_LABELS[row.priority]}</Badge>
                     {row.status !== 'done' ? (
                       <Button
                         type="button"

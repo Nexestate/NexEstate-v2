@@ -28,7 +28,7 @@ export function AiInvoicePage() {
   const [hydrated, setHydrated] = useState(false);
   const [serverNoticeHe, setServerNoticeHe] = useState<string | null>(null);
   const [serverSaveBlocked, setServerSaveBlocked] = useState(false);
-  const [properties, setProperties] = useState<Array<{ id: string; title: string }>>([]);
+  const [properties, setProperties] = useState<Array<{ id: string; title: string; units: Array<{ id: string; unit_number: string }> }>>([]);
   const [postingId, setPostingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,7 +38,15 @@ export function AiInvoicePage() {
     if (!user?.id) return;
     void fetchAccessiblePropertyIds(user.id, user.role).then(async (ids) => {
       const rows = await fetchProperties(undefined, { portfolio: 'managed' });
-      setProperties(rows.filter((row) => ids.includes(row.id)).map((row) => ({ id: row.id, title: row.title })));
+      setProperties(
+        rows
+          .filter((row) => ids.includes(row.id))
+          .map((row) => ({
+            id: row.id,
+            title: row.title,
+            units: row.units.map((unit) => ({ id: unit.id, unit_number: unit.unit_number })),
+          })),
+      );
     });
     void restoreInvoiceDraftsFromServer(user.id).then((serverItems) => {
       if (serverItems.length === 0) return;
@@ -182,7 +190,17 @@ export function AiInvoicePage() {
                       }))
                     }
                   />
-                  <p>תאריך: {item.extraction.invoice_date ?? 'לא זוהה'}</p>
+                  <Input
+                    label="תאריך"
+                    type="date"
+                    value={item.extraction.invoice_date ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction ? { ...row.extraction, invoice_date: e.target.value } : row.extraction,
+                      }))
+                    }
+                  />
                   <Input
                     label="סכום"
                     value={item.extraction.amount?.toString() ?? ''}
@@ -195,7 +213,18 @@ export function AiInvoicePage() {
                       }))
                     }
                   />
-                  <p>מע״מ: {item.extraction.vat_amount ?? 'לא זוהה'}</p>
+                  <Input
+                    label="מע״מ (ריק = לא ידוע)"
+                    value={item.extraction.vat_amount?.toString() ?? ''}
+                    onChange={(e) =>
+                      patch(item.id, (row) => ({
+                        ...row,
+                        extraction: row.extraction
+                          ? { ...row.extraction, vat_amount: e.target.value === '' ? null : Number(e.target.value) }
+                          : row.extraction,
+                      }))
+                    }
+                  />
                   <p className="text-xs text-muted-foreground">
                     מקור: ״{item.extraction.source_snippet}״ · ודאות {Math.round(item.extraction.confidence * 100)}%
                   </p>
@@ -219,11 +248,21 @@ export function AiInvoicePage() {
                       ))}
                     </select>
                   </label>
-                  <Input
-                    label="שיוך ליחידה (טיוטה)"
-                    value={item.unitHint ?? ''}
-                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { unitHint: e.target.value }))}
-                  />
+                  <label className="block text-sm">
+                    שיוך ליחידה
+                    <select
+                      className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                      value={item.unitHint ?? ''}
+                      onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { unitHint: e.target.value }))}
+                    >
+                      <option value="">כל הנכס</option>
+                      {(properties.find((row) => row.id === item.propertyHint)?.units ?? []).map((unit) => (
+                        <option key={unit.id} value={unit.id}>
+                          יחידה {unit.unit_number}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Input
                     label="שיוך לספק (טיוטה)"
                     value={item.vendorHint ?? item.extraction.vendor ?? ''}
@@ -280,6 +319,7 @@ export function AiInvoicePage() {
                             void createOperatingExpense({
                               managerId: user.id,
                               propertyId: item.propertyHint,
+                              unitId: item.unitHint || null,
                               category: item.expenseCategory || 'חשבונית',
                               amount: item.extraction.amount,
                               vatAmount: item.extraction.vat_amount ?? null,
@@ -287,6 +327,7 @@ export function AiInvoicePage() {
                               description: item.extraction.invoice_number
                                 ? `חשבונית ${item.extraction.invoice_number}`
                                 : item.fileName,
+                              documentPath: item.fileName,
                             })
                               .then((result) => {
                                 patch(item.id, (row) => ({

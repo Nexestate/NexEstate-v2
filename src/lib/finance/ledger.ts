@@ -188,6 +188,9 @@ export function financeErrorMessage(err: unknown): string {
   if (code === '42P01' || /relation.*does not exist/i.test(msg)) {
     return 'מודול הכספים לא מעודכן בשרת. פנו למנהל המערכת.';
   }
+  if (code === 'FINANCE_LEDGER_WRITES_DISABLED' || /כתיבת כרטסת פיננסית כבויה/.test(msg)) {
+    return 'כתיבת כרטסת פיננסית כבויה עד אישור נפרד. הצפייה ביתרות נשארת זמינה.';
+  }
   return 'לא ניתן לטעון נתוני כספים כעת. נסו שוב.';
 }
 
