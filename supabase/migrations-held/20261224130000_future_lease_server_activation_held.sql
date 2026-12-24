@@ -1,7 +1,7 @@
 -- HELD. Do not apply without owner approval.
 -- Target: ynpdtbgmbunntckqmcaf only.
--- Idempotent server activation that does not depend on a dashboard visit.
--- Uses Asia/Jerusalem. Does not install pg_cron. Do not enable a paid scheduler.
+-- SUPERSEDED: Stage 3 apply now creates cancel_future_lease_atomic and activate_due_future_leases_batch.
+-- Do not apply this file separately. Uses Asia/Jerusalem. Does not install pg_cron.
 
 CREATE OR REPLACE FUNCTION public.activate_due_future_leases_batch(p_approved boolean)
 RETURNS jsonb

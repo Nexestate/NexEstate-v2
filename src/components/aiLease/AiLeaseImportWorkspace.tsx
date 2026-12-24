@@ -769,15 +769,19 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   ? 'future_lease'
                   : importOperationKind === 'replace_lease'
                     ? 'replace_lease'
-                    : updatesExistingLeaseRecord(importOperationKind)
-                      ? 'update'
-                      : 'new_lease',
+                    : importOperationKind === 'agreed_end'
+                      ? 'agreed_end'
+                      : updatesExistingLeaseRecord(importOperationKind)
+                        ? 'update'
+                        : 'new_lease',
         additionalUnitIds: effectiveMatch?.additional_unit_ids,
         agreedEndDate:
           effectiveMatch?.agreed_end_date ??
-          (typeof extraction.fields.start_date?.value === 'string' && extraction.fields.start_date.value
-            ? dayBefore(extraction.fields.start_date.value.slice(0, 10))
-            : null),
+          (importOperationKind === 'agreed_end'
+            ? null
+            : typeof extraction.fields.start_date?.value === 'string' && extraction.fields.start_date.value
+              ? dayBefore(extraction.fields.start_date.value.slice(0, 10))
+              : null),
         agreedEndApproved: Boolean(effectiveMatch?.agreed_end_approved),
         existing: {
           tenantId: effectiveMatch?.tenant_id ?? null,
@@ -2463,10 +2467,12 @@ function MatchPanel({
         newEnd={newEnd}
         agreedEndDate={draft.agreed_end_date ?? match.agreed_end_date}
         agreedEndApproved={draft.agreed_end_approved ?? match.agreed_end_approved}
+        operationKind={operationKind}
         requireAgreedEnd={
           operationKind === 'tenant_replacement' ||
           operationKind === 'future_lease' ||
-          operationKind === 'replace_lease'
+          operationKind === 'replace_lease' ||
+          operationKind === 'agreed_end'
         }
         onAgreedEndDate={(value) => onChange({ ...draft, agreed_end_date: value, agreed_end_approved: false })}
         onAgreedEndApproved={(value, agreedEndDate) =>

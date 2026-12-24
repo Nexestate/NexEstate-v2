@@ -37,6 +37,11 @@ SELECT 'activate_rpc_exists', exists(
   WHERE n.nspname = 'public' AND p.proname = 'activate_due_future_lease_atomic'
 )::text, 'true'
 UNION ALL
+SELECT 'cancel_rpc_exists', exists(
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'cancel_future_lease_atomic'
+)::text, 'true'
+UNION ALL
 SELECT 'stage3b_recorded',
        exists(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261224120000')::text,
        'true'

@@ -15,12 +15,13 @@
 
 ## מצב נוכחי (24.12.2026)
 
-- **#232** ב-`main` (`81ddfd1`). **Stage 1 הושלם** אצל הבעלים ואומת ב-MCP קריאה בלבד.
+- **#233/#234** ב-`main`. **Stage 1 הושלם** ואומת. חבילת Stage 2/3/3b עודכנה ללוגיקה עסקית לפי סוג פעולה.
 - ניקוי UAT: שני קובצי הבדיקה נמחקו בממשק Storage. נותר `.emptyFolderPlaceholder` בגודל 0. שאילתות האימות מתעלמות ממנו.
 - ספירות: חוזים 29 · שוכרים 31 · יחידות 30. קבצי Storage ללא סימון תיקייה: 12. כולל placeholder: 13.
 - מיגרציה `20261219130000` רשומה בשם `storage_policy_helper_held_manual`.
 - **בידוד Storage בפרוד עדיין לא נבדק** בחשבון זר או בלי התחברות. נבדקו מדיניות RLS ומבודד בלבד.
 - Stage 2 / 3 / 3b לא הוחלו. persist כבוי. `lease_rental_history`, RPC אטומי, `apply_lease_contract_fields` ו-`lease_persist_runtime` לא קיימים בפרוד.
+- `operating_expenses` ודלי `ai-invoice-imports` לא קיימים בפרוד.
 
 ## תלויות בין שלבים, מיגרציות ודגלים
 
@@ -44,29 +45,38 @@
 
 בידוד בפרוד עדיין פתוח: buyer / חלון פרטי מול נתיב ברוקר אחר. אין לאפס סיסמה.
 
-### שלב 2 — היסטוריה (אישור נפרד)
+### שלב 2 — היסטוריה (אישור נפרד, עצמאי מ-Stage 3)
 
+מסלול רגיל:
 1. `sql/stage2-history-preflight.sql`
 2. `sql/stage2-history-apply.sql`
 3. `sql/stage2-history-verify.sql`
 4. `sql/record-stage2-migration.sql`
 5. Rollback: `sql/stage2-history-rollback.sql` + `sql/unrecord-stage2-migration.sql`
 
+מסלול מאוחד: `sql/stage2-history-apply-and-verify.sql` — Apply+Verify בטרנזקציה אחת עם עצירה אוטומטית. אחר כך `record-stage2-migration.sql`.
+
 ### שלב 3 — RPC אטומי (אישור נפרד)
 
+מסלול רגיל:
 1. `sql/stage3-atomic-rpc-preflight.sql`
-2. `sql/stage3-atomic-rpc-apply.sql` (יוצר גם שער persist כבוי)
+2. `sql/stage3-atomic-rpc-apply.sql` (יוצר גם שער persist כבוי, ביטול חוזה עתידי והפעלה באצווה בלי cron)
 3. `sql/stage3-atomic-rpc-verify.sql`
 4. `sql/record-stage3-migration.sql`
 5. Rollback: `sql/stage3-atomic-rpc-rollback.sql` + `sql/unrecord-stage3-migration.sql`
 
+מסלול מאוחד: `sql/stage3-atomic-rpc-apply-and-verify.sql` — Apply+Verify בטרנזקציה אחת עם עצירה אוטומטית. אחר כך `record-stage3-migration.sql`.
+
 ### שלב 3b — שדות חוזה (לפני persist עם שדות מורחבים)
 
+מסלול רגיל:
 1. `sql/stage3b-contract-fields-preflight.sql`
 2. `sql/stage3b-contract-fields-apply.sql`
 3. `sql/stage3b-contract-fields-verify.sql`
 4. `sql/record-stage3b-migration.sql`
 5. Rollback: `sql/stage3b-contract-fields-rollback.sql` + `sql/unrecord-stage3b-migration.sql`
+
+מסלול מאוחד: `sql/stage3b-contract-fields-apply-and-verify.sql`. אחר כך `record-stage3b-migration.sql`.
 
 ### שלב 4 — persist (אישור נפרד)
 
@@ -77,6 +87,21 @@
 5. כיבוי חירום: `sql/stage4-persist-disable-server-gate.sql` ואז כיבוי הדגל.
 
 כרטסת: `VITE_ENABLE_FINANCE_LEDGER` נשארת כבויה עד אישור נפרד.
+
+### הוצאות תפעול — אישור נפרד, עצמאי מ-persist
+
+הטבלה אינה קיימת בפרוד. אין להציג סכומי הדגמה כהוצאות אמיתיות.
+
+מסלול רגיל: `expenses-preflight.sql` → `expenses-apply.sql` → `expenses-verify.sql` → `record-expenses-migration.sql`.  
+מסלול מאוחד: `expenses-apply-and-verify.sql`.  
+Rollback: `expenses-rollback.sql` חוסם DROP כשיש רשומות. ביטול הוצאה משנה סטטוס ואינו מוחק.
+
+### דלי חשבוניות — אישור נפרד
+
+הדלי `ai-invoice-imports` אינו קיים בפרוד. אין מחיקת אובייקטים ב-SQL.
+
+`invoice-storage-preflight.sql` → `invoice-storage-apply.sql` → `invoice-storage-verify.sql` → `record-invoice-storage-migration.sql`.  
+Rollback חוסם הסרת דלי כשיש טיוטות שמורות.
 
 ## ייבוא חוזה אמיתי ראשון
 

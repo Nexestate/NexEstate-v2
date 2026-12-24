@@ -1,13 +1,10 @@
--- HELD. Do not apply without owner approval.
--- Target: Nexestate/NexEstate-v2 · ynpdtbgmbunntckqmcaf only.
--- Permanent append-only rental history. Does not modify existing leases/tenants/units.
--- Direct client INSERT is revoked. Only SECURITY DEFINER persist RPCs write rows.
--- UPDATE, DELETE, and TRUNCATE are blocked.
 -- STAGE 2 APPLY — lease_rental_history — atomic transaction
 -- Target: ynpdtbgmbunntckqmcaf only.
+-- Independent of Stage 3/3b. Does not enable persist.
 -- RLS: brokers read own rows (manager_id = auth.uid()). Platform admins use existing public.is_admin()
 -- (admin/superadmin, ban-aware) — same gate as leases "Admins full access leases". No broker cross-account read.
 
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.lease_rental_history (
     'correction'
   )),
   idempotency_key text NOT NULL,
+  payload_hash text,
   document_ref text,
   linked_documents jsonb NOT NULL DEFAULT '[]'::jsonb,
   effective_date date,
@@ -45,6 +43,9 @@ CREATE TABLE IF NOT EXISTS public.lease_rental_history (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (manager_id, idempotency_key)
 );
+
+ALTER TABLE public.lease_rental_history
+  ADD COLUMN IF NOT EXISTS payload_hash text;
 
 CREATE INDEX IF NOT EXISTS lease_rental_history_manager_unit_idx
   ON public.lease_rental_history (manager_id, unit_id, executed_at DESC);
@@ -92,3 +93,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.lease_rental_history FROM auth
 
 REVOKE ALL ON FUNCTION public.lease_rental_history_forbid_mutation() FROM PUBLIC, anon, authenticated;
 
+COMMIT;

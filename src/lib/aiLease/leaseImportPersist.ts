@@ -10,6 +10,28 @@ export type LeaseImportPersistOutcome = {
   snapshotKey: string | null;
 };
 
+function persistErrorHe(message: string): string {
+  if (/lease persist writes are not approved/.test(message)) {
+    return 'כתיבה עסקית בשרת עדיין לא אושרה. לא נשמרו נתונים חלקיים.';
+  }
+  if (/later business operations exist/.test(message)) {
+    return 'בוצעו פעולות מאוחרות יותר על אותו חוזה או אותה יחידה. אין לשחזר מצב ישן לפני בדיקה ופתרון מתאים.';
+  }
+  if (/no longer matches the saved operation/.test(message)) {
+    return 'המצב העסקי השתנה מאז הפעולה. השחזור נעצר כדי לא לדרוס מצב חדש.';
+  }
+  if (/idempotency key reused with a different payload/.test(message)) {
+    return 'אותו מפתח שמירה נשלח עם נתונים שונים. הפעולה נעצרה.';
+  }
+  if (/correction is not supported/.test(message)) {
+    return 'סוג הפעולה אינו נתמך לתיקון. לא דווח על תיקון מוצלח.';
+  }
+  if (/tenant reassignment requires/.test(message)) {
+    return 'עדכון חוזה אינו מחליף שוכר. יש לבחור החלפת שוכר מאושרת.';
+  }
+  return `הפעולה נעצרה: ${message}. לא נשמרו נתונים חלקיים.`;
+}
+
 async function historyTableReady(): Promise<boolean> {
   const client = requireSupabase();
   const { error } = await client.from('lease_rental_history').select('id').limit(1);
@@ -72,9 +94,7 @@ export async function persistLeaseImportIfEnabled(input: {
     return {
       attempted: true,
       saved: false,
-      blockedReasonHe: /lease persist writes are not approved/.test(error.message)
-        ? 'כתיבה עסקית בשרת עדיין לא אושרה. לא נשמרו נתונים חלקיים.'
-        : `השמירה לשרת נעצרה: ${error.message}. לא נשמרו נתונים חלקיים.`,
+      blockedReasonHe: persistErrorHe(error.message),
       snapshotKey: null,
     };
   }
@@ -125,7 +145,7 @@ export async function correctLeaseImportIfEnabled(input: {
     return {
       attempted: true,
       saved: false,
-      blockedReasonHe: `התיקון נעצר: ${error.message}`,
+      blockedReasonHe: persistErrorHe(error.message),
       snapshotKey: null,
     };
   }

@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `2ee925d` — מיזוג #233 |
-| ענף קודם | `feature/stage1-complete-pack-and-modules` (`ccf307e`) |
+| `main` אחרון | `6e0f122` — מיזוג #234 |
+| ענף עבודה | `feature/lease-ops-business-logic` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
@@ -71,6 +71,8 @@
 - `apply_lease_import_atomic` — לא קיים
 - `apply_lease_contract_fields` — לא קיים
 - שער persist בשרת — לא קיים עד Stage 3
+- `operating_expenses` — לא קיים
+- דלי `ai-invoice-imports` — לא קיים
 - בידוד Storage בפרוד **לא** אומת בחשבון זר
 - persist כבוי
 
@@ -84,12 +86,12 @@
 
 ## משימות ממתינות לאישור בעלים
 
-1. Stage 2 History
-2. Stage 3 + 3b
-3. גלים held: עתידיים, הוצאות, חשבוניות
+1. Stage 2 History (אפשר `stage2-history-apply-and-verify.sql`)
+2. Stage 3 + 3b (אפשר apply-and-verify, רישום נפרד)
+3. הוצאות תפעול ודלי חשבוניות — אישור נפרד, לא תנאי ל-Stage 2
 4. שער persist בשרת + `VITE_ENABLE_AI_LEASE_PERSIST`
 5. `VITE_ENABLE_FINANCE_LEDGER`
-6. Edge / cron להפעלת חוזים עתידיים
+6. Edge / cron להפעלת חוזים עתידיים — לא להפעיל
 7. בדיקת בידוד Storage בפרוד עם חשבון נוסף
 
 ## מה לא ב-Git
@@ -122,4 +124,4 @@ npm run build
 
 ## נקודת המשך (24.12.2026)
 
-Stage 1 הושלם. השלב הבא לאישור: Stage 2. פיתוח ממשיך בענפי feature + PR. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+Stage 1 הושלם. חבילת Stage 2/3/3b/הוצאות/חשבוניות עודכנה ועדיין לא הוחלה. השלב הבא לאישור: Stage 2. ראו `RESUME_ON_ANOTHER_PC_HE.md`.

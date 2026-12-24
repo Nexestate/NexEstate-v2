@@ -8,7 +8,8 @@ export type LeaseImportSaveAction =
   | 'new_lease'
   | 'update_lease'
   | 'tenant_replacement'
-  | 'future_lease';
+  | 'future_lease'
+  | 'agreed_end';
 
 export type LeaseImportSaveGateInput = {
   operationKind: LeaseImportOperationKind;
@@ -38,11 +39,13 @@ const BUSINESS_BUTTON: Record<LeaseImportSaveAction, string> = {
   update_lease: 'עדכון חוזה קיים',
   tenant_replacement: 'החלפת שוכר מתועדת',
   future_lease: 'תזמון חוזה עתידי',
+  agreed_end: 'סיום מוסכם מתועד',
 };
 
 export function businessSaveAction(kind: LeaseImportOperationKind): LeaseImportSaveAction {
   if (kind === 'tenant_replacement' || kind === 'replace_lease') return 'tenant_replacement';
   if (kind === 'future_lease') return 'future_lease';
+  if (kind === 'agreed_end') return 'agreed_end';
   if (
     kind === 'enrich_existing' ||
     kind === 'terms_change' ||
@@ -81,6 +84,10 @@ export function isolatedSaveConflictHe(conflict: string | null | undefined): str
       return 'קיימת חפיפה לא מאושרת בין החוזים.';
     case 'units_unavailable':
       return 'לא כל היחידות בחוזה זמינות לפי התוכנית המאושרת.';
+    case 'lease_missing':
+      return 'לא נמצא חוזה לסיום מוסכם.';
+    case 'existing_tenant_required':
+      return 'עדכון חוזה קיים אינו יוצר שוכר חדש. יש לשייך את השוכר הקיים.';
     default:
       return conflict ? `השמירה נעצרה: ${conflict}` : 'השמירה נעצרה.';
   }

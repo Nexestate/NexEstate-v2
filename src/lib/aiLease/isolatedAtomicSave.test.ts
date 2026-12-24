@@ -306,4 +306,52 @@ describe('isolated atomic business save', () => {
     expect(saved.state.leases.find((row) => row.id === 'lease-1')?.end_date).toBe('2025-02-28');
     expect(saved.state.leases.find((row) => row.id === saved.leaseId)?.vat_rate).toBe(18);
   });
+
+  it('does not create a tenant or reassign the unit when updating an existing lease', () => {
+    const created = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'save-1',
+      operation: 'new_lease',
+      fields: fields(),
+    });
+    const updated = applyIsolatedAtomicSave(created.state, {
+      approved: true,
+      idempotencyKey: 'save-update-tenant',
+      operation: 'update',
+      existing: {
+        tenantId: created.tenantId,
+        unitId: created.unitId,
+        leaseId: created.leaseId,
+      },
+      fields: fields({ 'tenant.display_name': 'שוכר אחר', 'lease.monthly_rent': 5100 }),
+    });
+    expect(updated.ok).toBe(true);
+    expect(updated.state.tenants).toHaveLength(1);
+    expect(updated.state.units[0]?.tenant_id).toBe(created.tenantId);
+    expect(updated.state.leases[0]?.tenant_id).toBe(created.tenantId);
+  });
+
+  it('ends an existing lease on agreed_end without creating a new lease', () => {
+    const created = applyIsolatedAtomicSave(createEmptyIsolatedBusinessState(), {
+      approved: true,
+      idempotencyKey: 'base-end',
+      operation: 'new_lease',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    const ended = applyIsolatedAtomicSave(created.state, {
+      approved: true,
+      idempotencyKey: 'agreed-end-1',
+      operation: 'agreed_end',
+      existing: { tenantId: created.tenantId, unitId: created.unitId, leaseId: created.leaseId },
+      agreedEndApproved: true,
+      agreedEndDate: '2026-09-30',
+      fields: fields(),
+      today: '2026-06-01',
+    });
+    expect(ended.ok).toBe(true);
+    expect(ended.state.leases).toHaveLength(1);
+    expect(ended.state.leases[0]?.status).toBe('ended');
+    expect(ended.state.units[0]?.unit_status).toBe('vacant');
+  });
 });

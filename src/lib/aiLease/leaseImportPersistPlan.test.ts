@@ -138,6 +138,8 @@ describe('lease import persist plan', () => {
       expect(payload.payload.monthly_rent_amount_basis).toBe('unknown');
       expect(payload.payload.previous_lease_id).toBe(leaseId);
       expect(payload.payload.fields_approved).toBe(true);
+      expect(payload.payload.before_state).toBeNull();
+      expect(payload.payload.after_state).toBeNull();
     }
   });
 

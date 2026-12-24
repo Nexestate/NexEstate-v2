@@ -11,6 +11,7 @@ import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
 import { fetchAccessiblePropertyIds, fetchPayments } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type PaymentMethod } from '../../types/domain';
@@ -193,7 +194,9 @@ export function ManagedPaymentsSection({ propertyId: scopedPropertyId }: Managed
             ? {
                 icon: CreditCard,
                 title: 'אין תשלומים להצגה',
-                description: 'צור תשלום חדש עבור חוזה פעיל כדי להתחיל מעקב',
+                description: isDemoMode()
+                  ? 'צור תשלום חדש עבור חוזה פעיל כדי להתחיל מעקב'
+                  : 'אין רשומות תשלום בשרת. אין הסקת תשלום מחוזה ואין יצירת חיוב אוטומטי.',
                 actionLabel: 'תשלום חדש',
                 onAction: () =>
                   openQuickAdd('payment', propertyFilter ? { propertyId: propertyFilter } : undefined),

@@ -77,6 +77,9 @@ export const LazyAiLeaseImportPage = lazy(() =>
 export const LazyAiInvoicePage = lazy(() =>
   import('./pages/broker/AiInvoicePage').then((m) => ({ default: m.AiInvoicePage })),
 );
+export const LazyExpensesPage = lazy(() =>
+  import('./pages/broker/ExpensesPage').then((m) => ({ default: m.ExpensesPage })),
+);
 export const LazyAssistantPage = lazy(() =>
   import('./pages/broker/AssistantPage').then((m) => ({ default: m.AssistantPage })),
 );

@@ -16,6 +16,8 @@ import {
 } from '../../lib/invoices/invoiceQueueStore';
 import { parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
 import { persistInvoiceDraftToServer, restoreInvoiceDraftsFromServer } from '../../lib/invoices/invoiceServerStore';
+import { createOperatingExpense } from '../../lib/finance/operatingExpensesService';
+import { fetchAccessiblePropertyIds, fetchProperties } from '../../lib/services';
 
 export function AiInvoicePage() {
   useSetPageHeader('חשבוניות', 'חילוץ מקומי ואישור אנושי — ללא שיוך הוצאה אוטומטי');
@@ -26,12 +28,18 @@ export function AiInvoicePage() {
   const [hydrated, setHydrated] = useState(false);
   const [serverNoticeHe, setServerNoticeHe] = useState<string | null>(null);
   const [serverSaveBlocked, setServerSaveBlocked] = useState(false);
+  const [properties, setProperties] = useState<Array<{ id: string; title: string }>>([]);
+  const [postingId, setPostingId] = useState<string | null>(null);
 
   useEffect(() => {
     const local = loadInvoiceQueue(userId);
     setItems(local);
     setHydrated(true);
     if (!user?.id) return;
+    void fetchAccessiblePropertyIds(user.id, user.role).then(async (ids) => {
+      const rows = await fetchProperties(undefined, { portfolio: 'managed' });
+      setProperties(rows.filter((row) => ids.includes(row.id)).map((row) => ({ id: row.id, title: row.title })));
+    });
     void restoreInvoiceDraftsFromServer(user.id).then((serverItems) => {
       if (serverItems.length === 0) return;
       setItems((cur) => {
@@ -196,11 +204,21 @@ export function AiInvoicePage() {
                     value={item.expenseCategory ?? ''}
                     onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { expenseCategory: e.target.value }))}
                   />
-                  <Input
-                    label="שיוך לנכס (טיוטה)"
-                    value={item.propertyHint ?? ''}
-                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { propertyHint: e.target.value }))}
-                  />
+                  <label className="block text-sm">
+                    שיוך לנכס
+                    <select
+                      className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                      value={item.propertyHint ?? ''}
+                      onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { propertyHint: e.target.value }))}
+                    >
+                      <option value="">בחרו נכס לפני רישום הוצאה</option>
+                      {properties.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Input
                     label="שיוך ליחידה (טיוטה)"
                     value={item.unitHint ?? ''}
@@ -237,11 +255,59 @@ export function AiInvoicePage() {
                       </Button>
                     </div>
                   ) : (
-                    <p className="text-muted-foreground">
-                      {item.status === 'approved'
-                        ? 'החשבונית אושרה כטיוטה. לא נוצרה הוצאה עסקית. רישום לטבלת ההוצאות ידרוש אישור נוסף אחרי החלת הטבלה.'
-                        : 'האישור והשיוך נשמרים כטיוטה. רישום הוצאה יבוצע רק לאחר אישור נפרד.'}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-muted-foreground">
+                        {item.status === 'approved'
+                          ? item.expensePosted
+                            ? 'החשבונית אושרה וההוצאה נרשמה.'
+                            : 'החשבונית אושרה כטיוטה. רישום הוצאה דורש אישור נוסף ושיוך לנכס.'
+                          : 'האישור והשיוך נשמרים כטיוטה. רישום הוצאה יבוצע רק לאחר אישור נפרד.'}
+                      </p>
+                      {item.status === 'approved' && !item.expensePosted ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={postingId === item.id}
+                          onClick={() => {
+                            if (!user?.id || !item.propertyHint || item.extraction?.amount == null) {
+                              patch(item.id, (row) => ({
+                                ...row,
+                                error: 'לרישום הוצאה נדרשים נכס משויך וסכום מאושר.',
+                              }));
+                              return;
+                            }
+                            setPostingId(item.id);
+                            void createOperatingExpense({
+                              managerId: user.id,
+                              propertyId: item.propertyHint,
+                              category: item.expenseCategory || 'חשבונית',
+                              amount: item.extraction.amount,
+                              vatAmount: item.extraction.vat_amount ?? null,
+                              expenseDate: item.extraction.invoice_date || new Date().toISOString().slice(0, 10),
+                              description: item.extraction.invoice_number
+                                ? `חשבונית ${item.extraction.invoice_number}`
+                                : item.fileName,
+                            })
+                              .then((result) => {
+                                patch(item.id, (row) => ({
+                                  ...row,
+                                  expensePosted: result.saved,
+                                  error: result.saved ? undefined : result.messageHe,
+                                }));
+                              })
+                              .catch((err: unknown) => {
+                                patch(item.id, (row) => ({
+                                  ...row,
+                                  error: err instanceof Error ? err.message : 'רישום ההוצאה נכשל',
+                                }));
+                              })
+                              .finally(() => setPostingId(null));
+                          }}
+                        >
+                          רישום הוצאה אחרי אישור
+                        </Button>
+                      ) : null}
+                    </div>
                   )}
                 </>
               ) : null}
