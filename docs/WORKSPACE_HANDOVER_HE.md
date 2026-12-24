@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `07969de` — מיזוג #238 |
-| ענף עבודה | `feature/live-ops-modules-and-ledger-honesty` |
+| `main` אחרון | `e34e4af` — מיזוג #239 |
+| ענף עבודה | `docs/handover-after-239` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
@@ -74,7 +74,7 @@
 - `operating_expenses` — לא קיים
 - דלי `ai-invoice-imports` — לא קיים
 - כרטסת: views ו-RPC קיימים; `billing_charges=0`; `payment_receipts=0`
-- קוד מקומי מציג כרטסת לקריאה; כתיבה נשארת כבויה עד אישור נפרד
+- Production על `e34e4af`: כרטסת לקריאה פורסמה; כתיבה נשארת כבויה עד אישור נפרד
 - בידוד Storage בפרוד **לא** אומת בחשבון זר
 - persist כבוי
 - אישור החלה ניתן; הסוכן לא החיל כי אין ערוץ כתיבה פעיל
