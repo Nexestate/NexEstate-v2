@@ -59,6 +59,7 @@ const BROKER_MORE: NavItem[] = [
   { label: 'ייבוא חוזה', to: '/broker/lease-import', icon: Sparkles },
   { label: 'חשבוניות', to: '/broker/invoices', icon: FileText },
   { label: 'עוזר תפעולי', to: '/broker/assistant', icon: ClipboardList },
+  { label: 'מרכז תחזוקה', to: '/broker/maintenance', icon: Wrench },
   { label: 'ספקי תחזוקה', to: '/broker/vendors', icon: Wrench },
   { label: 'תשלומים (מרוכז)', to: '/broker/payments', icon: CreditCard },
   { label: 'הגדרות', to: '/broker/settings', icon: Settings },

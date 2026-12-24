@@ -262,6 +262,17 @@ export async function downloadAiLeaseStorageFile(path: string): Promise<Blob | n
   return data;
 }
 
+export async function downloadAiLeaseSessionJson(userId: string, queueItemId: string): Promise<unknown | null> {
+  const path = buildAiLeaseSessionPath(userId, queueItemId);
+  const blob = await downloadAiLeaseStorageFile(path);
+  if (!blob) return null;
+  try {
+    return JSON.parse(await blob.text()) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 export async function listAiLeaseImportSessions(userId: string): Promise<string[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.storage.from(AI_LEASE_IMPORTS_BUCKET).list(`${sanitizeStoragePathSegment(userId)}/imports`, {

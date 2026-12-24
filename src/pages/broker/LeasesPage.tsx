@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { EntityLinkButton } from '../../components/broker/EntityLinkButton';
 import { ExpiredActiveLeaseBanner } from '../../components/broker/ExpiredActiveLeaseBanner';
 import { LeaseRenewalModal } from '../../components/broker/LeaseRenewalModal';
+import { FutureLeaseActions } from '../../components/broker/FutureLeaseActions';
 import { StatCard, StatCardGrid } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -76,7 +77,7 @@ export function LeasesPage() {
     if (!user?.id) return;
     setLoading(true);
     fetchAccessiblePropertyIds(user.id, user.role)
-      .then((propertyIds) => fetchLeasesForProperties(propertyIds))
+      .then((propertyIds) => fetchLeasesForProperties(propertyIds, { includeInactive: true }))
       .then(setLeases)
       .finally(() => setLoading(false));
   }, [user?.id, user?.role]);
@@ -276,6 +277,7 @@ export function LeasesPage() {
       {filterBannerLabel ? (
         <KpiActiveFilterBar label={filterBannerLabel} onClear={() => applyFilter('all')} className="mb-2" />
       ) : null}
+      <FutureLeaseActions leases={leases} onChanged={load} />
       {filtered.length > 0 ? (
           <>
             <div className="grid gap-4 lg:hidden">

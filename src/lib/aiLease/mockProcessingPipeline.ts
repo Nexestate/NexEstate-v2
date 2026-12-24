@@ -89,6 +89,10 @@ export type AiLeaseQueueItem = {
   contextPropertyId?: string;
   suggestOcrRescanAfterReparse?: boolean;
   importOperationKind?: LeaseImportOperationKind;
+  sessionRevision?: number;
+  sessionSavedAt?: string;
+  sessionRestoreSource?: 'server' | 'device' | 'merged';
+  sessionConflict?: boolean;
   /** Frozen prior scan while a new OCR run is in progress (rescan). */
   scanArchive?: ScanResultArchive;
   /** User can roll back when the latest scan is poorer than the archive. */
@@ -463,11 +467,14 @@ export async function processQueueItem(
       extractTimingsMs: parsed.timingsMs,
     };
     if (options?.userId && ready.storageStatus === 'saved') {
+      const payload = buildAiLeaseSessionPersistPayload({ ...ready, extraction, match, reconcile });
       await uploadAiLeaseSessionJson({
         userId: options.userId,
         queueItemId: item.id,
-        payload: buildAiLeaseSessionPersistPayload({ ...ready, extraction, match, reconcile }),
+        payload,
       });
+      ready.sessionRevision = payload.revision;
+      ready.sessionSavedAt = payload.savedAt;
     }
     return ready;
   } catch (err) {

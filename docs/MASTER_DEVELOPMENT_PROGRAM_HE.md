@@ -5,9 +5,9 @@
 **עודכן:** 23.12.2026
 
 ## מצב אחרי Stage 1 Storage — 23.12.2026 (ערב)
-- **Stage 1 הוחל ידנית** בפרוד (`20261219130000` helper + מדיניות). Preflight/Verify עברו; MCP קריאה בלבד תואם. רישום ב-`schema_migrations` + בדיקות העלאה/הורדה באפליקציה — אחרי אישור הבעלים. Rollback: `stage1-storage-rollback.sql` / held rollback.
-- #225 פורסם (`b0bb454`). **persist כבוי.** טבלת `lease_rental_history` ו-RPC אטומי **לא** הוחלו — Stage 2/3 רק באישור נפרד; חבילת SQL: PR #227.
-- יעד הפיתוח המרכזי נשאר ייבוא חוזים אמיתי. השמירה העסקית מוכנה כ-RPC אטומי מוחזק, לא ככתיבת לקוח רציפה.
+- **Stage 1 הוחל ידנית** בפרוד (`20261219130000` helper + מדיניות). Preflight/Verify עברו; MCP קריאה בלבד תואם. העלאת UAT אומתה: PDF + `session.json` ב-Storage. רישום ב-`schema_migrations` ממתין לרענון מהשרת, בידוד וניקוי שני אובייקטי הבדיקה. Rollback: `stage1-storage-rollback.sql` / held rollback.
+- #229 פורסם (`86a06e8`). **persist כבוי.** טבלת `lease_rental_history` ו-RPC אטומי **לא** הוחלו — Stage 2/3 רק באישור נפרד.
+- יעד הפיתוח המרכזי נשאר ייבוא חוזים אמיתי. שחזור טיוטה מהשרת, שדות חוזה נוספים וחוזים עתידיים מתקדמים בלי להפעיל persist.
 - CI: `unit-and-build` ו-Playwright רצים על כל PR (כולל תיעוד) כדי לאפשר required checks בלי לחסום docs. ל-`Adwrks365` עדיין אין admin לשינוי ruleset.
 - חבילת הפעלה לבעלים: `docs/owner-activation-pack/README_HE.md`. persist כבוי עד אישור שלב 4.
 
@@ -142,7 +142,7 @@
 | אומת בחי | HTTP 200 אחרי #184; GRANT עדיין חסר; `storage.objects` = 0; 29 חוזים ללא שינוי; כניסה מחוברת לא אומתה בסשן |
 | Storage helper | **הוחל 23.12** (ידני SQL Editor). שורש 42501 על קריאות שמושפעות ממדיניות הציבור — תוקן במדיניות `broker_public_media_public_read` |
 | מיגרציה מוחזקת | לא להחיל `20261219120000`. `20261219130000` הוחל בפרוד; `record-stage1-migration.sql` ממתין אחרי UAT אפליקציה |
-| דרישות פתוחות | UAT העלאה/הורדה/תצוגה · Stage 2 היסטוריה · Stage 3 RPC · OCR מסחרי · persist כבוי |
+| דרישות פתוחות | רענון UAT מהשרת · ניקוי מסמך בדיקה · רישום Stage 1 · Stage 2 היסטוריה · Stage 3 RPC · OCR מסחרי · persist כבוי |
 | מסמכים | `docs/ai-lease/OCR_ENGINE_COMPARISON_HE.md` · `docs/LOCALSTORAGE_BUSINESS_INVENTORY_HE.md` |
 | תלויות | גיבוי מאומת · אישור GRANT/RLS · חשבון QA מבודד · אין ספק OCR חיצוני בלי אישור |
 | קבלה | human approve · אין overwrite · אין הכרזת Production לפני אימות אובייקט Storage |

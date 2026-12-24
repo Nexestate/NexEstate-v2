@@ -124,22 +124,35 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
     monthly_rent_amount_basis:
       (row.monthly_rent_amount_basis as Lease['monthly_rent_amount_basis']) ?? undefined,
     payment_method: (row.payment_method as PaymentMethod | null) ?? undefined,
+    payment_frequency: (row.payment_frequency as string | null) ?? null,
+    payment_day: (row.payment_day as number | null) ?? null,
+    index_linked: (row.index_linked as boolean | null) ?? null,
+    special_terms: (row.special_terms as string | null) ?? null,
+    notice_period_days: (row.notice_period_days as number | null) ?? null,
+    security_deposit_amount: (row.security_deposit_amount as number | null) ?? null,
+    security_deposit_details: (row.security_deposit_details as string | null) ?? null,
+    terms: (row.terms as Record<string, unknown> | null) ?? null,
+    terminated_date: (row.terminated_date as string | null) ?? null,
   };
 }
 
-export async function fetchLeasesForProperties(propertyIds: string[]): Promise<Lease[]> {
+export async function fetchLeasesForProperties(
+  propertyIds: string[],
+  options?: { includeInactive?: boolean },
+): Promise<Lease[]> {
   if (!propertyIds.length) return [];
   if (isDemoMode()) {
     return overlayIsolatedLeases(DEMO_LEASES.filter((l) => propertyIds.includes(l.property_id)));
   }
 
   const client = requireSupabase();
-  const { data, error } = await client
+  let query = client
     .from('leases')
     .select('*, properties(title), property_units(unit_number, monthly_rent), tenants(full_name)')
     .in('property_id', propertyIds)
-    .neq('is_active', false)
     .order('start_date', { ascending: false });
+  if (!options?.includeInactive) query = query.neq('is_active', false);
+  const { data, error } = await query;
 
   if (error) {
     console.warn('[fetchLeasesForProperties]', error.message);

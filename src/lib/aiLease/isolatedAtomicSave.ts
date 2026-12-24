@@ -1,5 +1,6 @@
 import { businessTodayYmd } from '../datetimeIl';
 import { buildAtomicImportPlan, type ApprovedImportField, type LinkedRecordSnapshot } from './documentUnderstanding/atomicImportPlan';
+import { applyLeaseContractTerms } from './leaseContractFields';
 import { dayBefore } from './leaseReplacementPreview';
 
 export type IsolatedTenantRow = {
@@ -48,6 +49,7 @@ export type IsolatedLeaseRow = {
   approved_prior_lease_id?: string | null;
   approved_prior_lease_version?: number | null;
   approved_prior_end_date?: string | null;
+  contractTerms?: import('./leaseContractFields').LeaseContractTerms;
 };
 
 export type IsolatedSaveHistory = {
@@ -501,31 +503,35 @@ export function applyIsolatedAtomicSave(
       lease.document_ref = input.documentRef ?? matchedLease.document_ref ?? null;
       lease.unit_ids = extraUnits;
       lease.status = futureStart ? 'future' : 'active';
+      lease = applyLeaseContractTerms(lease, leaseWrites);
       next.leases = next.leases.map((row) => (row.id === lease.id ? lease : row));
     } else {
-      lease = {
-        id: `iso-lease-${next.leases.length + 1}`,
-        tenant_id: tenant.id,
-        unit_id: unit.id,
-        unit_ids: extraUnits,
-        start_date: (leaseWrites.start_date as string | null) ?? null,
-        end_date: (leaseWrites.end_date as string | null) ?? null,
-        monthly_rent: typeof leaseWrites.monthly_rent === 'number' ? leaseWrites.monthly_rent : null,
-        deposit: typeof leaseWrites.deposit === 'number' ? leaseWrites.deposit : null,
-        include_vat: typeof leaseWrites.include_vat === 'boolean' ? leaseWrites.include_vat : null,
-        vat_rate: storedVatRatePercent(leaseWrites.vat_rate),
-        document_ref: input.documentRef ?? null,
-        status: futureStart || input.operation === 'future_lease' ? 'future' : 'active',
-        version: 1,
-        property_id: input.propertyId ?? unit.property_id ?? null,
-        catalogTenantId: input.catalogTenantId ?? null,
-        catalogUnitId: input.catalogUnitId ?? null,
-        catalogLeaseId: input.catalogLeaseId ?? null,
-        catalogPropertyId: input.propertyId ?? null,
-        approved_prior_lease_id: occupyingLease?.id ?? null,
-        approved_prior_lease_version: occupyingLease ? occupyingLease.version + 1 : null,
-        approved_prior_end_date: resolvedAgreedEnd,
-      };
+      lease = applyLeaseContractTerms(
+        {
+          id: `iso-lease-${next.leases.length + 1}`,
+          tenant_id: tenant.id,
+          unit_id: unit.id,
+          unit_ids: extraUnits,
+          start_date: (leaseWrites.start_date as string | null) ?? null,
+          end_date: (leaseWrites.end_date as string | null) ?? null,
+          monthly_rent: typeof leaseWrites.monthly_rent === 'number' ? leaseWrites.monthly_rent : null,
+          deposit: typeof leaseWrites.deposit === 'number' ? leaseWrites.deposit : null,
+          include_vat: typeof leaseWrites.include_vat === 'boolean' ? leaseWrites.include_vat : null,
+          vat_rate: storedVatRatePercent(leaseWrites.vat_rate),
+          document_ref: input.documentRef ?? null,
+          status: futureStart || input.operation === 'future_lease' ? 'future' : 'active',
+          version: 1,
+          property_id: input.propertyId ?? unit.property_id ?? null,
+          catalogTenantId: input.catalogTenantId ?? null,
+          catalogUnitId: input.catalogUnitId ?? null,
+          catalogLeaseId: input.catalogLeaseId ?? null,
+          catalogPropertyId: input.propertyId ?? null,
+          approved_prior_lease_id: occupyingLease?.id ?? null,
+          approved_prior_lease_version: occupyingLease ? occupyingLease.version + 1 : null,
+          approved_prior_end_date: resolvedAgreedEnd,
+        },
+        leaseWrites,
+      );
       next.leases.push(lease);
     }
     if (input.failAfter === 'lease') throw new Error('simulated_failure_after_lease');

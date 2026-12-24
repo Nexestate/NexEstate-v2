@@ -15,6 +15,7 @@ import {
   type InvoiceQueueItem,
 } from '../../lib/invoices/invoiceQueueStore';
 import { parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
+import { persistInvoiceDraftToServer, restoreInvoiceDraftsFromServer } from '../../lib/invoices/invoiceServerStore';
 
 export function AiInvoicePage() {
   useSetPageHeader('חשבוניות', 'חילוץ מקומי ואישור אנושי — ללא שיוך הוצאה אוטומטי');
@@ -23,16 +24,38 @@ export function AiInvoicePage() {
   const [items, setItems] = useState<InvoiceQueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [serverNoticeHe, setServerNoticeHe] = useState<string | null>(null);
+  const [serverSaveBlocked, setServerSaveBlocked] = useState(false);
 
   useEffect(() => {
-    setItems(loadInvoiceQueue(userId));
+    const local = loadInvoiceQueue(userId);
+    setItems(local);
     setHydrated(true);
-  }, [userId]);
+    if (!user?.id) return;
+    void restoreInvoiceDraftsFromServer(user.id).then((serverItems) => {
+      if (serverItems.length === 0) return;
+      setItems((cur) => {
+        const byId = new Map(cur.map((row) => [row.id, row]));
+        for (const row of serverItems) {
+          if (!byId.has(row.id)) byId.set(row.id, row);
+        }
+        return [...byId.values()];
+      });
+      setServerNoticeHe('טיוטות חשבונית שוחזרו מהשרת כשהיו זמינות. קבצים לא נשלחו לספק AI חיצוני.');
+    });
+  }, [user?.id, userId]);
 
   useEffect(() => {
     if (!hydrated) return;
     saveInvoiceQueue(userId, items);
-  }, [hydrated, items, userId]);
+    if (!user?.id || serverSaveBlocked) return;
+    for (const item of items) {
+      void persistInvoiceDraftToServer({ userId: user.id, item }).then((result) => {
+        if (result.saved) setServerNoticeHe(result.messageHe);
+        else setServerSaveBlocked(true);
+      });
+    }
+  }, [hydrated, items, serverSaveBlocked, user?.id, userId]);
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return;
@@ -102,6 +125,10 @@ export function AiInvoicePage() {
             />
           </label>
           {busy ? <p className="text-sm text-muted-foreground">מעבד במחשב...</p> : null}
+          {serverNoticeHe ? <p className="text-sm text-muted-foreground">{serverNoticeHe}</p> : null}
+          <p className="text-xs text-muted-foreground">
+            החילוץ נשאר במחשב. שמירה לשרת מתבצעת רק לאחסון פרטי, ורק אחרי החלת הדלי המוחזק. אין שליחה לספק חיצוני.
+          </p>
         </CardContent>
       </Card>
 

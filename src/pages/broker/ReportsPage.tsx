@@ -311,6 +311,14 @@ export function ReportsPage() {
     () => projectCashflowForecast(scopedLeases, scopedPayments, { monthsAhead: 6 }),
     [scopedLeases, scopedPayments],
   );
+  const cashflowForecast3 = useMemo(
+    () => projectCashflowForecast(scopedLeases, scopedPayments, { monthsAhead: 3 }),
+    [scopedLeases, scopedPayments],
+  );
+  const cashflowForecast12 = useMemo(
+    () => projectCashflowForecast(scopedLeases, scopedPayments, { monthsAhead: 12 }),
+    [scopedLeases, scopedPayments],
+  );
   const rentInsights = useMemo(
     () =>
       buildPortfolioRentInsights(
@@ -470,23 +478,32 @@ export function ReportsPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">תחזית תזרים (6 חודשים)</CardTitle>
+              <CardTitle className="text-base">תחזית תזרים (3 / 6 / 12 חודשים)</CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="mb-3 text-xs text-muted-foreground">
-                הכנסה חוזית צפויה מול חוב ידוע בחודש הנוכחי. ללא חיוב אוטומטי.
+            <CardContent className="space-y-4">
+              <p className="text-xs text-muted-foreground">
+                הכנסה חוזית צפויה מול חוב ידוע. זו תחזית, לא תקבול בפועל, וללא חיוב אוטומטי.
               </p>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {cashflowForecast.map((point) => (
-                  <li key={point.monthKey} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
-                    <p className="font-medium">{point.labelHe}</p>
-                    <p>צפוי {formatCurrency(point.projectedIn)}</p>
-                    {point.knownOverdue > 0 ? (
-                      <p className="text-destructive">באיחור {formatCurrency(point.knownOverdue)}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              {[
+                { label: '3 חודשים', points: cashflowForecast3 },
+                { label: '6 חודשים', points: cashflowForecast },
+                { label: '12 חודשים', points: cashflowForecast12 },
+              ].map((group) => (
+                <div key={group.label}>
+                  <p className="mb-2 text-sm font-medium">{group.label}</p>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {group.points.map((point) => (
+                      <li key={`${group.label}-${point.monthKey}`} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
+                        <p className="font-medium">{point.labelHe}</p>
+                        <p>צפוי {formatCurrency(point.projectedIn)}</p>
+                        {point.knownOverdue > 0 ? (
+                          <p className="text-destructive">באיחור {formatCurrency(point.knownOverdue)}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>
