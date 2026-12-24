@@ -8,7 +8,7 @@
 - שאילתות אימות Storage מתעלמות מ-`.emptyFolderPlaceholder`.
 - חבילת Stage 2/3/3b: בדיקת PUBLIC דרך `aclexplode`, `search_path` דרך `pg_proc.proconfig`, חסימת TRUNCATE על ההיסטוריה, שער שרת `lease_persist_runtime` שנוצר כבוי, הבחנה בין שדה חסר לשינוי שאושר, ותיקון עסקי שמשחזר גם שדות חוזה מורחבים.
 - Drill מבודד: 34/34. בידוד Storage בפרוד עדיין לא נבדק בחשבון זר.
-- persist כבוי. אין החלה בפרוד בלי אישור.
+- **#233** מוזג ל-`main` (`2ee925d`) אחרי CI ירוק. persist כבוי. אין החלה בפרוד בלי אישור.
 
 ## 24.12.2026 — מיזוג #231, שלמות Stage 3/3b, persist כבוי
 

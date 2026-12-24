@@ -17,11 +17,11 @@
 
 | | |
 |--|--|
-| `main` לפני סבב זה | `81ddfd1` — מיזוג #232 |
-| ענף עבודה לסבב זה | `feature/stage1-complete-pack-and-modules` |
+| `main` אחרון | `2ee925d` — מיזוג #233 |
+| ענף קודם | `feature/stage1-complete-pack-and-modules` (`ccf307e`) |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
-אחרי מיזוג הסבב: עדכנו מול `origin/main` רק אם העץ נקי.
+עדכון מול `origin/main` רק אם העץ נקי.
 
 ## סביבת פיתוח
 
