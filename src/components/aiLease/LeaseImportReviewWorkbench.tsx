@@ -119,6 +119,7 @@ export function LeaseImportReviewWorkbench({
   );
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [allDetailsOpen, setAllDetailsOpen] = useState(false);
   const isOpen = useCallback(
     (groupId: string, visible: ReturnType<typeof groupSummaryHe>['visible'], reviewCount: number) => {
       if (openGroups[groupId] != null) return openGroups[groupId];
@@ -128,11 +129,21 @@ export function LeaseImportReviewWorkbench({
   );
 
   const setAllGroups = (open: boolean) => {
-    const next: Record<string, boolean> = {};
+    const next: Record<string, boolean> = { tenant: open, extended: open };
     for (const g of LEASE_IMPORT_FIELD_GROUPS) {
-      if (g.id !== 'tenant') next[g.id] = open;
+      next[g.id] = open;
     }
     setOpenGroups(next);
+    setAllDetailsOpen(open);
+    requestAnimationFrame(() => {
+      document
+        .querySelectorAll<HTMLDetailsElement>(
+          '[data-testid="lease-import-data-pane"] details, [data-testid="lease-import-data-pane-mobile"] details',
+        )
+        .forEach((el) => {
+          el.open = open;
+        });
+    });
   };
 
   if (!extraction) return null;
@@ -312,7 +323,14 @@ export function LeaseImportReviewWorkbench({
         </section>
       ) : null}
 
-      <details className="rounded-lg border border-border/80 p-2" open={false}>
+      <details
+        className="rounded-lg border border-border/80 p-2"
+        open={openGroups.tenant ?? false}
+        onToggle={(e) => {
+          const el = e.currentTarget;
+          setOpenGroups((prev) => ({ ...prev, tenant: el.open }));
+        }}
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1">
           <span className="text-base font-semibold">פרטי השוכר</span>
           <span className="text-xs text-muted-foreground">אין פעולות נדרשות</span>
@@ -413,6 +431,7 @@ export function LeaseImportReviewWorkbench({
         extraction={extraction}
         viewMode={viewMode}
         onShowPage={onPageChange}
+        forceClosed={openGroups.extended === false}
       />
 
       {!reviewCenter && reconcileLabels && onReconcileDecision && item.reconcile && item.reconcile.items.length > 0 ? (
@@ -440,7 +459,12 @@ export function LeaseImportReviewWorkbench({
   const dataPane = reviewCenter ? (
     <div className="space-y-4">
       {reviewCenter}
-      <details className="rounded-xl border border-border/80 px-4 py-3" data-testid="lease-all-details">
+      <details
+        className="rounded-xl border border-border/80 px-4 py-3"
+        data-testid="lease-all-details"
+        open={allDetailsOpen}
+        onToggle={(e) => setAllDetailsOpen(e.currentTarget.open)}
+      >
         <summary className="cursor-pointer text-base font-medium">כל פרטי החוזה</summary>
         <div className="mt-3">{details}</div>
       </details>
@@ -451,7 +475,7 @@ export function LeaseImportReviewWorkbench({
 
   const docPane = (
     <div className="space-y-2">
-      {documentActions}
+      <div className="hidden lg:block">{documentActions}</div>
       <LeasePdfViewer
         panel
         file={selectedFile}
@@ -464,7 +488,7 @@ export function LeaseImportReviewWorkbench({
     </div>
   );
 
-  return <LeaseImportSplitPane data={dataPane} document={docPane} />;
+  return <LeaseImportSplitPane data={dataPane} document={docPane} toolbar={documentActions} />;
 }
 
 function StatPill({

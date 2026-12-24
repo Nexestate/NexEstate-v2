@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatBusinessDate } from '../../lib/datetimeIl';
+import { businessTodayYmd, formatBusinessDate } from '../../lib/datetimeIl';
 import { isAiLeasePersistToDatabaseEnabled } from '../../lib/productCapabilities';
 import {
   cancelFutureLease,
 } from '../../lib/aiLease/futureLeaseActivation';
 import { loadIsolatedAtomicState, saveIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
-import { activateDueFutureLeasesOnServerIfPersistEnabled } from '../../lib/aiLease/futureLeaseServerActivation';
+import {
+  activateDueFutureLeasesOnServerIfPersistEnabled,
+  cancelFutureLeaseOnServerIfPersistEnabled,
+} from '../../lib/aiLease/futureLeaseServerActivation';
 import type { Lease } from '../../types/domain';
 
 export function FutureLeaseActions({
@@ -20,13 +23,18 @@ export function FutureLeaseActions({
   const { user } = useAuth();
   const persistOn = isAiLeasePersistToDatabaseEnabled();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [liveCancelId, setLiveCancelId] = useState<string | null>(null);
+  const [liveCancelReason, setLiveCancelReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const isolatedFuture = useMemo(() => {
     if (!user?.id) return [];
     return loadIsolatedAtomicState(user.id).leases.filter((row) => row.status === 'future');
   }, [user?.id, leases]);
 
-  const liveFuture = leases.filter((lease) => !lease.is_active && !lease.terminated_date && lease.start_date);
+  const today = businessTodayYmd();
+  const liveFuture = leases.filter(
+    (lease) => !lease.is_active && !lease.terminated_date && Boolean(lease.start_date && lease.start_date > today),
+  );
 
   if (!user?.id || (isolatedFuture.length === 0 && liveFuture.length === 0)) return null;
 
@@ -38,13 +46,58 @@ export function FutureLeaseActions({
         ואינה תלויה רק בפתיחת לוח הבקרה.
       </p>
       {liveFuture.map((lease) => (
-        <div key={lease.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2 text-sm">
-          <span>
-            {lease.tenant_name} · תחולה {formatBusinessDate(lease.start_date)}
-          </span>
-          <span className="text-muted-foreground">
-            {persistOn ? 'ממתין להפעלה בשרת' : 'מוצג מהמערכת. ביטול כתיבה לשרת כבוי כל עוד persist כבוי.'}
-          </span>
+        <div key={lease.id} className="space-y-2 rounded-lg bg-muted/30 px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {lease.tenant_name} · יחידה {lease.unit_number ?? '—'} · תחולה {formatBusinessDate(lease.start_date)}
+            </span>
+            <span className="text-muted-foreground">
+              {persistOn ? 'ממתין להפעלה בשרת' : 'מוצג מהמערכת. ביטול כתיבה לשרת כבוי כל עוד persist כבוי.'}
+            </span>
+          </div>
+          {persistOn ? (
+            liveCancelId === lease.id ? (
+              <div className="space-y-2">
+                <label className="block text-xs text-muted-foreground">
+                  סיבת ביטול
+                  <input
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                    value={liveCancelReason}
+                    onChange={(event) => setLiveCancelReason(event.target.value)}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      void cancelFutureLeaseOnServerIfPersistEnabled({
+                        leaseId: lease.id,
+                        reason: liveCancelReason,
+                        approved: true,
+                      }).then((result) => {
+                        setMessage(result.saved ? 'החוזה העתידי בוטל. החוזה הנוכחי וההיסטוריה נשמרו.' : result.blockedReasonHe);
+                        if (result.saved) {
+                          setLiveCancelId(null);
+                          setLiveCancelReason('');
+                          onChanged?.();
+                        }
+                      });
+                    }}
+                  >
+                    אשר ביטול בשרת
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setLiveCancelId(null)}>
+                    חזרה
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button type="button" size="sm" variant="outline" onClick={() => setLiveCancelId(lease.id)}>
+                בטל חוזה עתידי
+              </Button>
+            )
+          ) : null}
         </div>
       ))}
       {isolatedFuture.map((lease) => (

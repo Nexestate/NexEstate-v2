@@ -21,7 +21,7 @@ test.describe('Property-centric QA', () => {
 
   test('portfolio banner on global units', async ({ page }) => {
     await page.goto('/broker/units');
-    await expect(page.getByText('תצוגת יחידות מרוכזת')).toBeVisible();
+    await expect(page.getByText('תצוגת יחידות מכל הנכסים המורשים')).toBeVisible();
   });
 
   test('sidebar property tree expands and links to units', async ({ page }) => {

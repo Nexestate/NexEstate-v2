@@ -56,8 +56,8 @@ export async function editContractField(page: Page, labelHe: string, nextValue: 
   if ((await pane.count()) === 0) {
     await page.getByRole('button', { name: 'נתוני חוזה' }).click();
   }
-  const scoped = (await pane.count()) > 0 ? pane.first() : page.locator('main');
-  await scoped.getByRole('button', { name: 'פתיחת הכל' }).click();
+  const visiblePane = pane.filter({ visible: true });
+  const scoped = (await visiblePane.count()) > 0 ? visiblePane.first() : page.locator('main');
   const tenantField =
     labelHe === 'ח.פ.' ||
     labelHe === 'ת.ז.' ||
@@ -66,14 +66,19 @@ export async function editContractField(page: Page, labelHe: string, nextValue: 
     labelHe === 'דוא״ל';
   if (tenantField) {
     await scoped.getByRole('button', { name: 'ממוקד' }).click();
-    const tenantSummary = scoped.locator('summary').filter({ hasText: 'פרטי השוכר' }).first();
-    if (await tenantSummary.isVisible().catch(() => false)) await tenantSummary.click();
   } else {
     await scoped.getByRole('button', { name: 'הצגת כל פרטי החוזה' }).click();
   }
-  const row = scoped
-    .getByText(labelHe, { exact: true })
-    .locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]');
+  await scoped.getByRole('button', { name: 'פתיחת הכל' }).click();
+  if (tenantField) {
+    const tenantSummary = scoped.locator('summary').filter({ hasText: 'פרטי השוכר' }).first();
+    if (await tenantSummary.isVisible().catch(() => false)) {
+      const tenantOpen = await tenantSummary.evaluate((el) => (el.parentElement as HTMLDetailsElement | null)?.open ?? false);
+      if (!tenantOpen) await tenantSummary.click();
+    }
+  }
+  const row = scoped.locator(`[data-testid="lease-import-inline-field"][data-field-label="${labelHe}"]`).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
   await row.scrollIntoViewIfNeeded();
   await row.getByRole('button', { name: 'עריכה' }).click();
   const input = row.locator('input').first();

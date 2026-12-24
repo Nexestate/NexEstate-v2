@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `4065421` — מיזוג #235 |
-| ענף עבודה | `docs/handover-after-235` |
+| `main` אחרון | `8cd0f26` — מיזוג #236 |
+| ענף עבודה | `feature/unified-activation-and-modules` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
@@ -81,18 +81,21 @@
 - `docs/MASTER_WORK_PROGRESS.md`
 - `docs/MASTER_DEVELOPMENT_PROGRAM_HE.md`
 - `docs/owner-activation-pack/README_HE.md`
+- `docs/owner-activation-pack/UNIFIED_STAGE2_3_3B_COPY_PASTE_HE.md`
+- `docs/owner-activation-pack/STAGE4_PERSIST_HE.md`
+- `docs/owner-activation-pack/FIRST_REAL_LEASE_IMPORT_HE.md`
+- `docs/owner-activation-pack/UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md`
 - `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md`
 - `docs/RESUME_ON_ANOTHER_PC_HE.md`
 
 ## משימות ממתינות לאישור בעלים
 
-1. Stage 2 History (אפשר `stage2-history-apply-and-verify.sql`)
-2. Stage 3 + 3b (אפשר apply-and-verify, רישום נפרד)
-3. הוצאות תפעול ודלי חשבוניות — אישור נפרד, לא תנאי ל-Stage 2
-4. שער persist בשרת + `VITE_ENABLE_AI_LEASE_PERSIST`
-5. `VITE_ENABLE_FINANCE_LEDGER`
-6. Edge / cron להפעלת חוזים עתידיים — לא להפעיל
-7. בדיקת בידוד Storage בפרוד עם חשבון נוסף
+1. חבילה מאוחדת Stage 2+3+3b — `UNIFIED_STAGE2_3_3B_COPY_PASTE_HE.md`
+2. שלב 4 persist — `STAGE4_PERSIST_HE.md` ואז ייבוא חוזה ראשון
+3. הוצאות תפעול ודלי חשבוניות — `UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md`, אישור נפרד
+4. `VITE_ENABLE_FINANCE_LEDGER`
+5. Edge / cron להפעלת חוזים עתידיים — לא להפעיל
+6. בדיקת בידוד Storage בפרוד עם חשבון נוסף
 
 ## מה לא ב-Git
 
@@ -124,4 +127,4 @@ npm run build
 
 ## נקודת המשך (24.12.2026)
 
-#235 מוזג ל-`main` (`4065421`). Stage 1 הושלם. חבילת Stage 2/3/3b/הוצאות/חשבוניות עודכנה ועדיין לא הוחלה. השלב הבא לאישור: Stage 2. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+#236 מוזג ל-`main` (`8cd0f26`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.

@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 type Props = {
   data: React.ReactNode;
   document: React.ReactNode;
+  toolbar?: React.ReactNode;
   className?: string;
   initialRatio?: number;
 };
@@ -25,7 +26,7 @@ function useIsDesktop() {
   return isDesktop;
 }
 
-export function LeaseImportSplitPane({ data, document, className, initialRatio = 58 }: Props) {
+export function LeaseImportSplitPane({ data, document, toolbar, className, initialRatio = 58 }: Props) {
   const [ratio, setRatio] = useState(initialRatio);
   const [mobileTab, setMobileTab] = useState<'data' | 'doc'>('data');
   const dragging = useRef(false);
@@ -93,6 +94,7 @@ export function LeaseImportSplitPane({ data, document, className, initialRatio =
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
+      {toolbar ? <div className="mb-2">{toolbar}</div> : null}
       <div className="mb-2 flex gap-1">
         <button
           type="button"

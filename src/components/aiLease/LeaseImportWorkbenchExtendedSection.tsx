@@ -6,10 +6,12 @@ export function LeaseImportWorkbenchExtendedSection({
   extraction,
   viewMode,
   onShowPage,
+  forceClosed = false,
 }: {
   extraction: NonNullable<AiLeaseQueueItem['extraction']>;
   viewMode: 'focus' | 'all' | 'advanced';
   onShowPage?: (page: number) => void;
+  forceClosed?: boolean;
 }) {
   if (viewMode === 'focus') return null;
 
@@ -30,7 +32,7 @@ export function LeaseImportWorkbenchExtendedSection({
   if (rows.length === 0) return null;
 
   return (
-    <details className="rounded-lg border border-border/80 p-2" open={viewMode === 'advanced'}>
+    <details className="rounded-lg border border-border/80 p-2" open={!forceClosed && viewMode === 'advanced'}>
       <summary className="cursor-pointer text-base font-semibold">תנאים משפטיים ומידע מורחב ({rows.length})</summary>
       <ul className="mt-2 space-y-2 text-sm">
         {rows.map((row) => (

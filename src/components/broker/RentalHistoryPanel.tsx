@@ -8,25 +8,43 @@ import {
   listRentalHistory,
   type RentalHistoryScope,
 } from '../../lib/aiLease/rentalHistory';
+import {
+  historyPeriodLabel,
+  historyRentLabel,
+  historyTenantLabel,
+  historyUnitLabel,
+  type HistoryCatalogNames,
+} from '../../lib/aiLease/rentalHistoryDisplay';
 import { activateDueFutureLeases } from '../../lib/aiLease/futureLeaseActivation';
 import { saveIsolatedAtomicState } from '../../lib/aiLease/isolatedAtomicSave';
-import { fetchRentalHistory, type RentalHistorySource } from '../../lib/services/rentalHistoryService';
+import {
+  fetchRentalHistory,
+  fetchRentalTimeline,
+  type RentalHistorySource,
+  type RentalTimelineLease,
+} from '../../lib/services/rentalHistoryService';
 import type { IsolatedSaveHistory } from '../../lib/aiLease/isolatedAtomicSave';
 import { correctLeaseImportIfEnabled } from '../../lib/aiLease/leaseImportPersist';
 import { isAiLeasePersistToDatabaseEnabled } from '../../lib/productCapabilities';
 import { Button } from '../ui/Button';
 
-function tenantName(state: ReturnType<typeof loadIsolatedAtomicState>, id?: string | null): string {
+function isolatedTenantName(state: ReturnType<typeof loadIsolatedAtomicState>, id?: string | null): string {
   if (!id) return '—';
   return state.tenants.find((row) => row.id === id)?.display_name ?? id;
 }
 
-function unitLabel(state: ReturnType<typeof loadIsolatedAtomicState>, ids?: string[] | null, fallback?: string | null): string {
+function isolatedUnitLabel(state: ReturnType<typeof loadIsolatedAtomicState>, ids?: string[] | null, fallback?: string | null): string {
   const list = ids?.length ? ids : fallback ? [fallback] : [];
   if (list.length === 0) return '—';
   return list
     .map((id) => state.units.find((row) => row.id === id || row.catalog_unit_id === id)?.unit_number ?? id)
     .join(', ');
+}
+
+function timelineLabel(timeline: RentalTimelineLease['timeline']): string {
+  if (timeline === 'previous') return 'קודם';
+  if (timeline === 'future') return 'עתידי';
+  return 'נוכחי';
 }
 
 export function RentalHistoryPanel({
@@ -39,6 +57,8 @@ export function RentalHistoryPanel({
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const [dbHistory, setDbHistory] = useState<IsolatedSaveHistory[] | null>(null);
+  const [timeline, setTimeline] = useState<RentalTimelineLease[]>([]);
+  const [catalog, setCatalog] = useState<HistoryCatalogNames>({});
   const [source, setSource] = useState<RentalHistorySource>('isolated');
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [correctReason, setCorrectReason] = useState('');
@@ -63,16 +83,19 @@ export function RentalHistoryPanel({
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    void fetchRentalHistory(userId, scope)
-      .then((result) => {
+    void Promise.all([fetchRentalHistory(userId, scope), fetchRentalTimeline(userId, scope)])
+      .then(([historyResult, timelineResult]) => {
         if (cancelled) return;
-        setSource(result.source);
-        setDbHistory(result.source === 'database' ? result.rows : null);
+        setSource(historyResult.source);
+        setDbHistory(historyResult.source === 'database' ? historyResult.rows : null);
+        setTimeline(timelineResult.leases);
+        setCatalog(timelineResult.catalog);
       })
       .catch(() => {
         if (!cancelled) {
           setSource('unavailable');
           setDbHistory(null);
+          setTimeline([]);
         }
       });
     return () => {
@@ -92,6 +115,9 @@ export function RentalHistoryPanel({
         ? 'טבלת ההיסטוריה אינה זמינה בשרת. לא מוצגת היסטוריה מקומית כאילו היא היסטוריה עסקית.'
         : 'אין היסטוריה עסקית מהשרת במצב זה.';
 
+  const tenantLabel = (row: IsolatedSaveHistory, id?: string | null) =>
+    historyTenantLabel(row, id, catalog, isolatedTenantName(state, id));
+
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card/60 p-3" data-testid="rental-history-panel">
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -103,14 +129,32 @@ export function RentalHistoryPanel({
           ))}
         </div>
       ) : null}
-      {source !== 'database' ? (
-        <p className="text-sm text-muted-foreground">
-          {source === 'unavailable'
-            ? 'אין כרגע היסטוריית שכירות מהשרת להצגה.'
-            : 'היסטוריה עסקית מהשרת אינה מוצגת במצב הדגמה.'}
-        </p>
-      ) : view.leases.length === 0 && history.length === 0 ? (
+      {source === 'isolated' ? (
+        <p className="text-sm text-muted-foreground">היסטוריה עסקית מהשרת אינה מוצגת במצב הדגמה.</p>
+      ) : source === 'unavailable' && timeline.length === 0 ? (
+        <p className="text-sm text-muted-foreground">אין כרגע היסטוריית שכירות מהשרת להצגה.</p>
+      ) : source === 'database' && timeline.length === 0 && history.length === 0 ? (
         <p className="text-sm text-muted-foreground">אין עדיין היסטוריית שכירות לרשומה זו.</p>
+      ) : null}
+      {source !== 'isolated' && timeline.length > 0 ? (
+        <ol className="space-y-1 text-sm" data-testid="rental-history-timeline">
+          {timeline.map((lease) => (
+            <li key={lease.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted/30 px-2 py-1.5">
+              <span>
+                {timelineLabel(lease.timeline)}
+                {' · '}
+                {lease.tenantName}
+                {' · יחידה '}
+                {lease.unitNumber}
+                {' · '}
+                {lease.startDate ? formatBusinessDate(lease.startDate) : '—'}
+                {' – '}
+                {lease.endDate ? formatBusinessDate(lease.endDate) : '—'}
+              </span>
+              <span className="text-muted-foreground">{lease.monthlyRent != null ? `${lease.monthlyRent} ₪` : 'חסר'}</span>
+            </li>
+          ))}
+        </ol>
       ) : null}
       {source !== 'database' && (view.leases.length > 0 || isolatedHistory.length > 0) ? (
         <div className="rounded-lg border border-dashed border-border px-3 py-2">
@@ -122,7 +166,7 @@ export function RentalHistoryPanel({
                   <span>
                     {lease.timeline === 'previous' ? 'קודם' : lease.timeline === 'future' ? 'עתידי' : 'נוכחי'}
                     {' · '}
-                    {tenantName(state, lease.tenant_id)}
+                    {isolatedTenantName(state, lease.tenant_id)}
                     {' · '}
                     {lease.start_date ? formatBusinessDate(lease.start_date) : '—'}
                     {' – '}
@@ -151,22 +195,27 @@ export function RentalHistoryPanel({
                 ביצוע {formatBusinessDate(new Date(row.at).toISOString())}
                 {row.effectiveDate ? ` · תחולה ${formatBusinessDate(row.effectiveDate)}` : ''}
               </p>
+              <p>
+                שוכר קודם: {tenantLabel(row, row.previousTenantId)} · שוכר חדש: {tenantLabel(row, row.tenantId)}
+              </p>
               <p className="text-muted-foreground">
-                שוכר קודם: {tenantName(state, row.previousTenantId)} · שוכר חדש: {tenantName(state, row.tenantId)}
+                תקופה אחרי הפעולה: {historyPeriodLabel(row.after)} · שכירות {historyRentLabel(row.after)}
               </p>
               <p className="text-muted-foreground">
                 חוזה קודם: {row.previousLeaseId ?? '—'} · חוזה חדש: {row.leaseId}
               </p>
-              <p className="text-muted-foreground">יחידות: {unitLabel(state, row.unitIds, row.unitId)}</p>
+              <p className="text-muted-foreground">
+                יחידות: {historyUnitLabel(row, catalog, isolatedUnitLabel(state, row.unitIds, row.unitId))}
+              </p>
               {row.actorUserId ? <p className="text-muted-foreground">בוצע על ידי: {row.actorUserId}</p> : null}
               {row.approvedByUserId ? <p className="text-muted-foreground">אושר על ידי: {row.approvedByUserId}</p> : null}
               {row.reason ? <p>סיבה: {row.reason}</p> : null}
               {row.notes ? <p>הערות: {row.notes}</p> : null}
               {row.before || row.after ? (
                 <p className="text-muted-foreground">
-                  לפני: שוכר {tenantName(state, String(row.before?.tenantId ?? ''))} · שכירות {String(row.before?.monthlyRent ?? 'חסר')}
+                  לפני: שוכר {tenantLabel(row, String((row.before?.tenant as { id?: string } | undefined)?.id ?? row.before?.tenantId ?? row.previousTenantId ?? ''))} · שכירות {historyRentLabel(row.before)}
                   {' · '}
-                  אחרי: שוכר {tenantName(state, String(row.after?.tenantId ?? ''))} · שכירות {String(row.after?.monthlyRent ?? 'חסר')}
+                  אחרי: שוכר {tenantLabel(row, String((row.after?.tenant as { id?: string } | undefined)?.id ?? row.after?.tenantId ?? row.tenantId ?? ''))} · שכירות {historyRentLabel(row.after)}
                 </p>
               ) : null}
               {row.linkedDocuments?.length ? <p>מסמכים: {row.linkedDocuments.join(', ')}</p> : null}

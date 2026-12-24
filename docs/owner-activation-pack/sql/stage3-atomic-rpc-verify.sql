@@ -112,13 +112,21 @@ SELECT 'activate_search_path_ok',
        'true'
 UNION ALL
 SELECT 'apply_checks_banned', (
-  SELECT (pg_get_functiondef(p.oid) LIKE '%admin_is_user_banned%')::text
+  SELECT (pg_get_functiondef(p.oid) LIKE '%lease_persist_assert_actor%')::text
   FROM pg_proc p
   WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
 ), 'true'
 UNION ALL
 SELECT 'apply_checks_persist_gate', (
-  SELECT (pg_get_functiondef(p.oid) LIKE '%lease_persist_writes_enabled%')::text
+  SELECT (
+    (pg_get_functiondef(p.oid) LIKE '%lease_persist_assert_actor%')
+    AND exists(
+      SELECT 1 FROM pg_proc a JOIN pg_namespace n ON n.oid = a.pronamespace
+      WHERE n.nspname = 'public' AND a.proname = 'lease_persist_assert_actor'
+        AND pg_get_functiondef(a.oid) LIKE '%lease_persist_writes_enabled%'
+        AND pg_get_functiondef(a.oid) LIKE '%admin_is_user_banned%'
+    )
+  )::text
   FROM pg_proc p
   WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
 ), 'true'

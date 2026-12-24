@@ -32,13 +32,13 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #235 ב-main (`4065421`). Stage 1 הושלם. חבילת Stage 2/3/3b והוצאות/חשבוניות עודכנה ולא הוחלה.
-- Stage 1 הושלם: ניקוי UAT בממשק Storage, רישום 20261219130000. נותר .emptyFolderPlaceholder.
+- #236 ב-main (`8cd0f26`). Stage 1 הושלם.
 - ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
-- Stage 2/3/3b לא הוחלו. persist כבוי.
-- בידוד Storage בפרוד לא אומת בחשבון זר; רק מדיניות RLS ומבודד.
+- חבילה מאוחדת Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי.
+- חבילת הוצאות+חשבוניות ממתינה לאישור נפרד.
+- בידוד Storage בפרוד לא אומת בחשבון זר.
 
-המשך: אישור Stage 2 נפרד; persist כבוי; אל תחיל Stage 3/3b בלי אישור; אל תבצע מיפוי כללי חדש.
+המשך: אישור החבילה המאוחדת; persist כבוי עד Stage 4; אל תחיל בפרוד מהסוכן; אל תבצע מיפוי כללי חדש.
 ```
 
 ---
