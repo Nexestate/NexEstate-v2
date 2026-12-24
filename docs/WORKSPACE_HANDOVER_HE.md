@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `c0953c8` — מיזוג #240 |
-| ענף עבודה | `docs/master-growth-plan` |
+| `main` אחרון | יתעדכן אחרי מיזוג הרחבת MASTER |
+| ענף עבודה | `docs/master-growth-detail` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
