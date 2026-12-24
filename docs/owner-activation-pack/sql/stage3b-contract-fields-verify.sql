@@ -1,19 +1,38 @@
 -- STAGE 3b VERIFY — READ ONLY
 -- Target: ynpdtbgmbunntckqmcaf
+-- Stop if any expected value fails.
 
-SELECT p.proname,
-       pg_get_function_identity_arguments(p.oid) AS args,
-       p.prosecdef AS security_definer,
-       pg_get_userbyid(p.proowner) AS owner
-FROM pg_proc p
-JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields';
-
-SELECT has_function_privilege('authenticated', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE') AS authenticated_execute;
-
-SELECT has_function_privilege('anon', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE') AS anon_execute;
-
-SELECT 'leases' AS check_name, (SELECT count(*)::text FROM public.leases) AS actual, '29' AS expected
+SELECT 'contract_fields_rpc_exists' AS check_name,
+       exists(
+         SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       )::text AS actual,
+       'true' AS expected
+UNION ALL
+SELECT 'security_definer',
+       (
+         SELECT p.prosecdef::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       ),
+       'true'
+UNION ALL
+SELECT 'search_path_ok',
+       (
+         SELECT (pg_get_functiondef(p.oid) LIKE '%search_path = public, pg_temp%')::text
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       ),
+       'true'
+UNION ALL
+SELECT 'authenticated_execute',
+       has_function_privilege('authenticated', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE')::text,
+       'false'
+UNION ALL
+SELECT 'anon_execute',
+       has_function_privilege('anon', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE')::text,
+       'false'
+UNION ALL
+SELECT 'leases', (SELECT count(*)::text FROM public.leases), '29'
 UNION ALL
 SELECT 'tenants', (SELECT count(*)::text FROM public.tenants), '31'
 UNION ALL

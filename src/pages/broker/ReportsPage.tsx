@@ -53,6 +53,7 @@ import { projectLeaseIncomeForecast } from '../../lib/reports/leaseIncomeForecas
 import { buildPortfolioRentInsights } from '../../lib/reports/rentChangeReport';
 import { projectCashflowForecast, projectOccupancyForecast } from '../../lib/reports/occupancyCashflowForecast';
 import { propertyProfitabilityRows } from '../../lib/reports/propertyProfitability';
+import { fetchOperatingExpenses, sumOperatingExpenses, type OperatingExpensesLoad } from '../../lib/finance/operatingExpensesService';
 
 export function ReportsPage() {
   useSetPageHeader('דוחות וניתוח', undefined, { showRentVat: true });
@@ -76,6 +77,7 @@ export function ReportsPage() {
   const [leases, setLeases] = useState<Awaited<ReturnType<typeof fetchLeases>>>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [managedProps, setManagedProps] = useState<PropertyWithUnits[]>([]);
+  const [expensesLoad, setExpensesLoad] = useState<OperatingExpensesLoad | null>(null);
   const [loading, setLoading] = useState(true);
 
   const scopedProperties = useMemo(
@@ -237,6 +239,16 @@ export function ReportsPage() {
         })),
       );
       setLoading(false);
+      void fetchOperatingExpenses(props.map((p) => p.id))
+        .then(setExpensesLoad)
+        .catch(() =>
+          setExpensesLoad({
+            available: false,
+            source: 'unavailable',
+            rows: [],
+            messageHe: 'טעינת הוצאות התפעול נכשלה. לא הוצגו נתוני הדגמה במקומן.',
+          }),
+        );
     });
   }, [user?.id]);
 
@@ -436,10 +448,16 @@ export function ReportsPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-xs text-muted-foreground">
-              הכנסה חוזית צפויה מול תקבולים בפועל, פער גבייה וחוב פתוח. ללא שינוי נתונים פיננסיים.
+              הכנסה חוזית צפויה מול תקבולים בפועל, פער גבייה וחוב פתוח. הוצאות תפעול מוצגות רק כשהטבלה קיימת בשרת.
             </p>
+            {expensesLoad ? (
+              <p className="mb-3 text-xs text-muted-foreground">{expensesLoad.messageHe}</p>
+            ) : null}
             <ul className="space-y-2">
-              {profitability.map((row) => (
+              {profitability.map((row) => {
+                const expenses = expensesLoad?.available ? sumOperatingExpenses(expensesLoad.rows, row.id) : null;
+                const net = expenses == null ? null : row.collected - expenses;
+                return (
                 <li key={row.id} className="rounded-xl border border-border/80 px-3 py-2 text-sm">
                   <p className="font-medium">{row.title}</p>
                   <p>
@@ -449,9 +467,15 @@ export function ReportsPage() {
                   <p className={row.variance < 0 ? 'text-destructive' : 'text-success'}>
                     פער {formatCurrency(row.variance)}
                   </p>
+                  {expenses != null ? (
+                    <p>
+                      הוצאות {formatCurrency(expenses)} · רווח תפעולי {formatCurrency(net ?? 0)}
+                    </p>
+                  ) : null}
                   {row.overdue > 0 ? <p className="text-destructive">באיחור {formatCurrency(row.overdue)}</p> : null}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </CardContent>
         </Card>

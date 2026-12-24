@@ -17,8 +17,8 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 
 בצע לפי הסדר:
 1. זהה תיקיית עבודה (clone או עדכון). אם יש ספק בגרסה — clone נקי לתיקייה נפרדת (למשל NexEstate-v2-clean) בלי למחוק את העותק הישן.
-2. git status · git stash list · branches מול origin/main. אל תדרוס שינויים מקומיים.
-3. git fetch origin · checkout main · pull (או ענף הפיתוח הפעיל מה-handover).
+2. git status · git stash list · git branch -vv. אל תדרוס שינויים מקומיים ואל תעשה pull עיוור.
+3. git fetch origin בלבד. רק אם העץ נקי ואין commits מקומיים שלא הועלו: checkout main ועדכון זהיר מול origin/main. אחרת שמור ענף/stash ועצור.
 4. npm ci · npm test · npm run build
 5. ודא .env מקומי (לא ב-Git) עם VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY לפרויקט NexEstate.
 6. gh auth status — פרויקט Nexestate בלבד.
@@ -32,9 +32,10 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #230 מוזג. UAT רענון עבר: «המסמך נטען מהאחסון הפרטי בשרת.»
+- #230 ו-#231 מוזגו. UAT רענון עבר: «המסמך נטען מהאחסון הפרטי בשרת.»
 - Stage 1 נרשם עדיין לא. שני אובייקטי UAT ממתינים לניקוי UI.
-- Stage 2/3/3b לא הוחלו.
+- Stage 2/3/3b לא הוחלו. persist כבוי.
+- בידוד Storage בפרוד לא אומת בחשבון זר; רק מדיניות RLS ומבודד.
 
 המשך: פיתוח פערים עסקיים בענפים + PR; עדכון MASTER בסיום סבב; אל תבצע מיפוי כללי חדש.
 ```

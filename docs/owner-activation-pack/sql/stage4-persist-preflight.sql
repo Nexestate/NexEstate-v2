@@ -36,6 +36,21 @@ SELECT 'activate_rpc_exists', exists(
   WHERE n.nspname = 'public' AND p.proname = 'activate_due_future_lease_atomic'
 )::text, 'true'
 UNION ALL
+SELECT 'stage3b_recorded',
+       exists(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261224120000')::text,
+       'true'
+UNION ALL
+SELECT 'contract_fields_rpc_exists', exists(
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+)::text, 'true'
+UNION ALL
+SELECT 'apply_includes_contract_fields', (
+  SELECT (pg_get_functiondef(p.oid) LIKE '%apply_lease_contract_fields%')::text
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'apply_lease_import_atomic'
+), 'true'
+UNION ALL
 SELECT 'profile_select_authenticated', has_table_privilege('authenticated', 'public.broker_public_profiles', 'SELECT')::text, 'false'
 UNION ALL
 SELECT 'leases', (SELECT count(*)::text FROM public.leases), '29'
@@ -46,5 +61,5 @@ SELECT 'units', (SELECT count(*)::text FROM public.property_units), '30';
 
 SELECT version, name
 FROM supabase_migrations.schema_migrations
-WHERE version IN ('20261219130000', '20261223160000', '20261223170000')
+WHERE version IN ('20261219130000', '20261223160000', '20261223170000', '20261224120000')
 ORDER BY version;

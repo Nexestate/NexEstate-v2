@@ -14,7 +14,8 @@
 
 ## מצב נוכחי (24.12.2026)
 
-- **#230** מוזג ל-`main` (`4779cce`). שחזור `session.json` וטיוטות מהשרת בפרוד.
+- **#231** מוזג ל-`main` (`b70a4f1`). **#230** בפרוד. שחזור `session.json` וטיוטות מהשרת בפרוד.
+- קודי SQL מלאים להעתקה: `OWNER_SQL_COPY_PASTE_HE.md`.
 - **Stage 1 helper** הוחל ידנית. Verify 14/14 עבר. רישום `20261219130000` **עדיין לא** בוצע.
 - **UAT העלאה** — עבר (ממשק + MCP קריאה בלבד).
 - **UAT רענון** — **עבר**: «המסמך נטען מהאחסון הפרטי בשרת.» שלב הייבוא שוחזר אחרי «המשך טיפול».
@@ -89,10 +90,10 @@ Rollback: `sql/stage1-storage-rollback.sql` + `sql/unrecord-stage1-migration.sql
 
 ### שלב 4 — persist (אישור נפרד)
 
-1. `sql/stage4-persist-preflight.sql`
+1. `sql/stage4-persist-preflight.sql` — כולל רישום 3b וקיום `apply_lease_contract_fields`. עצירה אם ערך אחד לא תואם.
 2. Vercel `nexestate_v2` → `VITE_ENABLE_AI_LEASE_PERSIST=true` (Production)
 3. Redeploy Production
-4. בדיקה: ייבוא מאושר → שרת; persist כבוי לא כותב DB
+4. בדיקה: ייבוא מאושר → שרת; persist כבוי לא כותב DB. כשל בשדות חוזה מבטל את כל השמירה.
 
 כרטסת: `VITE_ENABLE_FINANCE_LEDGER` נשארת כבויה עד אישור נפרד אחרי טבלת הוצאות.
 

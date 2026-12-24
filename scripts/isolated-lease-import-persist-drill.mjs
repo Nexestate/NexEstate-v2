@@ -151,6 +151,20 @@ CREATE TABLE public.leases (
   is_active boolean NOT NULL DEFAULT true,
   terminated_date date,
   termination_reason text,
+  payment_frequency text,
+  payment_day integer,
+  index_linked boolean,
+  index_base numeric,
+  rent_increase_type text,
+  rent_increase_value numeric,
+  rent_increase_frequency text,
+  security_deposit_type text,
+  security_deposit_amount numeric,
+  security_deposit_details text,
+  security_check_amount numeric,
+  security_check_details text,
+  special_terms text,
+  notice_period_days integer,
   updated_at timestamptz DEFAULT now()
 );
 CREATE TABLE public.payments (
@@ -392,8 +406,105 @@ check(
   `${corrected.stderr || ''} ${afterCorrect.value}`.slice(0, 240),
 );
 
+const leasesBeforeFields = psql(`SELECT count(*) FROM public.leases;`);
+const historyBeforeFields = psql(`SELECT count(*) FROM public.lease_rental_history;`);
+const missingFieldsFn = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'fields-missing-fn',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: TENANT,
+    start_date: '2028-09-01',
+    end_date: '2029-08-31',
+    monthly_rent: 4700,
+    is_future: true,
+    contract_fields: { payment_frequency: 'monthly', notice_period_days: 60 },
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const leasesAfterMissingFn = psql(`SELECT count(*) FROM public.leases;`);
+const historyAfterMissingFn = psql(`SELECT count(*) FROM public.lease_rental_history;`);
+check(
+  'contract_fields without stage 3b rolls back the whole persist',
+  missingFieldsFn.status !== 0
+    && /apply_lease_contract_fields is not available/.test(missingFieldsFn.stderr || '')
+    && leasesAfterMissingFn.value === leasesBeforeFields.value
+    && historyAfterMissingFn.value === historyBeforeFields.value,
+  `${missingFieldsFn.stderr || ''} leases=${leasesAfterMissingFn.value}`.slice(0, 240),
+);
+
+const fieldsApplied = psql(heldSql('supabase/migrations-held/20261224120000_lease_import_contract_fields_held.sql'));
+check('apply contract fields migration', fieldsApplied.status === 0, fieldsApplied.status === 0 ? '' : (fieldsApplied.stderr || '').slice(0, 400));
+
+const fieldsExec = psql(
+  `SELECT has_function_privilege('authenticated', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE')::text;`,
+);
+check('authenticated cannot execute contract fields rpc directly', fieldsExec.value === 'false', fieldsExec.value);
+
+const withFields = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'fields-ok',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: TENANT,
+    start_date: '2028-09-01',
+    end_date: '2029-08-31',
+    monthly_rent: 4700,
+    is_future: true,
+    contract_fields: {
+      payment_frequency: 'monthly',
+      notice_period_days: 60,
+      index_linked: true,
+      security_deposit_amount: 9000,
+    },
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const savedFields = psql(`
+SELECT coalesce(payment_frequency,'') || ',' || coalesce(notice_period_days::text,'') || ',' || coalesce(index_linked::text,'')
+FROM public.leases WHERE start_date='2028-09-01';
+`);
+check(
+  'contract fields persist in the same transaction as lease and history',
+  withFields.status === 0 && /^monthly,60,(t|true)$/.test(savedFields.value),
+  `${withFields.stderr || withFields.stdout || ''} ${savedFields.value}`.slice(0, 240),
+);
+
+const leasesBeforeBad = psql(`SELECT count(*) FROM public.leases;`);
+const historyBeforeBad = psql(`SELECT count(*) FROM public.lease_rental_history;`);
+const badFields = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'fields-bad',
+    operation: 'future_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: TENANT,
+    start_date: '2029-09-01',
+    end_date: '2030-08-31',
+    monthly_rent: 4800,
+    is_future: true,
+    contract_fields: { payment_day: 'not-a-number' },
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const leasesAfterBad = psql(`SELECT count(*) FROM public.leases;`);
+const historyAfterBad = psql(`SELECT count(*) FROM public.lease_rental_history;`);
+check(
+  'invalid contract fields roll back lease and history',
+  badFields.status !== 0
+    && /invalid input syntax|integer/.test(badFields.stderr || '')
+    && leasesAfterBad.value === leasesBeforeBad.value
+    && historyAfterBad.value === historyBeforeBad.value,
+  `${badFields.stderr || ''} leases=${leasesAfterBad.value}`.slice(0, 240),
+);
+
 const otherHistory = psql(`SELECT count(*) FROM public.lease_rental_history;`, { role: 'authenticated', uid: OTHER });
 check('foreign manager cannot read history', otherHistory.status === 0 && otherHistory.value === '0', otherHistory.value);
+
+const rolledFields = psql(`DROP FUNCTION IF EXISTS public.apply_lease_contract_fields(uuid, jsonb);`);
+check('contract fields rollback drops function', rolledFields.status === 0, (rolledFields.stderr || '').slice(0, 160));
 
 const rolledRpc = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_rollback_held.sql'));
 const rpcGone = psql(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='apply_lease_import_atomic';`);

@@ -186,6 +186,29 @@ check(
   (afterLease.value || afterLease.stderr || '').slice(0, 200),
 );
 
+const anonRead = psql(`SELECT count(*) FROM storage.objects WHERE bucket_id = 'ai-lease-imports';`, { role: 'anon' });
+check(
+  'unauthenticated cannot read lease imports',
+  anonRead.status === 0 && anonRead.value === '0',
+  (anonRead.value || anonRead.stderr || '').slice(0, 200),
+);
+
+const anonInsert = psql(
+  `INSERT INTO storage.objects (bucket_id, name) VALUES ('ai-lease-imports', '11111111-1111-1111-1111-111111111111/imports/q-anon/original.pdf');`,
+  { role: 'anon' },
+);
+check('unauthenticated cannot upload lease imports', anonInsert.status !== 0, (anonInsert.stderr || '').slice(0, 160));
+
+const anonSession = psql(
+  `SELECT count(*) FROM storage.objects WHERE name LIKE '%/session.json';`,
+  { role: 'anon' },
+);
+check(
+  'unauthenticated cannot read session drafts',
+  anonSession.status === 0 && anonSession.value === '0',
+  (anonSession.value || anonSession.stderr || '').slice(0, 200),
+);
+
 const hebrewName = psql(
   `SELECT count(*) FROM storage.objects WHERE name = '11111111-1111-1111-1111-111111111111/imports/q-he/original.pdf';`,
   { role: 'authenticated' },

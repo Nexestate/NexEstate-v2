@@ -4,6 +4,11 @@
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
 **עודכן:** 24.12.2026
 
+## מצב אחרי #231 — 24.12.2026
+- **#231** ב-`main` (`b70a4f1`). persist כבוי. Stage 2/3/3b לא הוחלו.
+- חבילת הפעלה: Stage 3 ו-3b באותה טרנזקציה; persist חסום עד 3b. קודי SQL מלאים: `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md`.
+- בידוד Storage בפרוד: מדיניות בלבד. בדיקות שליליות מלאות — מבודד.
+
 ## מצב אחרי #230 ו-UAT רענון — 24.12.2026
 - **#230** בפרוד (`4779cce`): שחזור טיוטה ו-`session.json` מ-Storage. **UAT רענון עבר** — «המסמך נטען מהאחסון הפרטי בשרת.»
 - **Stage 1 helper** הוחל; רישום `20261219130000` ממתין לניקוי UAT (Storage UI/API בלבד, לא SQL) ואז `record-stage1-migration.sql`.
