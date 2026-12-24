@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `8cd0f26` — מיזוג #236 |
-| ענף עבודה | `feature/unified-activation-and-modules` |
+| `main` אחרון | `492cba9` — מיזוג #237 |
+| ענף עבודה | `docs/handover-after-237` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
