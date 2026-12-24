@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBanner';
 import { PropertyTenantsSection } from '../../components/broker/PropertyTenantsSection';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 /** Global tenants list. Property-scoped URLs redirect to property detail. */
 export function TenantsPage() {
@@ -45,6 +46,11 @@ export function TenantsPage() {
 
   return (
     <div className="workspace-page-stack">
+      {isDemoMode() ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — השוכרים במסך זה אינם נתוני פרודקשן.
+        </p>
+      ) : null}
       <GlobalPortfolioBanner moduleLabel="שוכרים" globalPath="/broker/tenants" />
       <PropertyTenantsSection />
     </div>

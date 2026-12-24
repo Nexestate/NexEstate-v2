@@ -3,12 +3,16 @@
 
 SELECT version, name
 FROM supabase_migrations.schema_migrations
-WHERE version IN ('20261223160000', '20261223170000')
+WHERE version IN ('20261223160000', '20261223170000', '20261224120000')
 ORDER BY version;
 
-SELECT 'history_table_exists' AS check_name,
-       (to_regclass('public.lease_rental_history') IS NOT NULL)::text AS actual,
+SELECT 'stage2_recorded' AS check_name,
+       exists(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261223160000')::text AS actual,
        'true' AS expected
+UNION ALL
+SELECT 'history_table_exists',
+       (to_regclass('public.lease_rental_history') IS NOT NULL)::text,
+       'true'
 UNION ALL
 SELECT 'apply_rpc_exists', exists(
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -24,6 +28,10 @@ SELECT 'activate_rpc_exists', exists(
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname = 'activate_due_future_lease_atomic'
 )::text, 'false'
+UNION ALL
+SELECT 'persist_gate_exists',
+       (to_regclass('public.lease_persist_runtime') IS NOT NULL)::text,
+       'false'
 UNION ALL
 SELECT 'ban_helper_exists', exists(
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

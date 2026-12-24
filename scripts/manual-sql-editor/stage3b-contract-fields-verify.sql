@@ -17,11 +17,12 @@ SELECT 'security_definer',
        'true'
 UNION ALL
 SELECT 'search_path_ok',
-       (
-         SELECT (pg_get_functiondef(p.oid) LIKE '%search_path = public, pg_temp%')::text
-         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       coalesce((
+         SELECT 'search_path=public, pg_temp' = ANY (p.proconfig)
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
-       ),
+       ), false)::text,
        'true'
 UNION ALL
 SELECT 'authenticated_execute',
@@ -30,6 +31,32 @@ SELECT 'authenticated_execute',
 UNION ALL
 SELECT 'anon_execute',
        has_function_privilege('anon', 'public.apply_lease_contract_fields(uuid,jsonb)', 'EXECUTE')::text,
+       'false'
+UNION ALL
+SELECT 'public_execute',
+       (
+         EXISTS (
+           SELECT 1
+           FROM pg_proc p
+           CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) AS a
+           WHERE p.oid = 'public.apply_lease_contract_fields(uuid,jsonb)'::regprocedure
+             AND a.grantee = 0
+             AND a.privilege_type = 'EXECUTE'
+         )
+       )::text,
+       'false'
+UNION ALL
+SELECT 'approved_overwrite_supported',
+       (
+         SELECT (pg_get_functiondef(p.oid) LIKE '%fields_approved%')::text
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       ),
+       'true'
+UNION ALL
+SELECT 'persist_writes_enabled',
+       coalesce((SELECT writes_enabled::text FROM public.lease_persist_runtime WHERE singleton), 'missing'),
        'false'
 UNION ALL
 SELECT 'leases', (SELECT count(*)::text FROM public.leases), '29'

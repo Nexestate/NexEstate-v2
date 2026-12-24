@@ -2,6 +2,14 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 24.12.2026 — Stage 1 הושלם, חיזוק Stage 2/3/3b, persist כבוי
+
+- **Stage 1 אומת ב-MCP קריאה בלבד:** ניקוי שני קובצי UAT בוצע בממשק Storage. נותר `.emptyFolderPlaceholder` (0 בתים). קבצים בלי placeholder: 12. חוזים 29, שוכרים 31, יחידות 30. `20261219130000` רשום כ-`storage_policy_helper_held_manual`. Stage 2/3/3b לא הוחלו.
+- שאילתות אימות Storage מתעלמות מ-`.emptyFolderPlaceholder`.
+- חבילת Stage 2/3/3b: בדיקת PUBLIC דרך `aclexplode`, `search_path` דרך `pg_proc.proconfig`, חסימת TRUNCATE על ההיסטוריה, שער שרת `lease_persist_runtime` שנוצר כבוי, הבחנה בין שדה חסר לשינוי שאושר, ותיקון עסקי שמשחזר גם שדות חוזה מורחבים.
+- Drill מבודד: 34/34. בידוד Storage בפרוד עדיין לא נבדק בחשבון זר.
+- persist כבוי. אין החלה בפרוד בלי אישור.
+
 ## 24.12.2026 — מיזוג #231, שלמות Stage 3/3b, persist כבוי
 
 - **#231** מוזג ל-`main` (`b70a4f1`) אחרי CI ירוק. מיגרציות held ו-RPC נשארו לא פעילים בפרוד: אין `lease_rental_history`, אין RPC אטומי, אין `apply_lease_contract_fields`, Stage 1 עדיין לא נרשם.

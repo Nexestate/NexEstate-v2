@@ -76,10 +76,16 @@ CREATE TRIGGER lease_rental_history_no_update
   FOR EACH ROW
   EXECUTE FUNCTION public.lease_rental_history_forbid_mutation();
 
+DROP TRIGGER IF EXISTS lease_rental_history_no_truncate ON public.lease_rental_history;
+CREATE TRIGGER lease_rental_history_no_truncate
+  BEFORE TRUNCATE ON public.lease_rental_history
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.lease_rental_history_forbid_mutation();
+
 REVOKE ALL ON public.lease_rental_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.lease_rental_history TO authenticated;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.lease_rental_history FROM authenticated, anon, PUBLIC;
 
-REVOKE ALL ON FUNCTION public.lease_rental_history_forbid_mutation() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lease_rental_history_forbid_mutation() FROM PUBLIC, anon, authenticated;
 
 COMMIT;

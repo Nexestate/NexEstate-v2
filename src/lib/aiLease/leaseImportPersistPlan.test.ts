@@ -137,6 +137,34 @@ describe('lease import persist plan', () => {
       expect(payload.payload.monthly_rent).toBe(4200);
       expect(payload.payload.monthly_rent_amount_basis).toBe('unknown');
       expect(payload.payload.previous_lease_id).toBe(leaseId);
+      expect(payload.payload.fields_approved).toBe(true);
+    }
+  });
+
+  it('sends an approved rent change instead of keeping the previous amount', () => {
+    const before = occupiedState();
+    const result = applyIsolatedAtomicSave(before, {
+      approved: true,
+      idempotencyKey: 'k4',
+      operation: 'update',
+      propertyId,
+      catalogUnitId: unitId,
+      catalogLeaseId: leaseId,
+      existing: { tenantId, unitId, leaseId },
+      fields: fields({ 'lease.monthly_rent': 4550 }),
+    });
+    expect(result.ok).toBe(true);
+    const payload = buildLeaseImportAtomicPayload({
+      persistEnabled: true,
+      historyTableReady: true,
+      before,
+      result,
+    });
+    expect(payload.ok).toBe(true);
+    if (payload.ok) {
+      expect(payload.payload.operation).toBe('update');
+      expect(payload.payload.monthly_rent).toBe(4550);
+      expect(payload.payload.fields_approved).toBe(true);
     }
   });
 });

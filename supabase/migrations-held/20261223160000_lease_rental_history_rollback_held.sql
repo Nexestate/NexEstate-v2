@@ -3,6 +3,7 @@
 -- Drops the history table only. Does not delete leases, tenants, units, or documents.
 -- Existing history rows are destroyed by this rollback; export them first.
 
+DROP TRIGGER IF EXISTS lease_rental_history_no_truncate ON public.lease_rental_history;
 DROP TRIGGER IF EXISTS lease_rental_history_no_update ON public.lease_rental_history;
 DROP POLICY IF EXISTS lease_rental_history_insert_own ON public.lease_rental_history;
 DROP POLICY IF EXISTS lease_rental_history_select_own ON public.lease_rental_history;

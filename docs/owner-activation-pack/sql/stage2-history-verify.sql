@@ -19,14 +19,43 @@ SELECT 'update_grant', has_table_privilege('authenticated', 'public.lease_rental
 UNION ALL
 SELECT 'delete_grant', has_table_privilege('authenticated', 'public.lease_rental_history', 'DELETE')::text, 'false'
 UNION ALL
+SELECT 'truncate_grant', has_table_privilege('authenticated', 'public.lease_rental_history', 'TRUNCATE')::text, 'false'
+UNION ALL
+SELECT 'anon_select', has_table_privilege('anon', 'public.lease_rental_history', 'SELECT')::text, 'false'
+UNION ALL
+SELECT 'public_table_acl_empty',
+       (
+         NOT EXISTS (
+           SELECT 1
+           FROM pg_class c
+           CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) AS a
+           WHERE c.oid = 'public.lease_rental_history'::regclass
+             AND a.grantee = 0
+         )
+       )::text,
+       'true'
+UNION ALL
 SELECT 'rls_enabled', (
   SELECT c.relrowsecurity::text FROM pg_class c
   WHERE c.oid = 'public.lease_rental_history'::regclass
 ), 'true'
 UNION ALL
-SELECT 'trigger_exists', exists(
-  SELECT 1 FROM pg_trigger WHERE tgname = 'lease_rental_history_no_update'
-)::text, 'true';
+SELECT 'update_delete_trigger', exists(
+  SELECT 1 FROM pg_trigger WHERE tgname = 'lease_rental_history_no_update' AND NOT tgisinternal
+)::text, 'true'
+UNION ALL
+SELECT 'truncate_trigger', exists(
+  SELECT 1 FROM pg_trigger WHERE tgname = 'lease_rental_history_no_truncate' AND NOT tgisinternal
+)::text, 'true'
+UNION ALL
+SELECT 'forbid_search_path_ok',
+       coalesce((
+         SELECT 'search_path=public, pg_temp' = ANY (p.proconfig)
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'lease_rental_history_forbid_mutation'
+       ), false)::text,
+       'true';
 
 SELECT polname, polcmd, pg_get_expr(polqual, polrelid) AS qual, pg_get_expr(polwithcheck, polrelid) AS with_check
 FROM pg_policy

@@ -24,6 +24,7 @@ import { filterLeasesByListFilter } from '../../lib/listFilterEngine';
 import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceFilterParams';
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { formatCurrency } from '../../lib/utils';
 import { applyKpiFilter, toggleKpiFilter } from '../../lib/kpiDrillDown';
 import { KpiActiveFilterBar } from '../../components/dashboard/KpiActiveFilterBar';
@@ -169,6 +170,11 @@ export function LeasesPage() {
   return (
     <>
     <div className="workspace-page-stack">
+    {isDemoMode() ? (
+      <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+        מצב הדגמה — החוזים במסך זה אינם נתוני פרודקשן.
+      </p>
+    ) : null}
     <ExpiredActiveLeaseBanner count={expiredActive.length} onFilterExpired={() => applyFilter('expired')} />
     <GlobalPortfolioBanner moduleLabel="חוזים" globalPath="/broker/leases" />
     {!loading && incomeForecast.some((point) => point.projectedIncome > 0) ? (

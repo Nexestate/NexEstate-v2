@@ -1,5 +1,6 @@
 -- STAGE 4 PREFLIGHT — persist dependencies — READ ONLY
 -- Do not enable VITE_ENABLE_AI_LEASE_PERSIST unless every expected value matches.
+-- persist_writes_enabled must stay false until a separate owner approval enables the server gate.
 -- Export each result grid to CSV.
 
 SELECT 'stage1_recorded' AS check_name,
@@ -50,6 +51,12 @@ SELECT 'apply_includes_contract_fields', (
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname = 'apply_lease_import_atomic'
 ), 'true'
+UNION ALL
+SELECT 'persist_gate_exists', (to_regclass('public.lease_persist_runtime') IS NOT NULL)::text, 'true'
+UNION ALL
+SELECT 'persist_writes_enabled',
+       coalesce((SELECT writes_enabled::text FROM public.lease_persist_runtime WHERE singleton), 'missing'),
+       'false'
 UNION ALL
 SELECT 'profile_select_authenticated', has_table_privilege('authenticated', 'public.broker_public_profiles', 'SELECT')::text, 'false'
 UNION ALL

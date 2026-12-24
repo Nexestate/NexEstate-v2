@@ -6,6 +6,10 @@ SELECT 'atomic_rpc_exists' AS check_name,
        (to_regprocedure('public.apply_lease_import_atomic(jsonb)') IS NOT NULL)::text AS actual,
        'true' AS expected
 UNION ALL
+SELECT 'persist_writes_enabled',
+       coalesce((SELECT writes_enabled::text FROM public.lease_persist_runtime WHERE singleton), 'missing'),
+       'false'
+UNION ALL
 SELECT 'contract_fields_rpc_exists',
        exists(
          SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

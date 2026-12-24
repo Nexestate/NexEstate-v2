@@ -196,6 +196,37 @@ check('apply history migration', historyApplied.status === 0, historyApplied.sta
 const rpcApplied = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_held.sql'));
 check('apply atomic rpc migration', rpcApplied.status === 0, rpcApplied.status === 0 ? '' : (rpcApplied.stderr || '').slice(0, 400));
 
+const gateOff = psql(`SELECT writes_enabled::text FROM public.lease_persist_runtime WHERE singleton;`);
+check('persist gate starts off', gateOff.value === 'false' || gateOff.value === 'f', gateOff.value);
+
+const blockedByGate = psql(
+  `SELECT public.apply_lease_import_atomic('{"idempotency_key":"gate-off","operation":"new_lease","property_id":"${PROPERTY}","unit_id":"${UNIT}","tenant_full_name":"חסום שער","start_date":"2028-01-01","monthly_rent":1000,"is_future":true}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'persist rpc blocked while server gate is off',
+  blockedByGate.status !== 0 && /lease persist writes are not approved/.test(blockedByGate.stderr || ''),
+  (blockedByGate.stderr || '').slice(0, 200),
+);
+
+const searchPath = psql(`
+SELECT ('search_path=public, pg_temp' = ANY (p.proconfig))::text
+FROM pg_proc p WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure;
+`);
+check('apply search_path from proconfig', searchPath.value === 'true' || searchPath.value === 't', searchPath.value);
+
+const publicExec = psql(`
+SELECT EXISTS (
+  SELECT 1 FROM pg_proc p
+  CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+  WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
+    AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+)::text;
+`);
+check('PUBLIC has no execute via aclexplode', publicExec.value === 'false' || publicExec.value === 'f', publicExec.value);
+
+psql(`UPDATE public.lease_persist_runtime SET writes_enabled = true WHERE singleton;`);
+
 const grants = psql(`
 SELECT has_table_privilege('authenticated', 'public.lease_rental_history', 'UPDATE')::text
  || ',' || has_table_privilege('authenticated', 'public.lease_rental_history', 'DELETE')::text
@@ -224,10 +255,11 @@ INSERT INTO public.lease_rental_history (
 `);
 const mutate = psql(`UPDATE public.lease_rental_history SET notes = 'x' WHERE idempotency_key='seed-history';`);
 const del = psql(`DELETE FROM public.lease_rental_history WHERE idempotency_key='seed-history';`);
+const trunc = psql(`TRUNCATE public.lease_rental_history;`);
 check(
-  'history update and delete blocked',
-  mutate.status !== 0 && del.status !== 0,
-  `${(mutate.stderr || '').slice(0, 80)} | ${(del.stderr || '').slice(0, 80)}`,
+  'history update delete and truncate blocked',
+  mutate.status !== 0 && del.status !== 0 && trunc.status !== 0,
+  `${(mutate.stderr || '').slice(0, 60)} | ${(del.stderr || '').slice(0, 60)} | ${(trunc.stderr || '').slice(0, 60)}`,
 );
 psql(`ALTER TABLE public.lease_rental_history DISABLE TRIGGER lease_rental_history_no_update; DELETE FROM public.lease_rental_history WHERE idempotency_key='seed-history'; ALTER TABLE public.lease_rental_history ENABLE TRIGGER lease_rental_history_no_update;`);
 
@@ -498,6 +530,64 @@ check(
     && leasesAfterBad.value === leasesBeforeBad.value
     && historyAfterBad.value === historyBeforeBad.value,
   `${badFields.stderr || ''} leases=${leasesAfterBad.value}`.slice(0, 240),
+);
+
+psql(`UPDATE public.leases SET payment_frequency = 'monthly', notice_period_days = 30 WHERE id='${LEASE}';`);
+const missingKeeps = psql(
+  `SELECT public.apply_lease_contract_fields('${LEASE}'::uuid, '{"notice_period_days":90}'::jsonb);`,
+  { uid: MANAGER },
+);
+const afterMissing = psql(`SELECT payment_frequency || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+check(
+  'unapproved present field does not overwrite existing contract value',
+  missingKeeps.status === 0 && afterMissing.value === 'monthly,30',
+  `${missingKeeps.stderr || ''} ${afterMissing.value}`.slice(0, 200),
+);
+
+const approvedOverwrite = psql(
+  `SELECT public.apply_lease_contract_fields('${LEASE}'::uuid, '{"fields_approved":true,"notice_period_days":90}'::jsonb);`,
+  { uid: MANAGER },
+);
+const afterApproved = psql(`SELECT notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+check(
+  'approved present field updates existing contract value',
+  approvedOverwrite.status === 0 && afterApproved.value === '90',
+  `${approvedOverwrite.stderr || ''} ${afterApproved.value}`.slice(0, 200),
+);
+
+const updateApproved = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'update-approved-1',
+    operation: 'update',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: TENANT,
+    lease_id: LEASE,
+    start_date: '2026-01-01',
+    end_date: '2026-12-31',
+    monthly_rent: 4550,
+    fields_approved: true,
+    contract_fields: { notice_period_days: 45, payment_frequency: 'monthly' },
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+check(
+  'approved lease update writes rent and contract fields together',
+  updateApproved.status === 0 && afterUpdate.value === '4550,45',
+  `${updateApproved.stderr || updateApproved.stdout || ''} ${afterUpdate.value}`.slice(0, 240),
+);
+
+const updateHistoryId = psql(`SELECT id FROM public.lease_rental_history WHERE idempotency_key='update-approved-1';`);
+const correctedUpdate = psql(
+  `SELECT public.correct_lease_import_atomic('${updateHistoryId.value}'::uuid, 'תיקון עדכון', true);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterCorrectUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+check(
+  'correction restores previous rent and extended contract fields',
+  correctedUpdate.status === 0 && afterCorrectUpdate.value === '4000,90',
+  `${correctedUpdate.stderr || ''} ${afterCorrectUpdate.value}`.slice(0, 240),
 );
 
 const otherHistory = psql(`SELECT count(*) FROM public.lease_rental_history;`, { role: 'authenticated', uid: OTHER });

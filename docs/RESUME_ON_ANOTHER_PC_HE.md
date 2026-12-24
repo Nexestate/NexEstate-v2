@@ -22,7 +22,7 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 4. npm ci · npm test · npm run build
 5. ודא .env מקומי (לא ב-Git) עם VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY לפרויקט NexEstate.
 6. gh auth status — פרויקט Nexestate בלבד.
-7. MCP Supabase קריאה בלבד: ספירות חוזים/שוכרים/יחידות, מצב schema_migrations, Storage ai-lease-imports.
+7. MCP Supabase קריאה בלבד: ספירות חוזים/שוכרים/יחידות, מצב schema_migrations, Storage ai-lease-imports תוך התעלמות מ-.emptyFolderPlaceholder.
 8. קריאת PRים פתוחים: gh pr list
 
 מגבלות קשיחות:
@@ -32,12 +32,13 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #230 ו-#231 מוזגו. UAT רענון עבר: «המסמך נטען מהאחסון הפרטי בשרת.»
-- Stage 1 נרשם עדיין לא. שני אובייקטי UAT ממתינים לניקוי UI.
+- #232 ב-main (81ddfd1) לפני סבב Stage 1 המלא.
+- Stage 1 הושלם: ניקוי UAT בממשק Storage, רישום 20261219130000. נותר .emptyFolderPlaceholder.
+- ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
 - Stage 2/3/3b לא הוחלו. persist כבוי.
 - בידוד Storage בפרוד לא אומת בחשבון זר; רק מדיניות RLS ומבודד.
 
-המשך: פיתוח פערים עסקיים בענפים + PR; עדכון MASTER בסיום סבב; אל תבצע מיפוי כללי חדש.
+המשך: אישור Stage 2 נפרד; פיתוח פערים עסקיים בענפים + PR; עדכון MASTER בסיום סבב; אל תבצע מיפוי כללי חדש.
 ```
 
 ---
