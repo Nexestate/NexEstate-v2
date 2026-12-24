@@ -127,4 +127,4 @@ npm run build
 
 ## נקודת המשך (24.12.2026)
 
-#236 מוזג ל-`main` (`8cd0f26`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+#237 מוזג ל-`main` (`492cba9`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
