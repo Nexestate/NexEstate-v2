@@ -230,6 +230,15 @@ BEGIN
     WHERE id = v_unit_id;
   END IF;
 
+  IF p_payload ? 'contract_fields'
+     AND jsonb_typeof(p_payload->'contract_fields') = 'object'
+     AND p_payload->'contract_fields' <> '{}'::jsonb THEN
+    IF to_regprocedure('public.apply_lease_contract_fields(uuid,jsonb)') IS NULL THEN
+      RAISE EXCEPTION 'apply_lease_contract_fields is not available';
+    END IF;
+    PERFORM public.apply_lease_contract_fields(v_new_lease_id, p_payload->'contract_fields');
+  END IF;
+
   v_before := coalesce(p_payload->'before_state', '{}'::jsonb)
     || jsonb_build_object(
       'previousEndDate', v_prev.end_date,

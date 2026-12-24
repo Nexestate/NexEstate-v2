@@ -1,0 +1,46 @@
+# פרומפט להמשך סוכן במחשב אחר
+
+העתיקו את הבלוק למטה לשיחה חדשה ב-Cursor (Agent). אין לשנות הגדרות Git גלובליות. אין `reset --hard`, force push, או מחיקת תיקיות.
+
+---
+
+```
+המשך פיתוח NexEstate מנקודת העצירה האחרונה.
+
+קרא קודם:
+- docs/WORKSPACE_HANDOVER_HE.md
+- docs/MASTER_WORK_PROGRESS.md (ראש הקובץ)
+- docs/owner-activation-pack/README_HE.md
+
+Repository: https://github.com/Nexestate/NexEstate-v2
+Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel nexestate_v2
+
+בצע לפי הסדר:
+1. זהה תיקיית עבודה (clone או עדכון). אם יש ספק בגרסה — clone נקי לתיקייה נפרדת (למשל NexEstate-v2-clean) בלי למחוק את העותק הישן.
+2. git status · git stash list · branches מול origin/main. אל תדרוס שינויים מקומיים.
+3. git fetch origin · checkout main · pull (או ענף הפיתוח הפעיל מה-handover).
+4. npm ci · npm test · npm run build
+5. ודא .env מקומי (לא ב-Git) עם VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY לפרויקט NexEstate.
+6. gh auth status — פרויקט Nexestate בלבד.
+7. MCP Supabase קריאה בלבד: ספירות חוזים/שוכרים/יחידות, מצב schema_migrations, Storage ai-lease-imports.
+8. קריאת PRים פתוחים: gh pr list
+
+מגבלות קשיחות:
+- אין persist, אין VITE_ENABLE_FINANCE_LEDGER בפרוד, אין מיגרציות/Edge/cron בפרוד בלי אישור מפורש.
+- אין מחיקת נתונים עסקיים · אין RLS חלש · אין PAT/איפוס סיסמה · אין push ל-main.
+- #118, #144/#149 HOLD, C1, Video Studio OFF, iCount OFF, 62000 ללא שינוי.
+- מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
+
+מצב ידוע (24.12.2026):
+- #230 מוזג. UAT רענון עבר: «המסמך נטען מהאחסון הפרטי בשרת.»
+- Stage 1 נרשם עדיין לא. שני אובייקטי UAT ממתינים לניקוי UI.
+- Stage 2/3/3b לא הוחלו.
+
+המשך: פיתוח פערים עסקיים בענפים + PR; עדכון MASTER בסיום סבב; אל תבצע מיפוי כללי חדש.
+```
+
+---
+
+## קבצים מקומיים שלא ב-Git
+
+אם נשארו טיוטות רק ב-IndexedDB בדפדפן הישן — אחרי #230 העלאה ל-Storage + `session.json` מאפשר המשך ממחשב אחר אחרי התחברות לאותו משתמש. העבירו `.env` בערוץ מאובטח (לא Git).

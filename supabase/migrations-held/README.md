@@ -17,7 +17,7 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
 | `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · held until persist approval |
 | `20261223160000_lease_rental_history_rollback_held.sql` | **LEASE-HISTORY rollback** drops history table only · held |
-| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · held until persist approval |
+| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · applies `contract_fields` in same transaction when present · requires `apply_lease_contract_fields` before persist with extended fields |
 | `20261223170000_lease_import_atomic_rpc_rollback_held.sql` | **LEASE-PERSIST-RPC rollback** drops functions only · does not undo saved rows |
 | `20261224120000_lease_import_contract_fields_held.sql` | **LEASE-FIELDS** missing-only contract columns/terms · held |
 | `20261224130000_future_lease_server_activation_held.sql` | **FUTURE-LEASE** batch activate + cancel · no cron · held |
