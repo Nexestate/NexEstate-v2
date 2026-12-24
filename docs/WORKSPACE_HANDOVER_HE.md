@@ -17,7 +17,7 @@
 
 | | |
 |--|--|
-| ענף עבודה פעיל | `feature/pack-integrity-and-modules` עד מיזוג; אחר כך `main` |
+| ענף עבודה פעיל | `feature/pack-integrity-and-modules` (`431c392`) עד מיזוג; אחר כך `main` |
 | `main` אחרון | `b70a4f1` — מיזוג #231 |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
