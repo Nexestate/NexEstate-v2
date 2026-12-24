@@ -46,6 +46,24 @@ SELECT 'public_execute',
        )::text,
        'false'
 UNION ALL
+SELECT 'checks_persist_gate',
+       (
+         SELECT (pg_get_functiondef(p.oid) LIKE '%lease_persist_writes_enabled%')::text
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       ),
+       'true'
+UNION ALL
+SELECT 'uses_property_edit_access',
+       (
+         SELECT (pg_get_functiondef(p.oid) LIKE '%has_property_share%')::text
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'apply_lease_contract_fields'
+       ),
+       'true'
+UNION ALL
 SELECT 'approved_overwrite_supported',
        (
          SELECT (pg_get_functiondef(p.oid) LIKE '%fields_approved%')::text

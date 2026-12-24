@@ -289,7 +289,13 @@ export function buildLeaseImportAtomicPayload(input: {
       property_id: propertyId,
       unit_id: unitId,
       tenant_id: catalogTenantId && isCatalogUuid(catalogTenantId) ? catalogTenantId : null,
-      tenant_full_name: tenant.display_name,
+      tenant_full_name:
+        history.operation === 'update' ||
+        history.operation === 'lease_extension' ||
+        history.operation === 'import_annex' ||
+        history.operation === 'agreed_end'
+          ? null
+          : tenant.display_name,
       company_number: tenant.company_number ?? null,
       id_number: tenant.id_number ?? null,
       phone: tenant.phone ?? null,
@@ -303,9 +309,21 @@ export function buildLeaseImportAtomicPayload(input: {
       vat_rate: lease.vat_rate ?? null,
       monthly_rent_amount_basis: basis,
       is_future: lease.status === 'future',
-      previous_lease_id: isCatalogUuid(history.previousLeaseId) ? history.previousLeaseId : null,
-      agreed_end_date: previousLease?.agreed_end_date ?? previousLease?.end_date ?? null,
-      agreed_end_approved: Boolean(previousLease?.status === 'ended' || history.operation === 'update'),
+      previous_lease_id:
+        history.operation === 'tenant_replacement' || history.operation === 'replace_lease' || history.operation === 'future_lease'
+          ? (isCatalogUuid(history.previousLeaseId) ? history.previousLeaseId : null)
+          : null,
+      agreed_end_date:
+        history.operation === 'agreed_end'
+          ? (lease.agreed_end_date ?? lease.end_date ?? null)
+          : (previousLease?.agreed_end_date ?? previousLease?.end_date ?? null),
+      agreed_end_approved: Boolean(
+        history.operation === 'tenant_replacement' ||
+          history.operation === 'replace_lease' ||
+          history.operation === 'agreed_end'
+          ? previousLease?.status === 'ended' || lease.status === 'ended' || history.operation === 'agreed_end'
+          : false,
+      ),
       retroactive_approved: Boolean(input.retroactiveApproved),
       document_ref: history.documentRef,
       linked_documents: history.linkedDocuments ?? (history.documentRef ? [history.documentRef] : []),
@@ -313,8 +331,8 @@ export function buildLeaseImportAtomicPayload(input: {
       notes: history.notes ?? null,
       approved_by_user_id: history.approvedByUserId ?? history.actorUserId ?? null,
       effective_date: history.effectiveDate ?? lease.start_date,
-      before_state: history.before ?? null,
-      after_state: history.after ?? null,
+      before_state: null,
+      after_state: null,
       contract_fields: leaseContractTermsToDbPatch(lease.contractTerms),
       fields_approved: true,
     },

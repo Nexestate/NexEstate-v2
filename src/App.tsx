@@ -16,6 +16,7 @@ import {
   LazyLeasesPage,
   LazyAiLeaseImportPage,
   LazyAiInvoicePage,
+  LazyExpensesPage,
   LazyAssistantPage,
   LazyMarketingPerformancePage,
   LazyVideoStudioPage,
@@ -342,6 +343,14 @@ export function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <LazyAiInvoicePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="expenses"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LazyExpensesPage />
               </Suspense>
             }
           />

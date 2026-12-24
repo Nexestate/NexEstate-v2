@@ -66,3 +66,73 @@ export function sumOperatingExpenses(rows: OperatingExpenseRow[], propertyId?: s
     .filter((row) => row.payment_status !== 'cancelled')
     .reduce((sum, row) => sum + Number(row.amount || 0), 0);
 }
+
+export type CreateOperatingExpenseInput = {
+  managerId: string;
+  propertyId: string;
+  unitId?: string | null;
+  vendorId?: string | null;
+  category: string;
+  amount: number;
+  vatAmount?: number | null;
+  expenseDate: string;
+  description?: string | null;
+};
+
+export async function createOperatingExpense(
+  input: CreateOperatingExpenseInput,
+): Promise<{ saved: boolean; id: string | null; messageHe: string }> {
+  if (isDemoMode()) {
+    return { saved: false, id: null, messageHe: 'מצב הדגמה — אין רישום הוצאה עסקית.' };
+  }
+  if (!input.propertyId || !input.category.trim() || !Number.isFinite(input.amount) || input.amount < 0) {
+    return { saved: false, id: null, messageHe: 'חסרים נכס, קטגוריה או סכום תקין.' };
+  }
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('operating_expenses')
+    .insert({
+      manager_id: input.managerId,
+      property_id: input.propertyId,
+      unit_id: input.unitId ?? null,
+      vendor_id: input.vendorId ?? null,
+      category: input.category.trim(),
+      amount: input.amount,
+      vat_amount: input.vatAmount ?? null,
+      expense_date: input.expenseDate,
+      payment_status: 'unpaid',
+      description: input.description ?? null,
+    })
+    .select('id')
+    .maybeSingle();
+  if (isMissingRelation(error)) {
+    return {
+      saved: false,
+      id: null,
+      messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת. החשבונית נשארת טיוטה מאושרת.',
+    };
+  }
+  if (error) throw error;
+  return { saved: true, id: (data?.id as string | undefined) ?? null, messageHe: 'ההוצאה נרשמה אחרי אישור אנושי.' };
+}
+
+export async function cancelOperatingExpense(
+  expenseId: string,
+): Promise<{ saved: boolean; messageHe: string }> {
+  if (isDemoMode()) {
+    return { saved: false, messageHe: 'מצב הדגמה — אין ביטול הוצאה עסקית.' };
+  }
+  if (!expenseId) {
+    return { saved: false, messageHe: 'חסר מזהה הוצאה.' };
+  }
+  const client = requireSupabase();
+  const { error } = await client
+    .from('operating_expenses')
+    .update({ payment_status: 'cancelled', updated_at: new Date().toISOString() })
+    .eq('id', expenseId);
+  if (isMissingRelation(error)) {
+    return { saved: false, messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת.' };
+  }
+  if (error) throw error;
+  return { saved: true, messageHe: 'ההוצאה בוטלה ונשמרה בהיסטוריה. לא נמחקה.' };
+}

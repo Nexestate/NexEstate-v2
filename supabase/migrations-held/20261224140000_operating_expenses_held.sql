@@ -1,6 +1,9 @@
--- HELD. Do not apply without owner approval.
+-- EXPENSES APPLY — operating_expenses
 -- Target: ynpdtbgmbunntckqmcaf only.
--- Operating expenses for property / unit / maintenance. Does not enable finance ledger writes.
+-- Does not enable finance ledger writes. Does not invent demo amounts.
+-- History is kept: no DELETE grant. Cancellation is a status change.
+
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.operating_expenses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -12,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.operating_expenses (
   category text NOT NULL,
   description text,
   amount numeric NOT NULL CHECK (amount >= 0),
-  vat_amount numeric,
+  vat_amount numeric CHECK (vat_amount IS NULL OR vat_amount >= 0),
   currency text NOT NULL DEFAULT 'ILS',
   expense_date date NOT NULL,
   payment_status text NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'partial', 'cancelled')),
@@ -30,23 +33,26 @@ ALTER TABLE public.operating_expenses ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS operating_expenses_select_own ON public.operating_expenses;
 CREATE POLICY operating_expenses_select_own ON public.operating_expenses
   FOR SELECT TO authenticated
-  USING (manager_id = auth.uid() OR public.is_admin());
+  USING (public.can_read_property_ops(property_id) OR public.is_admin());
 
 DROP POLICY IF EXISTS operating_expenses_insert_own ON public.operating_expenses;
 CREATE POLICY operating_expenses_insert_own ON public.operating_expenses
   FOR INSERT TO authenticated
-  WITH CHECK (manager_id = auth.uid() OR public.is_admin());
+  WITH CHECK (
+    manager_id = (SELECT auth.uid())
+    AND (public.can_edit_property_ops(property_id) OR public.is_admin())
+  );
 
 DROP POLICY IF EXISTS operating_expenses_update_own ON public.operating_expenses;
 CREATE POLICY operating_expenses_update_own ON public.operating_expenses
   FOR UPDATE TO authenticated
-  USING (manager_id = auth.uid() OR public.is_admin())
-  WITH CHECK (manager_id = auth.uid() OR public.is_admin());
+  USING (public.can_edit_property_ops(property_id) OR public.is_admin())
+  WITH CHECK (public.can_edit_property_ops(property_id) OR public.is_admin());
 
 DROP POLICY IF EXISTS operating_expenses_delete_own ON public.operating_expenses;
-CREATE POLICY operating_expenses_delete_own ON public.operating_expenses
-  FOR DELETE TO authenticated
-  USING (manager_id = auth.uid() OR public.is_admin());
 
-REVOKE ALL ON TABLE public.operating_expenses FROM PUBLIC, anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.operating_expenses TO authenticated;
+REVOKE ALL ON TABLE public.operating_expenses FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.operating_expenses TO authenticated;
+REVOKE DELETE, TRUNCATE ON TABLE public.operating_expenses FROM authenticated, anon, PUBLIC;
+
+COMMIT;

@@ -87,6 +87,22 @@ SELECT 'correct_search_path_ok',
        ), false)::text,
        'true'
 UNION ALL
+SELECT 'cancel_search_path_ok',
+       coalesce((
+         SELECT 'search_path=public, pg_temp' = ANY (p.proconfig)
+         FROM pg_proc p
+         WHERE p.oid = 'public.cancel_future_lease_atomic(uuid, boolean, text)'::regprocedure
+       ), false)::text,
+       'true'
+UNION ALL
+SELECT 'batch_search_path_ok',
+       coalesce((
+         SELECT 'search_path=public, pg_temp' = ANY (p.proconfig)
+         FROM pg_proc p
+         WHERE p.oid = 'public.activate_due_future_leases_batch(boolean)'::regprocedure
+       ), false)::text,
+       'true'
+UNION ALL
 SELECT 'activate_search_path_ok',
        coalesce((
          SELECT 'search_path=public, pg_temp' = ANY (p.proconfig)
@@ -117,6 +133,40 @@ SELECT 'correct_restores_contract_fields', (
   SELECT (pg_get_functiondef(p.oid) LIKE '%payment_frequency%')::text
   FROM pg_proc p
   WHERE p.oid = 'public.correct_lease_import_atomic(uuid, text, boolean)'::regprocedure
+), 'true'
+UNION ALL
+SELECT 'cancel_rpc_exists', exists(
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'cancel_future_lease_atomic'
+)::text, 'true'
+UNION ALL
+SELECT 'batch_activate_exists', exists(
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'activate_due_future_leases_batch'
+)::text, 'true'
+UNION ALL
+SELECT 'apply_does_not_invent_vat_18', (
+  SELECT (pg_get_functiondef(p.oid) NOT LIKE '%coalesce(v_vat_rate, 18)%')::text
+  FROM pg_proc p
+  WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
+), 'true'
+UNION ALL
+SELECT 'apply_uses_server_snapshot', (
+  SELECT (pg_get_functiondef(p.oid) LIKE '%lease_import_business_snapshot%')::text
+  FROM pg_proc p
+  WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
+), 'true'
+UNION ALL
+SELECT 'apply_checks_payload_hash', (
+  SELECT (pg_get_functiondef(p.oid) LIKE '%idempotency key reused with a different payload%')::text
+  FROM pg_proc p
+  WHERE p.oid = 'public.apply_lease_import_atomic(jsonb)'::regprocedure
+), 'true'
+UNION ALL
+SELECT 'correct_blocks_later_operations', (
+  SELECT (pg_get_functiondef(p.oid) LIKE '%later business operations exist%')::text
+  FROM pg_proc p
+  WHERE p.oid = 'public.correct_lease_import_atomic(uuid, text, boolean)'::regprocedure
 ), 'true';
 
 SELECT p.proname,
@@ -130,6 +180,8 @@ WHERE n.nspname = 'public'
     'apply_lease_import_atomic',
     'correct_lease_import_atomic',
     'activate_due_future_lease_atomic',
+    'cancel_future_lease_atomic',
+    'activate_due_future_leases_batch',
     'lease_persist_writes_enabled'
   )
 ORDER BY p.proname;

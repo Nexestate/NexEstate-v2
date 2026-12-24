@@ -225,8 +225,13 @@ export function hydrateIsolatedCatalogRecords(
 }
 
 function storedVatRatePercent(value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  if (value === 0) return 0;
   return value <= 1 ? Math.round(value * 10000) / 100 : value;
+}
+
+function updatesExistingLease(operation: IsolatedSaveOperation): boolean {
+  return operation === 'update' || operation === 'lease_extension' || operation === 'import_annex' || operation === 'agreed_end';
 }
 
 function mergeRecord<T extends Record<string, unknown>>(existing: T, writes: Record<string, unknown> | null): T {
@@ -341,6 +346,18 @@ export function applyIsolatedAtomicSave(
       }) as IsolatedTenantRow;
       next.tenants = next.tenants.map((row) => (row.id === tenant.id ? tenant : row));
     } else {
+      if (updatesExistingLease(input.operation)) {
+        return {
+          ok: false,
+          replayed: false,
+          rolledBack: true,
+          conflict: 'existing_tenant_required',
+          state: before,
+          tenantId: input.existing?.tenantId ?? input.catalogTenantId ?? null,
+          unitId: input.existing?.unitId ?? input.catalogUnitId ?? null,
+          leaseId: input.existing?.leaseId ?? input.catalogLeaseId ?? null,
+        };
+      }
       const displayName = String(tenantWrites.display_name ?? '').trim();
       if (!displayName) throw new Error('tenant_identity_missing');
       tenant = {
@@ -461,6 +478,79 @@ export function applyIsolatedAtomicSave(
       };
     }
 
+    if (input.operation === 'agreed_end') {
+      if (!input.agreedEndApproved || !input.agreedEndDate) {
+        return {
+          ok: false,
+          replayed: false,
+          rolledBack: true,
+          conflict: 'agreed_end_approval_required',
+          state: before,
+          tenantId: occupyingLease?.tenant_id ?? tenant.id,
+          unitId: unit.id,
+          leaseId: occupyingLease?.id ?? input.existing?.leaseId ?? null,
+        };
+      }
+      const ending = occupyingLease ?? findLease(next, input, tenant.id, unit.id);
+      if (!ending) {
+        return {
+          ok: false,
+          replayed: false,
+          rolledBack: true,
+          conflict: 'lease_missing',
+          state: before,
+          tenantId: tenant.id,
+          unitId: unit.id,
+          leaseId: null,
+        };
+      }
+      next.leases = next.leases.map((row) =>
+        row.id === ending.id
+          ? { ...row, status: 'ended', agreed_end_date: input.agreedEndDate, end_date: input.agreedEndDate, version: row.version + 1 }
+          : row,
+      );
+      const stillOccupied = next.leases.some(
+        (row) =>
+          row.id !== ending.id &&
+          (row.unit_id === unit.id || row.unit_ids?.includes(unit.id)) &&
+          row.status === 'active',
+      );
+      if (!stillOccupied) {
+        next.units = next.units.map((row) =>
+          row.id === unit.id ? { ...row, tenant_id: null, unit_status: 'vacant' } : row,
+        );
+      }
+      next.history.push({
+        at: Date.now(),
+        idempotencyKey: input.idempotencyKey,
+        operation: 'agreed_end',
+        tenantId: ending.tenant_id,
+        unitId: unit.id,
+        leaseId: ending.id,
+        documentRef: input.documentRef ?? null,
+        propertyId: input.propertyId ?? unit.property_id ?? null,
+        effectiveDate: input.agreedEndDate,
+        actorUserId: input.actorUserId ?? null,
+        approvedByUserId: input.approvedByUserId ?? input.actorUserId ?? null,
+        reason: input.reason ?? 'agreed_end',
+        notes: input.notes ?? null,
+        before: { leaseId: ending.id, tenantId: ending.tenant_id, unitTenantId: unit.tenant_id ?? null },
+        after: { leaseId: ending.id, tenantId: ending.tenant_id, unitTenantId: stillOccupied ? unit.tenant_id ?? null : null },
+        linkedDocuments: input.documentRef ? [input.documentRef] : [],
+      });
+      next.appliedKeys.push(input.idempotencyKey);
+      return {
+        ok: true,
+        replayed: false,
+        rolledBack: false,
+        conflict: null,
+        state: next,
+        tenantId: ending.tenant_id,
+        unitId: unit.id,
+        leaseId: ending.id,
+      };
+    }
+
     const matchedLease = replacement ? null : findLease(next, input, tenant.id, unit.id);
     if (matchedLease && input.operation === 'new_lease' && !input.existing?.leaseId) {
       return {
@@ -537,9 +627,16 @@ export function applyIsolatedAtomicSave(
     if (input.failAfter === 'lease') throw new Error('simulated_failure_after_lease');
 
     const activateNow = lease.status !== 'future';
+    const keepTenantAssignment = updatesExistingLease(input.operation);
     next.units = next.units.map((row) => {
       if (!extraUnits.includes(row.id) && row.id !== unit.id) return row;
       if (!activateNow) return row.id === unit.id ? { ...unit, ...row } : row;
+      if (keepTenantAssignment) {
+        return {
+          ...(row.id === unit.id ? unit : row),
+          monthly_rent: typeof lease.monthly_rent === 'number' ? lease.monthly_rent : row.monthly_rent,
+        };
+      }
       return {
         ...(row.id === unit.id ? unit : row),
         tenant_id: tenant.id,

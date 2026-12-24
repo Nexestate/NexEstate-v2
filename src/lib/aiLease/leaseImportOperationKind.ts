@@ -7,7 +7,8 @@ export type LeaseImportOperationKind =
   | 'terms_change'
   | 'tenant_replacement'
   | 'future_lease'
-  | 'replace_lease';
+  | 'replace_lease'
+  | 'agreed_end';
 
 export const LEASE_IMPORT_OPERATION_OPTIONS: Array<{
   id: LeaseImportOperationKind;
@@ -43,6 +44,11 @@ export const LEASE_IMPORT_OPERATION_OPTIONS: Array<{
     labelHe: 'החלפת חוזה קיים',
     descriptionHe: 'חוזה חדש במקום חוזה קיים, בלי מחיקת המסמך וההיסטוריה הקודמים.',
   },
+  {
+    id: 'agreed_end',
+    labelHe: 'סיום מוסכם',
+    descriptionHe: 'סיום החוזה הקיים במועד שאושר. השוכר והיחידה נשארים מתועדים, בלי יצירת חוזה חדש.',
+  },
 ];
 
 export function defaultOperationKind(
@@ -74,7 +80,8 @@ export function preservesActiveLeasePeriod(kind: LeaseImportOperationKind): bool
 export function updatesExistingLeaseRecord(kind: LeaseImportOperationKind): boolean {
   return (
     preservesActiveLeasePeriod(kind) ||
-    kind === 'lease_extension'
+    kind === 'lease_extension' ||
+    kind === 'agreed_end'
   );
 }
 

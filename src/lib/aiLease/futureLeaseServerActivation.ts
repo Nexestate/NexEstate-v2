@@ -23,8 +23,7 @@ export async function activateDueFutureLeasesOnServerIfPersistEnabled(
   const today = businessTodayYmd();
   const { data, error } = await client
     .from('leases')
-    .select('id, start_date, is_active, terminated_date, manager_id')
-    .eq('manager_id', userId)
+    .select('id, start_date, is_active, terminated_date, manager_id, property_id')
     .eq('is_active', false)
     .lte('start_date', today)
     .is('terminated_date', null);
@@ -72,4 +71,27 @@ export async function activateDueFutureLeasesOnServerIfPersistEnabled(
   }
 
   return { attempted: true, activatedLeaseIds, blockedReasonHe: null };
+}
+
+export async function cancelFutureLeaseOnServerIfPersistEnabled(input: {
+  leaseId: string;
+  reason: string;
+  approved: boolean;
+}): Promise<{ attempted: boolean; saved: boolean; blockedReasonHe: string | null }> {
+  if (!input.leaseId || isDemoMode() || !isAiLeasePersistToDatabaseEnabled()) {
+    return { attempted: false, saved: false, blockedReasonHe: 'ביטול חוזה עתידי בשרת כבוי כל עוד persist כבוי.' };
+  }
+  if (!input.approved || !input.reason.trim()) {
+    return { attempted: true, saved: false, blockedReasonHe: 'ביטול חוזה עתידי דורש אישור מפורש וסיבה.' };
+  }
+  const client = requireSupabase();
+  const { error } = await client.rpc('cancel_future_lease_atomic', {
+    p_lease_id: input.leaseId,
+    p_approved: true,
+    p_reason: input.reason,
+  });
+  if (error) {
+    return { attempted: true, saved: false, blockedReasonHe: `ביטול חוזה עתידי נעצר: ${error.message}` };
+  }
+  return { attempted: true, saved: true, blockedReasonHe: null };
 }

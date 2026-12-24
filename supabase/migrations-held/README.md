@@ -17,12 +17,13 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
 | `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · blocks UPDATE/DELETE/TRUNCATE · held until persist approval |
 | `20261223160000_lease_rental_history_rollback_held.sql` | **LEASE-HISTORY rollback** drops history table only · held |
-| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · server gate starts OFF · approved field updates · contract fields in the same transaction |
+| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** per-operation persist/correct/activate/cancel · server snapshots · server gate starts OFF · contract fields in the same transaction |
 | `20261223170000_lease_import_atomic_rpc_rollback_held.sql` | **LEASE-PERSIST-RPC rollback** drops functions and persist gate · does not undo saved rows |
 | `20261224120000_lease_import_contract_fields_held.sql` | **LEASE-FIELDS** missing values never overwrite · approved present values may update existing columns · held |
-| `20261224130000_future_lease_server_activation_held.sql` | **FUTURE-LEASE** batch activate + cancel · no cron · held |
-| `20261224140000_operating_expenses_held.sql` | **FINANCE-EXPENSES** operating_expenses + RLS · held |
-| `20261224150000_ai_invoice_imports_storage_held.sql` | **INVOICE-STORAGE** private invoice drafts bucket · held |
+| `20261224130000_future_lease_server_activation_held.sql` | **FUTURE-LEASE** superseded by Stage 3 RPC pack · do not apply separately |
+| `20261224140000_operating_expenses_held.sql` | **FINANCE-EXPENSES** operating_expenses + property-ops RLS · no DELETE · held |
+| `20261224140000_operating_expenses_rollback_held.sql` | **FINANCE-EXPENSES rollback** blocks DROP when rows exist · held |
+| `20261224150000_ai_invoice_imports_storage_held.sql` | **INVOICE-STORAGE** private invoice drafts bucket · no delete policy · held |
 | `20261219140000_tenant_auth_uid_only_held.sql` | **TENANT-LINK** auth.uid() + explicit `auth_user_id` · no email fallback · held |
 | `20261229110000_wave_b_plus_production_rollback.sql` | rollback helper for Wave B+ |
 

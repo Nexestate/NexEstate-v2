@@ -118,6 +118,13 @@ export function evaluateFutureLeaseActivation(
         };
       }
       const agreedEnd = current.agreed_end_date ?? lease.approved_prior_end_date ?? current.end_date;
+      if (!agreedEnd) {
+        return {
+          leaseId: lease.id,
+          code: 'overlap_unapproved',
+          messageHe: 'לחוזה הקודם אין תאריך סיום. אין להפעיל חוזה עתידי לפני סיום מאושר.',
+        };
+      }
       if (agreedEnd && lease.start_date && agreedEnd >= lease.start_date) {
         return {
           leaseId: lease.id,

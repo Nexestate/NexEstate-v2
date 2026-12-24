@@ -55,6 +55,15 @@ SELECT 'forbid_search_path_ok',
          JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'public' AND p.proname = 'lease_rental_history_forbid_mutation'
        ), false)::text,
+       'true'
+UNION ALL
+SELECT 'payload_hash_column',
+       exists(
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name = 'lease_rental_history'
+           AND column_name = 'payload_hash'
+       )::text,
        'true';
 
 SELECT polname, polcmd, pg_get_expr(polqual, polrelid) AS qual, pg_get_expr(polwithcheck, polrelid) AS with_check

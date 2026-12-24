@@ -11,6 +11,7 @@ type Props = {
   agreedEndDate?: string | null;
   agreedEndApproved?: boolean;
   requireAgreedEnd?: boolean;
+  operationKind?: string;
   onAgreedEndDate: (value: string) => void;
   onAgreedEndApproved: (value: boolean, agreedEndDate?: string) => void;
 };
@@ -24,6 +25,7 @@ export function LeaseImportOccupiedUnitPanel({
   agreedEndDate,
   agreedEndApproved,
   requireAgreedEnd = false,
+  operationKind,
   onAgreedEndDate,
   onAgreedEndApproved,
 }: Props) {
@@ -39,7 +41,9 @@ export function LeaseImportOccupiedUnitPanel({
     newEnd,
   });
   if (preview.occupancyKind === 'vacant' && preview.futureLeases.length === 0) return null;
-  const proposed = agreedEndDate || preview.proposedAgreedEnd || '';
+  const endingCurrent = operationKind === 'agreed_end';
+  const proposed = agreedEndDate || (endingCurrent ? preview.currentLease?.end_date?.slice(0, 10) : preview.proposedAgreedEnd) || '';
+  const showAgreedEnd = requireAgreedEnd && (endingCurrent || preview.requiresAgreedEndApproval);
 
   return (
     <section className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm" data-testid="lease-import-occupied-unit">
@@ -65,29 +69,35 @@ export function LeaseImportOccupiedUnitPanel({
           <dt className="text-xs text-muted-foreground">חוזים עתידיים</dt>
           <dd>{preview.futureLeases.length > 0 ? preview.futureLeases.map((lease) => lease.label).join(', ') : 'אין'}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">שוכר חדש</dt>
-          <dd>{newTenantLabel ?? 'טרם נבחר'}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">תקופת החוזה החדש</dt>
-          <dd>
-            {[newStart ? formatBusinessDate(newStart) : null, newEnd ? formatBusinessDate(newEnd) : null]
-              .filter(Boolean)
-              .join(' – ') || 'לא זוהתה'}
-          </dd>
-        </div>
+        {endingCurrent ? null : (
+          <>
+            <div>
+              <dt className="text-xs text-muted-foreground">שוכר חדש</dt>
+              <dd>{newTenantLabel ?? 'טרם נבחר'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">תקופת החוזה החדש</dt>
+              <dd>
+                {[newStart ? formatBusinessDate(newStart) : null, newEnd ? formatBusinessDate(newEnd) : null]
+                  .filter(Boolean)
+                  .join(' – ') || 'לא זוהתה'}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
-      {preview.conflictHe ? <p className="mt-2 text-warning">{preview.conflictHe}</p> : null}
+      {!endingCurrent && preview.conflictHe ? <p className="mt-2 text-warning">{preview.conflictHe}</p> : null}
       <p className="mt-2 text-muted-foreground">
-        {requireAgreedEnd
-          ? preview.occupancyImpactHe
-          : 'השיוך והתפוסה הנוכחיים נשמרים. החלפת שוכר או חוזה עתידי דורשים בחירת פעולה ואישור מפורש.'}
+        {endingCurrent
+          ? 'סיום מוסכם סוגר את החוזה הקיים במועד שאושר. השוכר, המסמכים וההיסטוריה נשמרים. היחידה מתפנה רק אם אין חוזה תקף אחר.'
+          : requireAgreedEnd
+            ? preview.occupancyImpactHe
+            : 'השיוך והתפוסה הנוכחיים נשמרים. החלפת שוכר או חוזה עתידי דורשים בחירת פעולה ואישור מפורש.'}
       </p>
-      {preview.requiresAgreedEndApproval && requireAgreedEnd ? (
+      {showAgreedEnd ? (
         <div className="mt-3 space-y-2">
           <label className="block text-xs text-muted-foreground" htmlFor="lease-agreed-end">
-            מועד סיום מוסכם לשכירות הקודמת
+            {endingCurrent ? 'מועד סיום מוסכם לחוזה הקיים' : 'מועד סיום מוסכם לשכירות הקודמת'}
           </label>
           <input
             id="lease-agreed-end"
@@ -97,7 +107,9 @@ export function LeaseImportOccupiedUnitPanel({
             onChange={(event) => onAgreedEndDate(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            התאריך המוצע הוא יום לפני תחילת החוזה החדש. הוא אינו חל בלי אישור מפורש. סיום חוזי, סיום מוסכם, פינוי בפועל והמשך החזקה נשארים נפרדים.
+            {endingCurrent
+              ? 'המועד אינו חל בלי אישור מפורש. סיום חוזי, סיום מוסכם, פינוי בפועל והמשך החזקה נשארים נפרדים.'
+              : 'התאריך המוצע הוא יום לפני תחילת החוזה החדש. הוא אינו חל בלי אישור מפורש. סיום חוזי, סיום מוסכם, פינוי בפועל והמשך החזקה נשארים נפרדים.'}
           </p>
           <label className="flex items-center gap-2">
             <input
@@ -105,7 +117,7 @@ export function LeaseImportOccupiedUnitPanel({
               checked={Boolean(agreedEndApproved)}
               onChange={(event) => onAgreedEndApproved(event.target.checked, proposed || undefined)}
             />
-            אני מאשר את מועד הסיום המוסכם לשכירות הקודמת
+            {endingCurrent ? 'אני מאשר את מועד הסיום המוסכם לחוזה הקיים' : 'אני מאשר את מועד הסיום המוסכם לשכירות הקודמת'}
           </label>
         </div>
       ) : null}

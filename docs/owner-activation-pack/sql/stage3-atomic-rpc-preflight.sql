@@ -38,6 +38,20 @@ SELECT 'ban_helper_exists', exists(
   WHERE n.nspname = 'public' AND p.proname = 'admin_is_user_banned'
 )::text, 'true'
 UNION ALL
+SELECT 'owns_property_exists', exists(
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'owns_property'
+)::text, 'true'
+UNION ALL
+SELECT 'payload_hash_column',
+       exists(
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name = 'lease_rental_history'
+           AND column_name = 'payload_hash'
+       )::text,
+       'true'
+UNION ALL
 SELECT 'leases', (SELECT count(*)::text FROM public.leases), '29'
 UNION ALL
 SELECT 'tenants', (SELECT count(*)::text FROM public.tenants), '31'

@@ -33,6 +33,7 @@ const BUTTON_HE: Record<LeaseImportOperationKind, string> = {
   tenant_replacement: 'שמירת טיוטת החלפת שוכר',
   future_lease: 'שמירת טיוטת חוזה עתידי',
   replace_lease: 'שמירת טיוטת החלפת חוזה',
+  agreed_end: 'שמירת טיוטת סיום מוסכם',
 };
 
 export function buildApplyPlan(input: ApplyPlanInput): ApplyPlan {
@@ -55,6 +56,9 @@ export function buildApplyPlan(input: ApplyPlanInput): ApplyPlan {
     if (input.previousLeaseLabel) steps.push(`סיום החוזה הקודם ${input.previousLeaseLabel} במועד המוסכם`);
     else steps.push('סיום החוזה הקודם במועד המוסכם');
     untouched.push('רשומת השוכר והחוזה הקודמים נשמרות בהיסטוריה');
+  } else if (input.operationKind === 'agreed_end') {
+    steps.push(`סיום מוסכם${input.existingLeaseLabel ? ` של ${input.existingLeaseLabel}` : ''}`);
+    untouched.push('השוכר, המסמכים וההיסטוריה נשמרים');
   } else if (input.operationKind === 'future_lease') {
     steps.push(
       `תזמון חוזה עתידי${input.unit.label ? ` ביחידה ${input.unit.label}` : ''}${input.propertyLabel ? ` בנכס ${input.propertyLabel}` : ''}`,

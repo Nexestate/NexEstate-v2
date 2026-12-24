@@ -11,6 +11,7 @@ const MANAGER = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
 const PROPERTY = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const UNIT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const UNIT2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc';
 const TENANT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const LEASE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
@@ -106,6 +107,15 @@ CREATE TABLE public.properties (
   broker_id uuid,
   owner_id uuid
 );
+CREATE OR REPLACE FUNCTION public.owns_property(p_property_id uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.properties
+    WHERE id = p_property_id AND (broker_id = auth.uid() OR owner_id = auth.uid())
+  );
+$$;
+CREATE OR REPLACE FUNCTION public.has_property_share(p_property_id uuid, p_min_level text DEFAULT 'view') RETURNS boolean
+LANGUAGE sql STABLE AS $$ SELECT false $$;
 CREATE TABLE public.property_units (
   id uuid PRIMARY KEY,
   property_id uuid NOT NULL REFERENCES public.properties(id),
@@ -147,6 +157,7 @@ CREATE TABLE public.leases (
   currency text NOT NULL DEFAULT 'ILS',
   terms jsonb NOT NULL DEFAULT '{}'::jsonb,
   documents jsonb NOT NULL DEFAULT '[]'::jsonb,
+  notes text,
   monthly_rent_amount_basis public.finance_rent_amount_basis NOT NULL DEFAULT 'unknown',
   is_active boolean NOT NULL DEFAULT true,
   terminated_date date,
@@ -177,6 +188,7 @@ CREATE TABLE public.payments (
 INSERT INTO public.profiles VALUES ('${MANAGER}', true), ('${OTHER}', true), ('33333333-3333-3333-3333-333333333333', true);
 INSERT INTO public.properties VALUES ('${PROPERTY}', '${MANAGER}', '${MANAGER}');
 INSERT INTO public.property_units VALUES ('${UNIT}', '${PROPERTY}', '12', '${TENANT}', 'occupied', 4000, now());
+INSERT INTO public.property_units VALUES ('${UNIT2}', '${PROPERTY}', '13', NULL, 'available', NULL, now());
 INSERT INTO public.tenants (id, manager_id, broker_id, full_name, status, property_id, unit_id)
 VALUES ('${TENANT}', '${MANAGER}', '${MANAGER}', 'שוכר קיים', 'active', '${PROPERTY}', '${UNIT}');
 INSERT INTO public.leases (id, manager_id, property_id, unit_id, tenant_id, start_date, end_date, monthly_rent, is_active)
@@ -313,16 +325,26 @@ const replay = psql(
     unit_id: UNIT,
     tenant_full_name: 'שוכר מחליף',
     start_date: '2026-04-01',
+    end_date: '2027-03-31',
     monthly_rent: 4200,
+    include_vat: true,
+    vat_rate: 18,
+    monthly_rent_amount_basis: 'net',
     previous_lease_id: LEASE,
     agreed_end_date: '2026-03-31',
     agreed_end_approved: true,
     retroactive_approved: true,
+    document_ref: 'user/imports/q1/original.pdf',
+    linked_documents: ['user/imports/q1/original.pdf'],
+    reason: 'tenant_replacement',
+    before_state: { tenantId: TENANT, monthlyRent: 4000 },
+    after_state: { monthlyRent: 4200 },
+    approved_by_user_id: OTHER,
   }).replace(/'/g, "''")}'::jsonb);`,
   { role: 'authenticated', uid: MANAGER },
 );
 const leaseCount = psql(`SELECT count(*) FROM public.leases;`);
-check('duplicate persist is idempotent', replay.status === 0 && leaseCount.value === '2' && /replayed/.test(replay.stdout), leaseCount.value);
+check('duplicate persist is idempotent', replay.status === 0 && leaseCount.value === '2' && /"replayed": true/.test(replay.stdout), `${replay.stdout} ${leaseCount.value}`.slice(0, 200));
 
 const approver = psql(`SELECT approved_by_user_id FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
 check('approved_by_user_id is forced to the caller', approver.value === MANAGER, approver.value);
@@ -425,17 +447,34 @@ const corrected = psql(
   `SELECT public.correct_lease_import_atomic('${historyId.value}'::uuid, 'טעות ייבוא', true);`,
   { role: 'authenticated', uid: MANAGER },
 );
-const afterCorrect = psql(`
-SELECT (SELECT is_active::text FROM public.leases WHERE id='${LEASE}')
- || ',' || (SELECT tenant_id::text FROM public.property_units WHERE id='${UNIT}')
- || ',' || (SELECT count(*) FROM public.lease_rental_history)::text
- || ',' || (SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}')::text
- || ',' || (SELECT end_date::text FROM public.leases WHERE id='${LEASE}');
-`);
 check(
-  'correction restores previous occupancy without deleting history or moving payments',
-  corrected.status === 0 && afterCorrect.value.startsWith(`true,${TENANT},`) && afterCorrect.value.includes(',1,') && afterCorrect.value.endsWith('2026-12-31'),
-  `${corrected.stderr || ''} ${afterCorrect.value}`.slice(0, 240),
+  'correction is blocked after later operations on the same unit',
+  corrected.status !== 0 && /later business operations exist/.test(corrected.stderr || ''),
+  (corrected.stderr || '').slice(0, 200),
+);
+const paymentsKept = psql(`SELECT count(*) FROM public.payments WHERE tenant_id='${TENANT}';`);
+check('later-operation correction does not move payments', paymentsKept.value === '1', paymentsKept.value);
+
+const payloadMismatch = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'replace-1',
+    operation: 'tenant_replacement',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_full_name: 'שוכר אחר',
+    start_date: '2026-04-01',
+    monthly_rent: 9999,
+    previous_lease_id: LEASE,
+    agreed_end_date: '2026-03-31',
+    agreed_end_approved: true,
+    retroactive_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'same idempotency key with a different payload is rejected',
+  payloadMismatch.status !== 0 && /different payload/.test(payloadMismatch.stderr || ''),
+  (payloadMismatch.stderr || '').slice(0, 200),
 );
 
 const leasesBeforeFields = psql(`SELECT count(*) FROM public.leases;`);
@@ -532,12 +571,14 @@ check(
   `${badFields.stderr || ''} leases=${leasesAfterBad.value}`.slice(0, 240),
 );
 
-psql(`UPDATE public.leases SET payment_frequency = 'monthly', notice_period_days = 30 WHERE id='${LEASE}';`);
+const activeLease = psql(`SELECT id FROM public.leases WHERE unit_id='${UNIT}' AND is_active = true LIMIT 1;`);
+const activeTenant = psql(`SELECT tenant_id FROM public.leases WHERE id='${activeLease.value}';`);
+psql(`UPDATE public.leases SET payment_frequency = 'monthly', notice_period_days = 30 WHERE id='${activeLease.value}';`);
 const missingKeeps = psql(
-  `SELECT public.apply_lease_contract_fields('${LEASE}'::uuid, '{"notice_period_days":90}'::jsonb);`,
+  `SELECT public.apply_lease_contract_fields('${activeLease.value}'::uuid, '{"notice_period_days":90}'::jsonb);`,
   { uid: MANAGER },
 );
-const afterMissing = psql(`SELECT payment_frequency || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+const afterMissing = psql(`SELECT payment_frequency || ',' || notice_period_days::text FROM public.leases WHERE id='${activeLease.value}';`);
 check(
   'unapproved present field does not overwrite existing contract value',
   missingKeeps.status === 0 && afterMissing.value === 'monthly,30',
@@ -545,10 +586,10 @@ check(
 );
 
 const approvedOverwrite = psql(
-  `SELECT public.apply_lease_contract_fields('${LEASE}'::uuid, '{"fields_approved":true,"notice_period_days":90}'::jsonb);`,
+  `SELECT public.apply_lease_contract_fields('${activeLease.value}'::uuid, '{"fields_approved":true,"notice_period_days":90}'::jsonb);`,
   { uid: MANAGER },
 );
-const afterApproved = psql(`SELECT notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+const afterApproved = psql(`SELECT notice_period_days::text FROM public.leases WHERE id='${activeLease.value}';`);
 check(
   'approved present field updates existing contract value',
   approvedOverwrite.status === 0 && afterApproved.value === '90',
@@ -561,17 +602,17 @@ const updateApproved = psql(
     operation: 'update',
     property_id: PROPERTY,
     unit_id: UNIT,
-    tenant_id: TENANT,
-    lease_id: LEASE,
-    start_date: '2026-01-01',
-    end_date: '2026-12-31',
+    tenant_id: activeTenant.value,
+    lease_id: activeLease.value,
+    start_date: '2026-04-01',
+    end_date: '2027-03-31',
     monthly_rent: 4550,
     fields_approved: true,
     contract_fields: { notice_period_days: 45, payment_frequency: 'monthly' },
   }).replace(/'/g, "''")}'::jsonb);`,
   { role: 'authenticated', uid: MANAGER },
 );
-const afterUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+const afterUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${activeLease.value}';`);
 check(
   'approved lease update writes rent and contract fields together',
   updateApproved.status === 0 && afterUpdate.value === '4550,45',
@@ -583,27 +624,200 @@ const correctedUpdate = psql(
   `SELECT public.correct_lease_import_atomic('${updateHistoryId.value}'::uuid, 'תיקון עדכון', true);`,
   { role: 'authenticated', uid: MANAGER },
 );
-const afterCorrectUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${LEASE}';`);
+const afterCorrectUpdate = psql(`SELECT monthly_rent::text || ',' || notice_period_days::text FROM public.leases WHERE id='${activeLease.value}';`);
 check(
   'correction restores previous rent and extended contract fields',
-  correctedUpdate.status === 0 && afterCorrectUpdate.value === '4000,90',
+  correctedUpdate.status === 0 && afterCorrectUpdate.value === '4200,90',
   `${correctedUpdate.stderr || ''} ${afterCorrectUpdate.value}`.slice(0, 240),
 );
 
 const otherHistory = psql(`SELECT count(*) FROM public.lease_rental_history;`, { role: 'authenticated', uid: OTHER });
 check('foreign manager cannot read history', otherHistory.status === 0 && otherHistory.value === '0', otherHistory.value);
 
+const newLeaseNoVat = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'new-novat',
+    operation: 'new_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT2,
+    tenant_full_name: 'שוכר בלי מעמ',
+    start_date: '2026-06-01',
+    end_date: '2027-05-31',
+    monthly_rent: 3100,
+    retroactive_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const vatStored = psql(`SELECT coalesce(include_vat::text,'null') || ',' || coalesce(vat_rate::text,'null') FROM public.leases WHERE unit_id='${UNIT2}';`);
+check(
+  'new lease does not invent VAT 18 or include_vat true',
+  newLeaseNoVat.status === 0 && vatStored.value === 'null,null',
+  `${newLeaseNoVat.stderr || ''} ${vatStored.value}`.slice(0, 200),
+);
+
+const updateCreatesTenant = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'update-new-tenant',
+    operation: 'update',
+    property_id: PROPERTY,
+    unit_id: UNIT2,
+    tenant_full_name: 'שוכר לא אמור להיווצר',
+    lease_id: psql(`SELECT id FROM public.leases WHERE unit_id='${UNIT2}' LIMIT 1;`).value,
+    start_date: '2026-06-01',
+    monthly_rent: 3100,
+    fields_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const strayTenant = psql(`SELECT count(*) FROM public.tenants WHERE full_name='שוכר לא אמור להיווצר';`);
+check('update does not create a new tenant', strayTenant.value === '0', `${updateCreatesTenant.stderr || ''} ${strayTenant.value}`.slice(0, 200));
+
+const extension = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'extend-1',
+    operation: 'lease_extension',
+    property_id: PROPERTY,
+    unit_id: UNIT2,
+    lease_id: psql(`SELECT id FROM public.leases WHERE unit_id='${UNIT2}' LIMIT 1;`).value,
+    start_date: '2026-06-01',
+    end_date: '2027-12-31',
+    monthly_rent: 3100,
+    fields_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterExtend = psql(`SELECT count(*)::text || ',' || end_date::text FROM public.leases WHERE unit_id='${UNIT2}' GROUP BY end_date;`);
+check(
+  'lease extension updates the existing lease and does not insert another',
+  extension.status === 0 && afterExtend.value === '1,2027-12-31',
+  `${extension.stderr || ''} ${afterExtend.value}`.slice(0, 200),
+);
+
+const annex = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'annex-1',
+    operation: 'import_annex',
+    property_id: PROPERTY,
+    unit_id: UNIT2,
+    lease_id: psql(`SELECT id FROM public.leases WHERE unit_id='${UNIT2}' LIMIT 1;`).value,
+    start_date: '2026-06-01',
+    end_date: '2027-12-31',
+    monthly_rent: 3150,
+    fields_approved: true,
+    contract_fields: { special_terms: 'נספח מאושר' },
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterAnnex = psql(`SELECT count(*)::text || ',' || monthly_rent::text FROM public.leases WHERE unit_id='${UNIT2}' GROUP BY monthly_rent;`);
+check(
+  'annex updates the existing lease',
+  annex.status === 0 && afterAnnex.value === '1,3150',
+  `${annex.stderr || ''} ${afterAnnex.value}`.slice(0, 200),
+);
+
+const unit2Lease = psql(`SELECT id FROM public.leases WHERE unit_id='${UNIT2}' LIMIT 1;`);
+const agreedEnd = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'agreed-end-1',
+    operation: 'agreed_end',
+    property_id: PROPERTY,
+    unit_id: UNIT2,
+    lease_id: unit2Lease.value,
+    start_date: '2026-06-01',
+    monthly_rent: 3150,
+    agreed_end_date: '2026-11-30',
+    agreed_end_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const afterEnd = psql(`
+SELECT (SELECT count(*) FROM public.leases WHERE unit_id='${UNIT2}')::text
+ || ',' || (SELECT is_active::text FROM public.leases WHERE id='${unit2Lease.value}')
+ || ',' || (SELECT coalesce(unit_status,'') FROM public.property_units WHERE id='${UNIT2}');
+`);
+check(
+  'agreed end closes the existing lease without inserting a new one',
+  agreedEnd.status === 0 && afterEnd.value === '1,false,available',
+  `${agreedEnd.stderr || ''} ${afterEnd.value}`.slice(0, 200),
+);
+
+const replaceNoPrev = psql(
+  `SELECT public.apply_lease_import_atomic('${JSON.stringify({
+    idempotency_key: 'replace-no-prev',
+    operation: 'replace_lease',
+    property_id: PROPERTY,
+    unit_id: UNIT,
+    tenant_id: activeTenant.value,
+    start_date: '2027-04-01',
+    monthly_rent: 4300,
+    agreed_end_date: '2027-03-31',
+    agreed_end_approved: true,
+  }).replace(/'/g, "''")}'::jsonb);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'replace lease without previous_lease_id is rejected',
+  replaceNoPrev.status !== 0 && /previous lease required/.test(replaceNoPrev.stderr || ''),
+  (replaceNoPrev.stderr || '').slice(0, 200),
+);
+
+const futureLeaseId = psql(`SELECT id FROM public.leases WHERE start_date='2027-06-01' LIMIT 1;`);
+const cancelFuture = psql(
+  `SELECT public.cancel_future_lease_atomic('${futureLeaseId.value}'::uuid, true, 'ביטול בדיקה');`,
+  { role: 'authenticated', uid: MANAGER },
+);
+const cancelledReason = psql(`SELECT termination_reason FROM public.leases WHERE id='${futureLeaseId.value}';`);
+check(
+  'future cancellation marks the future lease cancelled',
+  cancelFuture.status === 0 && cancelledReason.value === 'future_cancellation',
+  `${cancelFuture.stderr || ''} ${cancelledReason.value}`.slice(0, 200),
+);
+
+const activateCancelled = psql(
+  `SELECT public.activate_due_future_lease_atomic('${futureLeaseId.value}'::uuid, true);`,
+  { role: 'authenticated', uid: MANAGER },
+);
+check(
+  'cancelled future lease cannot be activated',
+  activateCancelled.status !== 0,
+  (activateCancelled.stderr || '').slice(0, 200),
+);
+
+const snapshotServer = psql(`SELECT (before_state ? 'lease')::text || ',' || (after_state ? 'unit')::text FROM public.lease_rental_history WHERE idempotency_key='replace-1';`);
+check('history snapshots are built on the server', snapshotServer.value === 'true,true' || snapshotServer.value === 't,t', snapshotServer.value);
+
+const zeroDeposit = psql(
+  `SELECT public.apply_lease_contract_fields('${activeLease.value}'::uuid, '{"fields_approved":true,"security_deposit_amount":0,"index_linked":false}'::jsonb);`,
+  { uid: MANAGER },
+);
+const zeroStored = psql(`SELECT security_deposit_amount::text || ',' || index_linked::text FROM public.leases WHERE id='${activeLease.value}';`);
+check(
+  'zero and false contract values are stored',
+  zeroDeposit.status === 0 && (zeroStored.value === '0,false' || zeroStored.value === '0,f'),
+  `${zeroDeposit.stderr || ''} ${zeroStored.value}`.slice(0, 200),
+);
+
+const blockedRpcRollback = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_rollback_held.sql'));
+check(
+  'rpc rollback is blocked while history contains business records',
+  blockedRpcRollback.status !== 0 && /contains business records/.test(blockedRpcRollback.stderr || ''),
+  (blockedRpcRollback.stderr || '').slice(0, 200),
+);
+
 const rolledFields = psql(`DROP FUNCTION IF EXISTS public.apply_lease_contract_fields(uuid, jsonb);`);
 check('contract fields rollback drops function', rolledFields.status === 0, (rolledFields.stderr || '').slice(0, 160));
+
+psql(`ALTER TABLE public.lease_rental_history DISABLE TRIGGER lease_rental_history_no_update; DELETE FROM public.lease_rental_history; ALTER TABLE public.lease_rental_history ENABLE TRIGGER lease_rental_history_no_update;`);
 
 const rolledRpc = psql(heldSql('supabase/migrations-held/20261223170000_lease_import_atomic_rpc_rollback_held.sql'));
 const rpcGone = psql(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='apply_lease_import_atomic';`);
 check('rpc rollback drops function', rolledRpc.status === 0 && rpcGone.value === '0', rpcGone.value);
 
-const rolledHistory = psql(heldSql('supabase/migrations-held/20261223160000_lease_rental_history_rollback_held.sql'));
+const blockedHistoryRollback = psql(heldSql('supabase/migrations-held/20261223160000_lease_rental_history_rollback_held.sql'));
+check('history rollback succeeds only after the table is empty', blockedHistoryRollback.status === 0, (blockedHistoryRollback.stderr || '').slice(0, 160));
 const historyGone = psql(`SELECT to_regclass('public.lease_rental_history') IS NULL;`);
 const leasesKept = psql(`SELECT count(*) FROM public.leases;`);
-check('history rollback keeps leases', rolledHistory.status === 0 && historyGone.value === 't' && Number(leasesKept.value) >= 2, leasesKept.value);
+check('history rollback keeps leases', historyGone.value === 't' && Number(leasesKept.value) >= 2, leasesKept.value);
 
 stop();
 const failed = results.filter((row) => !row.ok);
