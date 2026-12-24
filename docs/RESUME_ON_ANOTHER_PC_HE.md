@@ -32,13 +32,13 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #239 ב-main (`e34e4af`) ופורסם לפרוד. Stage 1 הושלם.
+- #240 ב-main (`c0953c8`) ופורסם לפרוד. Stage 1 הושלם.
 - ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
 - אישור בעלים להחלת Stage 2+3+3b, Stage 4 והוצאות ניתן. לא הוחל: SQL קריאה בלבד, PAT 401, Vercel CLI לא על nexestate_v2.
 - persist כבוי. כתיבת כרטסת כבויה. צפייה בכרטסת לקריאה מוכנה בקוד. חבילת כרטסת: `docs/owner-activation-pack/FINANCE_LEDGER_ACTIVATION_HE.md`.
 - בידוד Storage בפרוד לא אומת בחשבון זר.
 
-המשך: אם נפתח ערוץ כתיבה מורשה — להחיל את החבילה המאוחדת ואז Stage 4 והוצאות. אחרת להשלים ידנית ב-SQL Editor וב-Vercel של NexEstate. אל תבצע מיפוי כללי חדש.
+המשך: להחיל ידנית Stage 2+3+3b, אחר כך Stage 4 ו-Vercel, ואז הוצאות. כרטסת כתיבה כבויה. תוכנית המפות והמיתוג ב-MASTER; אין להחליף ספק מפות או לייבא עסקאות בלי אישור.
 ```
 
 ---
