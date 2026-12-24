@@ -18,6 +18,7 @@ import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { Button } from '../../components/ui/Button';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { fetchTasks } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { Task, TaskStatus } from '../../types/domain';
 import {
   TASK_PRIORITY_COLORS,
@@ -154,6 +155,11 @@ export function TasksPage() {
 
   return (
     <>
+      {isDemoMode() ? (
+        <p className="mb-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — המשימות במסך זה אינן נתוני פרודקשן.
+        </p>
+      ) : null}
       <BrokerWorkspaceShell
         scope="global"
         loading={loading || tasks === undefined}

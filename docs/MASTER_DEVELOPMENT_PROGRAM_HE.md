@@ -4,6 +4,11 @@
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
 **עודכן:** 24.12.2026
 
+## מצב אחרי Stage 1 — 24.12.2026
+- Stage 1 הושלם: ניקוי UAT בממשק Storage, רישום `20261219130000`. MCP קריאה בלבד: 29/31/30, 12 קבצים בלי `.emptyFolderPlaceholder`.
+- Stage 2/3/3b לא הוחלו. persist כבוי. בידוד Storage בפרוד לא אומת בחשבון זר.
+- חבילה מעודכנת: שער persist בשרת, ACL/`proconfig`, שדות מאושרים מול חסרים, תיקון כולל שדות מורחבים.
+
 ## מצב אחרי #231 — 24.12.2026
 - **#231** ב-`main` (`b70a4f1`). persist כבוי. Stage 2/3/3b לא הוחלו.
 - חבילת הפעלה: Stage 3 ו-3b באותה טרנזקציה; persist חסום עד 3b. קודי SQL מלאים: `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md`.

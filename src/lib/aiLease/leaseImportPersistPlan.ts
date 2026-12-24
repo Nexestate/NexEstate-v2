@@ -247,6 +247,7 @@ export type LeaseImportAtomicPayload = {
   before_state: Record<string, unknown> | null;
   after_state: Record<string, unknown> | null;
   contract_fields: Record<string, unknown>;
+  fields_approved: boolean;
 };
 
 export function buildLeaseImportAtomicPayload(input: {
@@ -315,6 +316,7 @@ export function buildLeaseImportAtomicPayload(input: {
       before_state: history.before ?? null,
       after_state: history.after ?? null,
       contract_fields: leaseContractTermsToDbPatch(lease.contractTerms),
+      fields_approved: true,
     },
   };
 }

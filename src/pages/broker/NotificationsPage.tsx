@@ -25,6 +25,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../lib/services';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 import type { AppNotification, Lease } from '../../types/domain';
 import { cn } from '../../lib/utils';
 import { fetchLeases } from '../../lib/services';
@@ -159,6 +160,11 @@ export function NotificationsPage() {
 
   return (
     <div className="workspace-page-stack">
+      {isDemoMode() ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — ההתראות במסך זה אינן נתוני פרודקשן.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {unread > 0 && <Badge variant="destructive">{unread} חדשות</Badge>}
         <Button variant="outline" size="sm" onClick={handleMarkAll}>

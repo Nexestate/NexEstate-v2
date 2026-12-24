@@ -17,9 +17,11 @@
 
 | | |
 |--|--|
-| ענף עבודה פעיל | `feature/pack-integrity-and-modules` (`431c392`) עד מיזוג; אחר כך `main` |
-| `main` אחרון | `b70a4f1` — מיזוג #231 |
+| `main` לפני סבב זה | `81ddfd1` — מיזוג #232 |
+| ענף עבודה לסבב זה | `feature/stage1-complete-pack-and-modules` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
+
+אחרי מיזוג הסבב: עדכנו מול `origin/main` רק אם העץ נקי.
 
 ## סביבת פיתוח
 
@@ -63,29 +65,32 @@
 ## מצב פרודקשן (קריאה בלבד, 24.12.2026)
 
 - חוזים 29 · שוכרים 31 · יחידות 30
-- `ai-lease-imports`: 14 אובייקטים (כולל 2 UAT עד ניקוי)
-- `20261219130000` helper הוחל; **רישום** מיגרציה ממתין
+- `ai-lease-imports`: 12 קבצים + `.emptyFolderPlaceholder` אחד (0 בתים)
+- Stage 1 **הושלם**: ניקוי UAT בממשק Storage, רישום `20261219130000`
 - `lease_rental_history` — לא קיים
 - `apply_lease_import_atomic` — לא קיים
-- UAT רענון Storage — **עבר** אחרי #230
+- `apply_lease_contract_fields` — לא קיים
+- שער persist בשרת — לא קיים עד Stage 3
+- בידוד Storage בפרוד **לא** אומת בחשבון זר
+- persist כבוי
 
 ## מסמכי MASTER וחבילת הפעלה
 
 - `docs/MASTER_WORK_PROGRESS.md`
 - `docs/MASTER_DEVELOPMENT_PROGRAM_HE.md`
 - `docs/owner-activation-pack/README_HE.md`
-- `docs/RESUME_ON_ANOTHER_PC_HE.md` — פרומפט להמשך סוכן
+- `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md`
+- `docs/RESUME_ON_ANOTHER_PC_HE.md`
 
 ## משימות ממתינות לאישור בעלים
 
-1. ניקוי שני אובייקטי UAT (Storage UI/API)
-2. `record-stage1-migration.sql`
-3. Stage 2 History
-4. Stage 3 + 3b
-5. גלים held: עתידיים, הוצאות, חשבוניות
-6. `VITE_ENABLE_AI_LEASE_PERSIST`
-7. `VITE_ENABLE_FINANCE_LEDGER`
-8. Edge / cron להפעלת חוזים עתידיים
+1. Stage 2 History
+2. Stage 3 + 3b
+3. גלים held: עתידיים, הוצאות, חשבוניות
+4. שער persist בשרת + `VITE_ENABLE_AI_LEASE_PERSIST`
+5. `VITE_ENABLE_FINANCE_LEDGER`
+6. Edge / cron להפעלת חוזים עתידיים
+7. בדיקת בידוד Storage בפרוד עם חשבון נוסף
 
 ## מה לא ב-Git
 
@@ -113,8 +118,8 @@ npm run build
 3. `git branch -vv`
 4. `git log --oneline origin/main..HEAD` אחרי `git fetch origin` בלבד
 
-אם יש שינויים מקומיים, stash, או commits שלא הועלו: עצרו, שמרו ענף, ואל תדרסו. רק אם העץ נקי אפשר לעדכן מול `origin/main`. **אל** `reset --hard`. טיוטות ייבוא: גם בשרת (`session.json`) אחרי #230.
+אם יש שינויים מקומיים, stash, או commits שלא הועלו: עצרו, שמרו ענף, ואל תדרסו. רק אם העץ נקי אפשר לעדכן מול `origin/main`. **אל** `reset --hard`.
 
 ## נקודת המשך (24.12.2026)
 
-אחרי ניקוי UAT ורישום Stage 1 → Stage 2 → 3 → 3b → preflight persist. פיתוח ממשיך בענפי feature + PR. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+Stage 1 הושלם. השלב הבא לאישור: Stage 2. פיתוח ממשיך בענפי feature + PR. ראו `RESUME_ON_ANOTHER_PC_HE.md`.

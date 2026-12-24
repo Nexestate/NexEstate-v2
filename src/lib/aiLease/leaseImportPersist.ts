@@ -72,7 +72,9 @@ export async function persistLeaseImportIfEnabled(input: {
     return {
       attempted: true,
       saved: false,
-      blockedReasonHe: `השמירה לשרת נעצרה: ${error.message}. לא נשמרו נתונים חלקיים.`,
+      blockedReasonHe: /lease persist writes are not approved/.test(error.message)
+        ? 'כתיבה עסקית בשרת עדיין לא אושרה. לא נשמרו נתונים חלקיים.'
+        : `השמירה לשרת נעצרה: ${error.message}. לא נשמרו נתונים חלקיים.`,
       snapshotKey: null,
     };
   }

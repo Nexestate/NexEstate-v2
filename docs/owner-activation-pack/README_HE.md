@@ -2,60 +2,47 @@
 
 **יעד בלבד:** Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co`  
 **אין להחיל מהסוכן.** כל שלב רץ בנפרד ב-SQL Editor. אם אימות נכשל — עוצרים.  
-**persist נשאר כבוי** עד אישור נפרד לשלב 4.
+**persist נשאר כבוי** עד אישור נפרד לשלב 4, כולל שער השרת.
 
 | משאב | נתיב |
 |------|------|
 | SQL (עותק חבילה) | `docs/owner-activation-pack/sql/` |
 | SQL (מראה) | `scripts/manual-sql-editor/` |
+| קודי העתקה מלאים | `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md` |
 | PDF סינתטי | `docs/owner-activation-pack/חוזה-בדיקת-אחסון-סינתטי.pdf` |
 | ניקוי UAT (UI/API בלבד) | `docs/owner-activation-pack/STAGE1-UAT-CLEANUP_UI_HE.md` |
 | מיגרציות מוחזקות נוספות | `supabase/migrations-held/` |
 
 ## מצב נוכחי (24.12.2026)
 
-- **#231** מוזג ל-`main` (`b70a4f1`). **#230** בפרוד. שחזור `session.json` וטיוטות מהשרת בפרוד.
-- קודי SQL מלאים להעתקה: `OWNER_SQL_COPY_PASTE_HE.md`.
-- **Stage 1 helper** הוחל ידנית. Verify 14/14 עבר. רישום `20261219130000` **עדיין לא** בוצע.
-- **UAT העלאה** — עבר (ממשק + MCP קריאה בלבד).
-- **UAT רענון** — **עבר**: «המסמך נטען מהאחסון הפרטי בשרת.» שלב הייבוא שוחזר אחרי «המשך טיפול».
-- שני אובייקטי UAT עדיין ב-Storage (14 אובייקטים עד ניקוי). ניקוי **רק** דרך Storage UI/API — ראו `STAGE1-UAT-CLEANUP_UI_HE.md`. **אין** `DELETE FROM storage.objects`.
-- **בידוד Storage (פרוד):** מדיניות `ai_lease_imports_*` נבדקה בקריאה בלבד (תיקייה ראשונה = `auth.uid()`). ניסיון הורדה כמשתמש אחר בפרוד לא בוצע (אין session נוסף). בדיקות שליליות למסלול שחזור ולמיזוג טיוטות: Vitest (`sessionDraftRestore.test.ts`) ומדיניות MCP.
-- Stage 2 / 3 / 3b לא הוחלו. persist כבוי. `lease_rental_history` ו-RPC אטומי לא קיימים בפרוד.
+- **#232** ב-`main` (`81ddfd1`). **Stage 1 הושלם** אצל הבעלים ואומת ב-MCP קריאה בלבד.
+- ניקוי UAT: שני קובצי הבדיקה נמחקו בממשק Storage. נותר `.emptyFolderPlaceholder` בגודל 0. שאילתות האימות מתעלמות ממנו.
+- ספירות: חוזים 29 · שוכרים 31 · יחידות 30. קבצי Storage ללא סימון תיקייה: 12. כולל placeholder: 13.
+- מיגרציה `20261219130000` רשומה בשם `storage_policy_helper_held_manual`.
+- **בידוד Storage בפרוד עדיין לא נבדק** בחשבון זר או בלי התחברות. נבדקו מדיניות RLS ומבודד בלבד.
+- Stage 2 / 3 / 3b לא הוחלו. persist כבוי. `lease_rental_history`, RPC אטומי, `apply_lease_contract_fields` ו-`lease_persist_runtime` לא קיימים בפרוד.
 
 ## תלויות בין שלבים, מיגרציות ודגלים
 
 | שלב | מה מפעילים | תלוי ב | רישום `schema_migrations` | דגל Vercel |
 |-----|------------|--------|---------------------------|------------|
-| 1 השלמת UAT | רענון, בידוד, ניקוי UI | Helper כבר הוחל | `record-stage1-migration.sql` → `20261219130000` | — |
+| 1 | הושלם | Helper כבר הוחל | `20261219130000` רשום | — |
 | 2 היסטוריה | stage2-* | רישום שלב 1 | `record-stage2-migration.sql` → `20261223160000` | — |
-| 3 RPC אטומי | stage3-* | טבלת היסטוריה (שלב 2) | `record-stage3-migration.sql` → `20261223170000` | — |
+| 3 RPC אטומי | stage3-* | טבלת היסטוריה | `record-stage3-migration.sql` → `20261223170000` | — |
 | 3b שדות חוזה | stage3b-* | שלב 3 | `record-stage3b-migration.sql` → `20261224120000` | — |
-| 3c אטומי + שדות באותה טרנזקציה | כלול ב-`stage3-atomic-rpc-apply.sql` המעודכן | שלב 3b לפני persist עם `contract_fields` | (אותו רישום 3) | — |
-| הפעלת חוזים עתידיים בשרת | `20261224130000_*` ב-held | שלב 3 | רישום ידני `20261224130000` | — |
-| הוצאות תפעול | `20261224140000_*` ב-held | אישור נפרד | `20261224140000` | — |
-| אחסון חשבוניות | `20261224150000_*` ב-held | אישור נפרד | `20261224150000` | — |
-| 4 persist | `stage4-persist-preflight.sql` + redeploy | שלבים 1–3 + **3b** | — | `VITE_ENABLE_AI_LEASE_PERSIST=true` |
-| כרטסת פיננסית | held + קוד קיים | טבלת הוצאות מומלצת | `20261224140000` | `VITE_ENABLE_FINANCE_LEDGER` (כבוי) |
+| 4 persist | preflight + שער שרת + דגל | שלבים 1–3 + 3b | — | `VITE_ENABLE_AI_LEASE_PERSIST=true` |
 
-**מניעת החלה כפולה:** לפני כל `apply`, הריצו `preflight`. אחרי הצלחה, הריצו `record-*.sql` עם אותו `version` כמו ב-held. פריסות עתידיות דרך `supabase/migrations/` לא יורצו אם הגרסה כבר רשומה.
+**מניעת החלה כפולה:** לפני כל `apply` מריצים `preflight`. אחרי הצלחה מריצים `record-*.sql` עם `ON CONFLICT DO NOTHING`.
 
-**שמירה חלקית:** `apply_lease_import_atomic` כותב חוזה, שדות חוזה (כשקיימים ב-payload), ואז שורת היסטוריה **באותה טרנזקציה**. אין להפעיל persist בלי שלב 3b אם נדרשים שדות חוזה מורחבים.
+**שמירה חלקית:** `apply_lease_import_atomic` כותב חוזה, שדות חוזה והיסטוריה באותה טרנזקציה. ערך חסר לא דורס. ערך שאושר במפורש (`fields_approved`) מעדכן ערך קיים. שער השרת `lease_persist_runtime.writes_enabled` נשאר `false` עד אישור persist.
 
 ## סדר פעולות לבעלים
 
-### שלב 1 — השלמת UAT Storage
+### שלב 1 — הושלם
 
-1. ~~רענון~~ — **בוצע בהצלחה** (24.12.2026).
-2. אופציונלי: בדיקת `session.json` ממכשיר אחר / אחרי התחברות מחדש — אותה הודעת שחזור טיוטה.
-3. `sql/stage1-storage-uat-verify.sql` — עדיין 14 אובייקטים עד ניקוי.
-4. בידוד:
-   - `sql/stage1-storage-isolation-readonly.sql`
-   - buyer / חלון פרטי: אין גישה לנתיבי Storage של ברוקר אחר (UI או API). אין לאפס סיסמה.
-5. ניקוי: `STAGE1-UAT-CLEANUP_UI_HE.md` → `sql/stage1-storage-uat-cleanup-verify.sql`
-6. `sql/record-stage1-migration.sql`
+אין צורך בניקוי נוסף של קובצי UAT. אופציונלי: אימות חוזר עם `sql/stage1-storage-uat-cleanup-verify.sql` (צפוי `remaining_uat_objects=0`, 12 קבצים בלי placeholder).
 
-Rollback: `sql/stage1-storage-rollback.sql` + `sql/unrecord-stage1-migration.sql` רק אם יש רגרסיה.
+בידוד בפרוד עדיין פתוח: buyer / חלון פרטי מול נתיב ברוקר אחר. אין לאפס סיסמה.
 
 ### שלב 2 — היסטוריה (אישור נפרד)
 
@@ -68,34 +55,28 @@ Rollback: `sql/stage1-storage-rollback.sql` + `sql/unrecord-stage1-migration.sql
 ### שלב 3 — RPC אטומי (אישור נפרד)
 
 1. `sql/stage3-atomic-rpc-preflight.sql`
-2. `sql/stage3-atomic-rpc-apply.sql` (כולל `contract_fields` באותה טרנזקציה כשפונקציית השדות קיימת)
+2. `sql/stage3-atomic-rpc-apply.sql` (יוצר גם שער persist כבוי)
 3. `sql/stage3-atomic-rpc-verify.sql`
 4. `sql/record-stage3-migration.sql`
+5. Rollback: `sql/stage3-atomic-rpc-rollback.sql` + `sql/unrecord-stage3-migration.sql`
 
 ### שלב 3b — שדות חוזה (לפני persist עם שדות מורחבים)
 
 1. `sql/stage3b-contract-fields-preflight.sql`
 2. `sql/stage3b-contract-fields-apply.sql`
 3. `sql/stage3b-contract-fields-verify.sql`
-4. `sql/stage3b-contract-fields-rollback` — `supabase/migrations-held/20261224120000_lease_import_contract_fields_rollback_held.sql`
-5. `sql/record-stage3b-migration.sql`
-
-### גלים מוחזקים נוספים (אישור נפרד לכל גל)
-
-| גל | קובץ held | תוכן |
-|----|-----------|------|
-| חוזים עתידיים בשרת | `20261224130000_future_lease_server_activation_held.sql` | `activate_due_future_leases_batch`, ביטול — **ללא** pg_cron בפרוד עד אישור |
-| הוצאות תפעול | `20261224140000_operating_expenses_held.sql` | טבלה + RLS |
-| חשבוניות AI | `20261224150000_ai_invoice_imports_storage_held.sql` | דלי פרטי |
+4. `sql/record-stage3b-migration.sql`
+5. Rollback: `sql/stage3b-contract-fields-rollback.sql` + `sql/unrecord-stage3b-migration.sql`
 
 ### שלב 4 — persist (אישור נפרד)
 
-1. `sql/stage4-persist-preflight.sql` — כולל רישום 3b וקיום `apply_lease_contract_fields`. עצירה אם ערך אחד לא תואם.
-2. Vercel `nexestate_v2` → `VITE_ENABLE_AI_LEASE_PERSIST=true` (Production)
-3. Redeploy Production
-4. בדיקה: ייבוא מאושר → שרת; persist כבוי לא כותב DB. כשל בשדות חוזה מבטל את כל השמירה.
+1. `sql/stage4-persist-preflight.sql` — כל הערכים חייבים להתאים, כולל `persist_writes_enabled=false`.
+2. אחרי אישור מפורש לכתיבה עסקית: `sql/stage4-persist-enable-server-gate.sql`
+3. Vercel `nexestate_v2` → `VITE_ENABLE_AI_LEASE_PERSIST=true` (Production)
+4. Redeploy Production
+5. כיבוי חירום: `sql/stage4-persist-disable-server-gate.sql` ואז כיבוי הדגל.
 
-כרטסת: `VITE_ENABLE_FINANCE_LEDGER` נשארת כבויה עד אישור נפרד אחרי טבלת הוצאות.
+כרטסת: `VITE_ENABLE_FINANCE_LEDGER` נשארת כבויה עד אישור נפרד.
 
 ## ייבוא חוזה אמיתי ראשון
 
@@ -103,4 +84,4 @@ Rollback: `sql/stage1-storage-rollback.sql` + `sql/unrecord-stage1-migration.sql
 
 ## קבצי SQL
 
-כל קובץ `apply`/`verify`/`preflight` מלא. תוצאות Verify בשורות נפרדות (CSV). אין placeholders.
+כל קובץ `apply`/`verify`/`preflight`/`rollback` מלא. תוצאות Verify בשורות נפרדות. אין placeholders.

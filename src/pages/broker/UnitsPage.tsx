@@ -4,6 +4,7 @@ import { GlobalPortfolioBanner } from '../../components/broker/GlobalPortfolioBa
 import { ManagedUnitsSection } from '../../components/broker/ManagedUnitsSection';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
 
 /** Global units list — property-scoped URLs redirect into property workspace. */
 export function UnitsPage() {
@@ -28,6 +29,11 @@ export function UnitsPage() {
 
   return (
     <div className="workspace-page-stack">
+      {isDemoMode() ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          מצב הדגמה — היחידות במסך זה אינן נתוני פרודקשן.
+        </p>
+      ) : null}
       <GlobalPortfolioBanner moduleLabel="יחידות" globalPath="/broker/units" />
       <ManagedUnitsSection />
     </div>

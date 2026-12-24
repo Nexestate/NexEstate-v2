@@ -3,12 +3,16 @@
 
 SELECT version, name
 FROM supabase_migrations.schema_migrations
-WHERE version IN ('20261219130000', '20261223160000', '20261223170000')
+WHERE version IN ('20261219130000', '20261223160000', '20261223170000', '20261224120000')
 ORDER BY version;
 
-SELECT 'history_table_exists' AS check_name,
-       (to_regclass('public.lease_rental_history') IS NOT NULL)::text AS actual,
-       'false' AS expected
+SELECT 'stage1_recorded' AS check_name,
+       exists(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261219130000')::text AS actual,
+       'true' AS expected
+UNION ALL
+SELECT 'history_table_exists',
+       (to_regclass('public.lease_rental_history') IS NOT NULL)::text,
+       'false'
 UNION ALL
 SELECT 'is_admin_exists',
        exists(

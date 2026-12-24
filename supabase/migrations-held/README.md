@@ -15,11 +15,11 @@ Files here are **not** picked up by Supabase CLI. Move into `supabase/migrations
 | `20261219120000_storage_profile_select_held.sql` | **STORAGE-GRANT** earlier draft; includes unused DML restore · do not apply blindly |
 | `20261219130000_storage_policy_helper_held.sql` | **STORAGE-POLICY** SECURITY DEFINER helper only · no table DML restore · owner conditionally approved 23.12.2026 · not applied (no valid production write path) |
 | `20261219130000_storage_policy_helper_rollback_held.sql` | **STORAGE-POLICY rollback** restores previous policy · drops helper · held |
-| `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · held until persist approval |
+| `20261223160000_lease_rental_history_held.sql` | **LEASE-HISTORY** append-only rental history · RLS · blocks UPDATE/DELETE/TRUNCATE · held until persist approval |
 | `20261223160000_lease_rental_history_rollback_held.sql` | **LEASE-HISTORY rollback** drops history table only · held |
-| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · applies `contract_fields` in same transaction when present · requires `apply_lease_contract_fields` before persist with extended fields |
-| `20261223170000_lease_import_atomic_rpc_rollback_held.sql` | **LEASE-PERSIST-RPC rollback** drops functions only · does not undo saved rows |
-| `20261224120000_lease_import_contract_fields_held.sql` | **LEASE-FIELDS** missing-only contract columns/terms · held |
+| `20261223170000_lease_import_atomic_rpc_held.sql` | **LEASE-PERSIST-RPC** atomic persist/correct/activate · server gate starts OFF · approved field updates · contract fields in the same transaction |
+| `20261223170000_lease_import_atomic_rpc_rollback_held.sql` | **LEASE-PERSIST-RPC rollback** drops functions and persist gate · does not undo saved rows |
+| `20261224120000_lease_import_contract_fields_held.sql` | **LEASE-FIELDS** missing values never overwrite · approved present values may update existing columns · held |
 | `20261224130000_future_lease_server_activation_held.sql` | **FUTURE-LEASE** batch activate + cancel · no cron · held |
 | `20261224140000_operating_expenses_held.sql` | **FINANCE-EXPENSES** operating_expenses + RLS · held |
 | `20261224150000_ai_invoice_imports_storage_held.sql` | **INVOICE-STORAGE** private invoice drafts bucket · held |
