@@ -39,7 +39,8 @@ import {
   snoozeLeaseAlert,
   visibleLeaseAlert,
 } from '../../lib/leaseAlertPrefs';
-import { fetchPayments, fetchTasks } from '../../lib/services';
+import { fetchAccessiblePropertyIds, fetchPayments, fetchTasks } from '../../lib/services';
+import { fetchServiceRequestsForProperties } from '../../lib/services/serviceRequestsService';
 import { businessTodayYmd } from '../../lib/datetimeIl';
 import type { Payment } from '../../types/domain';
 import { scanAllBusinessAlerts } from '../../lib/notifications/businessRuleScanner';
@@ -76,6 +77,7 @@ export function NotificationsPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<Array<{ id: string; property_id: string; due_date: string | null; status: string; title: string }>>([]);
   const [alertPrefs, setAlertPrefs] = useState(() => loadLeaseAlertPrefs(user?.id ?? ''));
   const [leadDays, setLeadDays] = useState(() => loadLeaseAlertLeadDays(user?.id ?? ''));
   const { data: notifications, loading, error, setData, reload } = useAsyncData(
@@ -88,6 +90,20 @@ export function NotificationsPage() {
     void fetchLeases(user.id).then(setLeases).catch(() => setLeases([]));
     void fetchPayments().then(setPayments).catch(() => setPayments([]));
     void fetchTasks(user.id).then(setTasks).catch(() => setTasks([]));
+    void fetchAccessiblePropertyIds(user.id, user.role)
+      .then((ids) => fetchServiceRequestsForProperties(ids))
+      .then((result) =>
+        setServiceRequests(
+          result.orders.map((row) => ({
+            id: row.id,
+            property_id: row.propertyId,
+            due_date: null,
+            status: row.status,
+            title: row.title,
+          })),
+        ),
+      )
+      .catch(() => setServiceRequests([]));
     setAlertPrefs(loadLeaseAlertPrefs(user.id));
     setLeadDays(loadLeaseAlertLeadDays(user.id));
   }, [user?.id]);
@@ -103,6 +119,9 @@ export function NotificationsPage() {
         leases: leases.map((l) => ({
           id: l.id,
           end_date: l.end_date,
+          start_date: l.start_date,
+          is_active: l.is_active,
+          terminated_date: l.terminated_date ?? null,
         })),
         payments: payments.map((p) => ({
           id: p.id,
@@ -116,9 +135,10 @@ export function NotificationsPage() {
           status: t.status,
           title: t.title,
         })),
+        serviceRequests,
         prefs: { leadDays, today },
       }),
-    [leases, payments, tasks, leadDays, today],
+    [leases, payments, tasks, serviceRequests, leadDays, today],
   );
 
   if (loading) return <PageLoader />;
@@ -195,9 +215,9 @@ export function NotificationsPage() {
       {businessScan.length > 0 ? (
         <Card className="border-primary/20">
           <CardContent className="space-y-2 py-4">
-            <p className="font-medium">סריקת התראות עסקיות (dry-run)</p>
+            <p className="font-medium">התראות עסקיות מנתונים חיים</p>
             <p className="text-sm text-muted-foreground">
-              מנוע מרכזי — ללא שליחה, cron או מייל. לאחר אישור גיבוי יחובר לשרת.
+              סיום חוזים, תשלומים חסרים, משימות, קריאות שירות וחוזים עתידיים. אין שליחה חיצונית ואין cron.
             </p>
             {businessScan.slice(0, 6).map((row) => (
               <div

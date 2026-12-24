@@ -26,19 +26,19 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 8. קריאת PRים פתוחים: gh pr list
 
 מגבלות קשיחות:
-- אין persist, אין VITE_ENABLE_FINANCE_LEDGER בפרוד, אין מיגרציות/Edge/cron בפרוד בלי אישור מפורש.
+- persist ו-VITE_ENABLE_FINANCE_LEDGER כבויים. מיגרציות שאושרו ב-24.12 לא הוחלו כי אין ערוץ כתיבה. אין Edge/cron.
 - אין מחיקת נתונים עסקיים · אין RLS חלש · אין PAT/איפוס סיסמה · אין push ל-main.
 - #118, #144/#149 HOLD, C1, Video Studio OFF, iCount OFF, 62000 ללא שינוי.
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #237 ב-main (`492cba9`). Stage 1 הושלם.
+- #238 ב-main (`07969de`). Stage 1 הושלם.
 - ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
-- חבילה מאוחדת Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי.
-- חבילת הוצאות+חשבוניות ממתינה לאישור נפרד.
+- אישור בעלים להחלת Stage 2+3+3b, Stage 4 והוצאות ניתן. לא הוחל: SQL קריאה בלבד, PAT 401, Vercel CLI לא על nexestate_v2.
+- persist כבוי. כתיבת כרטסת כבויה. צפייה בכרטסת לקריאה מוכנה בקוד. חבילת כרטסת: `docs/owner-activation-pack/FINANCE_LEDGER_ACTIVATION_HE.md`.
 - בידוד Storage בפרוד לא אומת בחשבון זר.
 
-המשך: אישור החבילה המאוחדת; persist כבוי עד Stage 4; אל תחיל בפרוד מהסוכן; אל תבצע מיפוי כללי חדש.
+המשך: אם נפתח ערוץ כתיבה מורשה — להחיל את החבילה המאוחדת ואז Stage 4 והוצאות. אחרת להשלים ידנית ב-SQL Editor וב-Vercel של NexEstate. אל תבצע מיפוי כללי חדש.
 ```
 
 ---

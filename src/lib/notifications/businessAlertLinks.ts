@@ -16,6 +16,8 @@ export function businessAlertDeepLink(kind: BusinessAlertKind, entityId: string)
       return `/broker/maintenance?highlight=${encodeURIComponent(entityId)}`;
     case 'open_task':
       return `/broker/tasks?highlight=${encodeURIComponent(entityId)}`;
+    case 'future_lease':
+      return `/broker/leases?filter=future&highlight=${encodeURIComponent(entityId)}`;
     default:
       return '/broker/notifications';
   }

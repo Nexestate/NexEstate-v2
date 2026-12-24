@@ -2,6 +2,7 @@ import { Banknote, PiggyBank, Receipt } from 'lucide-react';
 import { useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { LEDGER_UNKNOWN_BALANCE_HE } from '../../lib/finance/ledgerBalanceKnown';
 import { fetchAccessiblePropertyIds } from '../../lib/services';
 import { fetchPortfolioFinanceTotals } from '../../lib/services/portfolioFinanceService';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
@@ -36,6 +37,13 @@ export function PortfolioLedgerSummary() {
     return (
       <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
         אין נכסים מורשים לסיכום יתרות. זה אינו אומר שהיתרה היא אפס.
+      </p>
+    );
+  }
+  if (!data.ledgerKnown) {
+    return (
+      <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+        {LEDGER_UNKNOWN_BALANCE_HE}
       </p>
     );
   }

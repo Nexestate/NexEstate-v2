@@ -15,16 +15,19 @@ import {
 import {
   allocateReceipt,
   createCheck,
+  fetchFinancialAuditLog,
   fetchTenantLedger,
   generateRentCharges,
   updateLeaseRentAmountBasis,
   recordReceipt,
   updateCheckStatus,
+  voidCharge,
   voidReceipt,
   type FinanceCharge,
   type FinanceCheck,
   type FinanceReceipt,
   type FinanceTenantBalance,
+  type FinancialAuditRow,
 } from '../../lib/services/financeLedgerService';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { formatCurrency } from '../../lib/utils';
@@ -42,7 +45,11 @@ import { FinancePanelError } from './FinancePanelError';
 import { FinancePartialLoadBanner } from './FinancePartialLoadBanner';
 import { FinanceDateRangeFilters } from './FinanceFilterFields';
 import { formatFinanceKpiAmount } from '../../lib/finance/displayMoney';
+import { formatLedgerChargeAmount, ledgerChargeVatCaption } from '../../lib/finance/ledgerDisplay';
+import { LEDGER_UNKNOWN_BALANCE_HE, ledgerBalanceKnown } from '../../lib/finance/ledgerBalanceKnown';
 import type { FinanceLedgerPart } from '../../lib/services/financeLedgerService';
+import { useRentDisplay } from '../../contexts/RentDisplayContext';
+import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
 
 type Props = {
   tenantId: string;
@@ -61,6 +68,8 @@ const CHECK_STATUS_LABELS: Record<FinanceCheckStatus, string> = {
 const fmtDate = (d: string) => formatBusinessDate(d);
 
 export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
+  const writesEnabled = isFinanceLedgerEnabled();
+  const { showIncludingVat, modeLabel } = useRentDisplay();
   const [financeFocus, setFinanceFocus] = useState<'all' | 'debt' | 'upcoming' | 'credit' | 'deposits'>('all');
   const [charges, setCharges] = useState<FinanceCharge[]>([]);
   const [receipts, setReceipts] = useState<FinanceReceipt[]>([]);
@@ -71,6 +80,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [partialErrors, setPartialErrors] = useState<FinanceLedgerPart[]>([]);
   const balanceLoadFailed =
     partialErrors.includes('balance') || (Boolean(error) && !loading && !charges.length && !receipts.length);
+  const ledgerKnown = ledgerBalanceKnown({ chargeCount: charges.length, receiptCount: receipts.length });
+  const balanceUnknown = !loading && !balanceLoadFailed && !ledgerKnown;
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,6 +99,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [propertyFilter, setPropertyFilter] = useState('');
+  const [leaseFilter, setLeaseFilter] = useState('');
+  const [audit, setAudit] = useState<FinancialAuditRow[]>([]);
 
   const lease = leases.find((l) => l.id === leaseId) ?? leases[0];
 
@@ -106,18 +119,25 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       if (categoryFilter && c.category !== categoryFilter) return false;
       if (statusFilter && c.status !== statusFilter) return false;
       if (propertyFilter && c.property_id !== propertyFilter) return false;
+      if (leaseFilter && c.lease_id !== leaseFilter) return false;
+      const today = new Date().toISOString().slice(0, 10);
+      if (financeFocus === 'debt' && !(c.remaining_amount > 0 && c.due_date <= today)) return false;
+      if (financeFocus === 'upcoming' && !(c.remaining_amount > 0 && c.due_date > today)) return false;
       return true;
     });
-  }, [charges, filterFrom, filterTo, categoryFilter, statusFilter, propertyFilter]);
+  }, [charges, filterFrom, filterTo, categoryFilter, statusFilter, propertyFilter, leaseFilter, financeFocus]);
 
   const filteredReceipts = useMemo(() => {
     return receipts.filter((r) => {
       const d = r.received_at.slice(0, 10);
       if (filterFrom && d < filterFrom) return false;
       if (filterTo && d > filterTo) return false;
+      if (leaseFilter && r.lease_id !== leaseFilter) return false;
+      if (financeFocus === 'credit' && !(r.status !== 'void' && r.unallocated_amount > 0)) return false;
+      if (financeFocus === 'deposits' && r.receipt_type !== 'security_deposit') return false;
       return true;
     });
-  }, [receipts, filterFrom, filterTo]);
+  }, [receipts, filterFrom, filterTo, leaseFilter, financeFocus]);
 
   useEffect(() => {
     const b = (lease as { monthly_rent_amount_basis?: string } | undefined)?.monthly_rent_amount_basis;
@@ -135,6 +155,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       setBalance(data.balance);
       setPartialErrors(data.errors.map((e) => e.part));
       setError(null);
+      const entityIds = [...data.charges.map((c) => c.id), ...data.receipts.map((r) => r.id)];
+      setAudit(await fetchFinancialAuditLog(entityIds).catch(() => []));
     } catch (e) {
       setPartialErrors([]);
       setError(e);
@@ -242,7 +264,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={AlertCircle}
           color="#ef4444"
           label="חוב פתוח (לתשלום עד היום)"
-          value={formatFinanceKpiAmount(balance?.debt_amount, { loading, loadFailed: balanceLoadFailed })}
+          value={formatFinanceKpiAmount(balance?.debt_amount, { loading, loadFailed: balanceLoadFailed, unknown: balanceUnknown })}
           loading={loading}
           active={financeFocus === 'debt'}
           onClick={() =>
@@ -256,7 +278,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={CalendarClock}
           color="#f59e0b"
           label="חיובים עתידיים"
-          value={formatFinanceKpiAmount(balance?.upcoming_amount, { loading, loadFailed: balanceLoadFailed })}
+          value={formatFinanceKpiAmount(balance?.upcoming_amount, { loading, loadFailed: balanceLoadFailed, unknown: balanceUnknown })}
           loading={loading}
           active={financeFocus === 'upcoming'}
           onClick={() =>
@@ -270,7 +292,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={Wallet}
           color="#10b981"
           label="זיכוי לשוכר"
-          value={formatFinanceKpiAmount(balance?.credit_amount, { loading, loadFailed: balanceLoadFailed })}
+          value={formatFinanceKpiAmount(balance?.credit_amount, { loading, loadFailed: balanceLoadFailed, unknown: balanceUnknown })}
           loading={loading}
           active={financeFocus === 'credit'}
           onClick={() =>
@@ -284,7 +306,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           icon={PiggyBank}
           color="#3b82f6"
           label="פיקדונות"
-          value={formatFinanceKpiAmount(balance?.deposits_held, { loading, loadFailed: balanceLoadFailed })}
+          value={formatFinanceKpiAmount(balance?.deposits_held, { loading, loadFailed: balanceLoadFailed, unknown: balanceUnknown })}
           loading={loading}
           active={financeFocus === 'deposits'}
           onClick={() =>
@@ -295,20 +317,34 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
           }
         />
       </StatCardGrid>
+      {!writesEnabled ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          כרטסת השוכר מוצגת לקריאה בלבד. כתיבת חיובים ותקבולים כבויה עד אישור נפרד. תצוגת סכומים: {modeLabel}.
+        </p>
+      ) : null}
+      {balanceUnknown ? (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          {LEDGER_UNKNOWN_BALANCE_HE}
+        </p>
+      ) : null}
       {partialErrors.length > 0 && !error ? <FinancePartialLoadBanner parts={partialErrors} /> : null}
       <div data-testid="tenant-finance-balance" className="sr-only">
         {JSON.stringify(balance ?? {})}
       </div>
 
       <div className="flex flex-wrap gap-2">
+        {writesEnabled ? (
         <Button type="button" size="sm" onClick={() => setReceiptOpen(true)} disabled={busy}>
           <Receipt className="h-4 w-4" />
           רישום תקבול
         </Button>
+        ) : null}
+        {writesEnabled ? (
         <Button type="button" size="sm" variant="outline" onClick={() => setChargeOpen(true)} disabled={busy || !managerId}>
           <Plus className="h-4 w-4" />
           הוספת חיוב
         </Button>
+        ) : null}
         <Button type="button" size="sm" variant="outline" onClick={() => downloadCsv(`tenant-charges-${tenantId}.csv`, chargesToCsv(filteredCharges))}>
           ייצוא חיובים
         </Button>
@@ -358,11 +394,24 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             onChange={(id) => setPropertyFilter(id ?? '')}
           />
         ) : null}
+        {leases.length > 1 ? (
+          <SearchableSelect
+            label="חוזה"
+            value={leaseFilter || null}
+            placeholder="כל החוזים"
+            options={leases.map((l) => ({
+              id: l.id,
+              title: `${fmtDate(l.start_date)} – ${fmtDate(l.end_date)}`,
+              subtitle: l.property_title,
+            }))}
+            onChange={(id) => setLeaseFilter(id ?? '')}
+          />
+        ) : null}
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
       {error ? <FinancePanelError error={error} onRetry={() => void load()} action="טעינת כרטסת שוכר" /> : null}
 
-      {lease ? (
+      {writesEnabled && lease ? (
         <DetailSection title="הפקת חיובי שכירות מהחוזה">
           <div className="grid gap-2 sm:grid-cols-4">
             {leases.length > 1 ? (
@@ -425,7 +474,10 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             {filteredCharges.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
                 <span>
-                  {fmtDate(c.due_date)} · {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
+                  {fmtDate(c.due_date)}
+                  {c.period_start ? ` · תקופה ${fmtDate(c.period_start)}` : ''}
+                  {' · '}
+                  {CHARGE_CATEGORY_LABELS[c.category]} · {c.description}
                   {c.metadata && (c.metadata as { source?: string }).source === 'meter' ? (
                     <Badge variant="primary" className="ms-1">
                       מונה
@@ -433,13 +485,34 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
                   ) : null}
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="font-medium">{formatCurrency(c.amount)}</span>
+                  <span className="font-medium">{formatLedgerChargeAmount(c, showIncludingVat)}</span>
+                  {ledgerChargeVatCaption(c, showIncludingVat) ? (
+                    <span className="text-meta text-xs">{ledgerChargeVatCaption(c, showIncludingVat)}</span>
+                  ) : null}
                   {c.remaining_amount > 0 && c.remaining_amount < c.amount ? (
                     <span className="text-meta text-xs">יתרה {formatCurrency(c.remaining_amount)}</span>
                   ) : null}
                   <Badge variant={c.status === 'paid' ? 'success' : c.status === 'partially_paid' ? 'warning' : 'outline'}>
                     {CHARGE_STATUS_LABELS[c.status]}
                   </Badge>
+                  {writesEnabled && c.status === 'open' && c.paid_amount === 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        const reason = window.prompt('סיבת ביטול החיוב');
+                        if (!reason?.trim()) return;
+                        void run(async () => {
+                          await voidCharge(c.id);
+                          return 'החיוב בוטל';
+                        });
+                      }}
+                    >
+                      ביטול חיוב
+                    </Button>
+                  ) : null}
                 </span>
               </li>
             ))}
@@ -469,7 +542,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
                     </Badge>
                   </span>
                 </div>
-                {r.status !== 'void' ? (
+                {writesEnabled && r.status !== 'void' ? (
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     {r.receipt_type === 'payment' && r.unallocated_amount > 0 ? (
                       <>
@@ -494,6 +567,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
       </div>
 
       <DetailSection title={`צ׳קים (${checks.length})`}>
+        {writesEnabled ? (
         <div className="grid gap-2 sm:grid-cols-4">
           <input
             aria-label="מס׳ צ׳ק"
@@ -525,6 +599,7 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
             רישום צ׳ק
           </Button>
         </div>
+        ) : null}
         {checks.length > 0 ? (
           <ul className="mt-3 space-y-2" data-testid="tenant-finance-checks">
             {checks.map((c) => (
@@ -536,12 +611,12 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
                   <Badge variant={c.status === 'cleared' ? 'success' : c.status === 'bounced' ? 'destructive' : 'outline'}>
                     {CHECK_STATUS_LABELS[c.status]}
                   </Badge>
-                  {c.status === 'received' ? (
+                  {writesEnabled && c.status === 'received' ? (
                     <Button type="button" size="sm" variant="ghost" onClick={() => run(async () => updateCheckStatus(c.id, 'deposited'))} disabled={busy}>
                       הופקד
                     </Button>
                   ) : null}
-                  {c.status === 'received' || c.status === 'deposited' ? (
+                  {writesEnabled && (c.status === 'received' || c.status === 'deposited') ? (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => clearCheck(c)} disabled={busy}>
                         נפרע
@@ -563,6 +638,21 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         <TenantFinanceInstrumentsSection tenantId={tenantId} managerId={managerId} lease={lease} onRefresh={() => void load()} />
       </div>
 
+      <DetailSection title={`תיעוד פעולות (${audit.length})`}>
+        {audit.length === 0 ? (
+          <p className="text-meta text-sm">אין פעולות כרטסת מתועדות לשוכר זה.</p>
+        ) : (
+          <ul className="max-h-40 space-y-1 overflow-y-auto text-sm">
+            {audit.map((row) => (
+              <li key={row.id}>
+                {fmtDate(row.created_at)} · {row.action} · {row.entity_type === 'billing_charges' ? 'חיוב' : row.entity_type === 'payment_receipts' ? 'תקבול' : 'רשומה כספית'}
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
+
+      {writesEnabled ? (
       <RecordReceiptModal
         open={receiptOpen}
         onClose={() => setReceiptOpen(false)}
@@ -571,7 +661,8 @@ export function TenantFinancePanel({ tenantId, managerId, leases }: Props) {
         leaseId={lease?.id}
         openCharges={openCharges}
       />
-      {managerId ? (
+      ) : null}
+      {writesEnabled && managerId ? (
         <AddChargeModal
           open={chargeOpen}
           onClose={() => setChargeOpen(false)}

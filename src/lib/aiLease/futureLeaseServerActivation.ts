@@ -26,7 +26,8 @@ export async function activateDueFutureLeasesOnServerIfPersistEnabled(
     .select('id, start_date, is_active, terminated_date, manager_id, property_id')
     .eq('is_active', false)
     .lte('start_date', today)
-    .is('terminated_date', null);
+    .is('terminated_date', null)
+    .or(`end_date.is.null,end_date.gte.${today}`);
 
   if (error) {
     if (isMissingRelation(error)) {

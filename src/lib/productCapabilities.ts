@@ -29,9 +29,14 @@ export function isTenantOutboundEmailUiEnabled(): boolean {
   return false;
 }
 
-/** Finance Phase B ledger (charges / receipts / allocations) — DB-only, behind flag until migrations are approved. */
+/** Finance Phase B ledger writes — off until explicit owner approval. */
 export function isFinanceLedgerEnabled(): boolean {
   return !isDemoMode() && import.meta.env.VITE_ENABLE_FINANCE_LEDGER === 'true';
+}
+
+/** Read-only ledger views. Independent of the write flag; demo mode stays local. */
+export function isFinanceLedgerReadEnabled(): boolean {
+  return !isDemoMode();
 }
 
 /** PDF/print export from browser — allowed in production when user initiates locally. */

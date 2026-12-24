@@ -1,8 +1,8 @@
 # חבילת הפעלה ידנית — NexEstate
 
 **יעד בלבד:** Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co`  
-**אין להחיל מהסוכן.**  
-**persist נשאר כבוי** עד אישור נפרד לשלב 4, כולל שער השרת.
+**אישור בעלים להחלה ניתן ב-24.12.2026.** הסוכן לא החיל כי ערוץ הכתיבה הזמין הוא קריאה בלבד.  
+**persist נשאר כבוי** עד שהחבילה המאוחדת עוברת ומופעל Stage 4.
 
 | משאב | נתיב |
 |------|------|
@@ -12,16 +12,18 @@
 | העתקה מלאה הוצאות+חשבוניות | `docs/owner-activation-pack/UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md` |
 | שלב 4 | `docs/owner-activation-pack/STAGE4_PERSIST_HE.md` |
 | ייבוא חוזה אמיתי ראשון | `docs/owner-activation-pack/FIRST_REAL_LEASE_IMPORT_HE.md` |
+| כרטסת פיננסית (כתיבה כבויה) | `docs/owner-activation-pack/FINANCE_LEDGER_ACTIVATION_HE.md` |
 | קודי שלבים ישנים | `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md` |
 | מיגרציות מוחזקות | `supabase/migrations-held/` |
 
 ## מצב נוכחי (24.12.2026)
 
-- **#237** ב-`main` (`492cba9`). **Stage 1 הושלם**.
+- **#238** ב-`main` (`07969de`). **Stage 1 הושלם**.
 - ספירות: חוזים 29 · שוכרים 31 · יחידות 30.
 - מיגרציה `20261219130000` רשומה.
 - Stage 2 / 3 / 3b לא הוחלו. persist כבוי.
 - `operating_expenses` ודלי `ai-invoice-imports` לא קיימים.
+- כרטסת: אובייקטים קיימים, 0 חיובים/תקבולים. צפייה לקריאה אפשרית אחרי פרסום הקוד. כתיבה כבויה.
 - הנתונים העסקיים שייכים לנכס הבעלים. אין לתקן חוזים ישנים עכשיו. ההיסטוריה נשמרת.
 - בידוד Storage בפרוד עדיין לא נבדק בחשבון זר.
 

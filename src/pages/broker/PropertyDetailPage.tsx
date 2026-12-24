@@ -24,7 +24,7 @@ import {
   propertyToWizardValues,
 } from '../../components/property/ManagedPropertyCreateWizard';
 import { PropertyFinancePanel } from '../../components/finance/PropertyFinancePanel';
-import { isFinanceLedgerEnabled } from '../../lib/productCapabilities';
+import { isFinanceLedgerReadEnabled } from '../../lib/productCapabilities';
 import { sanitizeManagedPropertyUpdate } from '../../lib/marketingGuard';
 import { isBrokerageDraftLink } from '../../lib/services/brokerageAgreementDraftService';
 import { PropertyCoverImage } from '../../components/property/PropertyCoverImage';
@@ -397,11 +397,11 @@ export function PropertyDetailPage() {
       {tab === 'leases' && id && <PropertyTenantsSection propertyId={id} view="leases" />}
       {tab === 'payments' && id && (
         <div className="workspace-tab-content space-y-8">
-          {isFinanceLedgerEnabled() ? (
+          {isFinanceLedgerReadEnabled() ? (
             <section className="space-y-3 rounded-2xl border border-border/80 bg-card/50 p-4 sm:p-5">
               <h2 className="text-lg font-semibold">כרטסת פיננסית</h2>
               <p className="text-meta text-xs leading-relaxed">
-                חיובים, תקבולים ומונים — לא כוללים את רשומות תשלומי השכירות ההיסטוריים.
+                חיובים, תקבולים ומונים — לא כוללים את רשומות תשלומי השכירות ההיסטוריים. כתיבה נשארת כבויה עד אישור נפרד.
               </p>
               <PropertyFinancePanel propertyId={id} />
             </section>

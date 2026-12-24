@@ -26,4 +26,15 @@ describe('productCapabilities flags', () => {
     const { isFinanceLedgerEnabled } = await import('./productCapabilities');
     expect(isFinanceLedgerEnabled()).toBe(false);
   });
+
+  it('allows read-only ledger views without the write flag', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_QA_DEMO', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://ynpdtbgmbunntckqmcaf.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJ-test-anon-not-demo-key');
+    vi.stubEnv('VITE_ENABLE_FINANCE_LEDGER', 'false');
+    const mod = await import('./productCapabilities');
+    expect(mod.isFinanceLedgerEnabled()).toBe(false);
+    expect(mod.isFinanceLedgerReadEnabled()).toBe(true);
+  });
 });

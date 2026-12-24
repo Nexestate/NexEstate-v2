@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `492cba9` — מיזוג #237 |
-| ענף עבודה | `docs/handover-after-237` |
+| `main` אחרון | `07969de` — מיזוג #238 |
+| ענף עבודה | `feature/live-ops-modules-and-ledger-honesty` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
@@ -45,7 +45,7 @@
 
 דגלים רגישים (Production / Preview ב-Vercel, לא ב-Git):
 
-- `VITE_ENABLE_AI_LEASE_PERSIST` — **כבוי** בפרוד
+- `VITE_ENABLE_AI_LEASE_PERSIST` — **כבוי** בפרוד. אישור Stage 4 קיים, אך Vercel CLI הנוכחי אינו על `nexestate_v2`.
 - `VITE_ENABLE_AI_LEASE_STORAGE` — לפי צורך
 - `VITE_ENABLE_FINANCE_LEDGER` — **כבוי**
 - `VITE_ENABLE_VIDEO_STUDIO` — **כבוי**
@@ -73,8 +73,11 @@
 - שער persist בשרת — לא קיים עד Stage 3
 - `operating_expenses` — לא קיים
 - דלי `ai-invoice-imports` — לא קיים
+- כרטסת: views ו-RPC קיימים; `billing_charges=0`; `payment_receipts=0`
+- קוד מקומי מציג כרטסת לקריאה; כתיבה נשארת כבויה עד אישור נפרד
 - בידוד Storage בפרוד **לא** אומת בחשבון זר
 - persist כבוי
+- אישור החלה ניתן; הסוכן לא החיל כי אין ערוץ כתיבה פעיל
 
 ## מסמכי MASTER וחבילת הפעלה
 
@@ -85,15 +88,16 @@
 - `docs/owner-activation-pack/STAGE4_PERSIST_HE.md`
 - `docs/owner-activation-pack/FIRST_REAL_LEASE_IMPORT_HE.md`
 - `docs/owner-activation-pack/UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md`
+- `docs/owner-activation-pack/FINANCE_LEDGER_ACTIVATION_HE.md`
 - `docs/owner-activation-pack/OWNER_SQL_COPY_PASTE_HE.md`
 - `docs/RESUME_ON_ANOTHER_PC_HE.md`
 
-## משימות ממתינות לאישור בעלים
+## משימות ממתינות — אישור כבר ניתן, חסרה גישת כתיבה
 
-1. חבילה מאוחדת Stage 2+3+3b — `UNIFIED_STAGE2_3_3B_COPY_PASTE_HE.md`
-2. שלב 4 persist — `STAGE4_PERSIST_HE.md` ואז ייבוא חוזה ראשון
-3. הוצאות תפעול ודלי חשבוניות — `UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md`, אישור נפרד
-4. `VITE_ENABLE_FINANCE_LEDGER`
+1. חבילה מאוחדת Stage 2+3+3b — `UNIFIED_STAGE2_3_3B_COPY_PASTE_HE.md` (אושר, לא הוחל: אין כתיבת SQL)
+2. שלב 4 persist — רק אחרי הצלחת סעיף 1, כולל Vercel Production של `nexestate_v2`
+3. הוצאות תפעול ודלי חשבוניות — `UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md` (אושר, לא הוחל)
+4. `VITE_ENABLE_FINANCE_LEDGER` — עדיין כבוי, אישור נפרד
 5. Edge / cron להפעלת חוזים עתידיים — לא להפעיל
 6. בדיקת בידוד Storage בפרוד עם חשבון נוסף
 
@@ -127,4 +131,4 @@ npm run build
 
 ## נקודת המשך (24.12.2026)
 
-#237 מוזג ל-`main` (`492cba9`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+#238 מוזג ל-`main` (`07969de`). Stage 1 הושלם. אישור החלה ניתן, אך Stage 2+3+3b לא הוחל כי אין ערוץ כתיבה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
