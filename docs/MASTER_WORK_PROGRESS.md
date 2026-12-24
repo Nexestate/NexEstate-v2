@@ -2,6 +2,13 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 24.12.2026 — #230 בפרוד, UAT רענון עבר, חבילת הפעלה מעודכנת
+
+- **#230** מוזג (`4779cce`). פרוד: שחזור מסמך ו-`session.json` מהשרת.
+- **UAT רענון (בעלים):** אחרי «המשך טיפול» — שלב הייבוא שוחזר והתקבלה «המסמך נטען מהאחסון הפרטי בשרת.»
+- חבילת הפעלה: ניקוי UAT רק Storage UI/API (`STAGE1-UAT-CLEANUP_UI_HE.md`); בוטלה מחיקת SQL; Stage 3 כולל `contract_fields` באותה טרנזקציה; נוסף שלב 3b; טבלת תלויות ב-`README_HE.md`. מעבר מחשבים: `WORKSPACE_HANDOVER_HE.md`, `RESUME_ON_ANOTHER_PC_HE.md`.
+- נותר לבעלים: ניקוי שני אובייקטי UAT → `record-stage1-migration.sql` → Stage 2/3/3b. persist כבוי.
+
 ## 23.12.2026 — UAT Storage אומת, שחזור session.json, persist כבוי
 
 - העלאת `חוזה-בדיקת-אחסון-סינתטי.pdf` אומתה ב-MCP קריאה בלבד: PDF 703 בתים + `session.json` 6315 בתים בתיקיית הברוקר. ספירות 29/31/30, Storage 14. Stage 1 עדיין לא נרשם.

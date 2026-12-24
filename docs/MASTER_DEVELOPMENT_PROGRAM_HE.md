@@ -2,10 +2,15 @@
 
 **מקור אמת מרכזי לתכנון** (משלים את `docs/comms-audit/FUTURE_ADMIN_COMMS_ROADMAP_HE.md` — לא מחליף משימות קיימות).  
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
-**עודכן:** 23.12.2026
+**עודכן:** 24.12.2026
+
+## מצב אחרי #230 ו-UAT רענון — 24.12.2026
+- **#230** בפרוד (`4779cce`): שחזור טיוטה ו-`session.json` מ-Storage. **UAT רענון עבר** — «המסמך נטען מהאחסון הפרטי בשרת.»
+- **Stage 1 helper** הוחל; רישום `20261219130000` ממתין לניקוי UAT (Storage UI/API בלבד, לא SQL) ואז `record-stage1-migration.sql`.
+- **persist כבוי.** Stage 2 / 3 / 3b לא הוחלו. חבילה: `docs/owner-activation-pack/README_HE.md`. מעבר מחשבים: `docs/WORKSPACE_HANDOVER_HE.md`.
 
 ## מצב אחרי Stage 1 Storage — 23.12.2026 (ערב)
-- **Stage 1 הוחל ידנית** בפרוד (`20261219130000` helper + מדיניות). Preflight/Verify עברו; MCP קריאה בלבד תואם. העלאת UAT אומתה: PDF + `session.json` ב-Storage. רישום ב-`schema_migrations` ממתין לרענון מהשרת, בידוד וניקוי שני אובייקטי הבדיקה. Rollback: `stage1-storage-rollback.sql` / held rollback.
+- **Stage 1 הוחל ידנית** בפרוד (`20261219130000` helper + מדיניות). Preflight/Verify עברו; MCP קריאה בלבד תואם. העלאת UAT אומתה: PDF + `session.json` ב-Storage. Rollback: `stage1-storage-rollback.sql` / held rollback.
 - #229 פורסם (`86a06e8`). **persist כבוי.** טבלת `lease_rental_history` ו-RPC אטומי **לא** הוחלו — Stage 2/3 רק באישור נפרד.
 - יעד הפיתוח המרכזי נשאר ייבוא חוזים אמיתי. שחזור טיוטה מהשרת, שדות חוזה נוספים וחוזים עתידיים מתקדמים בלי להפעיל persist.
 - CI: `unit-and-build` ו-Playwright רצים על כל PR (כולל תיעוד) כדי לאפשר required checks בלי לחסום docs. ל-`Adwrks365` עדיין אין admin לשינוי ruleset.
