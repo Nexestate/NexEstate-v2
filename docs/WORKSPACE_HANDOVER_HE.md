@@ -17,9 +17,9 @@
 
 | | |
 |--|--|
-| ענף עבודה פעיל | `feature/activation-pack-uat-handover` (אחרי מיזוג — `main`) |
-| `main` אחרון | `4779cce` — מיזוג #230 |
-| PR פתוחים | בדקו `gh pr list` אחרי סנכצון |
+| ענף עבודה פעיל | `feature/pack-integrity-and-modules` (`431c392`) עד מיזוג; אחר כך `main` |
+| `main` אחרון | `b70a4f1` — מיזוג #231 |
+| PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 ## סביבת פיתוח
 
@@ -106,7 +106,14 @@ npm run build
 
 ## שמירת עבודה במחשב השני
 
-אם יש שינויים מקומיים ישנים: **אל** `reset --hard`. צרו ענף, commit, push, או העתיקו קבצים לפני `git pull`. טיוטות ייבוא: גם בשרת (`session.json`) אחרי #230.
+אין לבצע `git pull` באופן עיוור. קודם:
+
+1. `git status`
+2. `git stash list`
+3. `git branch -vv`
+4. `git log --oneline origin/main..HEAD` אחרי `git fetch origin` בלבד
+
+אם יש שינויים מקומיים, stash, או commits שלא הועלו: עצרו, שמרו ענף, ואל תדרסו. רק אם העץ נקי אפשר לעדכן מול `origin/main`. **אל** `reset --hard`. טיוטות ייבוא: גם בשרת (`session.json`) אחרי #230.
 
 ## נקודת המשך (24.12.2026)
 

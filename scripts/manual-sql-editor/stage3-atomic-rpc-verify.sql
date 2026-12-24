@@ -38,6 +38,12 @@ SELECT 'apply_checks_banned', (
   SELECT (pg_get_functiondef(p.oid) LIKE '%admin_is_user_banned%')::text
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname = 'apply_lease_import_atomic'
+), 'true'
+UNION ALL
+SELECT 'apply_includes_contract_fields', (
+  SELECT (pg_get_functiondef(p.oid) LIKE '%apply_lease_contract_fields%')::text
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'apply_lease_import_atomic'
 ), 'true';
 
 SELECT p.proname,

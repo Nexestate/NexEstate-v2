@@ -2,6 +2,9 @@
 -- Target: ynpdtbgmbunntckqmcaf
 -- Missing document values never overwrite existing lease columns.
 -- Required before persist when contract_fields are sent in the atomic payload.
+-- Authenticated clients cannot EXECUTE this function directly; only the atomic persist RPC may call it.
+
+BEGIN;
 
 CREATE OR REPLACE FUNCTION public.apply_lease_contract_fields(p_lease_id uuid, p_fields jsonb)
 RETURNS jsonb
@@ -62,5 +65,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+
+COMMIT;

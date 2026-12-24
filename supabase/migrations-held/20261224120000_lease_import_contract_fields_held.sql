@@ -63,5 +63,4 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.apply_lease_contract_fields(uuid, jsonb) FROM PUBLIC, anon, authenticated;

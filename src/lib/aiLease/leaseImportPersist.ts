@@ -60,28 +60,6 @@ export async function persistLeaseImportIfEnabled(input: {
 
   const client = requireSupabase();
   const { data, error } = await client.rpc('apply_lease_import_atomic', { p_payload: built.payload });
-  const savedLeaseId =
-    data && typeof data === 'object' && typeof (data as { lease_id?: unknown }).lease_id === 'string'
-      ? (data as { lease_id: string }).lease_id
-      : built.payload.lease_id;
-  // apply_lease_import_atomic (held Stage 3+) applies contract_fields in the same transaction when present.
-  // Fallback RPC below only when an older atomic build without inline fields is still deployed.
-  if (!error && savedLeaseId && built.payload.contract_fields && Object.keys(built.payload.contract_fields).length > 0) {
-    const { error: fieldsError } = await client.rpc('apply_lease_contract_fields', {
-      p_lease_id: savedLeaseId,
-      p_fields: built.payload.contract_fields,
-    });
-    if (fieldsError && !isMissingRpc(fieldsError)) {
-      return {
-        attempted: true,
-        saved: false,
-        blockedReasonHe: fieldsError.message.includes('apply_lease_contract_fields is not available')
-          ? 'שדות החוזה הנוספים דורשים החלת מיגרציית השדות לפני persist.'
-          : `השמירה נכשלה: שדות החוזה לא נכתבו באותה טרנזקציה — ${fieldsError.message}`,
-        snapshotKey: null,
-      };
-    }
-  }
   if (error) {
     if (isMissingRpc(error) || isMissingRelation(error)) {
       return {

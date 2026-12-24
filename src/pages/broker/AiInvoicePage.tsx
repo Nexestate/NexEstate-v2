@@ -37,7 +37,14 @@ export function AiInvoicePage() {
       setItems((cur) => {
         const byId = new Map(cur.map((row) => [row.id, row]));
         for (const row of serverItems) {
-          if (!byId.has(row.id)) byId.set(row.id, row);
+          const local = byId.get(row.id);
+          if (!local) {
+            byId.set(row.id, row);
+            continue;
+          }
+          const localTime = Date.parse(local.savedAt ?? '') || 0;
+          const serverTime = Date.parse(row.savedAt ?? '') || 0;
+          if (serverTime > localTime) byId.set(row.id, row);
         }
         return [...byId.values()];
       });
@@ -194,9 +201,30 @@ export function AiInvoicePage() {
                     value={item.propertyHint ?? ''}
                     onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { propertyHint: e.target.value }))}
                   />
+                  <Input
+                    label="שיוך ליחידה (טיוטה)"
+                    value={item.unitHint ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { unitHint: e.target.value }))}
+                  />
+                  <Input
+                    label="שיוך לספק (טיוטה)"
+                    value={item.vendorHint ?? item.extraction.vendor ?? ''}
+                    onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { vendorHint: e.target.value }))}
+                  />
                   {item.status === 'ready' ? (
                     <div className="flex gap-2">
-                      <Button type="button" size="sm" onClick={() => patch(item.id, (row) => ({ ...row, status: 'approved' }))}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() =>
+                          patch(item.id, (row) => ({
+                            ...row,
+                            status: 'approved',
+                            expensePosted: false,
+                            savedAt: new Date().toISOString(),
+                          }))
+                        }
+                      >
                         אישור אנושי
                       </Button>
                       <Button
@@ -209,7 +237,11 @@ export function AiInvoicePage() {
                       </Button>
                     </div>
                   ) : (
-                    <p className="text-muted-foreground">האישור והשיוך נשמרים כטיוטה מקומית. רישום הוצאה יבוצע רק לאחר אישור נפרד.</p>
+                    <p className="text-muted-foreground">
+                      {item.status === 'approved'
+                        ? 'החשבונית אושרה כטיוטה. לא נוצרה הוצאה עסקית. רישום לטבלת ההוצאות ידרוש אישור נוסף אחרי החלת הטבלה.'
+                        : 'האישור והשיוך נשמרים כטיוטה. רישום הוצאה יבוצע רק לאחר אישור נפרד.'}
+                    </p>
                   )}
                 </>
               ) : null}
