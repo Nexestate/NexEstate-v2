@@ -32,7 +32,7 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 - מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
 
 מצב ידוע (24.12.2026):
-- #236 ב-main (`8cd0f26`). Stage 1 הושלם.
+- #237 ב-main (`492cba9`). Stage 1 הושלם.
 - ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
 - חבילה מאוחדת Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי.
 - חבילת הוצאות+חשבוניות ממתינה לאישור נפרד.

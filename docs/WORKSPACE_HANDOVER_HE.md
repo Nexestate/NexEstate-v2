@@ -17,8 +17,8 @@
 
 | | |
 |--|--|
-| `main` אחרון | `8cd0f26` — מיזוג #236 |
-| ענף עבודה | `feature/unified-activation-and-modules` |
+| `main` אחרון | `492cba9` — מיזוג #237 |
+| ענף עבודה | `docs/handover-after-237` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 
 עדכון מול `origin/main` רק אם העץ נקי.
@@ -127,4 +127,4 @@ npm run build
 
 ## נקודת המשך (24.12.2026)
 
-#236 מוזג ל-`main` (`8cd0f26`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
+#237 מוזג ל-`main` (`492cba9`). Stage 1 הושלם. החבילה המאוחדת ל-Stage 2+3+3b מוכנה ולא הוחלה. persist כבוי. ראו `RESUME_ON_ANOTHER_PC_HE.md`.
