@@ -116,6 +116,28 @@ export async function createOperatingExpense(
   return { saved: true, id: (data?.id as string | undefined) ?? null, messageHe: 'ההוצאה נרשמה אחרי אישור אנושי.' };
 }
 
+export async function markOperatingExpensePaid(
+  expenseId: string,
+): Promise<{ saved: boolean; messageHe: string }> {
+  if (isDemoMode()) {
+    return { saved: false, messageHe: 'מצב הדגמה — אין עדכון הוצאה עסקית.' };
+  }
+  if (!expenseId) {
+    return { saved: false, messageHe: 'חסר מזהה הוצאה.' };
+  }
+  const client = requireSupabase();
+  const { error } = await client
+    .from('operating_expenses')
+    .update({ payment_status: 'paid', updated_at: new Date().toISOString() })
+    .eq('id', expenseId)
+    .neq('payment_status', 'cancelled');
+  if (isMissingRelation(error)) {
+    return { saved: false, messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת.' };
+  }
+  if (error) throw error;
+  return { saved: true, messageHe: 'ההוצאה סומנה כשולמה.' };
+}
+
 export async function cancelOperatingExpense(
   expenseId: string,
 ): Promise<{ saved: boolean; messageHe: string }> {

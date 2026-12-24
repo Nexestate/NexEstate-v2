@@ -1,8 +1,24 @@
 import type { IsolatedSaveHistory, IsolatedSaveOperation } from '../aiLease/isolatedAtomicSave';
+import { businessTodayYmd } from '../datetimeIl';
 import { isDemoMode, isMissingRelation, requireSupabase } from './serviceHelpers';
 import type { RentalHistoryScope } from '../aiLease/rentalHistory';
+import type { HistoryCatalogNames } from '../aiLease/rentalHistoryDisplay';
 
 export type RentalHistorySource = 'database' | 'isolated' | 'unavailable';
+
+export type RentalTimelineLease = {
+  id: string;
+  tenantId: string | null;
+  tenantName: string;
+  unitId: string | null;
+  unitNumber: string;
+  startDate: string | null;
+  endDate: string | null;
+  monthlyRent: number | null;
+  isActive: boolean;
+  terminatedDate: string | null;
+  timeline: 'previous' | 'current' | 'future';
+};
 
 type HistoryRow = {
   id: string;
@@ -99,4 +115,85 @@ export async function fetchRentalHistory(
     throw error;
   }
   return { source: 'database', rows: ((data ?? []) as HistoryRow[]).map(mapHistoryRow) };
+}
+
+function timelineOf(row: {
+  is_active: boolean | null;
+  start_date: string | null;
+  end_date: string | null;
+  terminated_date: string | null;
+}, today: string): RentalTimelineLease['timeline'] {
+  const start = row.start_date ?? '';
+  const end = row.terminated_date ?? row.end_date ?? '';
+  if (!row.is_active && start && start > today) return 'future';
+  if (!row.is_active || (end && end < today)) return 'previous';
+  return 'current';
+}
+
+export async function fetchRentalTimeline(
+  managerId: string,
+  scope: RentalHistoryScope,
+): Promise<{ leases: RentalTimelineLease[]; catalog: HistoryCatalogNames }> {
+  if (isDemoMode() || !managerId) return { leases: [], catalog: {} };
+  const client = requireSupabase();
+  let query = client
+    .from('leases')
+    .select(
+      'id, tenant_id, unit_id, property_id, start_date, end_date, monthly_rent, is_active, terminated_date, tenants(full_name), property_units(unit_number)',
+    )
+    .eq('manager_id', managerId)
+    .order('start_date', { ascending: true });
+
+  if (scope.unitId) query = query.eq('unit_id', scope.unitId);
+  else if (scope.leaseId) query = query.eq('id', scope.leaseId);
+  else if (scope.tenantId) query = query.eq('tenant_id', scope.tenantId);
+  else if (scope.propertyId) query = query.eq('property_id', scope.propertyId);
+  else return { leases: [], catalog: {} };
+
+  const { data, error } = await query;
+  if (error) {
+    if (isMissingRelation(error)) return { leases: [], catalog: {} };
+    throw error;
+  }
+
+  const today = businessTodayYmd();
+  const catalog: HistoryCatalogNames = { tenants: {}, units: {} };
+  const leases = ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
+    const tenant = row.tenants as { full_name?: string } | null;
+    const unit = row.property_units as { unit_number?: string } | null;
+    const tenantId = (row.tenant_id as string | null) ?? null;
+    const unitId = (row.unit_id as string | null) ?? null;
+    const tenantName = tenant?.full_name?.trim() || tenantId || '—';
+    const unitNumber = unit?.unit_number?.trim() || unitId || '—';
+    if (tenantId) catalog.tenants![tenantId] = tenantName;
+    if (unitId) catalog.units![unitId] = unitNumber;
+    return {
+      id: String(row.id),
+      tenantId,
+      tenantName,
+      unitId,
+      unitNumber,
+      startDate: (row.start_date as string | null) ?? null,
+      endDate: (row.end_date as string | null) ?? null,
+      monthlyRent: row.monthly_rent == null ? null : Number(row.monthly_rent),
+      isActive: Boolean(row.is_active),
+      terminatedDate: (row.terminated_date as string | null) ?? null,
+      timeline: timelineOf(
+        {
+          is_active: (row.is_active as boolean | null) ?? false,
+          start_date: (row.start_date as string | null) ?? null,
+          end_date: (row.end_date as string | null) ?? null,
+          terminated_date: (row.terminated_date as string | null) ?? null,
+        },
+        today,
+      ),
+    };
+  });
+
+  if (scope.leaseId && leases[0]?.unitId) {
+    const unitTimeline = await fetchRentalTimeline(managerId, { unitId: leases[0].unitId, propertyId: scope.propertyId });
+    return unitTimeline;
+  }
+
+  return { leases, catalog };
 }

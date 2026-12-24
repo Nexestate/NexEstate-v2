@@ -15,16 +15,27 @@ import {
   cancelOperatingExpense,
   createOperatingExpense,
   fetchOperatingExpenses,
+  markOperatingExpensePaid,
   sumOperatingExpenses,
 } from '../../lib/finance/operatingExpensesService';
 import { fetchAccessiblePropertyIds, fetchProperties } from '../../lib/services';
+import { fetchVendorsForSession } from '../../lib/services/serviceRequestsService';
 import { isDemoMode } from '../../lib/services/serviceHelpers';
 import { formatCurrency } from '../../lib/utils';
+
+const STATUS_HE: Record<string, string> = {
+  unpaid: 'לא שולם',
+  paid: 'שולם',
+  partial: 'שולם חלקית',
+  cancelled: 'בוטל',
+};
 
 export function ExpensesPage() {
   const { user } = useAuth();
   useSetPageHeader('הוצאות תפעול', 'רישום ידני אחרי אישור — בלי סכומי הדגמה');
   const [propertyId, setPropertyId] = useState('');
+  const [unitId, setUnitId] = useState('');
+  const [vendorId, setVendorId] = useState('');
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [vatAmount, setVatAmount] = useState('');
@@ -34,21 +45,37 @@ export function ExpensesPage() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user?.id) return { expenses: null, properties: [] as Array<{ id: string; title: string }> };
+    if (!user?.id) {
+      return {
+        expenses: null,
+        properties: [] as Array<{ id: string; title: string; units: Array<{ id: string; unit_number: string }> }>,
+        vendors: [] as Array<{ id: string; name: string }>,
+      };
+    }
     const ids = await fetchAccessiblePropertyIds(user.id, user.role);
-    const [expenses, properties] = await Promise.all([
+    const [expenses, properties, vendors] = await Promise.all([
       fetchOperatingExpenses(ids),
       fetchProperties(undefined, { portfolio: 'managed' }),
+      fetchVendorsForSession(user.id),
     ]);
     return {
       expenses,
-      properties: properties.filter((row) => ids.includes(row.id)).map((row) => ({ id: row.id, title: row.title })),
+      properties: properties
+        .filter((row) => ids.includes(row.id))
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          units: row.units.map((unit) => ({ id: unit.id, unit_number: unit.unit_number })),
+        })),
+      vendors: vendors.vendors.map((row) => ({ id: row.id, name: row.name })),
     };
   }, [user?.id, user?.role]);
 
   const { data, loading, error, reload } = useAsyncData(load, [load]);
   const expenses = data?.expenses;
   const properties = data?.properties ?? [];
+  const vendors = data?.vendors ?? [];
+  const units = properties.find((row) => row.id === propertyId)?.units ?? [];
   const total = expenses?.available ? sumOperatingExpenses(expenses.rows) : null;
 
   async function handleCreate() {
@@ -59,6 +86,8 @@ export function ExpensesPage() {
       const result = await createOperatingExpense({
         managerId: user.id,
         propertyId,
+        unitId: unitId || null,
+        vendorId: vendorId || null,
         category,
         amount: Number(amount),
         vatAmount: vatAmount === '' ? null : Number(vatAmount),
@@ -71,6 +100,8 @@ export function ExpensesPage() {
         setAmount('');
         setVatAmount('');
         setDescription('');
+        setUnitId('');
+        setVendorId('');
         await reload();
       }
     } catch (err) {
@@ -117,12 +148,46 @@ export function ExpensesPage() {
                 <select
                   className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
                   value={propertyId}
-                  onChange={(e) => setPropertyId(e.target.value)}
+                  onChange={(e) => {
+                    setPropertyId(e.target.value);
+                    setUnitId('');
+                  }}
                 >
                   <option value="">בחרו נכס</option>
                   {properties.map((row) => (
                     <option key={row.id} value={row.id}>
                       {row.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                יחידה
+                <select
+                  className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                  value={unitId}
+                  onChange={(e) => setUnitId(e.target.value)}
+                  disabled={!propertyId}
+                >
+                  <option value="">כל הנכס</option>
+                  {units.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      יחידה {row.unit_number}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                ספק
+                <select
+                  className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                  value={vendorId}
+                  onChange={(e) => setVendorId(e.target.value)}
+                >
+                  <option value="">ללא ספק</option>
+                  {vendors.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
                     </option>
                   ))}
                 </select>
@@ -158,23 +223,40 @@ export function ExpensesPage() {
                   {row.category} · {formatCurrency(row.amount)}
                 </p>
                 <p className="text-muted-foreground">
-                  {formatBusinessDate(row.expense_date)} · {row.payment_status}
+                  {formatBusinessDate(row.expense_date)} · {STATUS_HE[row.payment_status] ?? row.payment_status}
                   {row.vat_amount == null ? ' · מע״מ לא ידוע' : ` · מע״מ ${formatCurrency(row.vat_amount)}`}
                 </p>
                 {row.description ? <p>{row.description}</p> : null}
                 {row.payment_status !== 'cancelled' ? (
-                  <Button
-                    type="button"
-                    className="mt-2"
-                    onClick={() => {
-                      void cancelOperatingExpense(row.id).then(async (result) => {
-                        setSaveMessage(result.messageHe);
-                        if (result.saved) await reload();
-                      });
-                    }}
-                  >
-                    ביטול הוצאה
-                  </Button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {row.payment_status !== 'paid' ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          void markOperatingExpensePaid(row.id).then(async (result) => {
+                            setSaveMessage(result.messageHe);
+                            if (result.saved) await reload();
+                          });
+                        }}
+                      >
+                        סימון כשולם
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void cancelOperatingExpense(row.id).then(async (result) => {
+                          setSaveMessage(result.messageHe);
+                          if (result.saved) await reload();
+                        });
+                      }}
+                    >
+                      ביטול הוצאה
+                    </Button>
+                  </div>
                 ) : null}
               </li>
             ))}

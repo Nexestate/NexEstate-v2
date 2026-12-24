@@ -61,6 +61,8 @@ export function LeaseImportInlineField({
 
   return (
     <div
+      data-testid="lease-import-inline-field"
+      data-field-label={label}
       className={cn(
         'rounded-lg border border-transparent px-2 py-2 text-[15px] leading-snug',
         conflict && 'border-warning/40 bg-warning/5',

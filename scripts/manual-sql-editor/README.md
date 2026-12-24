@@ -2,7 +2,7 @@
 
 **Target only:** Supabase project `ynpdtbgmbunntckqmcaf` (`https://ynpdtbgmbunntckqmcaf.supabase.co`).
 
-Run scripts in the Supabase Dashboard **SQL Editor** as the owner account. Apply **one stage at a time**. Do not combine stages in a single run.
+Run scripts in the Supabase Dashboard **SQL Editor** as the owner account. Preferred path: `unified-stage2-3-3b-apply-verify-record.sql` as one copy-paste. The older one-stage files remain available.
 
 | Stage | Purpose | Apply file | Rollback file | Unrecord |
 |-------|---------|------------|---------------|----------|

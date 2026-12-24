@@ -12,7 +12,11 @@ export function PaymentsPage() {
         <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
           מצב הדגמה — הסכומים במסך זה אינם נתוני פרודקשן.
         </p>
-      ) : null}
+      ) : (
+        <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          תשלומי השכירות נטענים מהשרת. כתיבת כרטסת פיננסית נשארת כבויה עד אישור נפרד. יתרה חסרה אינה מוצגת כאפס.
+        </p>
+      )}
       <GlobalPortfolioBanner moduleLabel="תשלומים" globalPath="/broker/payments" />
       <PortfolioLedgerSummary />
       <ManagedPaymentsSection />
