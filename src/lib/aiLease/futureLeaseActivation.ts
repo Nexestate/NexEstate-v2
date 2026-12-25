@@ -9,6 +9,7 @@ export type FutureActivationConflict = {
     | 'unit_property_mismatch'
     | 'competing_future_lease'
     | 'units_unavailable'
+    | 'already_ended'
     | 'not_yet_effective';
   messageHe: string;
 };
@@ -58,6 +59,9 @@ export function evaluateFutureLeaseActivation(
     };
   }
 
+  if (lease.end_date && lease.end_date < today) {
+    return { leaseId: lease.id, code: 'already_ended', messageHe: 'תקופת החוזה הסתיימה. נדרשת בדיקה ידנית.' };
+  }
   const unitIds = unitIdsOf(lease);
   const competing = state.leases.find(
     (row) =>

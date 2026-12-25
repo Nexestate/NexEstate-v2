@@ -1,6 +1,6 @@
 # פרומפט להמשך סוכן במחשב אחר
 
-העתיקו את הבלוק למטה לשיחה חדשה ב-Cursor (Agent). אין לשנות הגדרות Git גלובליות. אין `reset --hard`, force push, או מחיקת תיקיות.
+העתיקו את הבלוק למטה לשיחה חדשה ב-Codex או ב-Cursor. אין לשנות הגדרות Git גלובליות. אין `reset --hard`, force push, או מחיקת תיקיות.
 
 ---
 
@@ -17,28 +17,14 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 
 בצע לפי הסדר:
 1. זהה תיקיית עבודה (clone או עדכון). אם יש ספק בגרסה — clone נקי לתיקייה נפרדת (למשל NexEstate-v2-clean) בלי למחוק את העותק הישן.
-2. git status · git stash list · git branch -vv. אל תדרוס שינויים מקומיים ואל תעשה pull עיוור.
-3. git fetch origin בלבד. רק אם העץ נקי ואין commits מקומיים שלא הועלו: checkout main ועדכון זהיר מול origin/main. אחרת שמור ענף/stash ועצור.
-4. npm ci · npm test · npm run build
-5. ודא .env מקומי (לא ב-Git) עם VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY לפרויקט NexEstate.
-6. gh auth status — פרויקט Nexestate בלבד.
-7. MCP Supabase קריאה בלבד: ספירות חוזים/שוכרים/יחידות, מצב schema_migrations, Storage ai-lease-imports תוך התעלמות מ-.emptyFolderPlaceholder.
-8. קריאת PRים פתוחים: gh pr list
+2. git status · git branch -vv · git log -1. המשך באותו ענף feat/security-search-branding-activation מעל 107784a. אל תדרוס שינויים מקומיים.
+3. קרא את docs/MASTER_DEVELOPMENT_PROGRAM_HE.md ואת docs/owner-activation-pack/STORAGE_DOCUMENT_ISOLATION_HE.md.
+4. לפי דיווח הבעלים Stage 2+3+3b הוחל ידנית וכל 13 הבדיקות עברו. אין להריץ שוב. ספירות אחרי ההחלה 29 חוזים, 31 שוכרים, 30 יחידות, writes_enabled=false. שני חיבורי Supabase דחו קריאה ו-Vercel לא הציג את nexestate_v2. אין אימות חי נוסף. Persist וכתיבת כרטסת נשארים כבויים לפי המצב האחרון הידוע.
 
-מגבלות קשיחות:
-- persist ו-VITE_ENABLE_FINANCE_LEDGER כבויים. מיגרציות שאושרו ב-24.12 לא הוחלו כי אין ערוץ כתיבה. אין Edge/cron.
-- אין מחיקת נתונים עסקיים · אין RLS חלש · אין PAT/איפוס סיסמה · אין push ל-main.
-- #118, #144/#149 HOLD, C1, Video Studio OFF, iCount OFF, 62000 ללא שינוי.
-- מחיקת Storage רק UI/API — לא DELETE SQL על storage.objects.
+ענף feat/security-search-branding-activation מעל 107784a (#242). הושלמו מיתוג הבית ותקציר באנגלית, חיפוש רב-תחומי עם מסננים בכתובת, הרשמה לפי role ו-intent, עמוד נכס עם מחיר למ״ר, מפרסם ומודעות דומות, הפעלת חוזים דרך RPC ורענון היסטוריה. SQL בידוד מסמכים ותיקון טריגר הרשמה מוחזקים בלבד.
+בדיקות מקומיות עברו ב-TypeScript וב-Build, 41 בדיקות ממוקדות, Chromium עם נתוני דמה ברוחבי 360, 390 ו-430, ובדיקות SQL ב-PGlite עם סכמת בדיקה. אין אימות מול Supabase Storage אמיתי. לפני אישור נדרש אימות הרשאות, חתימה וקישורים קיימים בסביבת בדיקה.
 
-מצב ידוע (24.12.2026):
-- #241 ב-main (`64f02a9`) הוסיף את פרקי המפות והמיתוג. Stage 1 הושלם.
-- ספירות 29/31/30. 12 קבצי Storage בלי placeholder.
-- אישור בעלים להחלת Stage 2+3+3b, Stage 4 והוצאות ניתן. לא הוחל: SQL קריאה בלבד, PAT 401, Vercel CLI לא על nexestate_v2.
-- persist כבוי. כתיבת כרטסת כבויה. צפייה בכרטסת לקריאה מוכנה בקוד. חבילת כרטסת: `docs/owner-activation-pack/FINANCE_LEDGER_ACTIVATION_HE.md`.
-- בידוד Storage בפרוד לא אומת בחשבון זר.
-
-המשך: להחיל ידנית Stage 2+3+3b, אחר כך Stage 4 ו-Vercel, ואז הוצאות. כרטסת כתיבה כבויה. תוכנית המפות והמיתוג ב-MASTER; אין להחליף ספק מפות או לייבא עסקאות בלי אישור.
+המשך מבדיקת אבטחת מסמכים בסביבת בדיקה. סדר ההפעלות ב-README של החבילה. אין לשנות פרודקשן ללא אישור.
 ```
 
 ---

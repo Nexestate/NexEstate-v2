@@ -32,7 +32,7 @@ interface RoleSelectorProps {
 export function RoleSelector({ value, onChange }: RoleSelectorProps) {
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-foreground">אני...</p>
+      <p className="text-sm font-medium text-foreground">מה תרצו לעשות בפלטפורמה?</p>
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {REGISTER_ROLES.map(({ value: roleValue, label, icon: Icon }) => {
           const selected = value === roleValue;
@@ -40,6 +40,7 @@ export function RoleSelector({ value, onChange }: RoleSelectorProps) {
             <button
               key={roleValue}
               type="button"
+              aria-pressed={selected}
               onClick={() => onChange(roleValue)}
               className={cn(
                 'flex flex-col items-center gap-2 rounded-xl border px-2 py-4 text-center transition-all',

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { PageHero } from '../../components/market/PageHero';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -8,7 +9,9 @@ import { computeYieldResults } from '../../lib/calculatorYield';
 import { formatCurrency } from '../../lib/utils';
 
 export function CalculatorPage() {
-  const [price, setPrice] = useState('2000000');
+  const [searchParams] = useSearchParams();
+  const priceFromQuery = searchParams.get('price');
+  const [price, setPrice] = useState(priceFromQuery && Number(priceFromQuery) > 0 ? priceFromQuery : '2000000');
   const [rent, setRent] = useState('8000');
   const [expenses, setExpenses] = useState('1500');
   const [downPayment, setDownPayment] = useState('500000');

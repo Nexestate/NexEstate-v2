@@ -32,16 +32,16 @@ import { ProductScreenshot } from './ProductScreenshot';
 
 const HIGHLIGHTS = [
   { value: 'ניהול נכסים', label: 'יחידות, שוכרים וחוזים' },
-  { value: 'חתימה דיגיטלית', label: 'הסכמי תיווך מקוונים' },
+  { value: 'חיפוש נכסים', label: 'מכירה, השכרה ומסחרי' },
   { value: 'שיווק נכסים', label: 'מודעות ודף מתווך ציבורי' },
   { value: 'שיתוף נכסים', label: 'הרשאות צפייה ועריכה' },
 ];
 
 const QUICK_LINKS = [
-  { label: 'דירה בתל אביב', href: '/market?category=דירות' },
-  { label: 'משרדים להשכרה', href: '/market?category=משרדים' },
-  { label: 'מגרש בראשון לציון', href: '/market?category=מגרשים' },
-  { label: 'מכירות פומביות', href: '/auctions' },
+  { label: 'דירה בתל אביב', href: '/market?q=דירה בתל אביב' },
+  { label: 'משרדים להשכרה', href: '/market?q=משרדים להשכרה' },
+  { label: 'מחסנים', href: '/market?category=מחסנים' },
+  { label: 'מגרש בראשון לציון', href: '/market?q=מגרש בראשון לציון' },
 ];
 
 const CATEGORIES = [
@@ -235,11 +235,12 @@ function AuctionCard({ auction }: { auction: typeof AUCTIONS[0] }) {
 
 export function HeroSection() {
   const navigate = useNavigate();
+  const [english, setEnglish] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSearch = () => {
     const params = new URLSearchParams();
-    if (searchQuery) params.set('q', searchQuery);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
     navigate(`/market${params.toString() ? `?${params}` : ''}`);
   };
 
@@ -251,14 +252,21 @@ export function HeroSection() {
       <div className="pointer-events-none absolute start-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl animate-pulse-glow" />
 
       <div className="relative mx-auto max-w-4xl text-center">
-        <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-[4.5rem]">
-          <span className="text-foreground">מצא. פרסם. סגור </span>
-          <span className="text-primary">עסקה.</span>
-        </h1>
-
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
-          פלטפורמת נדל״ן לשוק הישראלי — שוק ציבורי, כלי מתווך, חתימה דיגיטלית וניהול נכסים במקום אחד.
-        </p>
+        <div lang={english ? 'en' : 'he'} dir={english ? 'ltr' : 'rtl'}>
+          <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-[4.5rem]">
+            <span className="text-foreground">{english ? 'Real estate in Israel. ' : 'כל עולם הנדל״ן. '}</span>
+            <span className="text-primary">{english ? 'All in one place.' : 'במקום אחד.'}</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
+            {english
+              ? 'NexEstate connects property seekers, owners and real estate professionals in Israel with tools for property search, marketing and management.'
+              : 'פלטפורמת נדל״ן לשוק הישראלי, המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע — עם כלים חכמים לחיפוש, שיווק וניהול נדל״ן.'}
+          </p>
+          <button type="button" lang={english ? 'he' : 'en'} onClick={() => setEnglish(!english)}
+            className="mt-2 px-3 py-2 text-sm text-primary underline underline-offset-4">
+            {english ? 'תקציר בעברית' : 'English overview'}
+          </button>
+        </div>
 
         <div className="mx-auto mt-10 max-w-3xl animate-fade-up pt-3" style={{ animationDelay: '0.2s' }}>
           <div className="hero-search-bar relative flex items-center gap-2 rounded-full border border-primary/30 p-1.5 pe-2 backdrop-blur-xl sm:p-2 sm:pe-2.5">
@@ -361,7 +369,7 @@ export function RecentDealsSection() {
           <div>
             <h2 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-warning/15 text-base">🔥</span>
-              עסקאות אחרונות בשוק
+              דוגמאות לעסקאות נדל״ן
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">תוכן לדוגמה בלבד — לא מבוסס על רשם המקרקעין</p>
           </div>
@@ -598,7 +606,7 @@ export function LandingFooter() {
             </span>
           </Link>
           <p>
-            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, כלים מקצועיים, חתימה דיגיטלית וניהול נכסים מורשה.
+            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, שיווק, וניהול נכסים לבעלים ולאנשי מקצוע.
           </p>
         </div>
 

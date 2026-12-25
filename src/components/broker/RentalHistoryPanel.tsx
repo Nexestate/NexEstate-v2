@@ -1,3 +1,4 @@
+import { useFutureLeaseActivationRefresh } from '../../hooks/useActivateDueFutureLeases';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatBusinessDate } from '../../lib/datetimeIl';
@@ -64,11 +65,15 @@ export function RentalHistoryPanel({
   const [correctReason, setCorrectReason] = useState('');
   const [correctMessage, setCorrectMessage] = useState<string | null>(null);
 
+  const [revision, setRevision] = useState(0);
   const view = useMemo(() => {
     if (!userId) return { history: [], leases: [], blocked: [] as string[], state: null };
     const state = loadIsolatedAtomicState(userId);
-    const activation = activateDueFutureLeases(state);
-    if (activation.activatedLeaseIds.length > 0) {
+    const persistOn = isAiLeasePersistToDatabaseEnabled();
+    const activation = persistOn
+      ? { activatedLeaseIds: [] as string[], blocked: [] as { messageHe: string }[], state }
+      : activateDueFutureLeases(state);
+    if (!persistOn && activation.activatedLeaseIds.length > 0) {
       saveIsolatedAtomicState(userId, activation.state);
     }
     const next = activation.activatedLeaseIds.length > 0 ? activation.state : state;
@@ -78,8 +83,9 @@ export function RentalHistoryPanel({
       blocked: activation.blocked.map((row) => row.messageHe),
       state: next,
     };
-  }, [scope.leaseId, scope.propertyId, scope.tenantId, scope.unitId, userId]);
+  }, [scope.leaseId, scope.propertyId, scope.tenantId, scope.unitId, userId, revision]);
 
+  useFutureLeaseActivationRefresh(() => setRevision((value) => value + 1));
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;

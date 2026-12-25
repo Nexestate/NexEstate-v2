@@ -1,91 +1,84 @@
 import { Film, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { PageHero } from '../../components/market/PageHero';
 import { MarketingAdvancedFilters } from '../../components/market/MarketingAdvancedFilters';
 import { Button } from '../../components/ui/Button';
-import { parseHebrewListingQuery } from '../../lib/hebrewListingQueryParser';
 import {
-  searchPublishedMarketingListings,
+  searchPublishedMarketingListingsPage,
   type MarketingSearchFilters,
   type MarketingSearchHit,
 } from '../../lib/marketingListingSearch';
+import { readMarketSearchState, writeMarketSearchParams } from '../../lib/marketSearchUrl';
 import { formatListingPrice } from '../../lib/utils';
+
+const PAGE_SIZE = 24;
 
 export function MarketPageLive() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [nlQuery, setNlQuery] = useState('');
-  const [parsedLabels, setParsedLabels] = useState<string[]>([]);
-  const [filters, setFilters] = useState<MarketingSearchFilters>(() => {
-    const listingType = searchParams.get('type');
-    const initial: MarketingSearchFilters = {};
-    if (listingType === 'rent' || listingType === 'sale') initial.listingType = listingType;
-    if (searchParams.get('category') === 'מסחרי') {
-      initial.storeDisplayWindow = true;
-    }
-    return initial;
-  });
+  const initial = readMarketSearchState(searchParams);
+  const [nlQuery, setNlQuery] = useState(initial.q);
+  const [parsedLabels, setParsedLabels] = useState<string[]>(initial.parsedLabels);
+  const [unrecognized, setUnrecognized] = useState(initial.unrecognized);
+  const [filters, setFilters] = useState<MarketingSearchFilters>(initial.filters);
   const [hits, setHits] = useState<MarketingSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
 
-  const runSearch = async (f: MarketingSearchFilters) => {
+  const request = useRef(0);
+  const [failed, setFailed] = useState(false);
+  const runSearch = async (nextFilters: MarketingSearchFilters, append = false) => {
+    const current = ++request.current;
+    setFailed(false);
+    if (!append) {
+      setHits([]);
+      setHasMore(false);
+    }
     setLoading(true);
     try {
-      const rows = await searchPublishedMarketingListings(f);
-      setHits(rows);
+      const offset = append ? hits.length : 0;
+      const page = await searchPublishedMarketingListingsPage(nextFilters, offset, PAGE_SIZE);
+      if (current !== request.current) return;
+      setHits((prev) => (append ? [...prev, ...page.hits] : page.hits));
+      setHasMore(page.hasMore);
+    } catch {
+      if (current === request.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   };
 
   useEffect(() => {
-    void runSearch(filters);
-  }, []);
+    const next = readMarketSearchState(searchParams);
+    setNlQuery(next.q);
+    setParsedLabels(next.parsedLabels);
+    setUnrecognized(next.unrecognized);
+    setFilters(next.filters);
+    void runSearch(next.filters, false);
+    // URL is the source of truth for first load, refresh, and back/forward.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const syncUrl = (q: string, nextFilters: MarketingSearchFilters) => {
+    setSearchParams(writeMarketSearchParams({ q, filters: nextFilters }), { replace: false });
+  };
 
   const onNlSubmit = () => {
-    const parsed = parseHebrewListingQuery(nlQuery);
-    const labels: string[] = [];
-    if (parsed.city) labels.push(`עיר: ${parsed.city}`);
-    if (parsed.listingType) labels.push(parsed.listingType === 'rent' ? 'השכרה' : 'מכירה');
-    if (parsed.minRooms) labels.push(`${parsed.minRooms} חדרים`);
-    if (parsed.maxPrice) labels.push(`עד ₪${parsed.maxPrice.toLocaleString('he-IL')}`);
-    if (parsed.region) labels.push(`אזור: ${parsed.region}`);
-    if (parsed.subtype) labels.push(`סוג: ${parsed.subtype}`);
-    if (parsed.industrialTruckAccess) labels.push('גישה למשאית');
-    if (parsed.storeDisplayWindow) labels.push('חזית מסחרית');
-    for (const a of parsed.amenityHints) labels.push(a.label);
-    setParsedLabels(labels);
-    const next: MarketingSearchFilters = {
-      ...filters,
-      query: parsed.query,
-      city: parsed.city ?? filters.city,
-      region: parsed.region ?? filters.region,
-      listingType: parsed.listingType ?? filters.listingType,
-      subtype: parsed.subtype ?? filters.subtype,
-      minRooms: parsed.minRooms ?? filters.minRooms,
-      maxPrice: parsed.maxPrice ?? filters.maxPrice,
-      requiredAmenities: parsed.requiredAmenities?.length
-        ? parsed.requiredAmenities
-        : parsed.amenityHints.filter((a) => a.required).map((a) => a.key),
-      industrialTruckAccess: parsed.industrialTruckAccess ?? filters.industrialTruckAccess,
-      storeDisplayWindow: parsed.storeDisplayWindow ?? filters.storeDisplayWindow,
-    };
-    setFilters(next);
-    void runSearch(next);
+    setSearchParams(nlQuery.trim() ? { q: nlQuery.trim() } : {});
   };
 
   const summary = useMemo(() => `${hits.length} מודעות`, [hits.length]);
 
   return (
     <PublicLayout>
-      <PageHero title="חיפוש נכסים" subtitle="חיפוש מתקדם על בסיס מאפיינים מובנים — ללא המצאת נתונים">
+      <PageHero title="חיפוש נכסים" subtitle="חיפוש לפי סוג נכס, עיר, מחיר ומאפיינים — רק מתוך מודעות שפורסמו">
         <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-card/80 p-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               className="h-11 flex-1 rounded-xl border border-border bg-muted/40 px-4 text-sm"
-              placeholder='לדוגמה: דירת 4 חדרים בכרמיאל עד מיליון וחצי עם חניה ומעלית'
+              placeholder='לדוגמה: משרד להשכרה בחיפה, מחסן עם גישה למשאית, או דירת 4 חדרים בכרמיאל'
               value={nlQuery}
               onChange={(e) => setNlQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onNlSubmit()}
@@ -100,6 +93,11 @@ export function MarketPageLive() {
               זוהו מסננים: {parsedLabels.join(' · ')} — ניתן לעדכן למטה
             </p>
           ) : null}
+          {unrecognized ? (
+            <p className="text-xs text-muted-foreground">
+              לא זוהו מסננים מובנים. מוצגות התאמות טקסט מתוך המודעות שפורסמו, אם קיימות.
+            </p>
+          ) : null}
         </div>
       </PageHero>
 
@@ -107,21 +105,23 @@ export function MarketPageLive() {
         <div className="flex justify-end">
           <Link to="/reels" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
             <Film className="h-4 w-4" />
-            Reels
+            סרטוני נכסים
           </Link>
         </div>
         <MarketingAdvancedFilters
           filters={filters}
           onChange={(next) => {
             setFilters(next);
-            const sp = new URLSearchParams(searchParams);
-            if (next.listingType) sp.set('type', next.listingType);
-            else sp.delete('type');
-            setSearchParams(sp, { replace: true });
-            void runSearch(next);
+            syncUrl(initial.q, next);
           }}
         />
         <p className="text-sm text-muted-foreground">{loading ? 'טוען…' : summary}</p>
+        {failed && <p role="alert">טעינת המודעות נכשלה. נסו שוב.</p>}
+        {!failed && !loading && hits.length === 0 ? (
+          <p className="rounded-xl border border-border bg-card/40 px-4 py-6 text-sm text-muted-foreground">
+            לא נמצאו מודעות שפורסמו התואמות לחיפוש. אפשר לשנות מסננים או לנקות את השאילתה.
+          </p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {hits.map((h) => (
             <Link
@@ -141,6 +141,13 @@ export function MarketPageLive() {
             </Link>
           ))}
         </div>
+        {hasMore ? (
+          <div className="flex justify-center">
+            <Button type="button" variant="outline" disabled={loading} onClick={() => void runSearch(filters, true)}>
+              טען עוד מודעות
+            </Button>
+          </div>
+        ) : null}
       </div>
     </PublicLayout>
   );

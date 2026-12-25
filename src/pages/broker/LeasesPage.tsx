@@ -17,6 +17,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
+import { useFutureLeaseActivationRefresh } from '../../hooks/useActivateDueFutureLeases';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { formatBusinessDate } from '../../lib/datetimeIl';
 import { leasesRequiringAttention } from '../../lib/brokerMetrics';
@@ -88,6 +89,7 @@ export function LeasesPage() {
   }, [load]);
 
   useEntityCreated('lease', load);
+  useFutureLeaseActivationRefresh(load);
 
   useEffect(() => {
     setFilter(parseLeaseListFilter(searchParams.get('filter')));

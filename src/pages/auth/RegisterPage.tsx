@@ -9,6 +9,7 @@ import { validateEmail, validatePassword, validateRequired } from '../../lib/val
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import type { UserRole } from '../../types';
+import { parseRegisterRoleParam } from '../../lib/publishAd';
 
 export function RegisterPage() {
   const { signUp, getRedirectPath, isDemoMode, resendConfirmationEmail } = useAuth();
@@ -17,7 +18,9 @@ export function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('broker');
+  const [role, setRole] = useState<UserRole>(() =>
+    parseRegisterRoleParam(searchParams.get('role'), searchParams.get('intent')),
+  );
   const [terms, setTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

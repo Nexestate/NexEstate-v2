@@ -1,4 +1,5 @@
 import { getDashboardPath } from './roles';
+import { SIGNUP_ROLES, type SignupRole } from './authErrors';
 import type { Profile, UserRole } from '../types';
 
 export const REGISTER_PUBLISH_PATH = '/register?role=owner&intent=publish';
@@ -21,17 +22,8 @@ export function getPublishAdPath(user: Profile | null): string {
 }
 
 export function parseRegisterRoleParam(role: string | null, intent: string | null): UserRole {
-  const allowed: UserRole[] = [
-    'broker',
-    'developer',
-    'owner',
-    'buyer',
-    'investor',
-    'manager',
-    'receiver',
-  ];
-  if (role && allowed.includes(role as UserRole)) {
-    return role as UserRole;
+  if (role && SIGNUP_ROLES.includes(role as SignupRole)) {
+    return role as SignupRole;
   }
   if (intent === 'publish') return 'owner';
   return 'broker';
