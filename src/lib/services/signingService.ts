@@ -55,6 +55,7 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   if (!row) return null;
 
   const rowRec = row as Record<string, unknown>;
+  if (rowRec.status === 'cancelled' || token.startsWith('draft-')) return null;
   if (rowRec.property_id) {
     const { data: prop } = await client
       .from('properties')
@@ -122,13 +123,8 @@ export async function completeSigning(
 
   if (!data) return { ok: false };
 
-  const { data: row } = await client
-    .from('signing_links')
-    .select('pdf_url')
-    .eq('token', token)
-    .maybeSingle();
-
-  return { ok: true, pdfUrl: (row?.pdf_url as string | null) ?? null };
+  // The token RPC commits the signature. Only the Edge path issues a PDF URL.
+  return { ok: true, pdfUrl: null };
 }
 
 export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[]> {

@@ -1,5 +1,6 @@
+import { isPublicSigningToken } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
-import { generateAndStoreAgreementPdf, refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
+import { generateAndStoreAgreementPdf } from '../_shared/agreement-pdf.ts';
 import {
   getSignedAgreementBrokerEmail,
   getSignedAgreementClientEmail,
@@ -61,7 +62,7 @@ Deno.serve(async (req: Request) => {
       signer_address,
     } = payload;
 
-    if (!token || !client_name || !client_phone || !signature_data) {
+    if (!isPublicSigningToken(token) || !client_name || !client_phone || !signature_data) {
       return jsonResponse({ error: 'Missing required fields' }, 400);
     }
 
@@ -77,11 +78,11 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Invalid or expired signing link' }, 404);
     }
 
-    if (link.status === 'signed') {
+    if (link.status === 'signed' || link.signed_at) {
       return jsonResponse({ error: 'This agreement has already been signed' }, 400);
     }
 
-    if (link.expires_at && new Date(link.expires_at) < new Date()) {
+    if (!['pending', 'sent'].includes(link.status) || (link.expires_at && new Date(link.expires_at) <= new Date())) {
       return jsonResponse({ error: 'Link expired' }, 410);
     }
 
@@ -114,7 +115,7 @@ Deno.serve(async (req: Request) => {
     }
 
     let pdfUrl: string | null = null;
-  let deliveryMeta: SignedCopyDeliveryMeta = {
+    let deliveryMeta: SignedCopyDeliveryMeta = {
       broker: { status: 'preparing' },
       client: { status: 'preparing' },
     };
@@ -141,12 +142,6 @@ Deno.serve(async (req: Request) => {
     await supabase.from('signing_links').update({ hidden_details }).eq('id', updatedLink.id);
 
     const agreementLink = `${appBaseUrl()}/sign/${token}`;
-    if (pdfUrl) {
-      pdfUrl = await refreshSignedPdfDownloadUrl(supabase, {
-        ...updatedLink,
-        pdf_url: pdfUrl,
-      }) ?? pdfUrl;
-    }
     const pdfDownloadLink = pdfUrl || undefined;
 
     const dealType = String(updatedLink.deal_type || 'sale');

@@ -2,6 +2,7 @@ import { PDFDocument, rgb, StandardFonts } from 'npm:pdf-lib@1.17.1';
 import type { PDFFont } from 'npm:pdf-lib@1.17.1';
 import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { issueSignedPdfUrl, signedPdfPath } from './signing-access.ts';
 import { HEBREW_FONT_B64 } from './hebrew-font-b64.ts';
 import { computeCommissionTotals, DEAL_TYPE_LABELS } from './brokerage-commission.ts';
 
@@ -186,15 +187,13 @@ export async function generateAndStoreAgreementPdf(
   opts?: { mode?: AgreementPdfMode; forceRegenerate?: boolean },
 ): Promise<string | null> {
   const mode = opts?.mode ?? 'signed';
-  const id = String(link.id);
+  const path = signedPdfPath(link, mode === 'preview');
+  if (!path || (mode === 'signed' && (link.status !== 'signed' || !link.signed_at))) return null;
   if (mode === 'signed' && link.pdf_url && !opts?.forceRegenerate) {
-    return String(link.pdf_url);
+    return refreshSignedPdfDownloadUrl(supabase, link);
   }
 
   const pdfBytes = await buildAgreementPdfBytes(link, mode);
-  const brokerFolder = String(link.broker_id || 'public');
-  const path =
-    mode === 'preview' ? `${brokerFolder}/preview/${id}.pdf` : `${brokerFolder}/${id}.pdf`;
   const bucket = 'signed-contracts';
 
   const { error: uploadError } = await supabase.storage
@@ -204,20 +203,11 @@ export async function generateAndStoreAgreementPdf(
       upsert: mode === 'preview',
     });
 
-  if (uploadError) {
-    console.error('Upload error:', uploadError);
-    return null;
-  }
-
-  const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60 * 24 * 30);
-
-  const pdfUrl = signed?.signedUrl || path;
-
-  if (mode === 'signed') {
-    await supabase.from('signing_links').update({ pdf_url: pdfUrl }).eq('id', id);
-  }
-
-  return pdfUrl;
+  if (uploadError && mode === 'preview') return null;
+  // A previous attempt may have stored the immutable PDF before URL issuance failed.
+  if (mode === 'signed') return refreshSignedPdfDownloadUrl(supabase, link);
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 300);
+  return error ? null : data?.signedUrl ?? null;
 }
 
 /** Issue a fresh download URL for an existing signed object without regenerating PDF bytes. */
@@ -225,17 +215,8 @@ export async function refreshSignedPdfDownloadUrl(
   supabase: SupabaseClient,
   link: Record<string, unknown>,
 ): Promise<string | null> {
-  const id = String(link.id);
-  const brokerFolder = String(link.broker_id || 'public');
-  const path = `${brokerFolder}/${id}.pdf`;
-  const { data: signed, error } = await supabase.storage
-    .from('signed-contracts')
-    .createSignedUrl(path, 60 * 60 * 24 * 7);
-
-  if (error || !signed?.signedUrl) {
-    return link.pdf_url ? String(link.pdf_url) : null;
-  }
-
-  await supabase.from('signing_links').update({ pdf_url: signed.signedUrl }).eq('id', id);
-  return signed.signedUrl;
+  const url = await issueSignedPdfUrl(supabase, link, 60 * 60 * 24 * 7);
+  if (!url) return null;
+  const { error } = await supabase.from('signing_links').update({ pdf_url: url }).eq('id', link.id);
+  return error ? null : url;
 }

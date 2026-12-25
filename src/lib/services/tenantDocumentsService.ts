@@ -190,9 +190,11 @@ export async function deleteTenantDocument(input: {
 
   if (removed && !isDemoMode()) {
     const client = requireSupabase();
-    if (removed.storage_path.startsWith(`${ownerId}/`)) {
+    if (removed.storage_path.startsWith(`${ownerId}/${tenantId}/`)) {
       const { error } = await client.storage.from(STORAGE_BUCKETS.tenantDocuments).remove([removed.storage_path]);
-      if (error) console.warn('[tenantDocuments] storage delete', error.message);
+      throwIfError(error);
+    } else {
+      throw new ServiceError('נתיב המסמך אינו תואם לשוכר', 'TENANT_DOC_PATH');
     }
   }
 
@@ -200,12 +202,12 @@ export async function deleteTenantDocument(input: {
   return next;
 }
 
-export async function getTenantDocumentDownloadUrl(storagePath: string, expiresIn = 3600): Promise<string> {
+export async function getTenantDocumentDownloadUrl(storagePath: string, expiresIn = 300): Promise<string> {
   if (isDemoMode()) return storagePath;
   const client = requireSupabase();
   const { data, error } = await client.storage
     .from(STORAGE_BUCKETS.tenantDocuments)
-    .createSignedUrl(storagePath, expiresIn);
+    .createSignedUrl(storagePath, Math.min(expiresIn, 300));
   throwIfError(error);
   if (!data?.signedUrl) throw new ServiceError('Failed to create signed URL', 'STORAGE_SIGNED_URL');
   return data.signedUrl;

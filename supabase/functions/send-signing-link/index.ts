@@ -1,3 +1,4 @@
+import { mayManageSigningLink } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import {
   extractSigningTokenFromUrl,
@@ -34,13 +35,6 @@ function mapProviderError(error?: string): string {
     return 'דומיין השולח אינו מאומת ב-Resend. העתיקו את הקישור או פנו למנהל המערכת לאימות דומיין.';
   }
   return 'שליחת המייל נכשלה. נסו להעתיק את הקישור או לשלוח ב-WhatsApp.';
-}
-
-async function actorMaySendLink(admin: ReturnType<typeof createAdminClient>, actorId: string, brokerId: string) {
-  if (actorId === brokerId) return true;
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', actorId).maybeSingle();
-  const role = profile?.role as string | undefined;
-  return role === 'admin' || role === 'superadmin';
 }
 
 async function resolveSigningLink(
@@ -109,7 +103,7 @@ Deno.serve(async (req: Request) => {
       data: { user },
       error: userErr,
     } = await userClient.auth.getUser();
-    if (userErr || !user) {
+    if (userErr || !user || user.is_anonymous) {
       return jsonResponse({ success: false, error: 'נדרשת התחברות', code: 'UNAUTHORIZED' }, 401);
     }
 
@@ -123,7 +117,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: message, code: 'NOT_FOUND' }, 404);
     }
 
-    if (!(await actorMaySendLink(admin, user.id, String(link.broker_id)))) {
+    if (!(await mayManageSigningLink(userClient, user.id, String(link.broker_id)))) {
       return jsonResponse({ success: false, error: 'אין הרשאה לשלוח קישור זה', code: 'FORBIDDEN' }, 403);
     }
 
