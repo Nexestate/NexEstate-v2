@@ -42,7 +42,7 @@ export async function buildAgreementPdfBytes(
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const page = doc.addPage([595, 842]);
+  let page = doc.addPage([595, 842]);
   const latin = await doc.embedFont(StandardFonts.Helvetica);
   const latinBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const hebrewBytes = await loadHebrewFontBytes();
@@ -51,21 +51,30 @@ export async function buildAgreementPdfBytes(
   let y = height - 50;
 
   const pickFont = (text: string, bold: boolean): PDFFont => {
-    if (hasHebrew(text)) return hebrew;
+    if (hasHebrew(text) || text.includes('₪')) return hebrew;
     return bold ? latinBold : latin;
   };
 
   const draw = (text: string, size = 11, bold = false) => {
     const font = pickFont(text, bold);
-    page.drawText(text, {
-      x: 50,
-      y,
-      size,
-      font,
-      color: rgb(0.15, 0.15, 0.2),
-      maxWidth: width - 100,
-    });
-    y -= size + 8;
+    const lines: string[] = [];
+    let line = '';
+    for (const char of text) {
+      if (char === '\n' || font.widthOfTextAtSize(line + char, size) > width - 100) {
+        lines.push(line);
+        line = '';
+      }
+      if (char !== '\n' && char !== '\r') line += char;
+    }
+    lines.push(line);
+    for (const part of lines) {
+      if (y < 85) {
+        page = doc.addPage([595, 842]);
+        y = height - 50;
+      }
+      page.drawText(part, { x: 50, y, size, font, color: rgb(0.15, 0.15, 0.2) });
+      y -= size + 8;
+    }
   };
 
   page.drawRectangle({
@@ -103,8 +112,8 @@ export async function buildAgreementPdfBytes(
     ['מתווך', String(link.broker_name || '—')],
     ...(isPreview
       ? [['סטטוס', 'ממתין לחתימת הלקוח'] as [string, string]]
-      : [['נחתם ב', String(link.signed_at || new Date().toISOString())] as [string, string]]),
-    ['מזהה', String(link.token || '—').slice(0, 24)],
+      : [['נחתם ב', String(link.signed_at)] as [string, string]]),
+    ['מזהה', String(link.id || '—')],
   ];
 
   for (const [label, value] of rows) {
@@ -113,18 +122,15 @@ export async function buildAgreementPdfBytes(
 
   let clauses = '';
   try {
-    const hidden = link.hidden_details ? JSON.parse(String(link.hidden_details)) : null;
+    const hidden = typeof link.hidden_details === 'string' ? JSON.parse(link.hidden_details) : link.hidden_details;
     if (hidden?.agreement_clauses) clauses = String(hidden.agreement_clauses);
   } catch {
-    /* ignore */
+    if (!isPreview) throw new Error('Unreadable agreement details');
   }
   if (clauses.trim()) {
     y -= 6;
     draw('סעיפי הסכם:', 12, true);
-    for (const line of clauses.split('\n').slice(0, 24)) {
-      if (y < 120) break;
-      draw(line.slice(0, 90), 10);
-    }
+    draw(clauses, 10);
   }
 
   const sig = link.signature_data as { image?: string } | string | null;
@@ -135,28 +141,19 @@ export async function buildAgreementPdfBytes(
         ? sig.image
         : null;
 
-  if (!isPreview && imageData && typeof imageData === 'string' && imageData.includes('base64,')) {
-    try {
-      const b64 = imageData.split('base64,')[1];
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const png = await doc.embedPng(bytes).catch(() => null);
-      const jpg = png ? null : await doc.embedJpg(bytes).catch(() => null);
-      const img = png || jpg;
-      if (img) {
-        y -= 10;
-        draw('חתימה:', 12, true);
-        const maxW = 220;
-        const scale = Math.min(maxW / img.width, 80 / img.height);
-        page.drawImage(img, {
-          x: 50,
-          y: Math.max(40, y - img.height * scale),
-          width: img.width * scale,
-          height: img.height * scale,
-        });
-      }
-    } catch (e) {
-      console.warn('Could not embed signature image', e);
+  if (!isPreview) {
+    if (!link.signed_at || typeof imageData !== 'string' || !/^data:image\/(png|jpeg);base64,/.test(imageData)) {
+      throw new Error('Missing original signature image');
     }
+    const bytes = Uint8Array.from(atob(imageData.split(',')[1]), (c) => c.charCodeAt(0));
+    const image = imageData.startsWith('data:image/png;') ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    if (y < 160) {
+      page = doc.addPage([595, 842]);
+      y = height - 50;
+    }
+    draw('חתימה:', 12, true);
+    const scale = Math.min(220 / image.width, 80 / image.height);
+    page.drawImage(image, { x: 50, y: y - image.height * scale, width: image.width * scale, height: image.height * scale });
   }
 
   if (isPreview) {
@@ -180,18 +177,17 @@ export async function buildAgreementPdfBytes(
   return doc.save();
 }
 
-/** Build PDF, upload to signed-contracts, update pdf_url. Returns signed URL. */
+/** Store a new PDF. Recovery never updates the original agreement. */
 export async function generateAndStoreAgreementPdf(
   supabase: SupabaseClient,
   link: Record<string, unknown>,
-  opts?: { mode?: AgreementPdfMode; forceRegenerate?: boolean },
+  opts?: { mode?: AgreementPdfMode; recovery?: boolean },
 ): Promise<string | null> {
   const mode = opts?.mode ?? 'signed';
   const path = signedPdfPath(link, mode === 'preview');
   if (!path || (mode === 'signed' && (link.status !== 'signed' || !link.signed_at))) return null;
-  if (mode === 'signed' && link.pdf_url && !opts?.forceRegenerate) {
-    return refreshSignedPdfDownloadUrl(supabase, link);
-  }
+  if (opts?.recovery && (mode !== 'signed' || link.pdf_url != null || !link.signature_data)) return null;
+  if (mode === 'signed' && link.pdf_url) return refreshSignedPdfDownloadUrl(supabase, link);
 
   const pdfBytes = await buildAgreementPdfBytes(link, mode);
   const bucket = 'signed-contracts';
@@ -203,8 +199,9 @@ export async function generateAndStoreAgreementPdf(
       upsert: mode === 'preview',
     });
 
-  if (uploadError && mode === 'preview') return null;
-  // A previous attempt may have stored the immutable PDF before URL issuance failed.
+  if (uploadError) return null;
+  // Manual recovery writes only the missing object. Never update the agreement or send email.
+  if (opts?.recovery) return issueSignedPdfUrl(supabase, link, 300);
   if (mode === 'signed') return refreshSignedPdfDownloadUrl(supabase, link);
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 300);
   return error ? null : data?.signedUrl ?? null;

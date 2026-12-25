@@ -56,22 +56,12 @@ export function SignPage() {
     });
   }, [token]);
 
-  useEffect(() => {
-    if (!signed || !token || pdfUrl) return;
-    let cancelled = false;
-    const tick = async () => {
-      const data = await fetchSigningLink(token);
-      if (cancelled || !data?.pdf_url) return;
-      setPdfUrl(data.pdf_url);
-      setLink(data);
-    };
-    const id = window.setInterval(() => void tick(), 4000);
-    void tick();
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [signed, token, pdfUrl]);
+  const refreshPdf = async () => {
+    if (!token) return;
+    const data = await fetchSigningLink(token).catch(() => null);
+    setPdfUrl(data?.pdf_url ?? null);
+    if (data) setLink(data);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +90,9 @@ export function SignPage() {
       const clientDelivery = readSignedCopyDelivery(refreshed?.hidden_details)?.client;
       const clientState =
         refreshed?.signer_copy_delivery_status ?? clientDelivery?.status;
-      if (email && clientState === 'sent_to_provider' && pdf) {
+      if (!pdf) {
+        setDeliveryNote('החתימה נשמרה. עותק ה-PDF טרם זמין.');
+      } else if (email && clientState === 'sent_to_provider') {
         setDeliveryNote(
           'עותק ההסכם נמסר לספק המייל לעיבוד. זה אינו אישור שהמייל הגיע לתיבת הדואר.',
         );
@@ -108,11 +100,7 @@ export function SignPage() {
         email &&
         (clientState === 'pending_send' || clientState === 'preparing' || !clientState)
       ) {
-        setDeliveryNote(
-          pdf
-            ? 'עותק ההסכם יישלח לכתובת המייל שנמסרה, לאחר השלמת הכנת המסמך.'
-            : 'ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.',
-        );
+        setDeliveryNote('החתימה נשמרה. ניתן להוריד את העותק כאן. משלוח המייל טרם אושר.');
       } else if (!email) {
         setDeliveryNote('לא נמסרה כתובת מייל — ניתן להוריד את ההסכם החתום למטה.');
       } else if (clientState === 'no_email') {
@@ -121,8 +109,6 @@ export function SignPage() {
         setDeliveryNote(
           'החתימה נשמרה, אך שליחת העותק במייל נכשלה. ניתן להוריד את המסמך למטה ולנסות שוב מאוחר יותר.',
         );
-      } else if (clientState === 'preparing' || !pdf) {
-        setDeliveryNote('ההסכם נחתם בהצלחה. עותק ההסכם נמצא בהכנה.');
       } else if (clientState) {
         const he = labelDeliveryRecipient(clientDelivery ?? { status: clientState as never });
         setDeliveryNote(`מצב משלוח עותק חתום: ${he ?? 'בטיפול'}.`);
@@ -208,9 +194,12 @@ export function SignPage() {
               </a>
             ) : (
               <p className="text-center text-sm text-muted-foreground">
-                המסמך עדיין בהכנה — העמוד יתעדכן אוטומטית בעוד רגע.
+                העותק עדיין אינו זמין. אפשר לבדוק שוב או לפנות למפרסם ההסכם.
               </p>
             )}
+            <Button type="button" variant="outline" className="w-full" onClick={refreshPdf}>
+              רענון קישור ההורדה
+            </Button>
             {deliveryNote ? (
               <p className="text-center text-xs text-muted-foreground">{deliveryNote}</p>
             ) : null}

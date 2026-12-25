@@ -156,7 +156,7 @@ export type GenerateAgreementPdfResult = { url: string | null; error?: string };
 
 export async function generateAgreementPdf(
   signingLinkId: string,
-  opts?: { preview?: boolean; forceRegenerate?: boolean; token?: string },
+  opts?: { preview?: boolean; recoverMissingPdf?: boolean; token?: string },
 ): Promise<GenerateAgreementPdfResult> {
   if (isDemoMode()) return { url: null, error: 'מצב דמו' };
   try {
@@ -166,7 +166,7 @@ export async function generateAgreementPdf(
         signingLinkId,
         token: opts?.token,
         mode: opts?.preview ? 'preview' : 'signed',
-        forceRegenerate: opts?.forceRegenerate,
+        recoverMissingPdf: opts?.recoverMissingPdf,
       },
     );
     if (data.error && !data.pdfUrl) {
@@ -175,7 +175,6 @@ export async function generateAgreementPdf(
     return { url: data.pdfUrl ?? null };
   } catch (err) {
     const message = err instanceof ServiceError ? err.message : (err as Error).message;
-    console.warn('generate-agreement-pdf failed:', message);
     return { url: null, error: message || 'הפקת המסמך נכשלה' };
   }
 }

@@ -1,6 +1,6 @@
 # בידוד מסמכים — רק באישור הבעלים
 
-[תנאי עצירה](STORAGE_DOCUMENT_ISOLATION_HE.md) · [Preflight](sql/storage-document-isolation-preflight.sql)
+[תנאי עצירה](STORAGE_DOCUMENT_ISOLATION_HE.md)
 
 ```sql
 -- HELD. Owner approval required. Target ynpdtbgmbunntckqmcaf only.
@@ -51,6 +51,13 @@ BEGIN
      OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='pending_invites'
         AND policyname='Inviters manage pending invites')
   THEN RAISE EXCEPTION 'Review invitation and share grants before enabling tenant access'; END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+        AND policyname IN ('documents_insert_authenticated','agreements_pdf_insert_authenticated',
+          'tenant_documents_insert_own','tenant_documents_select_own','tenant_documents_delete_own')
+        AND permissive='PERMISSIVE' AND roles::text='{authenticated}') <> 5
+     OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='tenants'
+         AND policyname='Managers can manage tenants' AND qual LIKE '%manager_id%auth.uid()%')
+  THEN RAISE EXCEPTION 'Tenant or upload policy differs from production'; END IF;
   IF EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id IN ('documents','agreements-pdf','tenant-documents'))
   THEN RAISE EXCEPTION 'Document buckets are no longer empty. Review paths and active links first'; END IF;
   IF (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'

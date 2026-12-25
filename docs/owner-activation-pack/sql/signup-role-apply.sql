@@ -8,7 +8,7 @@ BEGIN
         AND p.proname='claim_pending_invites' AND p.prosrc ILIKE '%UPDATE profiles%')
   THEN RAISE EXCEPTION 'Legacy invitation trigger changes global roles. Review separately'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='auth.users'::regclass
-     AND tgfoid='public.handle_new_user()'::regprocedure AND tgenabled IN ('O','A') AND tgtype=5)
+     AND tgname='on_auth_user_created' AND tgfoid='public.handle_new_user()'::regprocedure AND tgenabled IN ('O','A') AND tgtype=5)
      OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.handle_new_user()'::regprocedure
         AND prosecdef AND proconfig = ARRAY['search_path=public']
         AND btrim(replace(prosrc,chr(13),''),chr(10)) = $original$DECLARE

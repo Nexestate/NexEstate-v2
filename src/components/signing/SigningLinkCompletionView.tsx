@@ -50,6 +50,7 @@ type Props = {
   onSendEmail?: () => void;
   onPreviewPdf?: () => void;
   onViewSignedPdf?: () => void;
+  onRecoverPdf?: () => void;
   onSendSignedCopy?: () => void;
   onWhatsApp?: () => void;
   onClose: () => void;
@@ -75,6 +76,7 @@ export function SigningLinkCompletionView({
   onSendEmail,
   onPreviewPdf,
   onViewSignedPdf,
+  onRecoverPdf,
   onSendSignedCopy,
   onWhatsApp,
   onClose,
@@ -199,6 +201,11 @@ export function SigningLinkCompletionView({
           <Button type="button" variant="outline" className="w-full" onClick={onViewSignedPdf}>
             <FileDown className="h-4 w-4" />
             צפייה בהסכם החתום
+          </Button>
+        ) : null}
+        {onRecoverPdf ? (
+          <Button type="button" variant="outline" disabled={pdfLoading} onClick={onRecoverPdf}>
+            שחזור עותק PDF מהחתימה השמורה
           </Button>
         ) : null}
         {onSendSignedCopy ? (

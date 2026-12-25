@@ -15,16 +15,25 @@ BEGIN
       'public.has_property_share(uuid,text)'::regprocedure) AND prosecdef
       AND has_function_privilege('authenticated',oid,'EXECUTE')) <> 4
   THEN RAISE EXCEPTION 'Authorization helpers differ from preflight'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
+       AND policyname='ban_gate_authenticated_signing_links' AND permissive='RESTRICTIVE' AND cmd='ALL')
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure
+          AND prosrc LIKE '%require_active_user()%' AND prosrc LIKE '%draft-%')
+     OR (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+       AND policyname IN ('Authenticated upload signed contracts','Authenticated read signed contracts')) <> 2
+  THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production'; END IF;
   IF EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts')
      OR EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id='signed-contracts')
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.signing_links'::regclass)
      OR EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NULL AND pdf_url IS NOT NULL)
+     OR (SELECT count(*) FROM public.signing_links WHERE signed_at IS NOT NULL) <> 1
+     OR NOT EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NOT NULL AND status='signed' AND pdf_url IS NULL)
   THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_public_by_token(text)'::regprocedure
-        AND prosrc LIKE '%draft-%' AND prosrc LIKE '%draft-%' AND prosrc LIKE '%sl.token = p_token%' AND prosrc NOT ILIKE '%pdf_url%'
+        AND prosrc LIKE '%draft-%' AND prosrc LIKE '%sl.token = p_token%' AND prosrc NOT ILIKE '%pdf_url%'
         AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE'))
      OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure
-        AND prosrc LIKE '%draft-%' AND prosrc LIKE '%draft-%' AND prosrc LIKE '%token = p_token%' AND prosrc LIKE '%expires_at%' AND prosrc LIKE '%pending%'
+        AND prosrc LIKE '%draft-%' AND prosrc LIKE '%token = p_token%' AND prosrc LIKE '%expires_at%' AND prosrc LIKE '%pending%'
         AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE'))
   THEN RAISE EXCEPTION 'Signing token RPCs differ from reviewed implementation'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role' AND rolbypassrls)
@@ -46,13 +55,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL
+    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
     AND signed_at IS NULL AND status <> 'signed' AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL
+    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()

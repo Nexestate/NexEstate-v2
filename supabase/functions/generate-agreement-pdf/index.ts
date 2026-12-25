@@ -1,4 +1,4 @@
-import { mayManageSigningLink } from '../_shared/signing-access.ts';
+import { issueSignedPdfUrl, mayManageSigningLink } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { generateAndStoreAgreementPdf } from '../_shared/agreement-pdf.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
@@ -8,7 +8,7 @@ interface PdfBody {
   token?: string;
   /** preview = watermark, לא מעדכן pdf_url של חתום */
   mode?: 'preview' | 'signed';
-  forceRegenerate?: boolean;
+  recoverMissingPdf?: boolean;
 }
 
 Deno.serve(async (req: Request) => {
@@ -30,6 +30,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: PdfBody = await req.json();
+    if (body.recoverMissingPdf === true && (!body.signingLinkId || body.mode !== 'signed')) {
+      return jsonResponse({ error: 'נדרש מזהה הסכם חתום לשחזור' }, 400);
+    }
     if (!body.signingLinkId && !body.token) {
       return jsonResponse({ error: 'signingLinkId or token required' }, 400);
     }
@@ -56,13 +59,16 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'ההסכם אינו זמין להפקה', code: 'NOT_SIGNED' }, 400);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(supabase, link as Record<string, unknown>, {
-      mode,
-      forceRegenerate: Boolean(body.forceRegenerate),
-    });
+    const recovery = body.recoverMissingPdf === true;
+    if (recovery && (!isSigned || link.pdf_url != null)) {
+      return jsonResponse({ error: 'ההסכם אינו מתאים לשחזור', code: 'RECOVERY_NOT_ALLOWED' }, 409);
+    }
+    const pdfUrl = isSigned && !recovery
+      ? await issueSignedPdfUrl(supabase, link, 300)
+      : await generateAndStoreAgreementPdf(supabase, link, { mode, recovery });
 
     if (!pdfUrl) {
-      return jsonResponse({ error: 'הפקת המסמך נכשלה', code: 'PDF_FAILED' }, 500);
+      return jsonResponse({ error: 'המסמך אינו זמין. בדקו את נתוני החתימה ואת האחסון.', code: 'PDF_FAILED' }, 409);
     }
 
     return jsonResponse({ success: true, pdfUrl, mode });

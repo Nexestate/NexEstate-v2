@@ -1,6 +1,6 @@
 import { mayManageSigningLink } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
-import { generateAndStoreAgreementPdf, refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
+import { refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
 import {
   getSignedAgreementBrokerEmail,
   getSignedAgreementClientEmail,
@@ -77,12 +77,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    let pdfUrl = await refreshSignedPdfDownloadUrl(admin, link);
-    if (!pdfUrl) {
-      pdfUrl = await generateAndStoreAgreementPdf(admin, link as Record<string, unknown>, {
-        mode: 'signed',
-      });
-    }
+    const pdfUrl = await refreshSignedPdfDownloadUrl(admin, link);
     if (!pdfUrl) {
       return jsonResponse({
         success: false,

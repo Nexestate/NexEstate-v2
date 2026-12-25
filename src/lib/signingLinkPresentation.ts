@@ -90,7 +90,7 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
 
   let pdfLabel: string | null = null;
   if (signed) {
-    pdfLabel = link.pdf_url ? 'PDF חתום — מוכן להורדה' : 'PDF בהפקה';
+    pdfLabel = link.pdf_url ? 'PDF חתום — מוכן להורדה' : 'בדיקת זמינות PDF בניהול ההסכם';
   } else {
     pdfLabel = 'הסכם טרם נחתם — PDF חתום יופק לאחר חתימה';
   }
