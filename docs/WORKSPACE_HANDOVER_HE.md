@@ -18,6 +18,7 @@
 | | |
 |--|--|
 | `main` אחרון | 107784a (#242) — בסיס העבודה |
+| Commit הפיתוח שנבדק | `ef75ab1` — העדכון שאחריו מתעד את נקודת ההמשך. לזיהוי HEAD הריצו `git log -1 --oneline` |
 | ענף עבודה | `feat/security-search-branding-activation` |
 | PR פתוחים | בדקו `gh pr list` אחרי בדיקת שינויים מקומיים |
 

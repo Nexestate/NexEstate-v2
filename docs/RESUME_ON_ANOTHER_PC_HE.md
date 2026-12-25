@@ -17,7 +17,7 @@ Supabase: ynpdtbgmbunntckqmcaf בלבד · https://www.nexestate.co · Vercel ne
 
 בצע לפי הסדר:
 1. זהה תיקיית עבודה (clone או עדכון). אם יש ספק בגרסה — clone נקי לתיקייה נפרדת (למשל NexEstate-v2-clean) בלי למחוק את העותק הישן.
-2. git status · git branch -vv · git log -1. המשך באותו ענף feat/security-search-branding-activation מעל 107784a. אל תדרוס שינויים מקומיים.
+2. git status · git branch -vv · git log -1. המשך באותו ענף feat/security-search-branding-activation מעל 107784a. קוד הפיתוח שנבדק ב-ef75ab1. אל תדרוס שינויים מקומיים.
 3. קרא את docs/MASTER_DEVELOPMENT_PROGRAM_HE.md ואת docs/owner-activation-pack/STORAGE_DOCUMENT_ISOLATION_HE.md.
 4. לפי דיווח הבעלים Stage 2+3+3b הוחל ידנית וכל 13 הבדיקות עברו. אין להריץ שוב. ספירות אחרי ההחלה 29 חוזים, 31 שוכרים, 30 יחידות, writes_enabled=false. שני חיבורי Supabase דחו קריאה ו-Vercel לא הציג את nexestate_v2. אין אימות חי נוסף. Persist וכתיבת כרטסת נשארים כבויים לפי המצב האחרון הידוע.
 
