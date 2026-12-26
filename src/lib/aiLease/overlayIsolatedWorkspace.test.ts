@@ -89,6 +89,16 @@ const state: IsolatedBusinessState = {
 };
 
 describe('isolated workspace overlay', () => {
+  it('keeps a future or cancelled renewal separate from its current lease', () => {
+    for (const status of ['future', 'cancelled'] as const) {
+      const renewal = { ...state.leases[1], catalogLeaseId: 'lease-1', start_date: '2035-01-01', status };
+      const result = overlayIsolatedPropertyWorkspace({ property, tenants, leases, state: { ...state, leases: [renewal] } });
+      expect(result.leases.find((row) => row.id === 'lease-1')?.is_active).toBe(true);
+      const next = result.leases.find((row) => row.id === renewal.id);
+      expect(next?.is_active).toBe(false);
+      expect(Boolean(next?.terminated_date)).toBe(status === 'cancelled');
+    }
+  });
   it('shows the replacement occupancy and keeps the previous lease', () => {
     const overlaid = overlayIsolatedPropertyWorkspace({ property, tenants, leases, state });
     expect(overlaid.property.units[0]?.tenant_name).toBe('שוכר חדש');

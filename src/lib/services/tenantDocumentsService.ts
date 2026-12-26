@@ -59,15 +59,25 @@ function tenantDocPath(managerId: string, tenantId: string, requirementId: strin
   return `${managerId}/${tenantId}/${requirementId}/${Date.now()}-${sanitizeFileName(fileName)}`;
 }
 
-async function resolveStorageOwnerId(tenantId: string, fallbackManagerId: string): Promise<string> {
+async function requireDocumentWriter(tenantId: string, fallbackManagerId: string): Promise<string> {
   if (isDemoMode()) return fallbackManagerId;
   const client = requireSupabase();
-  const { data } = await client
+  const { data: auth, error: authError } = await client.auth.getUser();
+  throwIfError(authError);
+  const { data, error } = await client
     .from('tenants')
     .select('manager_id, broker_id')
     .eq('id', tenantId)
     .maybeSingle();
-  return (data?.manager_id as string | undefined) ?? (data?.broker_id as string | undefined) ?? fallbackManagerId;
+  throwIfError(error);
+  // A property edit share can allow Storage writes without granting UPDATE on tenants.
+  if (data && auth.user) {
+    const ownerId = data.manager_id ?? data.broker_id;
+    if (ownerId && data.manager_id === auth.user.id) return ownerId;
+    const admin = await client.rpc('is_admin');
+    if (ownerId && !admin.error && admin.data === true) return ownerId;
+  }
+  throw new ServiceError('רק מנהל השוכר או מנהל מערכת יכולים לשנות מסמכים כאן.', 'TENANT_DOC_WRITE_DENIED');
 }
 
 function isMissingDocumentFilesColumn(error: { message?: string; code?: string } | null): boolean {
@@ -111,12 +121,15 @@ async function persistDocumentFiles(tenantId: string, files: TenantDocumentFile[
     return;
   }
   const client = requireSupabase();
-  const { error } = await client
+  const { data, error } = await client
     .from('tenants')
     .update({ document_files: files, updated_at: new Date().toISOString() })
-    .eq('id', tenantId);
+    .eq('id', tenantId)
+    .select('id')
+    .maybeSingle();
 
-  if (!error) return;
+  if (!error && data) return;
+  if (!error) throw new ServiceError('מסמכי השוכר לא נשמרו.', 'TENANT_DOC_WRITE_DENIED');
 
   if (!isMissingDocumentFilesColumn(error)) throwIfError(error);
 
@@ -124,11 +137,14 @@ async function persistDocumentFiles(tenantId: string, files: TenantDocumentFile[
   throwIfError(readErr);
   const humanNotes = stripDocsFromNotes(row?.notes as string | null);
   const notes = embedDocsInNotes(humanNotes, files);
-  const { error: notesErr } = await client
+  const { data: updated, error: notesErr } = await client
     .from('tenants')
     .update({ notes, updated_at: new Date().toISOString() })
-    .eq('id', tenantId);
+    .eq('id', tenantId)
+    .select('id')
+    .maybeSingle();
   throwIfError(notesErr);
+  if (!updated) throw new ServiceError('מסמכי השוכר לא נשמרו.', 'TENANT_DOC_WRITE_DENIED');
 }
 
 function storageErrorMessage(err: unknown): string {
@@ -150,8 +166,8 @@ export async function uploadTenantDocument(input: {
   file: File;
 }): Promise<TenantDocumentFile[]> {
   const { managerId, tenantId, requirementId, file } = input;
+  const ownerId = await requireDocumentWriter(tenantId, managerId);
   const existing = await fetchTenantDocumentFiles(tenantId);
-  const ownerId = await resolveStorageOwnerId(tenantId, managerId);
   const path = tenantDocPath(ownerId, tenantId, requirementId, file.name);
 
   if (!isDemoMode()) {
@@ -183,16 +199,18 @@ export async function deleteTenantDocument(input: {
   requirementId: string;
 }): Promise<TenantDocumentFile[]> {
   const { managerId, tenantId, requirementId } = input;
+  const ownerId = await requireDocumentWriter(tenantId, managerId);
   const existing = await fetchTenantDocumentFiles(tenantId);
   const removed = existing.find((f) => f.requirement_id === requirementId);
   const next = existing.filter((f) => f.requirement_id !== requirementId);
-  const ownerId = await resolveStorageOwnerId(tenantId, managerId);
 
   if (removed && !isDemoMode()) {
     const client = requireSupabase();
-    if (removed.storage_path.startsWith(`${ownerId}/`)) {
+    if (removed.storage_path.startsWith(`${ownerId}/${tenantId}/`)) {
       const { error } = await client.storage.from(STORAGE_BUCKETS.tenantDocuments).remove([removed.storage_path]);
-      if (error) console.warn('[tenantDocuments] storage delete', error.message);
+      throwIfError(error);
+    } else {
+      throw new ServiceError('נתיב המסמך אינו תואם לשוכר', 'TENANT_DOC_PATH');
     }
   }
 
@@ -200,12 +218,12 @@ export async function deleteTenantDocument(input: {
   return next;
 }
 
-export async function getTenantDocumentDownloadUrl(storagePath: string, expiresIn = 3600): Promise<string> {
+export async function getTenantDocumentDownloadUrl(storagePath: string, expiresIn = 300): Promise<string> {
   if (isDemoMode()) return storagePath;
   const client = requireSupabase();
   const { data, error } = await client.storage
     .from(STORAGE_BUCKETS.tenantDocuments)
-    .createSignedUrl(storagePath, expiresIn);
+    .createSignedUrl(storagePath, Math.min(expiresIn, 300));
   throwIfError(error);
   if (!data?.signedUrl) throw new ServiceError('Failed to create signed URL', 'STORAGE_SIGNED_URL');
   return data.signedUrl;

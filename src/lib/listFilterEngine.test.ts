@@ -44,6 +44,8 @@ describe('listFilterEngine', () => {
     });
     const list = filterLeasesByListFilter([future, cancelled], 'future');
     expect(list.map((l) => l.id)).toEqual(['future']);
+    expect(filterLeasesByListFilter([future, cancelled], 'ended')).toEqual([cancelled]);
+    expect(filterLeasesByListFilter([{ ...future, is_active: true }], 'active')).toEqual([]);
   });
 
   it('renewal filter matches leaseNeedsAttention window', () => {

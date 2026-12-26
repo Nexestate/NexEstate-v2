@@ -136,7 +136,7 @@ export async function correctLeaseImportIfEnabled(input: {
     };
   }
   const client = requireSupabase();
-  const { error } = await client.rpc('correct_lease_import_atomic', {
+  const { data, error } = await client.rpc('correct_lease_import_atomic', {
     p_history_id: input.historyId,
     p_reason: input.reason,
     p_approved: true,
@@ -148,6 +148,9 @@ export async function correctLeaseImportIfEnabled(input: {
       blockedReasonHe: persistErrorHe(error.message),
       snapshotKey: null,
     };
+  }
+  if (data?.ok !== true) {
+    return { attempted: true, saved: false, blockedReasonHe: 'השרת לא אישר את התיקון. בדקו את ההיסטוריה.', snapshotKey: null };
   }
   return { attempted: true, saved: true, blockedReasonHe: null, snapshotKey: null };
 }

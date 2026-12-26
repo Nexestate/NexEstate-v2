@@ -9,7 +9,7 @@ import {
   Plus,
   UserPlus,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AttentionStrip } from '../../components/dashboard/AttentionStrip';
 import { BrokerDashboardHero } from '../../components/dashboard/BrokerDashboardHero';
@@ -25,7 +25,7 @@ import { PageSection } from '../../components/ui/PageSection';
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTenantPortalEnabled } from '../../lib/productCapabilities';
-import { activateDueFutureLeasesOnServerIfPersistEnabled } from '../../lib/aiLease/futureLeaseServerActivation';
+import { useFutureLeaseActivationRefresh } from '../../hooks/useActivateDueFutureLeases';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 const IncomeByPropertyChart = lazy(() =>
@@ -173,10 +173,11 @@ export function BrokerHome() {
     });
   }, [isSharedOnlyRole, user?.id]);
 
-  useEffect(() => {
+  const refreshLeasesAfterActivation = useCallback(() => {
     if (!user?.id || isSharedOnlyRole) return;
-    void activateDueFutureLeasesOnServerIfPersistEnabled(user.id);
+    void fetchLeases(user.id).then(setLeases);
   }, [isSharedOnlyRole, user?.id]);
+  useFutureLeaseActivationRefresh(refreshLeasesAfterActivation);
 
   const setPortfolioProperty = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -291,7 +292,7 @@ export function BrokerHome() {
   const kpiPropertyScope = portfolioPropertyId || undefined;
 
   const upcomingTasks = tasks.filter((t) => t.status !== 'done').slice(0, 3);
-  const pendingAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
+  const pendingAgreements = links.filter((l) => ['pending', 'sent', 'opened'].includes(l.status));
 
   const attention = useMemo<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];

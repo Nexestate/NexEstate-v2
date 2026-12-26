@@ -5,7 +5,7 @@ export type UnitType = 'office' | 'industrial' | 'storage' | 'residential' | 'co
 export type TenantStatus = 'active' | 'ending' | 'ended';
 export type TenantType = 'sole_proprietor' | 'company';
 export type TenantRating = 'new' | 'good' | 'excellent' | 'warning' | 'bad';
-export type SigningStatus = 'pending' | 'sent' | 'signed' | 'expired';
+export type SigningStatus = 'pending' | 'sent' | 'opened' | 'signed' | 'declined' | 'expired' | 'revoked';
 export type InviteStatus = 'pending' | 'claimed' | 'cancelled';
 export type TaskStatus = 'open' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
@@ -177,6 +177,7 @@ export type TenantDocumentFile = {
 
 export interface Tenant {
   id: string;
+  updated_at?: string;
   full_name: string;
   tenant_type?: TenantType;
   company_name?: string;
@@ -212,6 +213,7 @@ export type LeaseFinanceAutomationHints = {
 
 export interface Lease {
   id: string;
+  updated_at?: string;
   property_id: string;
   property_title?: string;
   unit_id?: string;
@@ -549,6 +551,9 @@ export const PAYMENT_PROVIDER_VENDOR_LABELS: Record<PaymentProviderVendor, strin
 export const SIGNING_STATUS_LABELS: Record<SigningStatus, string> = {
   pending: 'ממתין',
   sent: 'נשלח',
+  opened: 'נפתח',
+  declined: 'נדחה',
+  revoked: 'בוטל',
   signed: 'נחתם',
   expired: 'פג תוקף',
 };

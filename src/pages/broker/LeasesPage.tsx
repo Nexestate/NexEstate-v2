@@ -17,10 +17,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useEntityDetail } from '../../contexts/EntityDetailContext';
 import { useEntityCreated } from '../../hooks/useEntityCreated';
+import { useFutureLeaseActivationRefresh } from '../../hooks/useActivateDueFutureLeases';
 import { daysUntilDate } from '../../lib/brokerDashboardInsights';
 import { formatBusinessDate } from '../../lib/datetimeIl';
-import { leasesRequiringAttention } from '../../lib/brokerMetrics';
-import { filterLeasesByListFilter } from '../../lib/listFilterEngine';
+import { filterLeasesByListFilter, leaseListStatus } from '../../lib/listFilterEngine';
 import { parseLeaseListFilter, type LeaseListFilter } from '../../lib/workspaceFilterParams';
 import { leaseNeedsAttention } from '../../lib/propertyWorkspace';
 import { fetchAccessiblePropertyIds, fetchLeasesForProperties } from '../../lib/services';
@@ -39,8 +39,10 @@ function formatDate(date: string) {
   return formatBusinessDate(date);
 }
 
+const leaseLabels = { active: 'פעיל', expired: 'פג תוקף', future: 'עתידי', ended: 'הסתיים', terminated: 'הופסק' };
+
 function renewalBadge(lease: Lease) {
-  if (!lease.is_active) return null;
+  if (!['active', 'expired'].includes(leaseListStatus(lease))) return null;
   const days = daysUntilDate(lease.end_date);
   if (days < 0) {
     return (
@@ -69,6 +71,7 @@ export function LeasesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [leases, setLeases] = useState<Lease[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<LeaseFilter>(() => parseLeaseListFilter(searchParams.get('filter')));
   const [renewLease, setRenewLease] = useState<Lease | null>(null);
@@ -77,9 +80,11 @@ export function LeasesPage() {
   const load = useCallback(() => {
     if (!user?.id) return;
     setLoading(true);
+    setLoadError(false);
     fetchAccessiblePropertyIds(user.id, user.role)
       .then((propertyIds) => fetchLeasesForProperties(propertyIds, { includeInactive: true }))
       .then(setLeases)
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, [user?.id, user?.role]);
 
@@ -88,6 +93,7 @@ export function LeasesPage() {
   }, [load]);
 
   useEntityCreated('lease', load);
+  useFutureLeaseActivationRefresh(load);
 
   useEffect(() => {
     setFilter(parseLeaseListFilter(searchParams.get('filter')));
@@ -129,11 +135,11 @@ export function LeasesPage() {
     else void openLeaseById(openId);
   }, [openId, loading, leases, openLease, openLeaseById]);
 
-  const active = useMemo(() => leases.filter((l) => l.is_active), [leases]);
-  const expiring = useMemo(() => leasesRequiringAttention(leases), [leases]);
-  const ended = useMemo(() => leases.filter((l) => !l.is_active), [leases]);
+  const active = useMemo(() => filterLeasesByListFilter(leases, 'active'), [leases]);
+  const expiring = useMemo(() => filterLeasesByListFilter(leases, 'renewal'), [leases]);
+  const ended = useMemo(() => filterLeasesByListFilter(leases, 'ended'), [leases]);
   const expiredActive = useMemo(
-    () => leases.filter((l) => l.is_active && daysUntilDate(l.end_date) < 0),
+    () => filterLeasesByListFilter(leases, 'expired'),
     [leases],
   );
   const futureLeases = useMemo(() => filterLeasesByListFilter(leases, 'future'), [leases]);
@@ -170,6 +176,7 @@ export function LeasesPage() {
   return (
     <>
     <div className="workspace-page-stack">
+    {loadError && <p role="alert" className="text-destructive">טעינת החוזים נכשלה. רעננו לפני עריכה.</p>}
     {isDemoMode() ? (
       <p className="rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
         מצב הדגמה — החוזים במסך זה אינם נתוני פרודקשן.
@@ -299,8 +306,8 @@ export function LeasesPage() {
                         {lease.property_title} · יחידה {lease.unit_number}
                       </p>
                     </div>
-                    <Badge variant={lease.is_active ? 'success' : 'outline'}>
-                      {lease.is_active ? 'פעיל' : 'לא פעיל'}
+                    <Badge variant={leaseListStatus(lease) === 'active' ? 'success' : 'outline'}>
+                      {leaseLabels[leaseListStatus(lease)]}
                     </Badge>
                   </div>
                   <p className="mt-2 text-lg font-bold text-primary">{formatLeaseRent(lease)}/חודש</p>
@@ -318,7 +325,7 @@ export function LeasesPage() {
                     >
                       העלאת נספח
                     </Link>
-                    {lease.is_active && leaseNeedsAttention(lease.end_date) && (
+                    {leaseListStatus(lease) === 'active' && leaseNeedsAttention(lease.end_date) && (
                       <Button type="button" size="sm" onClick={() => setRenewLease(lease)}>
                         חידוש
                       </Button>
@@ -381,8 +388,8 @@ export function LeasesPage() {
                         {renewalBadge(lease)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={lease.is_active ? 'success' : 'outline'}>
-                          {lease.is_active ? 'פעיל' : 'לא פעיל'}
+                        <Badge variant={leaseListStatus(lease) === 'active' ? 'success' : 'outline'}>
+                          {leaseLabels[leaseListStatus(lease)]}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -394,7 +401,7 @@ export function LeasesPage() {
                           >
                             נספח
                           </Link>
-                          {lease.is_active && leaseNeedsAttention(lease.end_date) ? (
+                          {leaseListStatus(lease) === 'active' && leaseNeedsAttention(lease.end_date) ? (
                             <Button
                               type="button"
                               size="sm"

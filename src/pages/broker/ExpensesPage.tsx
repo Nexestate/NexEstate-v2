@@ -11,6 +11,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSetPageHeader } from '../../contexts/PageHeaderContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { formatBusinessDate } from '../../lib/datetimeIl';
+import { downloadInvoiceSource } from '../../lib/invoices/invoiceServerStore';
 import {
   cancelOperatingExpense,
   createOperatingExpense,
@@ -116,7 +117,7 @@ export function ExpensesPage() {
         unitId: unitId || null,
         vendorId: vendorId || null,
         category,
-        amount: Number(amount),
+        amount: amount.trim() ? Number(amount) : NaN,
         vatAmount: vatAmount === '' ? null : Number(vatAmount),
         expenseDate,
         description,
@@ -345,7 +346,12 @@ export function ExpensesPage() {
                     {inclusive == null ? '' : ` · כולל ${formatCurrency(inclusive)}`}
                   </p>
                   {row.description ? <p>{row.description}</p> : null}
-                  {row.document_path ? <p className="text-xs text-muted-foreground">חשבונית: {row.document_path}</p> : null}
+                  {row.document_path && user?.id && row.document_path.startsWith(`${user.id}/invoices/`) ? (
+                    <Button variant="outline" size="sm" onClick={() => {
+                      void downloadInvoiceSource(user.id, row.document_path!, row.document_path!.split('/').pop()!)
+                        .catch((error) => setSaveMessage(error.message));
+                    }}>הורדת חשבונית</Button>
+                  ) : row.document_path ? <p className="text-xs text-muted-foreground">חשבונית: {row.document_path}</p> : null}
                   {row.payment_status !== 'cancelled' ? (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {row.payment_status !== 'paid' ? (
@@ -356,7 +362,7 @@ export function ExpensesPage() {
                             void markOperatingExpensePaid(row.id).then(async (result) => {
                               setSaveMessage(result.messageHe);
                               if (result.saved) await reload();
-                            });
+                            }).catch(() => setSaveMessage('סימון ההוצאה נכשל. בדקו את ההרשאות והסטטוס.'));
                           }}
                         >
                           סימון כשולם
@@ -382,7 +388,7 @@ export function ExpensesPage() {
                           void cancelOperatingExpense(row.id).then(async (result) => {
                             setSaveMessage(result.messageHe);
                             if (result.saved) await reload();
-                          });
+                          }).catch(() => setSaveMessage('ביטול ההוצאה נכשל. בדקו את ההרשאות והסטטוס.'));
                         }}
                       >
                         ביטול הוצאה
@@ -398,7 +404,7 @@ export function ExpensesPage() {
                         size="sm"
                         onClick={() => {
                           void updateOperatingExpense(row.id, {
-                            amount: Number(editAmount),
+                            amount: editAmount.trim() ? Number(editAmount) : NaN,
                             vatAmount: editVat === '' ? null : Number(editVat),
                           }).then(async (result) => {
                             setSaveMessage(result.messageHe);
@@ -406,7 +412,7 @@ export function ExpensesPage() {
                               setEditingId(null);
                               await reload();
                             }
-                          });
+                          }).catch(() => setSaveMessage('עדכון ההוצאה נכשל. בדקו את ההרשאות והנתונים.'));
                         }}
                       >
                         שמירת עריכה

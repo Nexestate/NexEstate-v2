@@ -17,7 +17,8 @@ import { isDemoMode, requireSupabase, ServiceError, throwIfError } from './servi
 import { overlayIsolatedLeases, overlayIsolatedTenants } from '../aiLease/overlayIsolatedWorkspace';
 import { extractDocsFromNotes, parseTenantDocumentFiles, stripDocsFromNotes } from './tenantDocumentsService';
 import { normalizeTenantName, stripUnitDisplaySuffix } from '../tenantPicker';
-import { releaseUnitOccupancy, updateUnit } from './unitsService';
+import { updateUnit } from './unitsService';
+import { businessTodayYmd } from '../datetimeIl';
 
 type LeaseVatInput = {
   include_vat?: boolean;
@@ -51,6 +52,7 @@ type TenantLeaseContext = {
 function mapTenantFromRow(row: Record<string, unknown>, lease?: TenantLeaseContext): Tenant {
   return {
     id: row.id as string,
+    updated_at: row.updated_at as string | undefined,
     full_name: row.full_name as string,
     tenant_type: (row.tenant_type as Tenant['tenant_type'] | null) ?? undefined,
     company_name: (row.company_name as string | null) ?? undefined,
@@ -106,6 +108,7 @@ function mapLeaseRow(row: Record<string, unknown>): Lease {
   return {
     id: row.id as string,
     property_id: row.property_id as string,
+    updated_at: row.updated_at as string | undefined,
     property_title: (row.properties as { title?: string } | null)?.title,
     unit_id: (row.unit_id as string | null) ?? undefined,
     unit_number: (row.property_units as { unit_number?: string; monthly_rent?: number | null } | null)
@@ -154,10 +157,7 @@ export async function fetchLeasesForProperties(
   if (!options?.includeInactive) query = query.neq('is_active', false);
   const { data, error } = await query;
 
-  if (error) {
-    console.warn('[fetchLeasesForProperties]', error.message);
-    return [];
-  }
+  throwIfError(error);
 
   return (data ?? []).map((row) => mapLeaseRow(row as Record<string, unknown>));
 }
@@ -548,10 +548,42 @@ export async function createTenantWithoutLease(
   return data.id as string;
 }
 
+async function checkUnitForLease(
+  input: Pick<AttachTenantToUnitInput, 'property_id' | 'unit_id' | 'start_date' | 'end_date'>,
+  currentId?: string,
+): Promise<void> {
+  const datesError = validateRenewalDateRange(input.start_date, input.end_date);
+  if (datesError) throw new ServiceError(datesError);
+  if (!input.property_id || !input.unit_id) throw new ServiceError('יש לבחור נכס ויחידה.');
+  const today = businessTodayYmd();
+  if (input.start_date > today || (!currentId && input.end_date < today)) {
+    throw new ServiceError('הוספת חוזה פעיל דורשת תקופה נוכחית. לחוזה עתידי השתמשו בייבוא חוזה.');
+  }
+  if (isDemoMode()) return;
+  const client = requireSupabase();
+  const { data: unit, error } = await client.from('property_units')
+    .select('id, unit_status').eq('id', input.unit_id).eq('property_id', input.property_id).maybeSingle();
+  throwIfError(error);
+  if (!unit || !['available', 'reserved'].includes(unit.unit_status)) {
+    throw new ServiceError('היחידה אינה פנויה או אינה משויכת לנכס.');
+  }
+  const { data: leases, error: readError } = await client.from('leases')
+    .select('id, is_active, start_date, end_date').eq('unit_id', input.unit_id).is('terminated_date', null);
+  throwIfError(readError);
+  if (unit.unit_status === 'reserved' && leases?.some((lease) => lease.start_date > today)) {
+    throw new ServiceError('קיים חוזה עתידי ליחידה שמורה. בדקו את השיוך לפני יצירת חוזה נוסף.');
+  }
+  if (leases?.some((lease) => lease.id !== currentId && (lease.is_active ||
+      (lease.start_date > today && lease.start_date <= input.end_date && lease.end_date >= input.start_date)))) {
+    throw new ServiceError('כבר קיים חוזה פעיל או חוזה עתידי חופף ליחידה.');
+  }
+}
+
 export async function createTenantWithLease(
   userId: string,
   input: CreateTenantWithLeaseInput,
 ): Promise<{ tenantId: string; leaseId: string }> {
+  await checkUnitForLease(input);
   const docNote =
     input.pending_document_names?.length ?
       `\nמסמכים שנבחרו (העלאה לכספת בקרוב): ${input.pending_document_names.join(', ')}`
@@ -686,6 +718,7 @@ export type AttachTenantToUnitInput = {
 
 /** Link an existing tenant to a newly created unit via active lease. */
 export async function attachTenantToUnit(userId: string, input: AttachTenantToUnitInput): Promise<string> {
+  await checkUnitForLease(input);
   const propertyTitle = DEMO_MANAGED_PROPERTIES.find((p) => p.id === input.property_id)?.title;
 
   if (isDemoMode()) {
@@ -1069,7 +1102,7 @@ export type TenantUpdatePayload = {
   notes?: string;
 };
 
-export async function updateTenant(id: string, payload: TenantUpdatePayload): Promise<void> {
+export async function updateTenant(id: string, payload: TenantUpdatePayload, expectedUpdatedAt?: string): Promise<void> {
   if (isDemoMode()) {
     const tenant = DEMO_TENANTS.find((t) => t.id === id);
     if (tenant) {
@@ -1094,8 +1127,11 @@ export async function updateTenant(id: string, payload: TenantUpdatePayload): Pr
   if (payload.company_number !== undefined) update.company_number = payload.company_number;
   if (payload.contact_name !== undefined) update.contact_name = payload.contact_name;
   if (payload.notes !== undefined) update.notes = payload.notes;
-  const { error } = await client.from('tenants').update(update).eq('id', id);
+  let query = client.from('tenants').update(update).eq('id', id);
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
+  const { data, error } = await query.select('id').maybeSingle();
   throwIfError(error);
+  if (!data) throw new ServiceError('השוכר לא עודכן. רעננו את הנתונים ובדקו את הרשאות העריכה.');
 }
 
 export type LeaseUpdatePayload = {
@@ -1111,7 +1147,7 @@ export type LeaseUpdatePayload = {
   amount_includes_vat?: boolean;
 };
 
-export async function updateLease(id: string, payload: LeaseUpdatePayload): Promise<void> {
+export async function updateLease(id: string, payload: LeaseUpdatePayload, expectedUpdatedAt?: string): Promise<void> {
   if (isDemoMode()) {
     const lease = DEMO_LEASES.find((l) => l.id === id);
     if (lease) Object.assign(lease, payload);
@@ -1137,31 +1173,56 @@ export async function updateLease(id: string, payload: LeaseUpdatePayload): Prom
   } else if (vatRatePatch !== undefined) {
     update.vat_rate = vatRatePatch;
   }
-  const { error } = await client.from('leases').update(update).eq('id', id);
+  let query = client.from('leases').update(update).eq('id', id);
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
+  const { data, error } = await query.select('id').maybeSingle();
   throwIfError(error);
+  if (!data) throw new ServiceError('החוזה לא עודכן. רעננו את הנתונים ובדקו את הרשאות העריכה.');
 }
 
 /** Deactivate lease and free the unit (partial move-out / cancel one unit). */
-export async function endActiveLease(leaseId: string, unitId?: string): Promise<void> {
-  await updateLease(leaseId, { is_active: false });
-  if (unitId) await releaseUnitOccupancy(unitId);
+export async function endActiveLease(leaseId: string, unitId?: string, expectedUpdatedAt?: string): Promise<void> {
+  const lease = await fetchLeaseById(leaseId);
+  if (!lease?.is_active || lease.unit_id !== unitId || (expectedUpdatedAt && lease.updated_at !== expectedUpdatedAt)) {
+    throw new ServiceError('החוזה השתנה. רעננו לפני סיום החוזה.');
+  }
+  await updateLease(leaseId, { is_active: false }, lease.updated_at);
+  if (unitId) await releaseLeaseUnit(lease, unitId);
+}
+
+// A lease edit must never deactivate other leases on the same unit.
+async function releaseLeaseUnit(lease: Lease, unitId: string): Promise<void> {
+  if (isDemoMode()) {
+    await updateUnit(unitId, { unit_status: 'available', tenant_id: null });
+    return;
+  }
+  const client = requireSupabase();
+  const { data: remaining, error } = await client.from('leases').select('id')
+    .eq('unit_id', unitId).eq('is_active', true).limit(1);
+  throwIfError(error);
+  if (remaining?.length) throw new ServiceError('קיים חוזה פעיל נוסף. היחידה לא שוחררה.');
+  const { data, error: updateError } = await client.from('property_units')
+    .update({ tenant_id: null, unit_status: 'available', updated_at: new Date().toISOString() })
+    .eq('id', unitId).eq('property_id', lease.property_id).eq('tenant_id', lease.tenant_id)
+    .select('id').maybeSingle();
+  throwIfError(updateError);
+  if (!data) throw new ServiceError('שיוך היחידה השתנה. רעננו את הנתונים.');
 }
 
 /** Move an active lease to another unit within the same property. */
-export async function reassignLeaseUnit(leaseId: string, newUnitId: string): Promise<void> {
+export async function reassignLeaseUnit(leaseId: string, newUnitId: string, expectedUpdatedAt?: string): Promise<void> {
   const lease = await fetchLeaseById(leaseId);
-  if (!lease) throw new ServiceError('Lease not found');
+  if (!lease?.is_active || (expectedUpdatedAt && lease.updated_at !== expectedUpdatedAt)) {
+    throw new ServiceError('החוזה השתנה. רעננו לפני החלפת היחידה.');
+  }
   const oldUnitId = lease.unit_id;
   if (oldUnitId === newUnitId) return;
 
-  await updateLease(leaseId, { unit_id: newUnitId });
+  await checkUnitForLease({ ...lease, unit_id: newUnitId }, lease.id);
+  await updateLease(leaseId, { unit_id: newUnitId }, lease.updated_at);
 
   if (oldUnitId) {
-    await updateUnit(oldUnitId, {
-      unit_status: 'available',
-      tenant_id: null,
-      monthly_rent: undefined,
-    });
+    await releaseLeaseUnit(lease, oldUnitId);
   }
 
   await updateUnit(newUnitId, {

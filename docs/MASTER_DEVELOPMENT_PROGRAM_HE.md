@@ -1,8 +1,104 @@
-﻿# NexEstate — Master Development Program
+# NexEstate — Master Development Program
+
+## 26.12.2026 — הפעלת Stage 4 (ייבוא חוזים)
+
+- **Preflight פרוד (CLI read-only):** `stage4-persist-preflight-summary.sql` — **13/13 ok** (29/31/30, `writes_enabled=false`, RPC קיימים).
+- **שער שרת:** CLI **לא** יכול לעדכן (25006 read-only transaction) — הבעלים מריץ `stage4-persist-enable-server-gate.sql` ב-SQL Editor.
+- **Vercel:** `VITE_ENABLE_AI_LEASE_PERSIST=true` Production + redeploy — ידני (`STAGE4_OWNER_STEPS_HE.md`).
+- **שער מגביל:** רק RPC עם `lease_persist_assert_actor` (ייבוא/תיקון/חוזה עתידי/ביטול + batch הפעלה). **לא** כרטסת/הוצאות/חשבוניות.
+- **חתימה:** מוכן ב-`SIGNING_ACTIVATION_ORDER_HE.md` — אין Apply עד אישור נפרד.
+
+## 26.12.2026 — תוצאות SQL פרוד + עדיפות ייבוא חוזים
+
+- **פרודקשן (אומת):** `links_read/update=false`, `property_lookup=false`, `profile_lookup=false`, `storage_access=true`, `column_acl` null. דלי `signed-contracts` חסר; חתימה אחת ללא PDF.
+- **חתימה:** חבילה חדשה `signing-edge-service-grants-*.sql` (טבלה + עמודות מינימליות). תיקון `signing-dependencies-readonly` — הרשאות נפרדות, לא `SELECT,INSERT,UPDATE` יחד. מדריך: `SIGNING_EDGE_SERVICE_ROLE_HE.md`.
+- **ייבוא חוזים (עדיפות):** לא תלוי בחתימה/Edge/Resend. חילוץ+preview GO עכשיו. שמירה דורשת שלב 4 בלבד (`LEASE_IMPORT_FAST_PATH_HE.md`, `STAGE4_PERSIST_HE.md`).
+- **HEAD #243:** `feat/security-search-branding-activation` — עדכן ב-`git rev-parse HEAD`.
+
+## 26.12.2026 — פרסום אתר ציבורי (#244) + הכנת חתימה (#243)
+
+- **Production** — `main` @ `ef5f7f1` (מיזוג [#244](https://github.com/Nexestate/NexEstate-v2/pull/244)). פרסום אוטומטי ל-Vercel Production; אומת ב-[www.nexestate.co](https://www.nexestate.co): כותרת «כל עולם הנדל״ן», תקציר EN, חיפוש ב-URL, ללא בלוק «עסקאות אחרונות» מדומה. שוק: 0 מודעות ציבוריות בפרוד (מצב נתונים, לא רגרסיית UI).
+- **HEAD #243** — `32ceacb` על `feat/security-search-branding-activation` (כולל merge מ-`main` אחרי #244). PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח — **ללא מיזוג**.
+- **בדיקות #244** — CI ירוק; QA מקומי (`vite preview`): HE/EN, פילטרים ב-URL, רענון, מובייל 390px; Preview Vercel חסום SSO — לא נגיש לסוכן.
+- **חתימה** — עודכן `signing-edge-access-apply.sql` ו-RELEASE: החלטת grant לפי `links_read` / `links_update` בנפרד. הרצת בעלים: `signing-owner-readonly-bundle.sql` (להלן בדוח).
+- **link_access** — ב־`signing-dependencies-readonly.sql` השדה דורש SELECT+INSERT+UPDATE יחד; לפני Edge בודקים `links_read`/`links_update` ב־`signing-edge-access-readonly.sql` או [signing-owner-readonly-bundle.sql](owner-activation-pack/sql/signing-owner-readonly-bundle.sql). מענק מינימלי רק דרך `signing-edge-access-apply.sql` באישור נפרד.
+- **מקומי** — `.local-qa-243/` ב־gitignore; לא נכנס ל־PR.
+- **הבא** — בעלים: הרצת bundle בקריאה בלבד בפרודקשן; אישור חתימה → security apply → edge access (אם נדרש) → דלי → Edge → לקוח. Codex/Cursor: המתנה לפלט או המשך Stage 4/Persist בהכנה בלבד.
+
+## PR #243 — המשך אחרי 1a6dc3e
+
+[מדריך הפרסום וההפעלה](owner-activation-pack/RELEASE_243_HE.md) גובר על הוראות ישנות. הענף feat/security-search-branding-activation משותף ל־Cursor ול־Codex. קראו את HEAD דרך git rev-parse HEAD והשוו ל־PR לפני המשך. לא להוסיף את .local-qa-243 או קובצי CSV.
+
+- **פעיל לפי הבעלים** — Stage 2+3+3b, בידוד מסמכים 6/6 והגנת ההרשמה. ספירות ייחוס 29/31/30. writes_enabled=false. אין להריץ שוב. הכרטסת כבויה.
+- **חתימה** — הייצוא השביעי תואם לשבעת המצבים, העמודות, האילוצים והמדיניות. ארבעת גופי הפונקציות תואמים לייצוא הקודם. בדיקת PostgreSQL 17 מבודדת עברה לפני הדלי, כולל Rollback, החלה חוזרת, חסימת RPC מלא, יצירה אנונימית והעלאה ישירה. תיקון חשיפת כתובת ואנשי קשר. בדיקת הרשאות service_role לפי פעולה עדיין נדרשת לפני Edge. הייצוא מציג link_access=false, ללא פירוט ההרשאה החסרה. חתימה אחת ללא pdf_url. לא הוחל בפרודקשן.
+- **אתר** — הוסרו נתוני שוק מדומים. חיפוש וכתובת משמרים גם מאפיינים, שכונה ומצב. שיפורי בית, חיפוש ועמוד נכס נבדקו על עותק נפרד של main, כולל Build, TypeScript ושלושה רוחבי מובייל. תכנית בחירת הקבצים במדריך. נדרש Preview עם מקורות ציבוריים מאומתים. אין הפעלת מפה או מקור עסקאות.
+- **חוזים** — הבחנה בין תקופות, מניעת החלפת חוזה קודם בתצוגה, בדיקות יחידה ותאריכים, הגנת גרסה וחיווי רק לאחר אישור שרת. עריכה ידנית מרובת קריאות אינה אטומית. Stage 4 ו־Persist מחכים לאישור נפרד. בדקו שער, תפקידים, היסטוריה ו־RPC לפני הפעלה.
+- **חשבוניות** — שמירת מקור מפורשת, הורדה פרטית, מע״מ וסכום נטו, הגנת יחידה ומניעת כפילות לפי מקור. חבילת ההפעלה ממתינה לאישור נפרד. הייבוא הראשון בידי הבעלים בלבד.
+- **נקודת המשך** — [בדיקת הרשאות Edge לקריאה בלבד](owner-activation-pack/sql/signing-edge-access-readonly.sql) ובמקביל הכנת PR מצומצם לאתר. לאחר אישורים נפרדים חתימה, דלי, Edge, לקוח, שחזור, Stage 4, Persist, הוצאות וייבוא ראשון.
+
+
+## PR #243 — תיקון חתימה אחרי 7b61cb4
+
+בפרודקשן הושלמו בידוד המסמכים (6/6), הגנת ההרשמה (signup_guard_ok=true) ו־Stage 2+3+3b. אין להריץ אותם שוב. כתיבת הכרטסת כבויה. עצירת 22P02 נגרמה מהשוואה ל־cancelled. הסכמה המדווחת כוללת pending, sent, opened, signed, declined, expired, revoked. ביטול עובר ל־revoked. חתימה מותרת רק בשלושת המצבים הפעילים ובתוך תוקף הקישור.
+
+ב־PostgreSQL 17 מבודד עם גופי ה־RPC שנשמרו מהייצוא וסכמה סינתטית, לפני יצירת הדלי, עברו החלה מלאה, Verify, Rollback והחלה חוזרת. נבדקו קריאה וחתימה כ־anon, חסימת טיוטה, תפוגה וחתימה חוזרת, ביטול ומניעת פתיחה מחדש. בדיקות הלקוח ובדיקות הטיפוסים עברו.
+
+נקודת המשך ב־Codex או Cursor בענף feat/security-search-branding-activation. השוו את פלט [שאילתת התלויות](owner-activation-pack/sql/signing-dependencies-readonly.sql) לסכמה לפני אישור. לאחר אישור הריצו [חבילת החתימה](owner-activation-pack/sql/signing-security-apply.sql) בלבד. דרשו true,false,true לפני יצירת הדלי ו־true,true,true לאחר יצירתו לפי [Verify](owner-activation-pack/sql/signed-contracts-verify.sql). עצרו בכל חריגה. Rollback מחזיר הרשאות רחבות ודורש אישור נפרד לפני יצירת הדלי. בהמשך פרסום Edge ואז הלקוח באישור, שחזור PDF באישור נפרד, Stage 4, Persist, הוצאות וחשבוניות וייבוא ראשון בידי הבעלים.
+
+## אחרי 6d1e94b — PR #243
+
+בידוד מסמכים 6/6 והגנת הרשמה signup_guard_ok=true הושלמו בפרודקשן לפי הבעלים. אין להריץ שוב. חבילת החתימה נעצרה בהשוואת גוף ה-RPC המלא. תוקן נרמול שני הצדדים. נדרש אישור לחתימה בלבד. Stage 2+3+3b הושלם וכתיבת הכרטסת כבויה.
+
+## אחרי 6d1e94b — PR #243
+
+בידוד מסמכים 6/6 והגנת הרשמה signup_guard_ok=true הושלמו בפרודקשן לפי הבעלים. אין להריץ שוב. חבילת החתימה נעצרה בהשוואת גוף ה-RPC המלא. תוקן נרמול שני הצדדים. נדרש אישור לחתימה בלבד. Stage 2+3+3b הושלם וכתיבת הכרטסת כבויה.
+
+## מצב פרודקשן אחרי e8d1e87
+
+בידוד המסמכים הוחל ואומת לפי הבעלים. 6/6 עברו, 29 חוזים, 31 שוכרים, 30 יחידות, writes_enabled=false. אין להריץ שוב בידוד או Stage 2+3+3b. הגנת ההרשמה נעצרה ב-P0001. חבילת ההרשמה כוללת כעת אבחון נפרד ונרמול שולי גוף הפונקציה. כתיבת הכרטסת כבויה.
+
+## PR #243 — אימות מקומי אחרי 10cc373
+
+שלוש החבילות עברו ב-Supabase מקומי מבודד עם נתונים סינתטיים. עברו הרשאות Storage, אימות דוא״ל והזמנות, יצירה וחתימה דרך Edge, אחזור PDF ושחזור ללא שינוי מקור או דריסה. Mailpit קיבל קישור לקובץ זהה דרך מתאם מקומי בלבד. Resend אמיתי טרם אומת. הגדרת LOCAL_SUPABASE_API_PORT=55621 נדרשת בסביבה המקומית המבודדת בלבד. תיקון הלקוח חוסם עריכת מטא-דאטה ללא הרשאת מנהל שוכר או אדמין.
+
+GO לבקשת אישור. NO-GO להפעלה ללא אישור נפרד. תחילה בידוד מסמכים, הרשמה וחתימה לפי מדריך האבטחה, כולל בדיקת extensions.gen_random_bytes. לאחר הגנת החתימה ליצור דלי פרטי ולאמת. לפרסם Edge לפני מיזוג המפעיל פרסום לקוח. לבדוק מסירה מבוקרת ושחזור באישור נפרד. לאחר מכן Stage 4, Persist, הוצאות וחשבוניות וייבוא ראשון בידי הבעלים. אין להריץ שוב Stage 2+3+3b. כרטסת כבויה.
+
 
 **מקור אמת מרכזי לתכנון** (משלים את `docs/comms-audit/FUTURE_ADMIN_COMMS_ROADMAP_HE.md` — לא מחליף משימות קיימות).  
 **יעד:** `Nexestate/NexEstate-v2` · Supabase `ynpdtbgmbunntckqmcaf` · `https://www.nexestate.co` · Vercel `nexestate_v2`  
-**עודכן:** 24.12.2026
+**עודכן:** 25.12.2026
+
+## עדכון #243 — התאמה לפלט הפרודקשן אחרי 38c9ca8
+
+פלט ה-Preflight מהבעלים מאשר 29 חוזים, 31 שוכרים, 30 יחידות ו-writes_enabled=false. ארבע פונקציות ההרשאה מחזירות false ללא זהות. שלושת דליי המסמכים פרטיים וריקים. קיימות הגנות שיתוף ובעלות, אימות מייל להזמנות וחסימת הפעלה ישירה של claim_invites_for_user. חתימה אחת ללא PDF. signed-contracts חסר. גישת PUBLIC ל-get_signing_link_by_token פעילה. גוף complete_signing_by_token תואם לגרסת הפרודקשן שנכללה בחבילה המעודכנת.
+
+בבדיקות מקומיות עברו 628 בדיקות Vitest ו-Build. ארבעת כשלי leaseLifecycle נבעו מתאריך סיום מוקדם מתאריך תחילה בנתוני הדמה. תוקנו נתוני החוזים העתידיים ונשמרה חסימת חוזה שפג תוקפו. עברו 6 בדיקות Deno ובדיקת טיפוסים לחמש פונקציות Edge. ב-PGlite עם הגדרות הפונקציות מהפלט וסכמת בדיקה נבדקו הרשאה, הזמנות, הרשמה, RPC, הפעלה, ביטול והפעלה חוזרת. נבדקו גם שחזור PDF עם חתימה מדומה, דחיית דריסה ושמירת רשומת החתימה המקורית. אין אימות חי של API האחסון או המסירה.
+
+[שלוש חבילות SQL, שחזור יזום ובדיקות יעד](owner-activation-pack/STORAGE_DOCUMENT_ISOLATION_HE.md) · [סדר הפעלה](owner-activation-pack/README_HE.md)
+
+## עדכון #243 — אבטחה והכנה להפעלה
+
+ב-PR #243 הבעלים אימת ב-Production ש-RLS ושער החסימה פעילים, שלושת דליי המסמכים פרטיים וללא שורות קבצים, וקריאת documents ו-agreements-pdf רחבה למשתמשים מחוברים. tenant-documents נשען על תיקייה. signed-contracts חסר. handle_new_user מקבל partner מההרשמה. לארבע פונקציות ההרשאה יש EXECUTE ל-anon ול-authenticated. שני חיבורי MCP דחו קריאת הגדרות, ולכן מצב הפונקציות, ההזמנות וה-RPC הפעילים טרם אומת. אין לבצע החלה בלי בדיקת ההתאמה והאישורים הנפרדים.
+
+בדיקות מקומיות בלבד. PGlite עם סכמת בדיקה ופונקציות מהמאגר בדק ארבעה עזרי הרשאה כאנונימי, 9 הקשרי לקוח ו-service_role, חסימות, קבלת הזמנה אחרי אימות מייל, הרשאות שותף, RPC חתימה, מניעת חתימה חוזרת, החלה וחזרה לאחור. עברו TypeScript, בדיקת טיפוסים של 5 פונקציות Edge, 4 בדיקות Deno עם לקוח מדומה ו-5 בדיקות Vitest ממוקדות. אין אישור חי לגישה, העלאה, הפקת PDF, מסירה או קישורים חתומים.
+
+[הוראות SQL ותנאי עצירה](owner-activation-pack/STORAGE_DOCUMENT_ISOLATION_HE.md) · [סדר ההפעלה](owner-activation-pack/README_HE.md)
+
+## מצב אחרי #242
+
+לפי דיווח הבעלים Stage 2+3+3b הוחל ידנית וכל 13 הבדיקות עברו. אין להריץ שוב. ספירות אחרי ההחלה 29 חוזים, 31 שוכרים, 30 יחידות, writes_enabled=false. שני חיבורי Supabase דחו קריאה ו-Vercel לא הציג את nexestate_v2. אין אימות עסקי חי נוסף. Persist וכתיבת כרטסת נשארים כבויים לפי המצב האחרון הידוע.
+
+ענף feat/security-search-branding-activation מעל 107784a (#242). הושלמו מיתוג הבית ותקציר באנגלית, חיפוש רב-תחומי עם מסננים בכתובת, הרשמה לפי role ו-intent, עמוד נכס עם מחיר למ״ר, מפרסם ומודעות דומות, הפעלת חוזים דרך RPC ורענון היסטוריה. SQL בידוד מסמכים ותיקון טריגר הרשמה מוחזקים בלבד.
+בדיקות מקומיות עברו ב-TypeScript וב-Build, 41 בדיקות ממוקדות, Chromium עם נתוני דמה ברוחבי 360, 390 ו-430, ובדיקות SQL ב-PGlite עם סכמת בדיקה. אין אימות מול Supabase Storage אמיתי. לפני אישור נדרש אימות הרשאות, חתימה וקישורים קיימים בסביבת בדיקה.
+
+1. השלמת חבילת האבטחה לפי STORAGE_DOCUMENT_ISOLATION_HE.md באישורים נפרדים. בדיקות מסמכים, הרשמה, RPC וחתימה לפני Stage 4.
+2. Stage 4 לפי STAGE4_PERSIST_HE.md. בדיקת Preflight והפעלת שער השרת לאחר אישור.
+3. הפעלת VITE_ENABLE_AI_LEASE_PERSIST=true ב-Vercel Production של nexestate_v2 ופרסום באישור נפרד. לבדוק את השער והדגל יחד.
+4. הוצאות וחשבוניות לפי UNIFIED_EXPENSES_INVOICE_COPY_PASTE_HE.md לאחר בדיקת המצב ואישור.
+5. ייבוא חוזה אמיתי ראשון בידי הבעלים לפי FIRST_REAL_LEASE_IMPORT_HE.md. לבדוק היסטוריה וספירות מול מצב טרום הייבוא.
+6. להשאיר VITE_ENABLE_FINANCE_LEDGER כבוי. אין להפעיל cron או Edge ללא אישור נפרד.
+
+הפרקים הבאים מתעדים מצב היסטורי. הוראות ההפעלה העדכניות נמצאות ב-`docs/owner-activation-pack/README_HE.md`.
 
 ## מצב אחרי מיזוג #239 — 24.12.2026
 - **#239** ב-`main` (`e34e4af`) ופורסם לפרודקשן.
@@ -385,7 +481,7 @@ GovMap API ציבורי: ללא תשלום במועד האישור, עם אפש�
 
 | משימה | מצב | עדיפות | מורכבות | תלות | עלות | סיכון | רישוי | קבלה | אישור בעלים |
 |--------|------|---------|----------|------|------|--------|--------|------|-------------|
-| החלת Stage 2+3+3b | מוכנה להפעלה | ראשונה | נמוכה | SQL Editor | 0 | בינוני אם מדלגים על אימות | אין | כל שורות `ok=true`, ספירות 29/31/30, persist כבוי | כבר ניתן |
+| החלת Stage 2+3+3b | הוחל לפי הבעלים | הושלם | נמוכה | SQL Editor | 0 | בינוני אם מדלגים על אימות | אין | כל שורות `ok=true`, ספירות 29/31/30, persist כבוי | כבר ניתן |
 | Stage 4 + דגל Vercel | מוכנה להפעלה | ראשונה | נמוכה | אחרי Stage 2+3+3b וחשבון Vercel הנכון | 0 | כתיבה עסקית | אין | `writes_enabled=true` לפני ייבוא | כבר ניתן |
 | הוצאות וחשבוניות | מוכנה להפעלה | ראשונה | נמוכה | SQL Editor | 0 | דלי ציבורי בטעות | אין | טבלה קיימת, דלי פרטי, 0 שורות | כבר ניתן |
 | מסר בית ותוכן קיים | קיימת ודורשת שיפור | גבוהה | נמוכה | אין | 0 | הבטחת יכולת חסרה | אין | כותרת בלי חתימה כמסר ראשי | לא נדרש לפיתוח תוכן; פרסום לפי תהליך רגיל |

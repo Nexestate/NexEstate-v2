@@ -1,3 +1,4 @@
+import { issueSignedPdfUrl, mayManageSigningLink } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { generateAndStoreAgreementPdf } from '../_shared/agreement-pdf.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase-admin.ts';
@@ -7,18 +8,7 @@ interface PdfBody {
   token?: string;
   /** preview = watermark, לא מעדכן pdf_url של חתום */
   mode?: 'preview' | 'signed';
-  forceRegenerate?: boolean;
-}
-
-async function actorMayAccessPdf(
-  admin: ReturnType<typeof createAdminClient>,
-  actorId: string,
-  brokerId: string,
-) {
-  if (actorId === brokerId) return true;
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', actorId).maybeSingle();
-  const role = profile?.role as string | undefined;
-  return role === 'admin' || role === 'superadmin';
+  recoverMissingPdf?: boolean;
 }
 
 Deno.serve(async (req: Request) => {
@@ -35,16 +25,19 @@ Deno.serve(async (req: Request) => {
       data: { user },
       error: userErr,
     } = await userClient.auth.getUser();
-    if (userErr || !user) {
+    if (userErr || !user || user.is_anonymous) {
       return jsonResponse({ error: 'נדרשת התחברות', code: 'UNAUTHORIZED' }, 401);
     }
 
     const body: PdfBody = await req.json();
+    if (body.recoverMissingPdf === true && (!body.signingLinkId || body.mode !== 'signed')) {
+      return jsonResponse({ error: 'נדרש מזהה הסכם חתום לשחזור' }, 400);
+    }
     if (!body.signingLinkId && !body.token) {
       return jsonResponse({ error: 'signingLinkId or token required' }, 400);
     }
 
-    const mode = body.mode === 'preview' ? 'preview' : 'signed';
+    let mode: 'preview' | 'signed' = body.mode === 'preview' ? 'preview' : 'signed';
 
     const supabase = createAdminClient();
     let query = supabase.from('signing_links').select('*');
@@ -56,40 +49,27 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Signing link not found' }, 404);
     }
 
-    if (!(await actorMayAccessPdf(supabase, user.id, String(link.broker_id)))) {
+    if (!(await mayManageSigningLink(userClient, user.id, String(link.broker_id)))) {
       return jsonResponse({ error: 'אין הרשאה להפיק מסמך זה', code: 'FORBIDDEN' }, 403);
     }
 
-    const isSigned = link.status === 'signed' || Boolean(link.signed_at);
-
-    if (mode === 'signed') {
-      if (!isSigned) {
-        return jsonResponse({ error: 'ההסכם טרם נחתם', code: 'NOT_SIGNED' }, 400);
-      }
-      if (link.pdf_url && !body.forceRegenerate) {
-        return jsonResponse({ success: true, pdfUrl: link.pdf_url, mode: 'signed' });
-      }
-    } else if (isSigned) {
-      if (link.pdf_url && !body.forceRegenerate) {
-        return jsonResponse({ success: true, pdfUrl: link.pdf_url, mode: 'signed' });
-      }
-      const pdfUrl = await generateAndStoreAgreementPdf(supabase, link as Record<string, unknown>, {
-        mode: 'signed',
-        forceRegenerate: Boolean(body.forceRegenerate),
-      });
-      if (!pdfUrl) {
-        return jsonResponse({ error: 'הפקת מסמך חתום נכשלה', code: 'PDF_FAILED' }, 500);
-      }
-      return jsonResponse({ success: true, pdfUrl, mode: 'signed' });
+    const isSigned = link.status === 'signed' && Boolean(link.signed_at);
+    if (isSigned) mode = 'signed';
+    else if (mode === 'signed' || !['pending', 'sent', 'opened'].includes(link.status) || link.signed_at ||
+      (link.expires_at && new Date(link.expires_at) <= new Date())) {
+      return jsonResponse({ error: 'ההסכם אינו זמין להפקה', code: 'NOT_SIGNED' }, 400);
     }
 
-    const pdfUrl = await generateAndStoreAgreementPdf(supabase, link as Record<string, unknown>, {
-      mode,
-      forceRegenerate: Boolean(body.forceRegenerate),
-    });
+    const recovery = body.recoverMissingPdf === true;
+    if (recovery && (!isSigned || link.pdf_url != null || link.signed_document_url != null)) {
+      return jsonResponse({ error: 'ההסכם אינו מתאים לשחזור', code: 'RECOVERY_NOT_ALLOWED' }, 409);
+    }
+    const pdfUrl = isSigned && !recovery
+      ? await issueSignedPdfUrl(supabase, link, 300)
+      : await generateAndStoreAgreementPdf(supabase, link, { mode, recovery });
 
     if (!pdfUrl) {
-      return jsonResponse({ error: 'הפקת תצוגה מקדימה נכשלה', code: 'PDF_FAILED' }, 500);
+      return jsonResponse({ error: 'המסמך אינו זמין. בדקו את נתוני החתימה ואת האחסון.', code: 'PDF_FAILED' }, 409);
     }
 
     return jsonResponse({ success: true, pdfUrl, mode });

@@ -1,3 +1,4 @@
+import { issueSignedPdfUrl, isPublicSigningToken } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
 import { toPublicSigningLink } from '../_shared/public-signing-link.ts';
 import { createAdminClient } from '../_shared/supabase-admin.ts';
@@ -8,7 +9,7 @@ Deno.serve(async (req: Request) => {
   try {
     const { token } = await req.json();
 
-    if (!token) {
+    if (!isPublicSigningToken(token)) {
       return jsonResponse({ error: 'Token required' }, 400);
     }
 
@@ -24,17 +25,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Link not found' }, 404);
     }
 
-    if (link.expires_at && new Date(link.expires_at) < new Date() && link.status !== 'signed') {
+    if (link.expires_at && new Date(link.expires_at) <= new Date() && link.status !== 'signed') {
       return jsonResponse({ error: 'Link expired' }, 410);
     }
 
-    if ((link.status as string) === 'expired' || (link.status as string) === 'cancelled') {
+    if (!['pending', 'sent', 'opened', 'signed'].includes(link.status)) {
       return jsonResponse({ error: 'Link not found' }, 404);
     }
 
     let property_title: string | undefined;
     let property_address: string | undefined;
-    if (link.property_id) {
+    if (link.property_id && (link.show_address_before_signing || link.status === 'signed')) {
       const { data: prop } = await supabase
         .from('properties')
         .select('title, address')
@@ -44,7 +45,9 @@ Deno.serve(async (req: Request) => {
       property_address = prop?.address ?? undefined;
     }
 
-    const sanitized = toPublicSigningLink(link as Record<string, unknown>, {
+    // A stored URL can be stale or point outside this agreement. Only sign its canonical object.
+    const pdf_url = await issueSignedPdfUrl(supabase, link, 300);
+    const sanitized = toPublicSigningLink({ ...link, pdf_url }, {
       property_title,
       property_address,
     });

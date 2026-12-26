@@ -55,15 +55,8 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   if (!row) return null;
 
   const rowRec = row as Record<string, unknown>;
-  if (rowRec.property_id) {
-    const { data: prop } = await client
-      .from('properties')
-      .select('title, address')
-      .eq('id', rowRec.property_id as string)
-      .maybeSingle();
-    return mapSigningRow({ ...rowRec, properties: prop });
-  }
-
+  if (!['pending', 'sent', 'opened', 'signed'].includes(String(rowRec.status)) || token.startsWith('draft-')) return null;
+  if (rowRec.status !== 'signed' && rowRec.expires_at && Date.parse(String(rowRec.expires_at)) <= Date.now()) return null;
   return mapSigningRow(rowRec);
 }
 
@@ -81,11 +74,14 @@ export async function completeSigning(
 ): Promise<{ ok: boolean; pdfUrl?: string | null; link?: SigningLink | null }> {
   if (isDemoMode()) {
     const link = getDemoSigningLink(token);
-    if (link) {
+    const allowed = link && !token.startsWith('draft-') && !link.signed_at &&
+      ['pending', 'sent', 'opened'].includes(link.status) &&
+      (!link.expires_at || Date.parse(link.expires_at) > Date.now());
+    if (link && allowed) {
       link.status = 'signed';
       link.signed_at = new Date().toISOString();
     }
-    return { ok: Boolean(link) };
+    return { ok: Boolean(allowed) };
   }
 
   try {
@@ -122,13 +118,8 @@ export async function completeSigning(
 
   if (!data) return { ok: false };
 
-  const { data: row } = await client
-    .from('signing_links')
-    .select('pdf_url')
-    .eq('token', token)
-    .maybeSingle();
-
-  return { ok: true, pdfUrl: (row?.pdf_url as string | null) ?? null };
+  // The token RPC commits the signature. Only the Edge path issues a PDF URL.
+  return { ok: true, pdfUrl: null };
 }
 
 export async function fetchSigningLinks(brokerId?: string): Promise<SigningLink[]> {

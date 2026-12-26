@@ -1,5 +1,6 @@
 import { FileUp } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { fileContentHash } from '../../lib/aiLease/fileContentHash';
 import { BrokerWorkspaceShell } from '../../components/broker/BrokerWorkspaceShell';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -14,8 +15,8 @@ import {
   saveInvoiceQueue,
   type InvoiceQueueItem,
 } from '../../lib/invoices/invoiceQueueStore';
-import { parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
-import { persistInvoiceDraftToServer, restoreInvoiceDraftsFromServer } from '../../lib/invoices/invoiceServerStore';
+import { invoiceNetAmount, parseInvoiceText } from '../../lib/invoices/parseInvoiceText';
+import { downloadInvoiceSource, persistInvoiceDraftToServer, restoreInvoiceDraftsFromServer } from '../../lib/invoices/invoiceServerStore';
 import { createOperatingExpense } from '../../lib/finance/operatingExpensesService';
 import { fetchAccessiblePropertyIds, fetchProperties } from '../../lib/services';
 
@@ -25,19 +26,23 @@ export function AiInvoicePage() {
   const userId = user?.id ?? 'anon';
   const [items, setItems] = useState<InvoiceQueueItem[]>([]);
   const [busy, setBusy] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [hydratedUser, setHydratedUser] = useState<string | null>(null);
   const [serverNoticeHe, setServerNoticeHe] = useState<string | null>(null);
-  const [serverSaveBlocked, setServerSaveBlocked] = useState(false);
+  const sources = useRef(new Map<string, File>());
+  const [uploading, setUploading] = useState(false);
   const [properties, setProperties] = useState<Array<{ id: string; title: string; units: Array<{ id: string; unit_number: string }> }>>([]);
   const [postingId, setPostingId] = useState<string | null>(null);
 
   useEffect(() => {
+    sources.current.clear();
+    let cancelled = false;
     const local = loadInvoiceQueue(userId);
     setItems(local);
-    setHydrated(true);
+    setHydratedUser(userId);
     if (!user?.id) return;
     void fetchAccessiblePropertyIds(user.id, user.role).then(async (ids) => {
       const rows = await fetchProperties(undefined, { portfolio: 'managed' });
+      if (cancelled) return;
       setProperties(
         rows
           .filter((row) => ids.includes(row.id))
@@ -47,9 +52,9 @@ export function AiInvoicePage() {
             units: row.units.map((unit) => ({ id: unit.id, unit_number: unit.unit_number })),
           })),
       );
-    });
+    }).catch(() => { if (!cancelled) setServerNoticeHe('טעינת הנכסים נכשלה.'); });
     void restoreInvoiceDraftsFromServer(user.id).then((serverItems) => {
-      if (serverItems.length === 0) return;
+      if (cancelled || serverItems.length === 0) return;
       setItems((cur) => {
         const byId = new Map(cur.map((row) => [row.id, row]));
         for (const row of serverItems) {
@@ -65,20 +70,36 @@ export function AiInvoicePage() {
         return [...byId.values()];
       });
       setServerNoticeHe('טיוטות חשבונית שוחזרו מהשרת כשהיו זמינות. קבצים לא נשלחו לספק AI חיצוני.');
-    });
+    }).catch(() => { if (!cancelled) setServerNoticeHe('שחזור הטיוטות נכשל.'); });
+    return () => { cancelled = true; };
   }, [user?.id, userId]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (hydratedUser !== userId) return;
     saveInvoiceQueue(userId, items);
-    if (!user?.id || serverSaveBlocked) return;
-    for (const item of items) {
-      void persistInvoiceDraftToServer({ userId: user.id, item }).then((result) => {
-        if (result.saved) setServerNoticeHe(result.messageHe);
-        else setServerSaveBlocked(true);
-      });
+  }, [hydratedUser, items, userId]);
+
+  async function saveToServer(item: InvoiceQueueItem) {
+    if (!user?.id) return;
+    const file = sources.current.get(item.id);
+    if (!file && !item.sourcePath) {
+      setServerNoticeHe('המקור אינו זמין במכשיר. בחרו את הקובץ מחדש.');
+      return;
     }
-  }, [hydrated, items, serverSaveBlocked, user?.id, userId]);
+    setUploading(true);
+    try {
+      const result = await persistInvoiceDraftToServer({ userId: user.id, item, file });
+      if (result.sourcePath) {
+        sources.current.delete(item.id);
+        patch(item.id, (row) => ({ ...row, sourcePath: result.sourcePath }));
+      }
+      setServerNoticeHe(result.messageHe);
+    } catch {
+      setServerNoticeHe('שמירת הטיוטה בשרת נכשלה.');
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return;
@@ -87,21 +108,26 @@ export function AiInvoicePage() {
       const next: InvoiceQueueItem[] = [];
       for (const file of Array.from(list)) {
         try {
-          const extracted = await extractLeaseDocumentLocally(file);
+          const contentHash = await fileContentHash(file);
+          const extracted = await extractLeaseDocumentLocally(file, { contentHash });
           const extraction = parseInvoiceText(extracted.text);
           const duplicate = [...items, ...next].find(
             (row) =>
-              row.extraction?.invoice_number &&
+              (contentHash && row.contentHash === contentHash) || (row.extraction?.invoice_number &&
               extraction.invoice_number &&
               row.extraction.invoice_number === extraction.invoice_number &&
-              row.extraction.amount === extraction.amount,
+              row.extraction.amount === extraction.amount &&
+              row.extraction.vendor === extraction.vendor),
           );
+          const id = !duplicate && contentHash ? contentHash : crypto.randomUUID();
+          if (!duplicate) sources.current.set(id, file);
           next.push({
-            id: crypto.randomUUID(),
+            id,
+            contentHash,
             fileName: file.name,
             status: duplicate ? 'error' : 'ready',
             extraction,
-            error: duplicate ? 'נמצאה חשבונית עם אותו מספר וסכום. הכפילות לא נשמרה כטיוטה חדשה לאישור.' : undefined,
+            error: duplicate ? 'נמצאה חשבונית כפולה. השתמשו בטיוטה הקיימת.' : undefined,
           });
         } catch (err) {
           next.push({
@@ -119,7 +145,7 @@ export function AiInvoicePage() {
   }
 
   function patch(id: string, updater: (item: InvoiceQueueItem) => InvoiceQueueItem) {
-    setItems((prev) => prev.map((row) => (row.id === id ? updater(row) : row)));
+    setItems((prev) => prev.map((row) => (row.id === id ? { ...updater(row), savedAt: new Date().toISOString() } : row)));
   }
 
   return (
@@ -150,7 +176,7 @@ export function AiInvoicePage() {
           {busy ? <p className="text-sm text-muted-foreground">מעבד במחשב...</p> : null}
           {serverNoticeHe ? <p className="text-sm text-muted-foreground">{serverNoticeHe}</p> : null}
           <p className="text-xs text-muted-foreground">
-            החילוץ נשאר במחשב. שמירה לשרת מתבצעת רק לאחסון פרטי, ורק אחרי החלת הדלי המוחזק. אין שליחה לספק חיצוני.
+            החילוץ מקומי. לשמירת המקור והטיוטה באחסון הפרטי לחצו על שמירה בשרת.
           </p>
         </CardContent>
       </Card>
@@ -166,8 +192,20 @@ export function AiInvoicePage() {
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               {item.error ? <p>{item.error}</p> : null}
+              {item.status !== 'error' && (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={uploading} onClick={() => void saveToServer(item)}>
+                    שמירה בשרת
+                  </Button>
+                  {item.sourcePath && <Button size="sm" variant="outline" onClick={() => {
+                    void downloadInvoiceSource(userId, item.sourcePath!, item.fileName)
+                      .catch((error) => setServerNoticeHe(error.message));
+                  }}>הורדת המקור</Button>}
+                </div>
+              )}
               {item.extraction ? (
                 <>
+                  <fieldset disabled={item.status !== 'ready'} className="min-w-0 space-y-2">
                   <Input
                     label="ספק"
                     value={item.extraction.vendor ?? ''}
@@ -202,7 +240,7 @@ export function AiInvoicePage() {
                     }
                   />
                   <Input
-                    label="סכום"
+                    label="סכום כולל מע״מ"
                     value={item.extraction.amount?.toString() ?? ''}
                     onChange={(e) =>
                       patch(item.id, (row) => ({
@@ -268,6 +306,12 @@ export function AiInvoicePage() {
                     value={item.vendorHint ?? item.extraction.vendor ?? ''}
                     onChange={(e) => patch(item.id, (row) => assignInvoiceDraft(row, { vendorHint: e.target.value }))}
                   />
+                  </fieldset>
+                  {item.status === 'approved' && !item.expensePosted && (
+                    <Button size="sm" variant="outline" onClick={() => patch(item.id, (row) => ({
+                      ...row, status: 'ready', error: undefined,
+                    }))}>חזרה לעריכה ואישור מחדש</Button>
+                  )}
                   {item.status === 'ready' ? (
                     <div className="flex gap-2">
                       <Button
@@ -306,28 +350,31 @@ export function AiInvoicePage() {
                         <Button
                           type="button"
                           size="sm"
-                          disabled={postingId === item.id}
+                          disabled={postingId !== null}
                           onClick={() => {
-                            if (!user?.id || !item.propertyHint || item.extraction?.amount == null) {
+                            const net = invoiceNetAmount(item.extraction?.amount ?? null, item.extraction?.vat_amount ?? null);
+                            const property = properties.find((row) => row.id === item.propertyHint);
+                            if (!user?.id || !property || !item.extraction?.invoice_date || net === null || !item.sourcePath ||
+                                (item.unitHint && !property.units.some((unit) => unit.id === item.unitHint))) {
                               patch(item.id, (row) => ({
                                 ...row,
-                                error: 'לרישום הוצאה נדרשים נכס משויך וסכום מאושר.',
+                                error: 'דרושים מקור שמור, נכס ויחידה תואמים, תאריך, סכום כולל ומע״מ. אם אין מע״מ הזינו 0.',
                               }));
                               return;
                             }
                             setPostingId(item.id);
                             void createOperatingExpense({
                               managerId: user.id,
-                              propertyId: item.propertyHint,
+                              propertyId: property.id,
                               unitId: item.unitHint || null,
                               category: item.expenseCategory || 'חשבונית',
-                              amount: item.extraction.amount,
+                              amount: net,
                               vatAmount: item.extraction.vat_amount ?? null,
-                              expenseDate: item.extraction.invoice_date || new Date().toISOString().slice(0, 10),
+                              expenseDate: item.extraction.invoice_date,
                               description: item.extraction.invoice_number
                                 ? `חשבונית ${item.extraction.invoice_number}`
                                 : item.fileName,
-                              documentPath: item.fileName,
+                              documentPath: item.sourcePath,
                             })
                               .then((result) => {
                                 patch(item.id, (row) => ({

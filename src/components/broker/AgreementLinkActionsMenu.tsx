@@ -68,7 +68,7 @@ export function AgreementLinkActionsMenu({
       style={{ top: style.top, left: style.left }}
       role="menu"
     >
-      {link.client_email && link.status !== 'signed' && link.status !== 'expired' && (
+      {link.client_email && ['pending', 'sent', 'opened'].includes(link.status) && (
         <button
           type="button"
           role="menuitem"
@@ -92,7 +92,7 @@ export function AgreementLinkActionsMenu({
           סומן: הועבר ללקוח (לא מייל)
         </button>
       )}
-      {(link.status === 'pending' || link.status === 'sent') && (
+      {['pending', 'sent', 'opened'].includes(link.status) && (
         <button
           type="button"
           role="menuitem"

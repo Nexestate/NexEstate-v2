@@ -30,13 +30,13 @@ export function SigningLinkManageModal({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailAdminDetail, setEmailAdminDetail] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(link?.pdf_url ?? null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [signedCopySending, setSignedCopySending] = useState(false);
   const [signedCopyError, setSignedCopyError] = useState<string | null>(null);
 
   useEffect(() => {
-    setPdfUrl(link?.pdf_url ?? null);
+    setPdfUrl(null);
     setPdfError(null);
     setEmailError(null);
     setSignedCopyError(null);
@@ -80,35 +80,17 @@ export function SigningLinkManageModal({
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const runPreview = () => {
-    const isSigned = link.status === 'signed' || Boolean(link.signed_at);
-    if (isSigned) {
-      if (link.pdf_url) {
-        openPdfUrl(link.pdf_url);
-        return;
-      }
-      setPdfLoading(true);
-      setPdfError(null);
-      void generateAgreementPdf(link.id, { preview: false, token: link.token }).then((result) => {
-        setPdfLoading(false);
-        if (result.url) {
-          setPdfUrl(result.url);
-          openPdfUrl(result.url);
-        } else {
-          setPdfError(result.error ?? 'תצוגה מקדימה אינה זמינה כרגע');
-        }
-      });
-      return;
-    }
+  const runPreview = (recoverMissingPdf = false) => {
+    if (recoverMissingPdf && !window.confirm('לשחזר עותק PDF מהחתימה השמורה? העותק יישמר ללא שינוי ההסכם וללא שליחה.')) return;
     setPdfLoading(true);
     setPdfError(null);
-    void generateAgreementPdf(link.id, { preview: true, token: link.token }).then((result) => {
+    void generateAgreementPdf(link.id, { preview: !isSigned, recoverMissingPdf }).then((result) => {
       setPdfLoading(false);
       if (result.url) {
         setPdfUrl(result.url);
-        openPdfUrl(result.url);
+        if (!recoverMissingPdf) openPdfUrl(result.url);
       } else {
-        setPdfError(result.error ?? 'תצוגה מקדימה אינה זמינה כרגע');
+        setPdfError(result.error ?? 'המסמך אינו זמין כרגע');
       }
     });
   };
@@ -133,7 +115,7 @@ export function SigningLinkManageModal({
       <SigningLinkCompletionView
         signingUrl={signingUrl}
         ctx={ctx}
-        linkForPresentation={link}
+        linkForPresentation={pdfUrl ? { ...link, pdf_url: pdfUrl } : link}
         copied={copied}
         copySuccessLabel="הקישור הועתק"
         onCopy={copyUrl}
@@ -164,10 +146,9 @@ export function SigningLinkManageModal({
               }
             : undefined
         }
-        onPreviewPdf={!isDemoMode() ? runPreview : undefined}
-        onViewSignedPdf={
-          isSigned && pdfUrl ? () => openPdfUrl(pdfUrl) : isSigned ? runPreview : undefined
-        }
+        onPreviewPdf={!isDemoMode() ? () => runPreview() : undefined}
+        onRecoverPdf={isSigned && !link.pdf_url && !pdfUrl && !isDemoMode() ? () => runPreview(true) : undefined}
+        onViewSignedPdf={isSigned && isDemoMode() && link.pdf_url ? () => openPdfUrl(link.pdf_url!) : undefined}
         onSendSignedCopy={isSigned && !isDemoMode() ? sendSignedCopy : undefined}
         onEditAgreement={!isSigned && onEditAgreement ? () => onEditAgreement(link) : undefined}
         onClose={onClose}

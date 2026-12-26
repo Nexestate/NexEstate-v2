@@ -64,7 +64,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
-  CREATE TYPE signing_status AS ENUM ('pending', 'sent', 'signed', 'expired');
+  CREATE TYPE signing_status AS ENUM ('pending', 'sent', 'opened', 'signed', 'declined', 'expired', 'revoked');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
@@ -558,7 +558,8 @@ AS $$
   SELECT * FROM signing_links
   WHERE token = p_token
     AND (expires_at IS NULL OR expires_at > NOW())
-    AND status <> 'expired';
+    AND status IN ('pending', 'sent', 'opened', 'signed')
+    AND token NOT LIKE 'draft-%';
 $$;
 
 CREATE OR REPLACE FUNCTION public.complete_signing_by_token(
@@ -591,7 +592,8 @@ BEGIN
     signer_company_name = COALESCE(p_signer_company_name, signer_company_name),
     signer_address = COALESCE(p_signer_address, signer_address)
   WHERE token = p_token
-    AND status IN ('pending', 'sent')
+    AND status IN ('pending', 'sent', 'opened')
+    AND token NOT LIKE 'draft-%' AND signed_at IS NULL
     AND (expires_at IS NULL OR expires_at > NOW());
 
   GET DIAGNOSTICS v_updated = ROW_COUNT;

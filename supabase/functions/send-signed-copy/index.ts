@@ -1,5 +1,6 @@
+import { mayManageSigningLink } from '../_shared/signing-access.ts';
 import { jsonResponse, optionsResponse } from '../_shared/cors.ts';
-import { generateAndStoreAgreementPdf, refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
+import { refreshSignedPdfDownloadUrl } from '../_shared/agreement-pdf.ts';
 import {
   getSignedAgreementBrokerEmail,
   getSignedAgreementClientEmail,
@@ -17,13 +18,6 @@ type Body = {
   signingLinkId: string;
   recipients?: 'broker' | 'client' | 'both';
 };
-
-async function actorMaySend(admin: ReturnType<typeof createAdminClient>, actorId: string, brokerId: string) {
-  if (actorId === brokerId) return true;
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', actorId).maybeSingle();
-  const role = profile?.role as string | undefined;
-  return role === 'admin' || role === 'superadmin';
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return optionsResponse();
@@ -44,7 +38,7 @@ Deno.serve(async (req: Request) => {
       data: { user },
       error: userErr,
     } = await userClient.auth.getUser();
-    if (userErr || !user) {
+    if (userErr || !user || user.is_anonymous) {
       return jsonResponse({ success: false, error: 'נדרשת התחברות', code: 'UNAUTHORIZED' }, 401);
     }
 
@@ -59,11 +53,11 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: 'הסכם לא נמצא', code: 'NOT_FOUND' }, 404);
     }
 
-    if (!(await actorMaySend(admin, user.id, String(link.broker_id)))) {
+    if (!(await mayManageSigningLink(userClient, user.id, String(link.broker_id)))) {
       return jsonResponse({ success: false, error: 'אין הרשאה', code: 'FORBIDDEN' }, 403);
     }
 
-    if (link.status !== 'signed' && !link.signed_at) {
+    if (link.status !== 'signed' || !link.signed_at) {
       return jsonResponse({ success: false, error: 'ההסכם טרם נחתם', code: 'NOT_SIGNED' }, 400);
     }
 
@@ -83,15 +77,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    let pdfUrl = link.pdf_url as string | null;
-    if (!pdfUrl) {
-      pdfUrl = await generateAndStoreAgreementPdf(admin, link as Record<string, unknown>, {
-        mode: 'signed',
-      });
-    }
-    if (pdfUrl) {
-      pdfUrl = await refreshSignedPdfDownloadUrl(admin, { ...link, pdf_url: pdfUrl }) ?? pdfUrl;
-    }
+    const pdfUrl = await refreshSignedPdfDownloadUrl(admin, link);
     if (!pdfUrl) {
       return jsonResponse({
         success: false,

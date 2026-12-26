@@ -26,6 +26,15 @@ function fields(overrides: Partial<Record<string, unknown>> = {}): ApprovedImpor
   }));
 }
 
+function futureLeaseFields() {
+  return fields({
+    'tenant.display_name': 'שוכר עתידי',
+    'tenant.company_number': '516000002',
+    'lease.start_date': '2027-01-01',
+    'lease.end_date': '2027-12-31',
+  });
+}
+
 describe('lease lifecycle matching and activation', () => {
   it('proposes replacement or future lease instead of always creating a new lease', () => {
     expect(defaultOperationKind(false)).toBe('new_lease');
@@ -55,11 +64,7 @@ describe('lease lifecycle matching and activation', () => {
       existing: { unitId: first.unitId },
       agreedEndApproved: true,
       agreedEndDate: '2026-12-31',
-      fields: fields({
-        'tenant.display_name': 'שוכר עתידי',
-        'tenant.company_number': '516000002',
-        'lease.start_date': '2027-01-01',
-      }),
+      fields: futureLeaseFields(),
       today: '2026-06-01',
     });
     const cancelled = cancelFutureLease(future.state, future.leaseId!);
@@ -87,11 +92,7 @@ describe('lease lifecycle matching and activation', () => {
       existing: { unitId: first.unitId },
       agreedEndApproved: true,
       agreedEndDate: '2026-12-31',
-      fields: fields({
-        'tenant.display_name': 'שוכר עתידי',
-        'tenant.company_number': '516000002',
-        'lease.start_date': '2027-01-01',
-      }),
+      fields: futureLeaseFields(),
       today: '2026-06-01',
     });
     const changed = {
@@ -121,11 +122,7 @@ describe('lease lifecycle matching and activation', () => {
       existing: { unitId: first.unitId },
       agreedEndApproved: true,
       agreedEndDate: '2026-12-31',
-      fields: fields({
-        'tenant.display_name': 'שוכר עתידי',
-        'tenant.company_number': '516000002',
-        'lease.start_date': '2027-01-01',
-      }),
+      fields: futureLeaseFields(),
       today: '2026-06-01',
     });
     const early = activateDueFutureLeases(future.state, { today: '2026-12-31' });
@@ -151,11 +148,7 @@ describe('lease lifecycle matching and activation', () => {
       agreedEndApproved: true,
       agreedEndDate: '2026-12-31',
       propertyId: 'prop-a',
-      fields: fields({
-        'tenant.display_name': 'שוכר עתידי',
-        'tenant.company_number': '516000002',
-        'lease.start_date': '2027-01-01',
-      }),
+      fields: futureLeaseFields(),
       today: '2026-06-01',
     });
     const moved = {
@@ -182,11 +175,7 @@ describe('lease lifecycle matching and activation', () => {
       existing: { unitId: first.unitId },
       agreedEndApproved: true,
       agreedEndDate: '2026-12-31',
-      fields: fields({
-        'tenant.display_name': 'שוכר עתידי',
-        'tenant.company_number': '516000002',
-        'lease.start_date': '2027-01-01',
-      }),
+      fields: futureLeaseFields(),
       today: '2026-06-01',
     });
     const competing = {

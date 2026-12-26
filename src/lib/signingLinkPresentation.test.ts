@@ -14,6 +14,15 @@ const base = (patch: Partial<SigningLink & { sent_at?: string | null }>): Signin
   }) as SigningLink & { sent_at?: string | null };
 
 describe('presentSigningLink', () => {
+  it.each([
+    ['opened', 'נפתח'],
+    ['declined', 'נדחה'],
+    ['revoked', 'בוטל'],
+    ['expired', 'פג תוקף'],
+  ] as const)('shows the lifecycle for %s', (status, label) => {
+    expect(presentSigningLink(base({ status })).lifecycleLabel).toContain(label);
+  });
+
   it('pending without sent_at is not labeled as emailed', () => {
     const p = presentSigningLink(base({ status: 'pending' }));
     expect(p.lifecycleLabel).toContain('מוכן לשליחה');

@@ -1,3 +1,4 @@
+import { SIGNING_STATUS_LABELS } from '../types/domain';
 import { daysUntilDate } from './brokerDashboardInsights';
 import { formatBusinessDate } from './datetimeIl';
 import { LEASE_ATTENTION_WINDOW_DAYS } from './brokerMetrics';
@@ -86,7 +87,7 @@ export function buildWorkspaceSnapshot(input: {
     .filter((p) => p.status === 'pending' || p.status === 'pending_verification')
     .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
   const overduePayments = payments.filter((p) => p.status === 'overdue');
-  const unsignedAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
+  const unsignedAgreements = links.filter((l) => ['pending', 'sent', 'opened'].includes(l.status));
   const signedAgreements = links.filter((l) => l.status === 'signed');
   const monthlyRent =
     activeLeases.reduce((sum, l) => sum + (l.monthly_rent || 0), 0) || property.monthlyIncome;
@@ -258,9 +259,7 @@ export function buildPropertyActivity(input: {
       title:
         link.status === 'signed'
           ? 'הסכם נחתם'
-          : link.status === 'sent'
-            ? 'הסכם נשלח'
-            : 'הסכם נוצר',
+          : 'הסכם — ' + SIGNING_STATUS_LABELS[link.status],
       detail: link.client_name,
     });
   }

@@ -53,6 +53,7 @@ function mapIsolatedLease(
           : lease.vat_rate
         : existing?.vat_rate,
     is_active: lease.status === 'active',
+    terminated_date: lease.status === 'cancelled' ? lease.start_date ?? null : existing?.terminated_date,
   };
 }
 
@@ -95,9 +96,9 @@ export function overlayIsolatedPropertyWorkspace(input: {
       leases[existingIndex] = mapIsolatedLease(isolated, state, { ...input.property, units }, leases[existingIndex]);
       continue;
     }
-    if (isolated.catalogLeaseId && isolated.id !== isolated.catalogLeaseId) {
+    if (isolated.catalogLeaseId && isolated.id !== isolated.catalogLeaseId && isolated.status === 'ended') {
       const priorIndex = leases.findIndex((row) => row.id === isolated.catalogLeaseId);
-      if (priorIndex >= 0 && isolated.status !== 'active') {
+      if (priorIndex >= 0) {
         leases[priorIndex] = mapIsolatedLease(isolated, state, { ...input.property, units }, leases[priorIndex]);
         continue;
       }

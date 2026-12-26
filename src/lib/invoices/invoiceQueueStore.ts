@@ -12,6 +12,8 @@ export type InvoiceQueueItem = {
   vendorHint?: string | null;
   savedAt?: string;
   expensePosted?: boolean;
+  sourcePath?: string;
+  contentHash?: string;
 };
 
 const PREFIX = 'nexestate-ai-invoice-queue:';
@@ -83,7 +85,9 @@ export function assignInvoiceDraft(
     ...item,
     expenseCategory: input.expenseCategory ?? item.expenseCategory ?? null,
     propertyHint: input.propertyHint ?? item.propertyHint ?? null,
-    unitHint: input.unitHint ?? item.unitHint ?? null,
+    unitHint: input.propertyHint !== undefined && input.propertyHint !== item.propertyHint
+      ? null
+      : input.unitHint ?? item.unitHint ?? null,
     vendorHint: input.vendorHint ?? item.vendorHint ?? null,
     savedAt: new Date().toISOString(),
   };

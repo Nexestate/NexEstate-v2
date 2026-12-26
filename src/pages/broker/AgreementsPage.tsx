@@ -309,12 +309,11 @@ export function AgreementsPage() {
                         <ExternalLink className="h-4 w-4" />
                       </Button>
                     </a>
-                    {link.pdf_url && (
-                      <a href={link.pdf_url} target="_blank" rel="noreferrer">
-                        <Button variant="ghost" size="icon" title="הורד PDF">
-                          <FileDown className="h-4 w-4" />
-                        </Button>
-                      </a>
+                    {link.status === 'signed' && (
+                      <Button variant="ghost" size="icon" title="ניהול PDF" aria-label="ניהול PDF"
+                        onClick={() => setManageLink(link)}>
+                        <FileDown className="h-4 w-4" />
+                      </Button>
                     )}
                     <Button
                       variant="ghost"
