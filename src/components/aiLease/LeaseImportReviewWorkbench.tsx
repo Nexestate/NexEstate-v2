@@ -30,8 +30,6 @@ import { LeaseImportInlineField } from './LeaseImportInlineField';
 import { LeaseImportFieldDecision } from './LeaseImportFieldDecision';
 import { buildVatPresentation, VAT_CHARGE_MODE_OPTIONS, vatChargeModeLabelHe } from '../../lib/vatPresentation';
 import { isLeaseDateKey } from '../../lib/aiLease/leaseImportDisplayFormat';
-
-const VAT_OPTION_LABELS = VAT_CHARGE_MODE_OPTIONS.map(vatChargeModeLabelHe);
 import { buildLeaseInferences } from '../../lib/aiLease/leaseInferenceEngine';
 import type { LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
 import type { FieldReviewState } from '../../lib/aiLease/leaseImportReviewGate';
@@ -44,6 +42,8 @@ import { LeaseImportWorkbenchAnnexSection } from './LeaseImportWorkbenchAnnexSec
 import { LeaseImportWorkbenchExtendedSection } from './LeaseImportWorkbenchExtendedSection';
 import { LeasePdfViewer } from './LeasePdfViewer';
 import { LeaseImportUnitPicker } from './LeaseImportUnitPicker';
+
+const VAT_OPTION_LABELS = VAT_CHARGE_MODE_OPTIONS.map(vatChargeModeLabelHe);
 
 export function LeaseImportReviewWorkbench({
   item,
@@ -190,6 +190,16 @@ export function LeaseImportReviewWorkbench({
     if (viewMode === 'all') return doc || cat;
     return true;
   });
+
+  const fieldOriginalRestore = (key: keyof AiLeaseExtractionFields) => {
+    const f = extraction.fields[key];
+    if (!f || typeof f !== 'object' || !('value' in f)) return undefined;
+    const orig =
+      'original_value' in f && f.original_value != null && f.original_value !== '' ? f.original_value : null;
+    if (orig == null) return undefined;
+    const same = f.value != null && String(f.value) === String(orig);
+    return same || f.value_kind !== 'corrected' ? undefined : () => onRestoreField?.(key);
+  };
 
   const details = (
     <div className="space-y-3 text-[15px]">
@@ -484,16 +494,6 @@ export function LeaseImportReviewWorkbench({
       ) : null}
     </div>
   );
-
-  const fieldOriginalRestore = (key: keyof AiLeaseExtractionFields) => {
-    const f = extraction.fields[key];
-    if (!f || typeof f !== 'object' || !('value' in f)) return undefined;
-    const orig =
-      'original_value' in f && f.original_value != null && f.original_value !== '' ? f.original_value : null;
-    if (orig == null) return undefined;
-    const same = f.value != null && String(f.value) === String(orig);
-    return same || f.value_kind !== 'corrected' ? undefined : () => onRestoreField?.(key);
-  };
 
   const dataPane = reviewCenter ? (
     <div className="space-y-4">

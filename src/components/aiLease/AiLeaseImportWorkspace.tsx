@@ -389,11 +389,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   useEffect(() => {
     if (!selected) return;
+    const wizardForGate = Math.max(step, selected.wizardStep ?? 1) as 1 | 2 | 3 | 4;
     const reconciled = reconcileLeaseImportItem(selected, {
       fileAvailable: fileAvailability[selected.id] === true || Boolean(selectedFile),
-      wizardStep: step,
+      wizardStep: wizardForGate,
     });
-    if (step > reconciled.maxStep) setStep(reconciled.resumeStep);
+    const reviewCommitted = Boolean(selected.reviewReached && (selected.wizardStep ?? 1) >= 3);
+    if (step > reconciled.maxStep && !reviewCommitted) setStep(reconciled.resumeStep);
     if (selected.wizardStep !== step) updateItem(selected.id, { wizardStep: step as 1 | 2 | 3 | 4 });
   }, [fileAvailability, selected, selectedFile, step, updateItem]);
 
