@@ -188,6 +188,22 @@ export function buildReviewGate(input: {
       approvedKeys.push(row.key);
       continue;
     }
+    if (decision?.status === 'confirmed' && row.hasDocumentValue) {
+      const base = {
+        key: row.key,
+        labelHe: row.labelHe,
+        kind: 'confirm' as const,
+        reasonHe: 'הערך עודכן מאז האישור — אשרו את הערך הנוכחי או ערכו שוב.',
+        documentValue: realValue(row.documentValue),
+        systemValue: realValue(row.systemValue),
+        alternateValues: row.alternateValues ?? [],
+        sourcePage: row.sourcePage,
+        sourceSnippet: row.sourceSnippet,
+        allowNotInContract: !HARD_REQUIRED.has(row.key),
+      };
+      blockers.push(base);
+      continue;
+    }
     const blocker = blockerFor(row);
     if (blocker) {
       blockers.push(blocker);

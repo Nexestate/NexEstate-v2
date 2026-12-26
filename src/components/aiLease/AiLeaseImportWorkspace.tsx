@@ -42,8 +42,11 @@ import {
   applyFieldReviewBatchToExtraction,
   applyUserFieldValueToExtraction,
   mergeFieldReviewState,
+  restoreExtractedFieldFromOriginal,
 } from '../../lib/aiLease/leaseImportDraftApply';
 import { buildAiLeaseSessionPersistPayload } from '../../lib/aiLease/sessionPersistPayload';
+import { fieldReviewAfterFieldEdit } from '../../lib/aiLease/leaseImportReviewInvalidation';
+import { runLeaseImportSelfAudit } from '../../lib/aiLease/leaseImportSelfAudit';
 import {
   extractLeaseContractTerms,
   leaseContractApprovedFields,
@@ -651,6 +654,22 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     [selected?.extraction],
   );
 
+  const selfAudit = useMemo(() => {
+    if (!selected?.extraction) return null;
+    const catalogUnit = catalog?.units.find((row) => row.id === effectiveMatch?.unit_id) ?? null;
+    return runLeaseImportSelfAudit({
+      fields: selected.extraction.fields,
+      catalog: {
+        unitAreaSqm: catalogUnit?.area_sqm ?? null,
+        previousLeaseEndYmd: occupyingCatalogLease?.end_date?.slice(0, 10) ?? null,
+        newStartYmd:
+          typeof selected.extraction.fields.start_date?.value === 'string'
+            ? selected.extraction.fields.start_date.value.slice(0, 10)
+            : null,
+      },
+    });
+  }, [catalog?.units, effectiveMatch?.unit_id, occupyingCatalogLease?.end_date, selected?.extraction]);
+
   const atomicPreview = useMemo(() => {
     if (!selected?.extraction) return null;
     const tenant = catalog?.tenants.find((row) => row.id === effectiveMatch?.tenant_id) ?? null;
@@ -945,9 +964,24 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       const base = selected ? (getQueueItem(selected.id) ?? selected) : null;
       if (!base?.extraction) return;
       const extraction = applyUserFieldValueToExtraction(base.extraction, key, raw);
+      const fieldReview = fieldReviewAfterFieldEdit(base.fieldReview, key);
       const reconcile =
         base.match?.existingLease != null ? reconcileDiff(base.match.existingLease, extraction) : base.reconcile;
-      const merged = updateItem(base.id, { extraction, reconcile });
+      const merged = updateItem(base.id, { extraction, reconcile, fieldReview });
+      if (merged) void persistSession(merged);
+    },
+    [getQueueItem, persistSession, selected, updateItem],
+  );
+
+  const restoreFieldOriginal = useCallback(
+    (key: keyof AiLeaseExtractionFields) => {
+      const base = selected ? (getQueueItem(selected.id) ?? selected) : null;
+      if (!base?.extraction) return;
+      const extraction = restoreExtractedFieldFromOriginal(base.extraction, key);
+      const fieldReview = fieldReviewAfterFieldEdit(base.fieldReview, key);
+      const reconcile =
+        base.match?.existingLease != null ? reconcileDiff(base.match.existingLease, extraction) : base.reconcile;
+      const merged = updateItem(base.id, { extraction, reconcile, fieldReview });
       if (merged) void persistSession(merged);
     },
     [getQueueItem, persistSession, selected, updateItem],
@@ -958,10 +992,16 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       const base = selected ? (getQueueItem(selected.id) ?? selected) : null;
       if (!base?.extraction) return;
       const extraction = applyUserFieldValueToExtraction(base.extraction, `tenant.${key}`, raw);
-      const merged = updateItem(base.id, { extraction });
+      const fieldReview = fieldReviewAfterFieldEdit(base.fieldReview, `tenant.${key}`);
+      const merged = updateItem(base.id, { extraction, fieldReview });
       if (merged) void persistSession(merged);
     },
     [getQueueItem, persistSession, selected, updateItem],
+  );
+
+  const revokeFieldReview = useCallback(
+    (key: string) => setFieldReview(key, null),
+    [setFieldReview],
   );
 
   const saveRawText = useCallback(
@@ -1830,6 +1870,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     onOpenFullscreen={() => setPdfFullscreen(true)}
                     onSaveField={saveFieldDirect}
                     onSaveTenantHint={saveTenantHintDirect}
+                    onRestoreField={restoreFieldOriginal}
+                    fieldReview={selected.fieldReview ?? {}}
+                    onRevokeFieldReview={revokeFieldReview}
+                    selfAudit={selfAudit}
                     showOcrRescanHint={Boolean(
                       selected.suggestOcrRescanAfterReparse &&
                         !textSuggestsParserGap(measureLeaseTextSignals(selected.documentText)),

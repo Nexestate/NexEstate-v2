@@ -267,4 +267,17 @@ test.describe('Lease import draft truth — isolation and session safety', () =>
     const raw = await page.evaluate((uid) => localStorage.getItem(`nexestate-ai-lease-queue-meta:${uid}`), DEMO_QA_USER_ID);
     expect(raw).toContain('legacy-synthetic.pdf');
   });
+
+  test('8) inline edit after review confirm clears stale fieldReview', async ({ page }) => {
+    test.setTimeout(120_000);
+    await uploadSyntheticLease(page);
+    const center = page.getByTestId('lease-review-center');
+    await center.getByRole('button', { name: 'אישור הערך' }).first().click({ timeout: 5000 }).catch(() => {});
+    await editContractField(page, 'דמי שכירות חודשיים', '19000');
+    await expect.poll(() => readExtractionField(page, 'monthly_rent')).toBe(19000);
+    const item = await readQueueReadyItem(page);
+    const review = (item as { fieldReview?: Record<string, unknown> })?.fieldReview;
+    expect(review?.monthly_rent).toBeUndefined();
+    await expect(page.getByTestId('lease-import-self-audit')).toBeVisible();
+  });
 });

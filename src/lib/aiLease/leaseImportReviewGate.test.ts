@@ -86,6 +86,21 @@ describe('buildReviewGate', () => {
     expect(buildReviewGate({ rows: [{ ...r, displayValue: '5,000' }], review }).canContinue).toBe(false);
   });
 
+  it('surfaces re-approval when a tier-A field changes after confirm', () => {
+    const r = row({
+      key: 'monthly_rent',
+      labelHe: 'דמי שכירות',
+      documentValue: '2,000',
+      displayValue: '2,100',
+      needsReview: false,
+      source: 'document',
+    });
+    const review = { monthly_rent: { status: 'confirmed' as const, value: '2,000', decidedAt: 1 } };
+    const gate = buildReviewGate({ rows: [r], review });
+    expect(gate.approvedKeys).not.toContain('monthly_rent');
+    expect(gate.blockers.some((b) => b.key === 'monthly_rent' && b.kind === 'confirm')).toBe(true);
+  });
+
   it('counts pending existing-lease decisions as blockers', () => {
     const gate = buildReviewGate({ rows: [], review: {}, existingLeasePending: [{ key: 'monthly_rent', labelHe: 'דמי שכירות' }] });
     expect(gate.canContinue).toBe(false);

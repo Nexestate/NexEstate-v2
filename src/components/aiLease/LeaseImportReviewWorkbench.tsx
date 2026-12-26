@@ -34,6 +34,9 @@ import { isLeaseDateKey } from '../../lib/aiLease/leaseImportDisplayFormat';
 const VAT_OPTION_LABELS = VAT_CHARGE_MODE_OPTIONS.map(vatChargeModeLabelHe);
 import { buildLeaseInferences } from '../../lib/aiLease/leaseInferenceEngine';
 import type { LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
+import type { FieldReviewState } from '../../lib/aiLease/leaseImportReviewGate';
+import type { LeaseImportSelfAudit } from '../../lib/aiLease/leaseImportSelfAudit';
+import { LeaseImportSelfAuditPanel } from './LeaseImportSelfAuditPanel';
 import { LeaseImportInferencePanel } from './LeaseImportInferencePanel';
 import { LeaseImportSplitPane } from './LeaseImportSplitPane';
 import { LeaseImportWorkbenchAnnexSection } from './LeaseImportWorkbenchAnnexSection';
@@ -53,6 +56,10 @@ export function LeaseImportReviewWorkbench({
   onOpenFullscreen,
   onSaveField,
   onSaveTenantHint,
+  onRestoreField,
+  fieldReview,
+  onRevokeFieldReview,
+  selfAudit,
   onReparseFromText,
   onRequestOcrRescan,
   showOcrRescanHint,
@@ -76,6 +83,10 @@ export function LeaseImportReviewWorkbench({
   onOpenFullscreen: () => void;
   onSaveField: (key: keyof AiLeaseExtractionFields, raw: string) => void;
   onSaveTenantHint: (key: TenantHintKey, raw: string) => void;
+  onRestoreField?: (key: keyof AiLeaseExtractionFields) => void;
+  fieldReview?: FieldReviewState;
+  onRevokeFieldReview?: (key: string) => void;
+  selfAudit?: LeaseImportSelfAudit | null;
   onReparseFromText?: () => void;
   onRequestOcrRescan?: () => void;
   showOcrRescanHint?: boolean;
@@ -352,6 +363,12 @@ export function LeaseImportReviewWorkbench({
                 value={val}
                 source={source}
                 sourcePage={undefined}
+                reviewApproved={review[`tenant.${f.key}`]?.status === 'confirmed'}
+                onRevokeApproval={
+                  onRevokeFieldReview && review[`tenant.${f.key}`]?.status === 'confirmed'
+                    ? () => onRevokeFieldReview(`tenant.${f.key}`)
+                    : undefined
+                }
                 onSave={(raw) => onSaveTenantHint(f.key, raw)}
               />
             );
@@ -411,6 +428,13 @@ export function LeaseImportReviewWorkbench({
                   }
                   options={row.key === 'vat_display' ? VAT_OPTION_LABELS : undefined}
                   placeholder={isLeaseDateKey(row.key) ? 'DD.MM.YYYY' : undefined}
+                  reviewApproved={review[row.key]?.status === 'confirmed'}
+                  onRevokeApproval={
+                    onRevokeFieldReview && review[row.key]?.status === 'confirmed'
+                      ? () => onRevokeFieldReview(row.key)
+                      : undefined
+                  }
+                  onRestoreOriginal={fieldOriginalRestore(row.key)}
                   onSave={(raw) => onSaveField(row.key, raw)}
                 />
               ))}
@@ -456,8 +480,21 @@ export function LeaseImportReviewWorkbench({
     </div>
   );
 
+  const review = fieldReview ?? {};
+
+  const fieldOriginalRestore = (key: keyof AiLeaseExtractionFields) => {
+    const f = extraction.fields[key];
+    if (!f || typeof f !== 'object' || !('value' in f)) return undefined;
+    const orig =
+      'original_value' in f && f.original_value != null && f.original_value !== '' ? f.original_value : null;
+    if (orig == null) return undefined;
+    const same = f.value != null && String(f.value) === String(orig);
+    return same || f.value_kind !== 'corrected' ? undefined : () => onRestoreField?.(key);
+  };
+
   const dataPane = reviewCenter ? (
     <div className="space-y-4">
+      <LeaseImportSelfAuditPanel audit={selfAudit ?? null} />
       {reviewCenter}
       <details
         className="rounded-xl border border-border/80 px-4 py-3"

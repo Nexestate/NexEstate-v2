@@ -2,6 +2,15 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 26.12.2026 — ייבוא חוזים: ביקורת עצמית + עריכה אחרי אישור (PR נפרד)
+
+- **ענף:** `feat/lease-import-smart-audit` מ-`main` (לא מעורב ב-#243 חתימה).
+- **שורש בעיה:** אישור `fieldReview` לא בוטל בעריכה inline → שדות Tier A “תקועים” בין מאושר לחוסם.
+- **תיקון:** `fieldReviewAfterFieldEdit`, חוסם אישור-מחדש, שחזור מהמסמך, ביטול אישור ב-UI, `runLeaseImportSelfAudit` (דטרמיניסטי).
+- **בדיקות:** Vitest לתרחיש הסינתטי (90/100/2000/חפיפה); Playwright draft-truth מורחב.
+- **SQL / דגלים:** ללא שינוי. **GO פרסום קוד:** ממתין לאישור. **GO חוזה אמיתי ראשון:** אחרי מיזוג + ניסיון בעלים עם build חדש.
+- מסמך: `docs/owner-activation-pack/LEASE_IMPORT_SMART_AUDIT_HE.md`.
+
 ## 24.12.2026 — פירוט משימות, עמוד נכס ובידוד מסמכים
 
 - נוסף ל-MASTER סיווג משימות, השוואת עמוד נכס, וממצאי בידוד Storage.

@@ -21,6 +21,9 @@ export function LeaseImportInlineField({
   retainedFrom,
   alternateValues,
   correctionHistory,
+  reviewApproved,
+  onRevokeApproval,
+  onRestoreOriginal,
   options,
   placeholder,
 }: {
@@ -43,6 +46,9 @@ export function LeaseImportInlineField({
   retainedFrom?: 'prior_scan' | 'prior_parse';
   alternateValues?: string[];
   correctionHistory?: string[];
+  reviewApproved?: boolean;
+  onRevokeApproval?: () => void;
+  onRestoreOriginal?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -93,6 +99,9 @@ export function LeaseImportInlineField({
           ) : sourcePage ? (
             <span className="text-xs text-muted-foreground">עמוד {sourcePage}</span>
           ) : null}
+          {reviewApproved ? (
+            <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary">אושר ידנית</span>
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -103,6 +112,16 @@ export function LeaseImportInlineField({
             <Pencil className="ms-1 h-3.5 w-3.5" />
             עריכה
           </Button>
+          {onRevokeApproval ? (
+            <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={onRevokeApproval}>
+              ביטול אישור
+            </Button>
+          ) : null}
+          {onRestoreOriginal ? (
+            <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={onRestoreOriginal}>
+              שחזור מהמסמך
+            </Button>
+          ) : null}
         </div>
       ) : options?.length ? (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
