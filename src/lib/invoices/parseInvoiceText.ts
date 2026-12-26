@@ -9,6 +9,12 @@ export type InvoiceExtraction = {
   source_snippet: string;
 };
 
+export function invoiceNetAmount(total: number | null, vat: number | null): number | null {
+  if (total == null || vat == null || !Number.isFinite(total) || !Number.isFinite(vat) ||
+      total <= 0 || vat < 0 || vat >= total) return null;
+  return Math.round((total - vat) * 100) / 100;
+}
+
 function first(text: string, patterns: RegExp[]): { value: string; index: number } | null {
   for (const re of patterns) {
     const m = text.match(re);

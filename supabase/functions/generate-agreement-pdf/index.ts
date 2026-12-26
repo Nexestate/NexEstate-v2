@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const recovery = body.recoverMissingPdf === true;
-    if (recovery && (!isSigned || link.pdf_url != null)) {
+    if (recovery && (!isSigned || link.pdf_url != null || link.signed_document_url != null)) {
       return jsonResponse({ error: 'ההסכם אינו מתאים לשחזור', code: 'RECOVERY_NOT_ALLOWED' }, 409);
     }
     const pdfUrl = isSigned && !recovery

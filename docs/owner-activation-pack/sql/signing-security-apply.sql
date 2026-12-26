@@ -285,6 +285,13 @@ BEGIN
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
   THEN RAISE EXCEPTION 'Expected exactly three signing RPC signatures without overloads'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc p, aclexplode(p.proacl) a
+    WHERE p.oid='public.create_broker_signing_link(jsonb)'::regprocedure AND a.grantee='authenticated'::regrole AND a.privilege_type='EXECUTE')
+  THEN RAISE EXCEPTION 'Missing direct authenticated create grant'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure AND prorettype='public.signing_links'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[2] AND prorettype='boolean'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[1] AND proretset AND prorettype='record'::regtype)
+  THEN RAISE EXCEPTION 'Unexpected signing RPC return type'; END IF;
   FOR i IN 1..3 LOOP
     SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc WHERE oid=targets[i];
     IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=targets[i]) THEN RAISE EXCEPTION '% missing SECURITY DEFINER',targets[i]; END IF;
@@ -297,6 +304,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=targets[i] AND prosrc=replacement[i])
     THEN RAISE EXCEPTION 'Signing RPC verification failed: %',targets[i]; END IF;
   END LOOP;
+  REVOKE EXECUTE ON FUNCTION public.create_broker_signing_link(jsonb) FROM PUBLIC, anon;
+  IF has_function_privilege('anon','public.create_broker_signing_link(jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous create_broker_signing_link access remains';
+  END IF;
 END $guard$;
 
 
@@ -305,6 +316,12 @@ END $guard$;
 SET LOCAL lock_timeout = '5s';
 DO $guard$
 BEGIN
+  IF EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.signing_links'::regclass AND NOT tgisinternal)
+  THEN RAISE EXCEPTION 'Unexpected signing_links trigger'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='public.signing_links'::regclass AND contype='u'
+      AND pg_get_constraintdef(oid)='UNIQUE (token)') THEN RAISE EXCEPTION 'Missing signing_links token uniqueness'; END IF;
+  IF EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
+      AND policyname LIKE 'nex_signed_%') THEN RAISE EXCEPTION 'Existing signing isolation policies'; END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='storage.objects'::regclass) THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight — NOT (SELECT relrowsecurity FROM pg_class WHERE oid=''storage.objects''::regclass)'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
        AND policyname='ban_gate_authenticated_storage_objects' AND permissive='RESTRICTIVE'
@@ -352,13 +369,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signed_document_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
     AND signed_at IS NULL AND status IN ('pending','sent','opened') AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signed_document_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
@@ -377,7 +394,7 @@ SELECT (SELECT count(*)=6 FROM pg_policies WHERE permissive='RESTRICTIVE' AND
     OR (schemaname='public' AND tablename='signing_links' AND policyname IN
     ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AND EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
      AND policyname='nex_signed_update' AND qual LIKE '%opened%' AND qual NOT LIKE '%revoked%'
-     AND with_check LIKE '%revoked%' AND with_check LIKE '%declined%')
+     AND with_check LIKE '%signed_document_url IS NULL%' AND with_check LIKE '%revoked%' AND with_check LIKE '%declined%')
    AND (SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
    AND prosrc LIKE '%draft-%' AND prosecdef
    AND (proname='create_broker_signing_link' OR prosrc LIKE '%opened%')
@@ -388,7 +405,7 @@ SELECT (SELECT count(*)=6 FROM pg_policies WHERE permissive='RESTRICTIVE' AND
         AND prosrc LIKE '%signed_at IS NULL%' AND prosrc LIKE '%expires_at > NOW()%')
    AND prosrc NOT LIKE '%cancelled%'
    AND has_function_privilege('authenticated',oid,'EXECUTE')
-   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END))) AS guards_ok,
+   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' AND NOT has_function_privilege('anon',oid,'EXECUTE') ELSE has_function_privilege('anon',oid,'EXECUTE') END))) AS guards_ok,
     EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts' AND public IS FALSE
       AND allowed_mime_types=ARRAY['application/pdf'] AND file_size_limit=10485760) AS bucket_ready,
     NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='get_signing_link_by_token'

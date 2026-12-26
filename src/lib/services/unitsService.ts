@@ -169,6 +169,7 @@ export async function updateUnit(id: string, payload: UnitUpdate): Promise<void>
     update.tenant_id = null;
     update.unit_name = null;
   }
-  const { error } = await client.from('property_units').update(update).eq('id', id);
+  const { data, error } = await client.from('property_units').update(update).eq('id', id).select('id').maybeSingle();
   throwIfError(error);
+  if (!data) throw new ServiceError('היחידה לא עודכנה. בדקו את הרשאות הגישה.');
 }

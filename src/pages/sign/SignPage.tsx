@@ -37,7 +37,15 @@ export function SignPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
+    setLoading(true);
+    setSigned(false);
+    setLink(null);
+    setPdfUrl(null);
+    setSignature(null);
+    setError('');
     fetchSigningLink(token).then((data) => {
+      if (cancelled) return;
       if (!data) {
         setError('קישור לא נמצא או שפג תוקפו');
       } else if (data.status === 'signed') {
@@ -52,8 +60,12 @@ export function SignPage() {
         setPhone(data.client_phone ?? '');
         setEmail(data.client_email ?? '');
       }
-      setLoading(false);
+    }).catch(() => {
+      if (!cancelled) setError('לא ניתן לבדוק את הקישור כרגע. נסו שוב.');
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
     });
+    return () => { cancelled = true; };
   }, [token]);
 
   const refreshPdf = async () => {
@@ -78,11 +90,11 @@ export function SignPage() {
       client_phone: phone,
       client_email: email || undefined,
       signature_data: signature,
-    });
+    }).catch(() => ({ ok: false, link: null, pdfUrl: null }));
     setSubmitting(false);
 
     if (result.ok) {
-      const refreshed = result.link ?? (await fetchSigningLink(token));
+      const refreshed = result.link ?? (await fetchSigningLink(token).catch(() => null));
       if (refreshed) setLink(refreshed);
       const pdf = result.pdfUrl ?? refreshed?.pdf_url ?? null;
       if (pdf) setPdfUrl(pdf);

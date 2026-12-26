@@ -1,10 +1,23 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { strict as assert } from 'node:assert';
+import { toPublicSigningLink } from './public-signing-link.ts';
 import { isPublicSigningToken, issueSignedPdfUrl, mayManageSigningLink, signedPdfPath } from './signing-access.ts';
 
 const broker = '00000000-0000-0000-0000-000000000001';
 const id = '00000000-0000-0000-0000-000000000002';
 const link = { id, broker_id: broker, status: 'signed', signed_at: '2026-12-25', pdf_url: 'untrusted' };
+
+Deno.test('public lookup hides contact details and respects address visibility even with property enrichment', () => {
+  const row = { status: 'opened', client_phone: 'private', client_email: 'private', exact_address: 'private' };
+  const extras = { property_address: 'private', property_title: 'private' };
+  const result = toPublicSigningLink(row, extras);
+  assert.equal(result.property_address, null);
+  assert.equal(result.property_title, null);
+  assert.equal(result.exact_address, null);
+  assert.equal(result.client_phone, undefined);
+  assert.equal(result.client_email, undefined);
+  assert.equal(toPublicSigningLink({ ...row, show_address_before_signing: true }, extras).property_address, 'private');
+});
 
 Deno.test('authorization checks the ban gate before broker or admin access', async () => {
   const client = (active: boolean, admin: boolean) => ({

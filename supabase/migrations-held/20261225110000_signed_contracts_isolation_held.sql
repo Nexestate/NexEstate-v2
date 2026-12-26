@@ -3,6 +3,12 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 DO $guard$
 BEGIN
+  IF EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.signing_links'::regclass AND NOT tgisinternal)
+  THEN RAISE EXCEPTION 'Unexpected signing_links trigger'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='public.signing_links'::regclass AND contype='u'
+      AND pg_get_constraintdef(oid)='UNIQUE (token)') THEN RAISE EXCEPTION 'Missing signing_links token uniqueness'; END IF;
+  IF EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
+      AND policyname LIKE 'nex_signed_%') THEN RAISE EXCEPTION 'Existing signing isolation policies'; END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='storage.objects'::regclass) THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight — NOT (SELECT relrowsecurity FROM pg_class WHERE oid=''storage.objects''::regclass)'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
        AND policyname='ban_gate_authenticated_storage_objects' AND permissive='RESTRICTIVE'
@@ -50,13 +56,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signed_document_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
     AND signed_at IS NULL AND status IN ('pending','sent','opened') AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signed_document_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()

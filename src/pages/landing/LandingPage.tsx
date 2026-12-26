@@ -2,14 +2,12 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import {
-  AuctionsSection,
   CategoriesSection,
   CtaSection,
   FAQ,
   FaqSection,
   FeaturesSection,
   HeroSection,
-  RecentDealsSection,
 } from '../../components/landing/LandingSections';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import { faqJsonLd, siteJsonLd } from '../../lib/publicStructuredData';
@@ -42,8 +40,6 @@ export function LandingPage() {
     <PublicLayout>
       <HeroSection />
       <CategoriesSection />
-      <RecentDealsSection />
-      <AuctionsSection />
       <FeaturesSection />
       <FaqSection />
       <CtaSection />

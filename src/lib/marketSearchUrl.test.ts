@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { readMarketSearchState, writeMarketSearchParams } from './marketSearchUrl';
+import { AMENITY_LABELS } from './marketingListingAttributes';
 
 describe('market search URL state', () => {
+  it('round-trips selected amenities, neighborhood and explicit removal of a parsed feature', () => {
+    const q = 'מחסן עם גישה למשאית';
+    const requiredAmenities = Object.keys(AMENITY_LABELS).slice(0, 2);
+    const params = writeMarketSearchParams({ q, filters: {
+      ...readMarketSearchState(new URLSearchParams({ q })).filters,
+      requiredAmenities, neighborhood: 'מרכז', industrialTruckAccess: false,
+    } });
+    expect(readMarketSearchState(params).filters).toMatchObject({ requiredAmenities, neighborhood: 'מרכז', industrialTruckAccess: false });
+  });
   it('restores manual overrides and cleared filters over a parsed query', () => {
     const q = 'משרד להשכרה בחיפה עד 5000 שקל';
     const filters = readMarketSearchState(new URLSearchParams({ q })).filters;

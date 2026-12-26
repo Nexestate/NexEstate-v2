@@ -132,7 +132,7 @@ export async function sendSigningLinkEmail(input: {
       token: input.signingUrl?.split('/sign/').pop()?.split(/[?#]/)[0],
     });
 
-    if (data.success === false) {
+    if (data.success !== true) {
       return {
         sent: false,
         error: data.error || 'שליחת המייל נכשלה',

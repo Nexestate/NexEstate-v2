@@ -38,5 +38,6 @@ describe('invoiceQueueStore', () => {
     );
     expect(next.status).toBe('ready');
     expect(next.expenseCategory).toBe('maintenance');
+    expect(assignInvoiceDraft({ ...next, unitHint: 'unit-a' }, { propertyHint: 'other' }).unitHint).toBeNull();
   });
 });

@@ -6,10 +6,15 @@
 
 BEGIN;
 
-UPDATE public.lease_persist_runtime
-SET writes_enabled = true,
-    updated_at = now()
-WHERE singleton;
+DO $guard$
+DECLARE changed integer;
+BEGIN
+  UPDATE public.lease_persist_runtime
+  SET writes_enabled = true, updated_at = now()
+  WHERE singleton AND writes_enabled IS FALSE;
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  IF changed <> 1 THEN RAISE EXCEPTION 'Expected exactly one disabled runtime row'; END IF;
+END $guard$;
 
 COMMIT;
 

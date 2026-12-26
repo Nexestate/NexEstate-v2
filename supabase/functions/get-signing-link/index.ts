@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
 
     let property_title: string | undefined;
     let property_address: string | undefined;
-    if (link.property_id) {
+    if (link.property_id && (link.show_address_before_signing || link.status === 'signed')) {
       const { data: prop } = await supabase
         .from('properties')
         .select('title, address')

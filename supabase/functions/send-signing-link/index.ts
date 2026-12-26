@@ -233,7 +233,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    await admin
+    const { data: saved, error: saveError } = await admin
       .from('signing_links')
       .update({
         sent_at: new Date().toISOString(),
@@ -241,7 +241,16 @@ Deno.serve(async (req: Request) => {
       })
       .eq('id', link.id)
       .eq('status', link.status)
-      .is('signed_at', null);
+      .is('signed_at', null)
+      .select('id')
+      .maybeSingle();
+    if (saveError || !saved) {
+      return jsonResponse({
+        success: false,
+        code: 'DELIVERY_STATE_UNCONFIRMED',
+        error: 'המייל נמסר לספק אך מצב ההסכם לא עודכן. בדקו לפני שליחה חוזרת.',
+      });
+    }
 
     return jsonResponse({ success: true, emailId: result.id, signingLinkId: link.id });
   } catch (err) {

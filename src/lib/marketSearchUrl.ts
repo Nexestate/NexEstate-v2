@@ -1,5 +1,5 @@
 import type { MarketingSearchFilters } from './marketingListingSearch';
-import { MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype } from './marketingListingAttributes';
+import { AMENITY_LABELS, CONDITION_LABELS, MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype, type PropertyCondition } from './marketingListingAttributes';
 import { parseHebrewListingQuery } from './hebrewListingQueryParser';
 
 const CATEGORY_SUBTYPE: Record<string, MarketingPropertySubtype> = {
@@ -65,10 +65,10 @@ export function readMarketSearchState(params: URLSearchParams): MarketSearchStat
   }
 
   const parsedLabels = parsed ? labelsFromParsed(parsed) : [];
-  for (const key of ['city', 'region', 'subtype', 'minRooms', 'minPrice', 'maxPrice', 'minAreaSqm'] as const) {
+  for (const key of ['city', 'region', 'neighborhood', 'subtype', 'minRooms', 'minPrice', 'maxPrice', 'minAreaSqm'] as const) {
     const raw = params.get(key);
     if (raw === null) continue;
-    if (key === 'city' || key === 'region') filters[key] = raw || undefined;
+    if (key === 'city' || key === 'region' || key === 'neighborhood') filters[key] = raw || undefined;
     else if (key === 'subtype') {
       filters.subtype = Object.prototype.hasOwnProperty.call(MARKETING_SUBTYPE_LABELS, raw)
         ? raw as MarketingPropertySubtype : undefined;
@@ -78,10 +78,23 @@ export function readMarketSearchState(params: URLSearchParams): MarketSearchStat
     }
   }
   if (listingType === '') filters.listingType = undefined;
+  if (params.has('amenities')) {
+    filters.requiredAmenities = [...new Set(params.getAll('amenities').filter((key) =>
+      Object.prototype.hasOwnProperty.call(AMENITY_LABELS, key)))];
+  }
+  if (params.has('condition')) {
+    const value = params.get('condition') ?? '';
+    filters.condition = Object.prototype.hasOwnProperty.call(CONDITION_LABELS, value)
+      ? value as PropertyCondition : undefined;
+  }
+  for (const key of ['industrialTruckAccess', 'storeDisplayWindow'] as const) {
+    if (params.has(key)) filters[key] = params.get(key) === '1';
+  }
   const unrecognized = Boolean(q) && parsedLabels.length === 0;
   if (unrecognized) filters.query = q;
 
-  return { q, filters, parsedLabels: parsed ? labelsFromParsed({ ...parsed, ...filters }) : [], unrecognized };
+  const selected = parsed?.amenityHints.filter((item) => filters.requiredAmenities?.includes(item.key)) ?? [];
+  return { q, filters, parsedLabels: parsed ? labelsFromParsed({ ...parsed, ...filters, amenityHints: selected }) : [], unrecognized };
 }
 
 export function writeMarketSearchParams(state: {
@@ -91,11 +104,19 @@ export function writeMarketSearchParams(state: {
   const next = new URLSearchParams();
   if (state.q?.trim()) next.set('q', state.q.trim());
   const defaults = readMarketSearchState(next).filters;
-  for (const key of ['listingType', 'city', 'region', 'subtype', 'minRooms', 'minPrice', 'maxPrice', 'minAreaSqm'] as const) {
+  for (const key of ['listingType', 'city', 'region', 'neighborhood', 'subtype', 'condition', 'minRooms', 'minPrice', 'maxPrice', 'minAreaSqm'] as const) {
     const value = state.filters[key];
     if (value !== defaults[key] || key === 'listingType' && value) {
       next.set(key === 'listingType' ? 'type' : key, String(value ?? ''));
     }
+  }
+  const amenities = state.filters.requiredAmenities ?? [];
+  if (amenities.length || defaults.requiredAmenities?.length) {
+    if (!amenities.length) next.set('amenities', '');
+    for (const key of amenities) next.append('amenities', key);
+  }
+  for (const key of ['industrialTruckAccess', 'storeDisplayWindow'] as const) {
+    if (state.filters[key] !== defaults[key]) next.set(key, state.filters[key] ? '1' : '0');
   }
   return next;
 }

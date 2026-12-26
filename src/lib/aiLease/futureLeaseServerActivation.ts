@@ -78,6 +78,7 @@ export async function activateDueFutureLeasesOnServerIfPersistEnabled(
         break;
       }
       if (outcome?.ok === true && !outcome.replayed) activatedLeaseIds.push(row.id);
+      if (outcome?.ok !== true) blocked.push('השרת לא אישר הפעלת חוזה עתידי. יש לבדוק את ההיסטוריה.');
     }
 
     const result = { attempted: true, activatedLeaseIds, blockedReasonHe: blocked.join(' · ') || null };
@@ -106,13 +107,16 @@ export async function cancelFutureLeaseOnServerIfPersistEnabled(input: {
     return { attempted: true, saved: false, blockedReasonHe: 'ביטול חוזה עתידי דורש אישור מפורש וסיבה.' };
   }
   const client = requireSupabase();
-  const { error } = await client.rpc('cancel_future_lease_atomic', {
+  const { data, error } = await client.rpc('cancel_future_lease_atomic', {
     p_lease_id: input.leaseId,
     p_approved: true,
     p_reason: input.reason,
   });
   if (error) {
     return { attempted: true, saved: false, blockedReasonHe: `ביטול חוזה עתידי נעצר: ${error.message}` };
+  }
+  if (data?.ok !== true) {
+    return { attempted: true, saved: false, blockedReasonHe: 'השרת לא אישר את ביטול החוזה העתידי.' };
   }
   return { attempted: true, saved: true, blockedReasonHe: null };
 }

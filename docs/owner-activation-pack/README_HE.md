@@ -17,6 +17,8 @@
 
 ## סדר הפעולות שנותרו
 
+[מסלול ההפעלה העדכני ל־PR #243](RELEASE_243_HE.md) כולל הפרדת האתר, בדיקת הרשאות Edge וסדר פרסום. בידוד מסמכים והגנת הרשמה הושלמו.
+
 1. [חבילת אבטחה](STORAGE_DOCUMENT_ISOLATION_HE.md) לפי סדר האישור והאימות. להפסיק אם בדיקת אבטחה נכשלת. לא להריץ מחדש Stage 2+3+3b.
 2. [Stage 4](STAGE4_PERSIST_HE.md) אחרי סגירת חסימות האבטחה. להריץ [Preflight](sql/stage4-persist-preflight.sql). רק אם הכול תואם, כולל writes_enabled=false, ולאחר אישור נפרד להפעיל [שער שרת](sql/stage4-persist-enable-server-gate.sql) ולוודא true.
 3. ב-Vercel בפרויקט nexestate_v2 וב-Production בלבד לקבוע VITE_ENABLE_AI_LEASE_PERSIST=true ולפרסם באישור נפרד. לוודא התאמה בין הדגל לשער השרת. אם הפרסום נכשל, לפעול לפי הוראות הכיבוי של Stage 4.

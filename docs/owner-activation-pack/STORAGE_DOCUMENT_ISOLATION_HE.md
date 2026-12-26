@@ -1,35 +1,26 @@
 # PR #243 — חבילת אבטחה לפי הפלט שהתקבל
 
-## PR #243 — אימות מקומי אחרי 10cc373
-
-שלוש החבילות עברו ב-Supabase מקומי מבודד עם נתונים סינתטיים. עברו הרשאות Storage, אימות דוא״ל והזמנות, יצירה וחתימה דרך Edge, אחזור PDF ושחזור ללא שינוי מקור או דריסה. Mailpit קיבל קישור לקובץ זהה דרך מתאם מקומי בלבד. Resend אמיתי טרם אומת. הגדרת LOCAL_SUPABASE_API_PORT=55621 נדרשת בסביבה המקומית המבודדת בלבד. תיקון הלקוח חוסם עריכת מטא-דאטה ללא הרשאת מנהל שוכר או אדמין.
-
-GO לבקשת אישור. NO-GO להפעלה ללא אישור נפרד. תחילה בידוד מסמכים, הרשמה וחתימה לפי מדריך האבטחה, כולל בדיקת extensions.gen_random_bytes. לאחר הגנת החתימה ליצור דלי פרטי ולאמת. לפרסם Edge לפני מיזוג המפעיל פרסום לקוח. לבדוק מסירה מבוקרת ושחזור באישור נפרד. לאחר מכן Stage 4, Persist, הוצאות וחשבוניות וייבוא ראשון בידי הבעלים. אין להריץ שוב Stage 2+3+3b. כרטסת כבויה.
-
+**הוראות עדכניות** — [מסלול פרסום והפעלה](RELEASE_243_HE.md). בידוד המסמכים והגנת ההרשמה כבר הושלמו בפרודקשן. החתימה ממתינה. נדרש תחילה [בירור הרשאות Edge](sql/signing-edge-access-readonly.sql). בדיקת PostgreSQL מבודדת עברה עם הסכמה המדווחת. בדיקות Mailpit הקודמות היו מקומיות בלבד.
 
 יעד Supabase ynpdtbgmbunntckqmcaf בלבד. אין צורך להריץ Preflight כללי מחדש. אין להריץ מחדש Stage 2+3+3b. החלה, ביטול, יצירת דלי, פרסום ושחזור דורשים אישורים נפרדים. קודם לבדוק בסביבת בדיקה מבודדת, עם נתונים סינתטיים ומבנה תואם. אין להעלות את פלט המקור למאגר.
 
 פלט ה-Preflight מהבעלים מאשר 29 חוזים, 31 שוכרים, 30 יחידות ו-writes_enabled=false. ארבע פונקציות ההרשאה מחזירות false ללא זהות. שלושת דליי המסמכים פרטיים וריקים. קיימות הגנות שיתוף ובעלות, אימות מייל להזמנות וחסימת הפעלה ישירה של claim_invites_for_user. חתימה אחת ללא PDF. signed-contracts חסר. גישת PUBLIC ל-get_signing_link_by_token פעילה. גוף complete_signing_by_token תואם לגרסת הפרודקשן שנכללה בחבילה המעודכנת.
 
-## שלוש פעולות SQL
+## חתימה בלבד — שני השלבים האחרים הושלמו
 
 ב-[SQL Editor](https://supabase.com/dashboard/project/ynpdtbgmbunntckqmcaf/sql/new) להריץ כל Apply בשלמותו פעם אחת, ורק לאחר אישורו. לכל חבילה טרנזקציה, בדיקות התאמה ואימות. בשגיאה לעצור ולבטל טרנזקציה פתוחה. אין להפעיל Rollback על פעולה שנכשלה לפני COMMIT. אין להריץ בנוסף את רכיבי החתימה הנפרדים.
 
 | פעולה | Apply | אימות חוזר לפי צורך | חזרה לאחור באישור חירום |
 |---|---|---|---|
-| בידוד המסמכים | [SQL](sql/storage-document-isolation-apply-verify-record.sql) | [Verify](sql/storage-document-isolation-verify.sql) | [Rollback](sql/storage-document-isolation-rollback.sql) |
-| הגנת הרשמה | [SQL](sql/signup-role-apply.sql) | [Verify](sql/signup-role-verify.sql) | [Rollback](sql/signup-role-rollback.sql) |
 | RPC והגנות חתימה | [SQL מרוכז](sql/signing-security-apply.sql) | [Verify](sql/signed-contracts-verify.sql) | [Rollback](sql/signing-security-rollback.sql) רק לפני יצירת הדלי |
 
-1. **מסמכים** — דרשו ok=true בכל השורות, 29/31/30 ו-writes_enabled=false. המדיניות המגבילה גוברת על מענקי SELECT ו-INSERT הרחבים. ב-documents ו-agreements-pdf נדרשת תיקיית בעלים, עם קריאת אדמין. ב-tenant-documents נדרש נתיב קנוני ושיוך לשוכר. שיתוף תקף ברמת view מאפשר קריאה בלבד, edit/admin מאפשרים כתיבה ב-Storage. בהיעדר שיוך ישיר נדרש חוזה פעיל בתוקף וללא נכס פעיל מתחרה. הרשאות המטא-דאטה בטבלת tenants נפרדות. בפלט השותפים מקבלים SELECT דרך חוזים, וכתיבת המטא-דאטה נשארת אצל מנהל השוכר או אדמין.
-2. **הרשמה** — דרשו signup_guard_ok=true. partner דרך מטא-דאטה מקבל buyer. ההזמנה מוסיפה שיתוף נכס אחרי אימות מייל, ללא העלאת תפקיד. בדקו שגישה לנכס משותף זמינה לאחר כניסה של buyer. אין שינוי בדשבורדים או בתפקידים קיימים.
-3. **חתימה** — דרשו guards_ok=true ו-legacy_denied=true. לפני יצירת הדלי bucket_ready=false צפוי. הטרנזקציה שוללת גישה ל-RPC המלא דרך PUBLIC ו-authenticated, משמרת את ה-RPC המינימלי, מונעת שימוש בטיוטות ובקישורים מבוטלים וחתימה חוזרת, מגבילה יצירה ל-pending/sent ומשמרת require_active_user. היא חוסמת כתיבה ישירה של חתימה או PDF באמצעות לקוח ודורשת service_role לדלי. עצרו אם מצב הדלי, הגוף, ההרשאות או מספר החתימות השתנה. Rollback של ההגנות מחזיר גם גישה רחבה. לאחר יצירת הדלי השאירו את ההגנות פעילות.
+**חתימה** — דרשו guards_ok=true ו-legacy_denied=true. לפני יצירת הדלי bucket_ready=false צפוי. הטרנזקציה שוללת גישה ל-RPC המלא דרך PUBLIC ו-authenticated, משמרת את ה-RPC המינימלי, מונעת שימוש בטיוטות ובקישורים מבוטלים וחתימה חוזרת, מגבילה יצירה ל-pending/sent, מאפשרת חתימה גם ב-opened, חוסמת revoked/declined/expired ומשמרת require_active_user. היא חוסמת כתיבה ישירה של חתימה או PDF באמצעות לקוח ודורשת service_role לדלי. עצרו אם מצב הדלי, הגוף, ההרשאות או מספר החתימות השתנה. Rollback של ההגנות מחזיר גם גישה רחבה. לאחר יצירת הדלי השאירו את ההגנות פעילות.
 
 ## דלי ופרסום
 
 לאחר אישור נפרד צרו ב-Dashboard דרך Storage → New bucket דלי פרטי signed-contracts, עם application/pdf בלבד ומגבלת 10 MiB (10485760 bytes). אין ליצור דלי ב-SQL. [Verify](sql/signed-contracts-verify.sql) חייב להחזיר שלושה ערכי true. אין למחוק דלי או קבצים.
 
-לאחר אישור פרסום נפרד פרסמו את generate-agreement-pdf, complete-signing, get-signing-link, send-signed-copy ו-send-signing-link עם קוד הלקוח התואם. אין לשנות הגדרות JWT. החתימה נשמרת לפני הפקת העותק. ה-RPC החלופי שומר חתימה בלבד. צפייה ושליחה חוזרת אינן מפיקות מסמך חסר. ה-Edge משתמש ב-service_role לאחסון ובזהות הקורא לבדיקת הרשאות.
+לאחר אישור פרסום נפרד פרסמו את generate-agreement-pdf, send-signed-copy, send-signing-link, get-signing-link ו-complete-signing עם קוד הלקוח התואם. אין לשנות הגדרות JWT. החתימה נשמרת לפני הפקת העותק. ה-RPC החלופי שומר חתימה בלבד. צפייה ושליחה חוזרת אינן מפיקות מסמך חסר. ה-Edge משתמש ב-service_role לאחסון ובזהות הקורא לבדיקת הרשאות.
 
 ## שחזור העותק היחיד באישור עצמאי
 

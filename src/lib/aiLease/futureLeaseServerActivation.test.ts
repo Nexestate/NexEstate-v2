@@ -2,6 +2,16 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { activateDueFutureLeases } from './futureLeaseActivation';
 
 describe('activateDueFutureLeasesOnServerIfPersistEnabled', () => {
+  it('requires explicit server confirmation before reporting cancellation', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
+    vi.doMock('../productCapabilities', () => ({ isAiLeasePersistToDatabaseEnabled: () => true }));
+    vi.doMock('../services/serviceHelpers', () => ({ isDemoMode: () => false, requireSupabase: () => ({ rpc }) }));
+    const { cancelFutureLeaseOnServerIfPersistEnabled: cancel } = await import('./futureLeaseServerActivation');
+    const input = { leaseId: 'future', approved: true, reason: 'test' };
+    expect((await cancel(input)).saved).toBe(false);
+    rpc.mockResolvedValue({ data: { ok: true, replayed: true }, error: null });
+    expect((await cancel(input)).saved).toBe(true);
+  });
   afterEach(() => {
     vi.doUnmock('../services/serviceHelpers');
     vi.doUnmock('../productCapabilities');

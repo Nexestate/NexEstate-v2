@@ -65,7 +65,24 @@ CREATE TABLE IF NOT EXISTS public.operating_expenses (
 CREATE INDEX IF NOT EXISTS operating_expenses_manager_idx ON public.operating_expenses (manager_id, expense_date DESC);
 CREATE INDEX IF NOT EXISTS operating_expenses_property_idx ON public.operating_expenses (property_id, expense_date DESC);
 
+-- One expense per stored invoice, including cancelled records. Legacy free-text references remain allowed.
+CREATE UNIQUE INDEX IF NOT EXISTS operating_expenses_invoice_source_uidx
+  ON public.operating_expenses (document_path)
+  WHERE document_path LIKE '%/invoices/%/original.%';
+
 ALTER TABLE public.operating_expenses ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS operating_expenses_unit_scope ON public.operating_expenses;
+CREATE POLICY operating_expenses_unit_scope ON public.operating_expenses AS RESTRICTIVE
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (
+    (unit_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.property_units u
+      WHERE u.id = operating_expenses.unit_id AND u.property_id = operating_expenses.property_id
+    ))
+    AND (document_path IS NULL OR document_path NOT LIKE '%/invoices/%/original.%'
+      OR split_part(document_path,'/',1) = (SELECT auth.uid())::text)
+  );
 
 DROP POLICY IF EXISTS operating_expenses_select_own ON public.operating_expenses;
 CREATE POLICY operating_expenses_select_own ON public.operating_expenses
@@ -83,7 +100,7 @@ CREATE POLICY operating_expenses_insert_own ON public.operating_expenses
 DROP POLICY IF EXISTS operating_expenses_update_own ON public.operating_expenses;
 CREATE POLICY operating_expenses_update_own ON public.operating_expenses
   FOR UPDATE TO authenticated
-  USING (public.can_edit_property_ops(property_id) OR public.is_admin())
+  USING (payment_status <> 'cancelled' AND (public.can_edit_property_ops(property_id) OR public.is_admin()))
   WITH CHECK (public.can_edit_property_ops(property_id) OR public.is_admin());
 
 DROP POLICY IF EXISTS operating_expenses_delete_own ON public.operating_expenses;
@@ -134,6 +151,10 @@ BEGIN
      OR has_table_privilege('anon', 'public.operating_expenses', 'SELECT') THEN
     RAISE EXCEPTION 'expenses-invoice verify failed: grants';
   END IF;
+  IF to_regclass('public.operating_expenses_invoice_source_uidx') IS NULL OR NOT EXISTS (
+    SELECT FROM pg_policy WHERE polrelid='public.operating_expenses'::regclass
+      AND polname='operating_expenses_unit_scope' AND NOT polpermissive
+  ) THEN RAISE EXCEPTION 'expenses-invoice verify failed: source uniqueness or unit scope'; END IF;
   IF (SELECT count(*) FROM public.operating_expenses) <> 0 THEN
     RAISE EXCEPTION 'expenses-invoice verify failed: expense rows were written';
   END IF;

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { buildTenantChangeLogLines, prependChangeLog } from '../../lib/tenantChangeLog';
+import { validateRenewalDateRange } from '../../lib/leaseRenewalPolicy';
+import { businessTodayYmd } from '../../lib/datetimeIl';
 import { embedDocsInNotes } from '../../lib/services/tenantDocumentsService';
 import {
   attachTenantToUnit,
@@ -78,6 +80,7 @@ interface TenantEditModalProps {
 export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: TenantEditModalProps) {
   const { user } = useAuth();
   const snapshotRef = useRef<Tenant | null>(null);
+  const originalRows = useRef<LeaseEditRow[]>([]);
   const [loadedTenant, setLoadedTenant] = useState<Tenant>(tenant);
   const [tenantType, setTenantType] = useState<TenantType>('sole_proprietor');
   const [fullName, setFullName] = useState('');
@@ -127,8 +130,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
     setLeasesMarkedEnd(new Set());
     setNewLeaseRows([]);
     const active = leaseSource.filter((l) => l.is_active && l.tenant_id === t.id);
-    setLeaseRows(
-      active.map((l) => {
+    const rows = active.map((l): LeaseEditRow => {
         const unitRent = units.find((u) => u.id === l.unit_id)?.monthly_rent;
         const basis = inferRentAmountBasis(l.monthly_rent, l, unitRent);
         return {
@@ -150,8 +152,9 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
             l.monthly_rent_amount_basis !== 'gross' &&
             l.monthly_rent_amount_basis !== 'net',
         };
-      }),
-    );
+      });
+    originalRows.current = rows;
+    setLeaseRows(rows);
   };
 
   useEffect(() => {
@@ -238,6 +241,23 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
       if (!row.startDate) next[`start_${row.leaseId}`] = 'תאריך התחלה חובה';
       if (!row.endDate) next[`end_${row.leaseId}`] = 'תאריך סיום חובה';
     }
+    const chosenUnits = new Set<string>();
+    for (const row of [...leaseRows, ...newLeaseRows]) {
+      if (leasesMarkedEnd.has(row.leaseId)) continue;
+      const previous = activeLeases.find((lease) => lease.id === row.leaseId);
+      const changed = originalRows.current.find((original) => original.leaseId === row.leaseId) !== row;
+      if (chosenUnits.has(row.unitId)) next.save = 'יש לבחור יחידה שונה לכל חוזה.';
+      chosenUnits.add(row.unitId);
+      if (!changed) continue;
+      const datesError = validateRenewalDateRange(row.startDate, row.endDate);
+      if (datesError) next.save = datesError;
+      if (row.startDate > businessTodayYmd() || (!previous && row.endDate < businessTodayYmd())) {
+        next.save = 'הוספת חוזה פעיל דורשת תקופה נוכחית. לחוזה עתידי השתמשו במסלול החידוש.';
+      }
+      if (previous?.unit_id !== row.unitId && !vacantUnits.some((unit) => unit.id === row.unitId)) {
+        next.save = 'היחידה אינה פנויה בנכס הנבחר.';
+      }
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -275,19 +295,19 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
         email: email.trim() || undefined,
         status,
         notes: notesPayload || undefined,
-      });
+      }, before.updated_at);
 
       for (const leaseId of leasesMarkedEnd) {
         const lease = activeLeases.find((l) => l.id === leaseId);
-        await endActiveLease(leaseId, lease?.unit_id);
+        await endActiveLease(leaseId, lease?.unit_id, lease?.updated_at);
       }
 
       for (const row of leaseRows) {
         if (leasesMarkedEnd.has(row.leaseId)) continue;
         const lease = activeLeases.find((l) => l.id === row.leaseId);
-        if (!lease) continue;
+        if (!lease || originalRows.current.includes(row)) continue;
         if (row.unitId && lease.unit_id !== row.unitId) {
-          await reassignLeaseUnit(row.leaseId, row.unitId);
+          await reassignLeaseUnit(row.leaseId, row.unitId, lease.updated_at);
         }
         const keepUnknownBasis = row.includeVat && row.basisUnverified && !row.basisConfirmed;
         await updateLease(row.leaseId, {
@@ -303,7 +323,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
               }),
           deposit: row.deposit ? Number(row.deposit) : undefined,
           payment_method: row.paymentMethod,
-        });
+        }, lease.unit_id === row.unitId ? lease.updated_at : undefined);
       }
 
       if (propertyId && user?.id) {
@@ -326,6 +346,9 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
       }
       await onSaved();
       onClose();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'השמירה נכשלה.';
+      setErrors({ save: `${reason} ייתכן שחלק מהשינויים נשמרו. רעננו לפני ניסיון נוסף.` });
     } finally {
       setSaving(false);
     }
@@ -350,6 +373,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
       }
     >
       <form id="tenant-edit-form" onSubmit={handleSubmit} className="space-y-8 px-5 py-4">
+        {errors.save && <p role="alert" className="text-sm text-destructive">{errors.save}</p>}
         <section className="space-y-4">
           <h3 className="text-sm font-semibold">פרטי שוכר</h3>
           <div className="flex flex-wrap gap-2">
@@ -484,7 +508,7 @@ export function TenantEditModal({ open, onClose, tenant, leases, onSaved }: Tena
                     label="יחידה (החלפה)"
                     value={row.unitId || null}
                     placeholder="חפשו יחידה"
-                    options={units.map((u) => ({
+                    options={units.filter((u) => u.id === row.unitId || vacantUnits.includes(u)).map((u) => ({
                       id: u.id,
                       title: `יח׳ ${u.unit_number}${u.unit_name ? ` · ${u.unit_name}` : ''}`,
                       subtitle: u.unit_status,

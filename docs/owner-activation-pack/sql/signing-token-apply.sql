@@ -250,6 +250,13 @@ BEGIN
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
   THEN RAISE EXCEPTION 'Expected exactly three signing RPC signatures without overloads'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc p, aclexplode(p.proacl) a
+    WHERE p.oid='public.create_broker_signing_link(jsonb)'::regprocedure AND a.grantee='authenticated'::regrole AND a.privilege_type='EXECUTE')
+  THEN RAISE EXCEPTION 'Missing direct authenticated create grant'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure AND prorettype='public.signing_links'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[2] AND prorettype='boolean'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[1] AND proretset AND prorettype='record'::regtype)
+  THEN RAISE EXCEPTION 'Unexpected signing RPC return type'; END IF;
   FOR i IN 1..3 LOOP
     SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc WHERE oid=targets[i];
     IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=targets[i]) THEN RAISE EXCEPTION '% missing SECURITY DEFINER',targets[i]; END IF;
@@ -262,6 +269,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=targets[i] AND prosrc=replacement[i])
     THEN RAISE EXCEPTION 'Signing RPC verification failed: %',targets[i]; END IF;
   END LOOP;
+  REVOKE EXECUTE ON FUNCTION public.create_broker_signing_link(jsonb) FROM PUBLIC, anon;
+  IF has_function_privilege('anon','public.create_broker_signing_link(jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous create_broker_signing_link access remains';
+  END IF;
 END $guard$;
 COMMIT;
 
@@ -275,4 +286,4 @@ SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_pu
         AND prosrc LIKE '%signed_at IS NULL%' AND prosrc LIKE '%expires_at > NOW()%')
    AND prosrc NOT LIKE '%cancelled%'
    AND has_function_privilege('authenticated',oid,'EXECUTE')
-   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END)) AS token_guards_ok;
+   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' AND NOT has_function_privilege('anon',oid,'EXECUTE') ELSE has_function_privilege('anon',oid,'EXECUTE') END)) AS token_guards_ok;

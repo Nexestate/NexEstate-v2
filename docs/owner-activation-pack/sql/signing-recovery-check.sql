@@ -5,7 +5,7 @@ WITH candidate AS (
          CASE WHEN jsonb_typeof(signature_data)='string' THEN signature_data #>> '{}'
               ELSE signature_data->>'image' END AS image
   FROM public.signing_links
-  WHERE status='signed' AND signed_at IS NOT NULL AND pdf_url IS NULL
+  WHERE status='signed' AND signed_at IS NOT NULL AND pdf_url IS NULL AND signed_document_url IS NULL
 ), checks AS (
   SELECT count(*)=1 AS one_candidate,
          coalesce(bool_and(broker_id IS NOT NULL),false) AS has_broker,

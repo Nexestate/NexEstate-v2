@@ -242,9 +242,9 @@ export function useSigningLinks() {
     }
     if (!supabase) return false;
 
-    const { error: err } = await supabase.from('signing_links').update(updates).eq('id', id);
-    if (err) {
-      setError(err.message);
+    const { data, error: err } = await supabase.from('signing_links').update(updates).eq('id', id).select('id').maybeSingle();
+    if (err || !data) {
+      setError(err?.message ?? 'הקישור לא עודכן. בדקו את הסטטוס ואת הרשאות הגישה.');
       return false;
     }
     await fetchLinks();
@@ -259,8 +259,8 @@ export function useSigningLinks() {
       return true;
     }
     if (!supabase) return false;
-    const { error: err } = await supabase.from('signing_links').delete().eq('id', id);
-    if (err) return false;
+    const { data, error: err } = await supabase.from('signing_links').delete().eq('id', id).select('id').maybeSingle();
+    if (err || !data) return false;
     await fetchLinks();
     return true;
   };

@@ -177,6 +177,7 @@ export type TenantDocumentFile = {
 
 export interface Tenant {
   id: string;
+  updated_at?: string;
   full_name: string;
   tenant_type?: TenantType;
   company_name?: string;
@@ -212,6 +213,7 @@ export type LeaseFinanceAutomationHints = {
 
 export interface Lease {
   id: string;
+  updated_at?: string;
   property_id: string;
   property_title?: string;
   unit_id?: string;

@@ -121,13 +121,18 @@ export type CreateOperatingExpenseInput = {
   paymentStatus?: 'unpaid' | 'paid' | 'partial';
 };
 
+function invalidAmount(value: number | null | undefined): boolean {
+  return value != null && (!Number.isFinite(value) || value < 0);
+}
+
 export async function createOperatingExpense(
   input: CreateOperatingExpenseInput,
 ): Promise<{ saved: boolean; id: string | null; messageHe: string }> {
   if (isDemoMode()) {
     return { saved: false, id: null, messageHe: 'מצב הדגמה — אין רישום הוצאה עסקית.' };
   }
-  if (!input.propertyId || !input.category.trim() || !Number.isFinite(input.amount) || input.amount < 0) {
+  if (!input.propertyId || !input.category.trim() || !Number.isFinite(input.amount) || input.amount <= 0 ||
+      invalidAmount(input.vatAmount) || !input.expenseDate) {
     return { saved: false, id: null, messageHe: 'חסרים נכס, קטגוריה או סכום תקין.' };
   }
   const client = requireSupabase();
@@ -157,8 +162,10 @@ export async function createOperatingExpense(
       messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת. החשבונית נשארת טיוטה מאושרת.',
     };
   }
+  if (error?.code === '23505') return { saved: false, id: null, messageHe: 'כבר קיימת הוצאה עבור מסמך זה.' };
   if (error) throw error;
-  return { saved: true, id: (data?.id as string | undefined) ?? null, messageHe: 'ההוצאה נרשמה אחרי אישור אנושי.' };
+  if (!data?.id) return { saved: false, id: null, messageHe: 'לא התקבל אישור שמירה. בדקו את רשימת ההוצאות.' };
+  return { saved: true, id: data.id as string, messageHe: 'ההוצאה נרשמה אחרי אישור אנושי.' };
 }
 
 export async function updateOperatingExpense(
@@ -182,6 +189,9 @@ export async function updateOperatingExpense(
   if (!expenseId) {
     return { saved: false, messageHe: 'חסר מזהה הוצאה.' };
   }
+  if (invalidAmount(patch.amount) || patch.amount === 0 || invalidAmount(patch.vatAmount)) {
+    return { saved: false, messageHe: 'בדקו את סכום ההוצאה ואת המע״מ.' };
+  }
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.category != null) update.category = patch.category.trim();
   if (patch.amount != null) update.amount = patch.amount;
@@ -194,16 +204,17 @@ export async function updateOperatingExpense(
   if (patch.paymentStatus) update.payment_status = patch.paymentStatus;
   if (patch.documentPath !== undefined) update.document_path = patch.documentPath;
   const client = requireSupabase();
-  const { error } = await client
+  const { data, error } = await client
     .from('operating_expenses')
     .update(update)
     .eq('id', expenseId)
-    .neq('payment_status', 'cancelled');
+    .neq('payment_status', 'cancelled').select('id').maybeSingle();
   if (isMissingRelation(error)) {
     return { saved: false, messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת.' };
   }
   if (error) throw error;
-  return { saved: true, messageHe: 'ההוצאה עודכנה. היסטוריית הביטול נשמרת בסטטוס.' };
+  if (!data) return { saved: false, messageHe: 'ההוצאה לא עודכנה. בדקו הרשאות וסטטוס.' };
+  return { saved: true, messageHe: 'ההוצאה עודכנה.' };
 }
 
 export async function markOperatingExpensePaid(
@@ -216,15 +227,16 @@ export async function markOperatingExpensePaid(
     return { saved: false, messageHe: 'חסר מזהה הוצאה.' };
   }
   const client = requireSupabase();
-  const { error } = await client
+  const { data, error } = await client
     .from('operating_expenses')
     .update({ payment_status: 'paid', updated_at: new Date().toISOString() })
     .eq('id', expenseId)
-    .neq('payment_status', 'cancelled');
+    .neq('payment_status', 'cancelled').select('id').maybeSingle();
   if (isMissingRelation(error)) {
     return { saved: false, messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת.' };
   }
   if (error) throw error;
+  if (!data) return { saved: false, messageHe: 'ההוצאה לא עודכנה. בדקו הרשאות וסטטוס.' };
   return { saved: true, messageHe: 'ההוצאה סומנה כשולמה.' };
 }
 
@@ -238,13 +250,14 @@ export async function cancelOperatingExpense(
     return { saved: false, messageHe: 'חסר מזהה הוצאה.' };
   }
   const client = requireSupabase();
-  const { error } = await client
+  const { data, error } = await client
     .from('operating_expenses')
     .update({ payment_status: 'cancelled', updated_at: new Date().toISOString() })
-    .eq('id', expenseId);
+    .eq('id', expenseId).neq('payment_status', 'cancelled').select('id').maybeSingle();
   if (isMissingRelation(error)) {
     return { saved: false, messageHe: 'טבלת הוצאות התפעול עדיין לא הוחלה בשרת.' };
   }
   if (error) throw error;
+  if (!data) return { saved: false, messageHe: 'ההוצאה לא בוטלה. בדקו הרשאות וסטטוס.' };
   return { saved: true, messageHe: 'ההוצאה בוטלה ונשמרה בהיסטוריה. לא נמחקה.' };
 }

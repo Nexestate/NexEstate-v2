@@ -252,6 +252,13 @@ BEGIN
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
   THEN RAISE EXCEPTION 'Expected exactly three signing RPC signatures without overloads'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc p, aclexplode(p.proacl) a
+    WHERE p.oid='public.create_broker_signing_link(jsonb)'::regprocedure AND a.grantee='authenticated'::regrole AND a.privilege_type='EXECUTE')
+  THEN RAISE EXCEPTION 'Missing direct authenticated create grant'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure AND prorettype='public.signing_links'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[2] AND prorettype='boolean'::regtype)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=targets[1] AND proretset AND prorettype='record'::regtype)
+  THEN RAISE EXCEPTION 'Unexpected signing RPC return type'; END IF;
   FOR i IN 1..3 LOOP
     SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc WHERE oid=targets[i];
     IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=targets[i]) THEN RAISE EXCEPTION '% missing SECURITY DEFINER',targets[i]; END IF;
@@ -264,6 +271,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=targets[i] AND prosrc=replacement[i])
     THEN RAISE EXCEPTION 'Signing RPC verification failed: %',targets[i]; END IF;
   END LOOP;
+  IF has_function_privilege('anon','public.create_broker_signing_link(jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Unexpected anonymous create_broker_signing_link access';
+  END IF;
+  GRANT EXECUTE ON FUNCTION public.create_broker_signing_link(jsonb) TO PUBLIC;
 END $guard$;
 
 

@@ -12,6 +12,8 @@ import {
   type MarketingSearchHit,
 } from '../../lib/marketingListingSearch';
 import { readMarketSearchState, writeMarketSearchParams } from '../../lib/marketSearchUrl';
+import { isDemoMode } from '../../lib/services/serviceHelpers';
+import { isPropertyReelsFeedEnabled } from '../../lib/productCapabilities';
 import { formatListingPrice } from '../../lib/utils';
 
 const PAGE_SIZE = 24;
@@ -77,7 +79,8 @@ export function MarketPageLive() {
         <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-card/80 p-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
-              className="h-11 flex-1 rounded-xl border border-border bg-muted/40 px-4 text-sm"
+              aria-label="חיפוש נכסים"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-muted/40 px-4 text-sm"
               placeholder='לדוגמה: משרד להשכרה בחיפה, מחסן עם גישה למשאית, או דירת 4 חדרים בכרמיאל'
               value={nlQuery}
               onChange={(e) => setNlQuery(e.target.value)}
@@ -102,12 +105,12 @@ export function MarketPageLive() {
       </PageHero>
 
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
-        <div className="flex justify-end">
+        {isPropertyReelsFeedEnabled() && !isDemoMode() && <div className="flex justify-end">
           <Link to="/reels" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
             <Film className="h-4 w-4" />
             סרטוני נכסים
           </Link>
-        </div>
+        </div>}
         <MarketingAdvancedFilters
           filters={filters}
           onChange={(next) => {
@@ -115,9 +118,10 @@ export function MarketPageLive() {
             syncUrl(initial.q, next);
           }}
         />
-        <p className="text-sm text-muted-foreground">{loading ? 'טוען…' : summary}</p>
+        {!isDemoMode() && <p className="text-sm text-muted-foreground">{loading ? 'טוען…' : summary}</p>}
         {failed && <p role="alert">טעינת המודעות נכשלה. נסו שוב.</p>}
-        {!failed && !loading && hits.length === 0 ? (
+        {isDemoMode() && <p role="status">החיבור למודעות שפורסמו אינו זמין כרגע.</p>}
+        {!isDemoMode() && !failed && !loading && hits.length === 0 ? (
           <p className="rounded-xl border border-border bg-card/40 px-4 py-6 text-sm text-muted-foreground">
             לא נמצאו מודעות שפורסמו התואמות לחיפוש. אפשר לשנות מסננים או לנקות את השאילתה.
           </p>
