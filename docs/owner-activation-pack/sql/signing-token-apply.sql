@@ -198,7 +198,7 @@ BEGIN PERFORM public.require_active_user();
     status
   ) VALUES (
     v_broker_id,
-    COALESCE(NULLIF(p_data->>'token', ''), encode(gen_random_bytes(16), 'hex')),
+    COALESCE(NULLIF(p_data->>'token', ''), encode(extensions.gen_random_bytes(16), 'hex')),
     p_data->>'client_name',
     COALESCE(p_data->>'client_phone', ''),
     p_data->>'client_email',
@@ -229,6 +229,9 @@ END;$body2$];
   source text;
   definition text;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname='pgcrypto' AND extnamespace='extensions'::regnamespace)
+     OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL
+  THEN RAISE EXCEPTION 'Expected pgcrypto in extensions schema'; END IF;
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
   THEN RAISE EXCEPTION 'Unexpected signing RPC overloads'; END IF;
@@ -245,7 +248,8 @@ BEGIN
   END LOOP;
 END $guard$;
 COMMIT;
+
 SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
    AND prosrc LIKE '%draft-%' AND prosecdef
    AND has_function_privilege('authenticated',oid,'EXECUTE')
-   AND (proname='create_broker_signing_link' OR has_function_privilege('anon',oid,'EXECUTE'))) AS token_guards_ok;
+   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END)) AS token_guards_ok;

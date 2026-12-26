@@ -18,7 +18,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
        AND policyname='ban_gate_authenticated_signing_links' AND permissive='RESTRICTIVE' AND cmd='ALL')
      OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure
-          AND prosrc LIKE '%require_active_user()%' AND prosrc LIKE '%draft-%')
+          AND prosrc LIKE '%require_active_user()%' AND prosrc LIKE '%draft-%'
+          AND prosrc LIKE '%extensions.gen_random_bytes(16)%')
      OR (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
        AND policyname IN ('Authenticated upload signed contracts','Authenticated read signed contracts')) <> 2
   THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production'; END IF;

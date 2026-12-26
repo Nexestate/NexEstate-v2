@@ -29,9 +29,16 @@ export async function issueSignedPdfUrl(
   client: SupabaseClient,
   link: Record<string, unknown>,
   seconds: number,
+  preview = false,
 ): Promise<string | null> {
-  const path = signedPdfPath(link);
-  if (!path || link.status !== 'signed' || !link.signed_at) return null;
+  const path = signedPdfPath(link, preview);
+  if (!path || (!preview && (link.status !== 'signed' || !link.signed_at))) return null;
   const { data, error } = await client.storage.from('signed-contracts').createSignedUrl(path, seconds);
-  return error ? null : data?.signedUrl ?? null;
+  if (error || !data?.signedUrl) return null;
+  const url = data.signedUrl;
+  // The local Edge runtime addresses Kong by its Docker service name.
+  if (!url.startsWith('http://kong:8000/storage/v1/object/sign/')) return url;
+  const port = Deno.env.get('LOCAL_SUPABASE_API_PORT');
+  if (!port || !/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
+  return url.replace('http://kong:8000/', `http://127.0.0.1:${port}/`);
 }

@@ -203,8 +203,7 @@ export async function generateAndStoreAgreementPdf(
   // Manual recovery writes only the missing object. Never update the agreement or send email.
   if (opts?.recovery) return issueSignedPdfUrl(supabase, link, 300);
   if (mode === 'signed') return refreshSignedPdfDownloadUrl(supabase, link);
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 300);
-  return error ? null : data?.signedUrl ?? null;
+  return issueSignedPdfUrl(supabase, link, 300, true);
 }
 
 /** Issue a fresh download URL for an existing signed object without regenerating PDF bytes. */
