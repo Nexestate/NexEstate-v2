@@ -2,6 +2,14 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 26.12.2026 — פרסום #245 + מיילים (מסלול נפרד)
+
+- **PR #245:** אישור מיזוג/פרוד — **ללא SQL חדש**. קומיט משלים: Playwright עזרי המתנה, `LeaseImportSelfAuditPanel` מציג תווית מנוע גם בלי ממצאים, `leaseClauseResolver` מחמיר ראיית גובר, `EMAIL_INBOUND_ROUTING_HE.md`.
+- **CI:** לאחר push — יש לאמת `unit-and-build` + `playwright-qa` על HEAD לפני מיזוג.
+- **מיילים (לא חוסם #245):** `docs/owner-activation-pack/EMAIL_INBOUND_ROUTING_HE.md` — אין inbound turnkey ב-Resend; Workspace או Inbound+webhook חתום (PR נפרד).
+- **ייבוא סמנטי AI (עתידי):** `MASTER_DEVELOPMENT_PROGRAM_HE.md` — ניתוח מסמך מלא, ספקים/פרטיות/עלות; **לא מופעל** (בלי API בתשלום).
+- **GO ייבוא אמיתי:** אחרי פרוד + `FIRST_REAL_LEASE_IMPORT_HE.md` — **לא** להריץ שמירת חוזה אמיתי בבדיקות אוטומטיות.
+
 ## 26.12.2026 — מיתוג גלובלי + ייבוא חוזים מורחב (PR #245)
 
 - **מיתוג (קומיט נפרד):** כותרת «כל עולם הנדל״ן. במקום אחד.»; תת-כותרת ללא «לשוק הישראלי» — `src/data/brandCopy.ts`, `index.html`, נחיתה, MASTER.

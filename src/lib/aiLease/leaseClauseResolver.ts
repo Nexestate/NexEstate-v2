@@ -52,7 +52,10 @@ function resolveRentOverride(fields: AiLeaseExtractionFields, index: LeaseDocume
   }
 
   const explainsOverride = /על\s*אף|למרות|בכל\s*מקרה|יחולו|יעמדו|סכום\s*מוסכם/i.test(hit.text);
-  if (!explainsOverride) {
+  const mentionsAgreed =
+    new RegExp(String(agreed).replace(/\./g, '\\.')).test(hit.text.replace(/,/g, '')) ||
+    new RegExp(String(Math.round(agreed))).test(hit.text.replace(/,/g, ''));
+  if (!explainsOverride || !mentionsAgreed) {
     return {
       contradictionId: 'rent_rate_area_vs_agreed',
       resolved: false,

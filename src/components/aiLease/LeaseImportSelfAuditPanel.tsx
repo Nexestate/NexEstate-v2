@@ -90,9 +90,9 @@ export function LeaseImportSelfAuditPanel({
   onAcknowledgeDecision?: (auditId: string) => void;
 }) {
   if (!audit) return null;
-  const total = audit.verified.length + audit.review.length + audit.decisions.length;
-  if (total === 0) return null;
   const engineNote = 'engineLabelHe' in audit ? audit.engineLabelHe : null;
+  const total = audit.verified.length + audit.review.length + audit.decisions.length;
+  if (total === 0 && !engineNote) return null;
   const blocking = 'hasBlockingMaterial' in audit ? audit.hasBlockingMaterial : audit.decisions.length > 0;
 
   return (

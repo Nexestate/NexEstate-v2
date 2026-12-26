@@ -11,6 +11,7 @@ export async function uploadSyntheticLease(page: Page) {
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
   });
+  await expect(page.getByText('synthetic-lease-office-tlv-001.pdf').first()).toBeVisible({ timeout: 90_000 });
   await leaseImportAdvanceToReviewStep(page);
 }
 

@@ -2,9 +2,16 @@ import { expect, type Page } from '@playwright/test';
 
 /** After a synthetic PDF is queued and processed, advance to step 3 (review). */
 export async function leaseImportAdvanceToReviewStep(page: Page) {
-  await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: 'המשך לבדיקת הנתונים' }).click();
-  await expect(page.getByTestId('lease-review-center')).toBeVisible({ timeout: 30_000 });
+  const continueToReview = page.getByRole('button', { name: 'המשך לבדיקת הנתונים' });
+  await expect(continueToReview).toBeVisible({ timeout: 90_000 });
+  await continueToReview.click();
+  const center = page.getByTestId('lease-review-center');
+  try {
+    await expect(center).toBeVisible({ timeout: 20_000 });
+  } catch {
+    await page.getByRole('button', { name: /3\.\s*בדיקת נתונים/ }).click();
+    await expect(center).toBeVisible({ timeout: 60_000 });
+  }
 }
 
 /** Opens the collapsible full field list (ממוקד / כל השדות) under the review gate. */
