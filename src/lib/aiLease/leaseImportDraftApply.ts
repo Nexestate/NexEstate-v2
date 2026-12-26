@@ -96,6 +96,20 @@ export function mergeFieldReviewState(
   return fieldReview;
 }
 
+/** Restore the first extracted value when the user edits went wrong. */
+export function restoreExtractedFieldFromOriginal(
+  extraction: AiLeaseExtraction,
+  key: keyof AiLeaseExtractionFields,
+): AiLeaseExtraction {
+  const current = extraction.fields[key];
+  if (!current || typeof current !== 'object' || !('value' in current)) return extraction;
+  const original =
+    'original_value' in current && current.original_value != null && current.original_value !== ''
+      ? current.original_value
+      : current.value;
+  return correctExtractedField(extraction, key, fieldDisplayForCompare(key, original));
+}
+
 export function applyFieldReviewBatchToExtraction(
   extraction: AiLeaseExtraction,
   changes: Record<string, FieldReviewDecision | null>,

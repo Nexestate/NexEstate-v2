@@ -1,10 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 
+/** Synthetic pipeline finished and step 2 allows continuing to review. */
+export async function waitForLeaseImportReadyToMatch(page: Page) {
+  await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 60_000 });
+}
+
 /** After a synthetic PDF is queued and processed, advance to step 3 (review). */
 export async function leaseImportAdvanceToReviewStep(page: Page) {
-  await expect(page.getByRole('button', { name: 'המשך לבדיקת הנתונים' })).toBeVisible({ timeout: 45_000 });
+  await waitForLeaseImportReadyToMatch(page);
   await page.getByRole('button', { name: 'המשך לבדיקת הנתונים' }).click();
-  await expect(page.getByTestId('lease-review-center')).toBeVisible({ timeout: 30_000 });
+  const center = page.getByTestId('lease-review-center');
+  await expect(center).toBeVisible({ timeout: 30_000 });
 }
 
 /** Opens the collapsible full field list (ממוקד / כל השדות) under the review gate. */

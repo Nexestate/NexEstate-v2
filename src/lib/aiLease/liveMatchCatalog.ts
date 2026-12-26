@@ -230,7 +230,7 @@ export function suggestMatchFromCatalog(
     duplicateDetection: detectPossibleDuplicateTenants(catalog.tenants, extraction.tenant_hint),
     reasonHe: explainMatch(catalog, extraction),
     createTenantProposed: (() => {
-      if (matchedTenant || ambiguous || tenantRanked.length > 0) return false;
+      if (matchedTenant || tenantAuto || ambiguous || tenantRanked.length > 0) return false;
       const h = extraction.tenant_hint;
       const resolved = resolveTenantDisplayName({
         blockName: h.display_name,

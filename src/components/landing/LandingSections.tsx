@@ -122,13 +122,13 @@ export function HeroSection() {
       <div className="relative mx-auto max-w-4xl text-center">
         <div lang={english ? 'en' : 'he'} dir={english ? 'ltr' : 'rtl'}>
           <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-[4.5rem]">
-            <span className="text-foreground">{english ? 'Real estate in Israel. ' : 'כל עולם הנדל״ן. '}</span>
+            <span className="text-foreground">{english ? 'All of real estate. ' : 'כל עולם הנדל״ן. '}</span>
             <span className="text-primary">{english ? 'All in one place.' : 'במקום אחד.'}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
             {english
-              ? 'NexEstate connects property seekers, owners and real estate professionals in Israel with tools for property search, marketing and management.'
-              : 'פלטפורמת נדל״ן לשוק הישראלי, המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע — עם כלים חכמים לחיפוש, שיווק וניהול נדל״ן.'}
+              ? 'A real estate platform connecting property seekers, owners and professionals — with smart tools for search, marketing and property management.'
+              : 'פלטפורמת נדל״ן המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע - עם כלים חכמים לחיפוש, שיווק וניהול נדל״ן.'}
           </p>
           <button type="button" lang={english ? 'he' : 'en'} onClick={() => setEnglish(!english)}
             className="mt-2 px-3 py-2 text-sm text-primary underline underline-offset-4">
@@ -400,7 +400,7 @@ export function LandingFooter() {
             </span>
           </Link>
           <p>
-            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, שיווק, וניהול נכסים לבעלים ולאנשי מקצוע.
+            פלטפורמת נדל״ן המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע — חיפוש, שיווק וניהול נדל״ן במקום אחד.
           </p>
         </div>
 
