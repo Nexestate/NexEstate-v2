@@ -1,5 +1,13 @@
 # NexEstate — Master Development Program
 
+## 26.12.2026 — המשך Cursor אחרי עצירת Codex
+
+- **HEAD #243** — `7b980e2` על `feat/security-search-branding-activation`. PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח, MERGEABLE, CI ירוק (לא שונה בקומיט זה).
+- **אתר ציבורי** — ענף `feat/public-site-243`, HEAD `a9fe9f4`, PR [#244](https://github.com/Nexestate/NexEstate-v2/pull/244) נפרד מול `main` @ `107784a`. Codex השאיר שינויים לא מקומיטים; Cursor ביצע commit+push. בדיקות מקומיות: build + 11 Vitest (parser ו־URL). אין מיזוג לפרודקשן.
+- **link_access** — ב־`signing-dependencies-readonly.sql` השדה דורש SELECT+INSERT+UPDATE יחד; לפני Edge בודקים `links_read`/`links_update` ב־`signing-edge-access-readonly.sql` או [signing-owner-readonly-bundle.sql](owner-activation-pack/sql/signing-owner-readonly-bundle.sql). מענק מינימלי רק דרך `signing-edge-access-apply.sql` באישור נפרד.
+- **מקומי** — `.local-qa-243/` ב־gitignore; לא נכנס ל־PR.
+- **הבא** — בעלים: הרצת bundle בקריאה בלבד בפרודקשן; אישור חתימה → security apply → edge access (אם נדרש) → דלי → Edge → לקוח. Codex/Cursor: המתנה לפלט או המשך Stage 4/Persist בהכנה בלבד.
+
 ## PR #243 — המשך אחרי 1a6dc3e
 
 [מדריך הפרסום וההפעלה](owner-activation-pack/RELEASE_243_HE.md) גובר על הוראות ישנות. הענף feat/security-search-branding-activation משותף ל־Cursor ול־Codex. קראו את HEAD דרך git rev-parse HEAD והשוו ל־PR לפני המשך. לא להוסיף את .local-qa-243 או קובצי CSV.

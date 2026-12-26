@@ -1,5 +1,22 @@
 # NexEstate — Master Work Progress (Dec 2026)
 
+## 26.12.2026 — Cursor (המשך Codex)
+
+| מסלול | ענף | HEAD | PR |
+|--------|-----|------|-----|
+| אבטחה/חתימה/לקוח | feat/security-search-branding-activation | 7b980e2 | [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) |
+| אתר ציבורי | feat/public-site-243 | a9fe9f4 | [#244](https://github.com/Nexestate/NexEstate-v2/pull/244) |
+
+**Codex לפני עצירה:** Edge permissions חמש פונקציות, `link_access=false` ללא פירוט, ענף אתר עם שינויים staged שלא נדחפו (workflow-result: COMMIT=0).
+
+**Cursor כעת:** commit+push אתר; PR #244; `signing-owner-readonly-bundle.sql`; הבהרת `link_access`; gitignore ל־`.local-qa-243/`; עדכון MASTER/RELEASE.
+
+**בדיקות חדשות (אתר בלבד):** `npm run build` OK; Vitest 11/11 (`hebrewListingQueryParser`, `marketSearchUrl`).
+
+**לא אומת כעת בפרודקשן:** פלט bundle SQL; Resend חי; דלי `signed-contracts`.
+
+**פעולת בעלים הבאה:** הרצת [signing-owner-readonly-bundle.sql](owner-activation-pack/sql/signing-owner-readonly-bundle.sql) בקריאה בלבד; המשך לפי [RELEASE_243_HE.md](owner-activation-pack/RELEASE_243_HE.md) אחרי אישורים.
+
 ## PR #243 — אימות מקומי אחרי 10cc373
 
 שלוש החבילות עברו ב-Supabase מקומי מבודד עם נתונים סינתטיים. עברו הרשאות Storage, אימות דוא״ל והזמנות, יצירה וחתימה דרך Edge, אחזור PDF ושחזור ללא שינוי מקור או דריסה. Mailpit קיבל קישור לקובץ זהה דרך מתאם מקומי בלבד. Resend אמיתי טרם אומת. הגדרת LOCAL_SUPABASE_API_PORT=55621 נדרשת בסביבה המקומית המבודדת בלבד. תיקון הלקוח חוסם עריכת מטא-דאטה ללא הרשאת מנהל שוכר או אדמין.
