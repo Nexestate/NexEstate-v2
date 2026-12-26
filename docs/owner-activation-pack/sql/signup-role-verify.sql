@@ -1,6 +1,7 @@
-SELECT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.handle_new_user()'::regprocedure
-  AND prosecdef AND proconfig=ARRAY['search_path=public']
-  AND btrim(replace(prosrc,chr(13),''),chr(10))=$expected$DECLARE
+SELECT (EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='auth.users'::regclass AND tgname='on_auth_user_created' AND tgfoid='public.handle_new_user()'::regprocedure AND tgenabled='O' AND tgtype=5 AND tgqual IS NULL AND tgnargs=0)
+  AND EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid='auth.users'::regclass AND t.tgname='on_auth_user_email_confirmed' AND t.tgtype=17 AND t.tgenabled='O' AND t.tgqual IS NOT NULL AND p.oid='public.on_auth_user_email_confirmed()'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=public, pg_temp'])
+  AND EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.handle_new_user()'::regprocedure AND prosecdef AND proconfig=ARRAY['search_path=public'] AND prorettype='trigger'::regtype AND prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql'))
+  AND EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.handle_new_user()'::regprocedure AND btrim(replace(prosrc,chr(13),''),E' \t\n') = btrim(replace($expected$DECLARE
   v_requested TEXT := NULLIF(TRIM(NEW.raw_user_meta_data->>'role'), '');
   v_role public.user_role := 'buyer';
 BEGIN
@@ -30,6 +31,4 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'handle_new_user failed for %: %', NEW.id, SQLERRM;
   RETURN NEW;
-END;$expected$
-  AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='auth.users'::regclass AND tgfoid=pg_proc.oid
-      AND tgenabled IN ('O','A') AND tgtype=5)) AS signup_guard_ok;
+END;$expected$,chr(13),''),E' \t\n'))) AS signup_guard_ok;
