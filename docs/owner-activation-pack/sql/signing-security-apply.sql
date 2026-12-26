@@ -1,23 +1,22 @@
--- One transaction for the separately approved signing changes. No bucket creation or data writes.
 BEGIN;
 -- HELD. Production inherited EXECUTE via PUBLIC. The minimal lookup remains available.
 
 DO $guard$
 BEGIN
-  IF to_regprocedure('public.get_signing_link_public_by_token(text)') IS NULL
-     OR NOT has_function_privilege('anon','public.get_signing_link_public_by_token(text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.get_signing_link_public_by_token(text)','EXECUTE')
-     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_by_token(text)'::regprocedure
-         AND proretset AND prorettype='public.signing_links'::regtype AND prosecdef
-         AND proconfig=ARRAY['search_path=public']
-         AND btrim(replace(prosrc,chr(13),''),chr(10)||' ')=$expected$SELECT * FROM signing_links
+  IF to_regprocedure('public.get_signing_link_by_token(text)') IS NULL THEN RAISE EXCEPTION 'Missing full lookup signature'; END IF;
+  IF to_regprocedure('public.get_signing_link_public_by_token(text)') IS NULL THEN RAISE EXCEPTION 'Missing minimal lookup signature'; END IF;
+  IF NOT has_function_privilege('anon','public.get_signing_link_by_token(text)','EXECUTE') THEN RAISE EXCEPTION 'public.get_signing_link_by_token(text) missing anon EXECUTE'; END IF;
+  IF NOT has_function_privilege('anon','public.get_signing_link_public_by_token(text)','EXECUTE') THEN RAISE EXCEPTION 'public.get_signing_link_public_by_token(text) missing anon EXECUTE'; END IF;
+  IF NOT has_function_privilege('authenticated','public.get_signing_link_by_token(text)','EXECUTE') THEN RAISE EXCEPTION 'public.get_signing_link_by_token(text) missing authenticated EXECUTE'; END IF;
+  IF NOT has_function_privilege('authenticated','public.get_signing_link_public_by_token(text)','EXECUTE') THEN RAISE EXCEPTION 'public.get_signing_link_public_by_token(text) missing authenticated EXECUTE'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='get_signing_link_by_token' AND oid <> 'public.get_signing_link_by_token(text)'::regprocedure) THEN RAISE EXCEPTION 'Unexpected full lookup overload'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_by_token(text)'::regprocedure AND proretset AND prorettype='public.signing_links'::regtype) THEN RAISE EXCEPTION 'Full lookup mismatch: return type'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_by_token(text)'::regprocedure AND prosecdef) THEN RAISE EXCEPTION 'Full lookup mismatch: security definer'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_by_token(text)'::regprocedure AND proconfig=ARRAY['search_path=public']) THEN RAISE EXCEPTION 'Full lookup mismatch: search path'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_by_token(text)'::regprocedure AND btrim(replace(prosrc,chr(13),''),E' \t\n')=btrim(replace($expected$SELECT * FROM signing_links
   WHERE token = p_token
     AND (expires_at IS NULL OR expires_at > NOW())
-    AND status <> 'expired';$expected$
-         AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE'))
-     OR EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
-           AND proname='get_signing_link_by_token' AND oid <> 'public.get_signing_link_by_token(text)'::regprocedure)
-  THEN RAISE EXCEPTION 'Unexpected signing RPCs'; END IF;
+    AND status <> 'expired';$expected$,chr(13),''),E' \t\n')) THEN RAISE EXCEPTION 'Full lookup mismatch: body'; END IF;
 END $guard$;
 REVOKE EXECUTE ON FUNCTION public.get_signing_link_by_token(text) FROM PUBLIC, anon, authenticated;
 DO $verify$
@@ -264,13 +263,14 @@ BEGIN
   THEN RAISE EXCEPTION 'Expected pgcrypto in extensions schema'; END IF;
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
-  THEN RAISE EXCEPTION 'Unexpected signing RPC overloads'; END IF;
+  THEN RAISE EXCEPTION 'Expected exactly three signing RPC signatures without overloads'; END IF;
   FOR i IN 1..3 LOOP
-    SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc
-      WHERE oid=targets[i] AND prosecdef AND proconfig=ARRAY['search_path=public']
-        AND has_function_privilege('authenticated',oid,'EXECUTE')
-        AND (i=3 OR has_function_privilege('anon',oid,'EXECUTE'));
-    IF btrim(replace(source,chr(13),''),chr(10)||' ') IS DISTINCT FROM original[i]
+    SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc WHERE oid=targets[i];
+    IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=targets[i]) THEN RAISE EXCEPTION '% missing SECURITY DEFINER',targets[i]; END IF;
+    IF (SELECT proconfig FROM pg_proc WHERE oid=targets[i]) IS DISTINCT FROM ARRAY['search_path=public'] THEN RAISE EXCEPTION '% search path mismatch',targets[i]; END IF;
+    IF NOT has_function_privilege('authenticated',targets[i],'EXECUTE') THEN RAISE EXCEPTION '% missing authenticated EXECUTE',targets[i]; END IF;
+    IF i<>3 AND NOT has_function_privilege('anon',targets[i],'EXECUTE') THEN RAISE EXCEPTION '% missing anon EXECUTE',targets[i]; END IF;
+    IF btrim(replace(source,chr(13),''),E' \t\n') IS DISTINCT FROM btrim(replace(original[i],chr(13),''),E' \t\n')
     THEN RAISE EXCEPTION 'Signing RPC changed: %',targets[i]; END IF;
     EXECUTE replace(definition,source,replacement[i]);
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=targets[i] AND prosrc=replacement[i])
@@ -284,47 +284,41 @@ END $guard$;
 SET LOCAL lock_timeout = '5s';
 DO $guard$
 BEGIN
-  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='storage.objects'::regclass)
-     OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='storage.objects'::regclass) THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight — NOT (SELECT relrowsecurity FROM pg_class WHERE oid=''storage.objects''::regclass)'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
        AND policyname='ban_gate_authenticated_storage_objects' AND permissive='RESTRICTIVE'
        AND cmd='ALL' AND roles::text='{authenticated}'
-       AND qual LIKE '%auth_uid_not_banned()%' AND with_check LIKE '%auth_uid_not_banned()%')
-     OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('anon','authenticated') AND (rolbypassrls OR rolsuper))
-  THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight'; END IF;
+       AND qual LIKE '%auth_uid_not_banned()%' AND with_check LIKE '%auth_uid_not_banned()%') THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight — NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname=''storage'' AND tablename=''objects'''; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('anon','authenticated') AND (rolbypassrls OR rolsuper)) THEN RAISE EXCEPTION 'Storage RLS or ban gate differs from preflight — EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN (''anon'',''authenticated'') AND (rolbypassrls OR rolsuper))'; END IF;
   IF (SELECT count(*) FROM pg_proc WHERE oid IN ('public.auth_uid_not_banned()'::regprocedure,
       'public.is_admin()'::regprocedure,'public.owns_property(uuid)'::regprocedure,
       'public.has_property_share(uuid,text)'::regprocedure) AND prosecdef
-      AND has_function_privilege('authenticated',oid,'EXECUTE')) <> 4
-  THEN RAISE EXCEPTION 'Authorization helpers differ from preflight'; END IF;
+      AND has_function_privilege('authenticated',oid,'EXECUTE')) <> 4 THEN RAISE EXCEPTION 'Authorization helpers differ from preflight — (SELECT count(*) FROM pg_proc WHERE oid IN (''public.auth_uid_not_banned()''::regprocedure,'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
-       AND policyname='ban_gate_authenticated_signing_links' AND permissive='RESTRICTIVE' AND cmd='ALL')
-     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure
+       AND policyname='ban_gate_authenticated_signing_links' AND permissive='RESTRICTIVE' AND cmd='ALL') THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production — NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname=''public'' AND tablename=''signing_links'''; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.create_broker_signing_link(jsonb)'::regprocedure
           AND prosrc LIKE '%require_active_user()%' AND prosrc LIKE '%draft-%'
-          AND prosrc LIKE '%extensions.gen_random_bytes(16)%')
-     OR (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
-       AND policyname IN ('Authenticated upload signed contracts','Authenticated read signed contracts')) <> 2
-  THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production'; END IF;
-  IF EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts')
-     OR EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id='signed-contracts')
-     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.signing_links'::regclass)
-     OR EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NULL AND pdf_url IS NOT NULL)
-     OR (SELECT count(*) FROM public.signing_links WHERE signed_at IS NOT NULL) <> 1
-     OR NOT EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NOT NULL AND status='signed' AND pdf_url IS NULL)
-  THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning'; END IF;
+          AND prosrc LIKE '%extensions.gen_random_bytes(16)%') THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production — NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=''public.create_broker_signing_link(jsonb)''::regprocedure'; END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+       AND policyname IN ('Authenticated upload signed contracts','Authenticated read signed contracts')) <> 2 THEN RAISE EXCEPTION 'Signing prerequisites differ from reviewed production — (SELECT count(*) FROM pg_policies WHERE schemaname=''storage'' AND tablename=''objects'''; END IF;
+  IF EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts') THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — EXISTS (SELECT 1 FROM storage.buckets WHERE id=''signed-contracts'')'; END IF;
+  IF EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id='signed-contracts') THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id=''signed-contracts'')'; END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.signing_links'::regclass) THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — NOT (SELECT relrowsecurity FROM pg_class WHERE oid=''public.signing_links''::regclass)'; END IF;
+  IF EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NULL AND pdf_url IS NOT NULL) THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NULL AND pdf_url IS NOT NULL)'; END IF;
+  IF (SELECT count(*) FROM public.signing_links WHERE signed_at IS NOT NULL) <> 1 THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — (SELECT count(*) FROM public.signing_links WHERE signed_at IS NOT NULL) <> 1'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NOT NULL AND status='signed' AND pdf_url IS NULL) THEN RAISE EXCEPTION 'Signing state differs from preflight. Review before provisioning — NOT EXISTS (SELECT 1 FROM public.signing_links WHERE signed_at IS NOT NULL AND status=''signed'' AND pdf_url IS NULL)'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.get_signing_link_public_by_token(text)'::regprocedure
         AND prosrc LIKE '%draft-%' AND prosrc LIKE '%sl.token = p_token%' AND prosrc NOT ILIKE '%pdf_url%'
-        AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE'))
-     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure
+        AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE')) THEN RAISE EXCEPTION 'Signing token RPCs differ from reviewed implementation — NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=''public.get_signing_link_public_by_token(text)''::regprocedure'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure
         AND prosrc LIKE '%draft-%' AND prosrc LIKE '%token = p_token%' AND prosrc LIKE '%expires_at%' AND prosrc LIKE '%pending%'
-        AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE'))
-  THEN RAISE EXCEPTION 'Signing token RPCs differ from reviewed implementation'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role' AND rolbypassrls)
-     OR to_regprocedure('public.get_signing_link_public_by_token(text)') IS NULL
-     OR to_regprocedure('public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)') IS NULL
-     OR EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
+        AND has_function_privilege('anon',oid,'EXECUTE') AND has_function_privilege('authenticated',oid,'EXECUTE')) THEN RAISE EXCEPTION 'Signing token RPCs differ from reviewed implementation — NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=''public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)''::regprocedure'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role' AND rolbypassrls) THEN RAISE EXCEPTION 'Review public signing RPCs and legacy full-row grants first — NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=''service_role'' AND rolbypassrls)'; END IF;
+  IF to_regprocedure('public.get_signing_link_public_by_token(text)') IS NULL THEN RAISE EXCEPTION 'Review public signing RPCs and legacy full-row grants first — to_regprocedure(''public.get_signing_link_public_by_token(text)'') IS NULL'; END IF;
+  IF to_regprocedure('public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)') IS NULL THEN RAISE EXCEPTION 'Review public signing RPCs and legacy full-row grants first — to_regprocedure(''public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'') IS NULL'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
        AND proname='get_signing_link_by_token'
-       AND (has_function_privilege('anon',oid,'EXECUTE') OR has_function_privilege('authenticated',oid,'EXECUTE')))
-  THEN RAISE EXCEPTION 'Review public signing RPCs and legacy full-row grants first'; END IF;
+       AND (has_function_privilege('anon',oid,'EXECUTE') OR has_function_privilege('authenticated',oid,'EXECUTE'))) THEN RAISE EXCEPTION 'Review public signing RPCs and legacy full-row grants first — EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace=''public''::regnamespace'; END IF;
 END $guard$;
 -- Edge uses service_role. No direct client upload, listing, signing or replacement.
 CREATE POLICY nex_signed_storage_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon, authenticated
@@ -353,15 +347,17 @@ BEGIN
   IF (SELECT count(*) FROM pg_policies WHERE permissive='RESTRICTIVE' AND
     ((schemaname='storage' AND tablename='objects' AND policyname='nex_signed_storage_only')
      OR (schemaname='public' AND tablename='signing_links' AND policyname IN
-     ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) <> 6
-  THEN RAISE EXCEPTION 'Signing guard verification failed'; END IF;
+     ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) <> 6 THEN RAISE EXCEPTION 'Signing guard verification failed — (SELECT count(*) FROM pg_policies WHERE permissive=''RESTRICTIVE'' AND'; END IF;
 END $verify$;
 
 COMMIT;
 SELECT (SELECT count(*)=6 FROM pg_policies WHERE permissive='RESTRICTIVE' AND
     ((schemaname='storage' AND tablename='objects' AND policyname='nex_signed_storage_only')
     OR (schemaname='public' AND tablename='signing_links' AND policyname IN
-    ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AS guards_ok,
+    ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AND (SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
+   AND prosrc LIKE '%draft-%' AND prosecdef
+   AND has_function_privilege('authenticated',oid,'EXECUTE')
+   AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END))) AS guards_ok,
     EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts' AND public IS FALSE
       AND allowed_mime_types=ARRAY['application/pdf'] AND file_size_limit=10485760) AS bucket_ready,
     NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='get_signing_link_by_token'

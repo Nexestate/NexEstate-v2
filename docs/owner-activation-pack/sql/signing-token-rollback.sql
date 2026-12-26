@@ -234,13 +234,14 @@ BEGIN
   THEN RAISE EXCEPTION 'Expected pgcrypto in extensions schema'; END IF;
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('get_signing_link_public_by_token','complete_signing_by_token','create_broker_signing_link')) <> 3
-  THEN RAISE EXCEPTION 'Unexpected signing RPC overloads'; END IF;
+  THEN RAISE EXCEPTION 'Expected exactly three signing RPC signatures without overloads'; END IF;
   FOR i IN 1..3 LOOP
-    SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc
-      WHERE oid=targets[i] AND prosecdef AND proconfig=ARRAY['search_path=public']
-        AND has_function_privilege('authenticated',oid,'EXECUTE')
-        AND (i=3 OR has_function_privilege('anon',oid,'EXECUTE'));
-    IF btrim(replace(source,chr(13),''),chr(10)||' ') IS DISTINCT FROM original[i]
+    SELECT pg_get_functiondef(oid), prosrc INTO STRICT definition, source FROM pg_proc WHERE oid=targets[i];
+    IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=targets[i]) THEN RAISE EXCEPTION '% missing SECURITY DEFINER',targets[i]; END IF;
+    IF (SELECT proconfig FROM pg_proc WHERE oid=targets[i]) IS DISTINCT FROM ARRAY['search_path=public'] THEN RAISE EXCEPTION '% search path mismatch',targets[i]; END IF;
+    IF NOT has_function_privilege('authenticated',targets[i],'EXECUTE') THEN RAISE EXCEPTION '% missing authenticated EXECUTE',targets[i]; END IF;
+    IF i<>3 AND NOT has_function_privilege('anon',targets[i],'EXECUTE') THEN RAISE EXCEPTION '% missing anon EXECUTE',targets[i]; END IF;
+    IF btrim(replace(source,chr(13),''),E' \t\n') IS DISTINCT FROM btrim(replace(original[i],chr(13),''),E' \t\n')
     THEN RAISE EXCEPTION 'Signing RPC changed: %',targets[i]; END IF;
     EXECUTE replace(definition,source,replacement[i]);
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid=targets[i] AND prosrc=replacement[i])
