@@ -20,6 +20,7 @@ export type PublicMarketingListing = {
   cover_image_path: string | null;
   published_at: string | null;
   broker_display_name?: string | null;
+  broker_user_id?: string | null;
   attributes: Record<string, unknown> | null;
 };
 
@@ -41,6 +42,7 @@ export function mapPublicMarketingListingRow(row: Record<string, unknown>): Publ
     cover_image_path: (row.cover_image_path as string | null) ?? null,
     published_at: (row.published_at as string | null) ?? null,
     broker_display_name: (row.broker_display_name as string | null) ?? null,
+    broker_user_id: (row.broker_user_id as string | null) ?? null,
     attributes: (row.attributes as Record<string, unknown> | null) ?? null,
   };
 }

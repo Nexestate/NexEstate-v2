@@ -67,19 +67,16 @@ import {
   PrivacyPage,
   TermsPage,
 } from './pages/legal/LegalPage';
-import { AuctionsPublicPage } from './pages/market/AuctionsPublicPage';
 import { CalculatorPage } from './pages/market/CalculatorPage';
 import { ContactPage } from './pages/landing/ContactPage';
 import { HelpPage } from './pages/landing/HelpPage';
 import { SolutionAudiencePage, SolutionsHubPage } from './pages/landing/SolutionAudiencePage';
-import { DealsPage } from './pages/market/DealsPage';
+import { PublicLayout } from './components/layout/PublicLayout';
 import { MarketPage } from './pages/market/MarketPage';
 import { PropertyReelsPage } from './pages/market/PropertyReelsPage';
 import { PublicAgencyProfilePage } from './pages/market/PublicAgencyProfilePage';
 import { PublicBrokerProfilePage } from './pages/market/PublicBrokerProfilePage';
 import { PublicMarketingListingPage } from './pages/market/PublicMarketingListingPage';
-import { OpportunitiesPage } from './pages/market/OpportunitiesPage';
-import { PlayersPage } from './pages/market/PlayersPage';
 import { PricesPage } from './pages/market/PricesPage';
 import { SignPage } from './pages/sign/SignPage';
 import { BrandPreviewPage } from './pages/BrandPreviewPage';
@@ -87,6 +84,17 @@ import { BrokerSearchPage } from './pages/broker/BrokerSearchPage';
 import { BrokerActionsPage } from './pages/broker/BrokerActionsPage';
 import { LeaseDraftPage } from './pages/broker/LeaseDraftPage';
 import { TenantPortalFeatureGate } from './components/tenant/TenantPortalFeatureGate';
+
+function UnavailablePublicData({ title }: { title: string }) {
+  return (
+    <PublicLayout>
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="mt-4">אין כרגע נתונים מאומתים להצגה.</p>
+      </div>
+    </PublicLayout>
+  );
+}
 
 export function App() {
   return (
@@ -104,10 +112,10 @@ export function App() {
       <Route path="/reels" element={<PropertyReelsPage />} />
       <Route path="/agent/:slug" element={<PublicBrokerProfilePage />} />
       <Route path="/agency/:slug" element={<PublicAgencyProfilePage />} />
-      <Route path="/auctions" element={<AuctionsPublicPage />} />
-      <Route path="/deals" element={<DealsPage />} />
-      <Route path="/players" element={<PlayersPage />} />
-      <Route path="/opportunities" element={<OpportunitiesPage />} />
+      <Route path="/auctions" element={<UnavailablePublicData title="מכירות פומביות" />} />
+      <Route path="/deals" element={<UnavailablePublicData title="מפת עסקאות" />} />
+      <Route path="/players" element={<UnavailablePublicData title="אנשי מקצוע" />} />
+      <Route path="/opportunities" element={<UnavailablePublicData title="הזדמנויות" />} />
       <Route path="/calculator" element={<CalculatorPage />} />
       <Route path="/solutions" element={<SolutionsHubPage />} />
       <Route path="/solutions/:audience" element={<SolutionAudiencePage />} />

@@ -1,15 +1,10 @@
 import {
   BarChart3,
-  Bed,
   Building,
   Building2,
   ChevronDown,
-  Clock,
   Factory,
-  FileSignature,
-  Gavel,
   Home,
-  MapPin,
   Search,
   Sparkles,
   Store,
@@ -17,14 +12,14 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { ForwardLinkText } from '../ui/ForwardLinkText';
 import { PUBLIC_FOOTER_SECTIONS } from '../../config/publicNav';
 import { useAuth } from '../../contexts/AuthContext';
 import { resolvePublicSupportPath } from '../../lib/publicSupportNavigation';
-import { cn, formatCurrency } from '../../lib/utils';
+import { cn } from '../../lib/utils';
 import { AnimatedSearchInput } from './AnimatedSearchInput';
 import { ProductScreenshot } from './ProductScreenshot';
 
@@ -32,16 +27,16 @@ import { ProductScreenshot } from './ProductScreenshot';
 
 const HIGHLIGHTS = [
   { value: 'ניהול נכסים', label: 'יחידות, שוכרים וחוזים' },
-  { value: 'חתימה דיגיטלית', label: 'הסכמי תיווך מקוונים' },
+  { value: 'חיפוש נכסים', label: 'מכירה, השכרה ומסחרי' },
   { value: 'שיווק נכסים', label: 'מודעות ודף מתווך ציבורי' },
   { value: 'שיתוף נכסים', label: 'הרשאות צפייה ועריכה' },
 ];
 
 const QUICK_LINKS = [
-  { label: 'דירה בתל אביב', href: '/market?category=דירות' },
-  { label: 'משרדים להשכרה', href: '/market?category=משרדים' },
-  { label: 'מגרש בראשון לציון', href: '/market?category=מגרשים' },
-  { label: 'מכירות פומביות', href: '/auctions' },
+  { label: 'דירה בתל אביב', href: '/market?q=דירה בתל אביב' },
+  { label: 'משרדים להשכרה', href: '/market?q=משרדים להשכרה' },
+  { label: 'מחסנים', href: '/market?category=מחסנים' },
+  { label: 'מגרש בראשון לציון', href: '/market?q=מגרש בראשון לציון' },
 ];
 
 const CATEGORIES = [
@@ -53,40 +48,6 @@ const CATEGORIES = [
   { icon: TreePine, label: 'מגרשים', color: '#10b981' },
 ];
 
-const RECENT_DEALS = [
-  { price: 15_710_000, city: 'תל אביב', address: 'דיזנגוף 17', rooms: 4, date: '31.7.2026' },
-  { price: 8_450_000, city: 'תל אביב', address: 'רוטשילד 45', rooms: 5, date: '28.7.2026' },
-  { price: 6_200_000, city: 'רמת גן', address: 'ביאליק 12', rooms: 4, date: '25.7.2026' },
-  { price: 4_850_000, city: 'הרצליה', address: 'סוקולוב 8', rooms: 5, date: '22.7.2026' },
-];
-
-const AUCTIONS = [
-  {
-    id: 1,
-    title: 'דירת 4 חדרים — נווה צדק',
-    city: 'תל אביב',
-    price: 3_100_000,
-    bidders: 12,
-    endsAt: Date.now() + 3 * 86400000 + 5 * 3600000,
-  },
-  {
-    id: 2,
-    title: 'משרדים — מגדל עזריאלי',
-    city: 'תל אביב',
-    price: 5_500_000,
-    bidders: 7,
-    endsAt: Date.now() + 7 * 86400000,
-  },
-  {
-    id: 3,
-    title: 'מגרש בנייה',
-    city: 'ראשון לציון',
-    price: 1_450_000,
-    bidders: 23,
-    endsAt: Date.now() + 1 * 86400000 + 12 * 3600000,
-  },
-];
-
 const SERVICE_TABS = [
   {
     id: 'publish',
@@ -96,7 +57,7 @@ const SERVICE_TABS = [
       { icon: Sparkles, title: 'פרסום מהיר', desc: 'העלה נכס ב-5 דקות עם תמונות ופרטים מלאים' },
       { icon: TrendingUp, title: 'חשיפה בשוק הפתוח', desc: 'מודעות שפורסמו במפורש מוצגות בשוק הציבורי' },
       { icon: BarChart3, title: 'סטטיסטיקות בזמן אמת', desc: 'מעקב צפיות, פניות ומועדפים' },
-      { icon: Users, title: 'גישה למתווכים', desc: 'רשת מתווכים מוסמכים לסגירת עסקה' },
+      { icon: Users, title: 'גישה למתווכים', desc: 'פרטי מפרסם וקישור לדף מתווך ציבורי כשהוא זמין' },
     ],
     screenshot: {
       src: '/landing/solutions/brokers-dashboard.png',
@@ -119,50 +80,16 @@ const SERVICE_TABS = [
       caption: 'ניהול לידים (הדגמה מקומית)',
     },
   },
-  {
-    id: 'signing',
-    label: 'חתימה דיגיטלית',
-    icon: FileSignature,
-    features: [
-      { icon: FileSignature, title: 'הסכמים דיגיטליים', desc: 'יצירת קישור חתימה ללקוח בדקות' },
-      { icon: Sparkles, title: 'חתימה מהנייד', desc: 'הלקוח חותם על Canvas ומקבל PDF' },
-      { icon: TrendingUp, title: 'מעקב סטטוס', desc: 'ניהול קישורים, תוקף וסטטוס חתימה' },
-    ],
-    screenshot: {
-      src: '/landing/solutions/brokers-signing.png',
-      alt: 'חתימה דיגיטלית מהנייד',
-      caption: 'זרימת חתימה (הדגמה מקומית)',
-    },
-  },
-  {
-    id: 'auctions',
-    label: 'מכירות פומביות',
-    icon: Gavel,
-    features: [
-      { icon: Gavel, title: 'מכרזים חיים', desc: 'הגדר מחיר פתיחה ועקוב אחר הצעות' },
-      { icon: Clock, title: 'טיימר בזמן אמת', desc: 'ספירה לאחור אוטומטית לסיום מכרז' },
-      { icon: Users, title: 'מגוון מציעים', desc: 'התראות על הצעות חדשות ומעקב מתמיד' },
-    ],
-    screenshot: {
-      src: '/landing/solutions/brokers-marketing-performance.png',
-      alt: 'ביצועי שיווק',
-      caption: 'מדידת מודעות (הדגמה מקומית)',
-    },
-  },
 ] as const;
 
 export const FAQ = [
   {
     q: 'איך מפרסמים נכס?',
-    a: 'נרשמים כמתווך (או מוכר פרטי), מוסיפים נכס מהדשבורד עם תמונות ופרטים, ובוחרים בין פרסום לשוק הציבורי, off-market, או מכירה פומבית.',
-  },
-  {
-    q: 'האם יש חתימה דיגיטלית?',
-    a: 'כן — יוצרים קישור חתימה מהדשבורד, הלקוח חותם מהנייד על Canvas, ומתקבל PDF אוטומטי עם כל הפרטים.',
+    a: 'נרשמים כמתווך (או מוכר פרטי), מוסיפים נכס מהדשבורד עם תמונות ופרטים, ובוחרים אילו פרטים לפרסם בשוק הציבורי.',
   },
   {
     q: 'איך משתפים נכס עם שותף?',
-    a: 'ממודל השיתוף — שולחים הזמנה במייל עם רמת הרשאה (צפייה/עריכה/מנהל). משתמש חדש מקבל הזמנה, נרשם, והנכס מופיע אוטומטית.',
+    a: 'ממסך השיתוף — שולחים הזמנה במייל עם רמת הרשאה (צפייה/עריכה/מנהל). לאחר אימות כתובת המייל, הנכס מופיע בהתאם להרשאה שניתנה.',
   },
   {
     q: 'מה כולל CRM המערכת?',
@@ -174,72 +101,14 @@ export const FAQ = [
   },
 ];
 
-/* ─── Countdown hook ─── */
-function useCountdown(target: number) {
-  const [left, setLeft] = useState(formatCountdown(target));
-
-  useEffect(() => {
-    const id = setInterval(() => setLeft(formatCountdown(target)), 1000);
-    return () => clearInterval(id);
-  }, [target]);
-
-  return left;
-}
-
-function formatCountdown(target: number) {
-  const diff = Math.max(0, target - Date.now());
-  const d = Math.floor(diff / 86400000);
-  const h = Math.floor((diff % 86400000) / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
-  return `${d}י ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-}
-
-function AuctionCard({ auction }: { auction: typeof AUCTIONS[0] }) {
-  const countdown = useCountdown(auction.endsAt);
-
-  return (
-    <Link
-      to="/auctions"
-      className="auction-card group flex h-full flex-col overflow-hidden rounded-xl border border-border/60 transition-all"
-    >
-      <div className="relative flex h-36 shrink-0 items-center justify-center bg-gradient-to-br from-warning/25 via-card to-primary/10 sm:h-40">
-        <Gavel className="h-14 w-14 text-warning/50 transition-transform duration-300 group-hover:scale-110 sm:h-16 sm:w-16" />
-        <div className="absolute top-3 start-3 flex items-center gap-1 rounded-full bg-destructive/90 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg">
-          <Clock className="h-3 w-3" />
-          {countdown}
-        </div>
-        <div className="absolute top-3 end-3 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground">
-          דוגמה להדגמה
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col p-5">
-        <h3 className="font-semibold leading-snug">{auction.title}</h3>
-        <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-          <MapPin className="h-3 w-3 shrink-0" />
-          {auction.city}
-        </p>
-        <p className="mt-auto pt-4 text-xl font-bold text-warning sm:text-2xl">{formatCurrency(auction.price)}</p>
-        <div className="mt-3 flex items-center gap-3 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Users className="h-3 w-3" />
-            {auction.bidders} מציעים
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-/* ─── Sections ─── */
-
 export function HeroSection() {
   const navigate = useNavigate();
+  const [english, setEnglish] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSearch = () => {
     const params = new URLSearchParams();
-    if (searchQuery) params.set('q', searchQuery);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
     navigate(`/market${params.toString() ? `?${params}` : ''}`);
   };
 
@@ -251,14 +120,21 @@ export function HeroSection() {
       <div className="pointer-events-none absolute start-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl animate-pulse-glow" />
 
       <div className="relative mx-auto max-w-4xl text-center">
-        <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-[4.5rem]">
-          <span className="text-foreground">מצא. פרסם. סגור </span>
-          <span className="text-primary">עסקה.</span>
-        </h1>
-
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
-          פלטפורמת נדל״ן לשוק הישראלי — שוק ציבורי, כלי מתווך, חתימה דיגיטלית וניהול נכסים במקום אחד.
-        </p>
+        <div lang={english ? 'en' : 'he'} dir={english ? 'ltr' : 'rtl'}>
+          <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-[4.5rem]">
+            <span className="text-foreground">{english ? 'Real estate in Israel. ' : 'כל עולם הנדל״ן. '}</span>
+            <span className="text-primary">{english ? 'All in one place.' : 'במקום אחד.'}</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up" style={{ animationDelay: '0.1s' }}>
+            {english
+              ? 'NexEstate connects property seekers, owners and real estate professionals in Israel with tools for property search, marketing and management.'
+              : 'פלטפורמת נדל״ן לשוק הישראלי, המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע — עם כלים חכמים לחיפוש, שיווק וניהול נדל״ן.'}
+          </p>
+          <button type="button" lang={english ? 'he' : 'en'} onClick={() => setEnglish(!english)}
+            className="mt-2 px-3 py-2 text-sm text-primary underline underline-offset-4">
+            {english ? 'תקציר בעברית' : 'English overview'}
+          </button>
+        </div>
 
         <div className="mx-auto mt-10 max-w-3xl animate-fade-up pt-3" style={{ animationDelay: '0.2s' }}>
           <div className="hero-search-bar relative flex items-center gap-2 rounded-full border border-primary/30 p-1.5 pe-2 backdrop-blur-xl sm:p-2 sm:pe-2.5">
@@ -293,7 +169,7 @@ export function HeroSection() {
           </div>
         </div>
 
-        <div className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 animate-fade-up" style={{ animationDelay: '0.3s' }}>
+        <div className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 animate-fade-up" style={{ animationDelay: '0.3s' }}>
           {HIGHLIGHTS.map((item) => (
             <div key={item.value} className="stat-card-glow rounded-2xl px-4 py-5 sm:px-5 sm:py-6">
               <div className="text-base font-bold text-primary sm:text-lg">{item.value}</div>
@@ -347,80 +223,6 @@ export function CategoriesSection() {
               <span className="text-sm font-semibold">{label}</span>
             </Link>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function RecentDealsSection() {
-  return (
-    <section id="deals" className="px-4 py-16 sm:py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-8 flex items-end justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-warning/15 text-base">🔥</span>
-              עסקאות אחרונות בשוק
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">תוכן לדוגמה בלבד — לא מבוסס על רשם המקרקעין</p>
-          </div>
-          <Link to="/deals" className="hidden text-sm font-medium text-primary transition-colors hover:underline sm:block">
-            <ForwardLinkText>לכל העסקאות</ForwardLinkText>
-          </Link>
-        </div>
-        <div className="landing-cards-container rounded-2xl border border-primary/15 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {RECENT_DEALS.map((deal) => (
-              <Link
-                key={deal.address}
-                to="/deals"
-                className="deal-card flex h-full min-w-0 flex-col rounded-xl border border-border/60 p-5 transition-all"
-              >
-                <span className="mb-2 w-fit rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  דוגמה
-                </span>
-                <div className="text-xl font-bold text-primary sm:text-2xl">{formatCurrency(deal.price)}</div>
-                <div className="mt-2 text-base font-semibold">{deal.address}</div>
-                <div className="mt-1.5 flex items-center gap-1 text-sm text-muted-foreground">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  {deal.city}
-                </div>
-                <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3 text-xs text-muted-foreground">
-                  <span>{deal.date}</span>
-                  <span className="flex items-center gap-1">
-                    <Bed className="h-3.5 w-3.5" />
-                    {deal.rooms} חדרים
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function AuctionsSection() {
-  return (
-    <section id="auctions" className="border-y border-border/30 bg-card/10 px-4 py-16 sm:py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-8 flex items-end justify-between">
-          <div>
-            <h2 className="text-2xl font-bold sm:text-3xl">מכירות פומביות קרובות</h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">הזדמנויות עם טיימר חי</p>
-          </div>
-          <Link to="/auctions" className="hidden text-sm text-warning transition-colors hover:underline sm:block">
-            <ForwardLinkText>כל המכרזים</ForwardLinkText>
-          </Link>
-        </div>
-        <div className="landing-cards-container rounded-2xl border border-warning/20 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {AUCTIONS.map((a) => (
-              <AuctionCard key={a.id} auction={a} />
-            ))}
-          </div>
         </div>
       </div>
     </section>
@@ -598,7 +400,7 @@ export function LandingFooter() {
             </span>
           </Link>
           <p>
-            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, כלים מקצועיים, חתימה דיגיטלית וניהול נכסים מורשה.
+            פלטפורמת נדל״ן לשוק הישראלי — חיפוש נכסים, שיווק, וניהול נכסים לבעלים ולאנשי מקצוע.
           </p>
         </div>
 
