@@ -1,5 +1,13 @@
 # NexEstate — Master Development Program
 
+## 26.12.2026 — הפעלת Stage 4 (ייבוא חוזים)
+
+- **Preflight פרוד (CLI read-only):** `stage4-persist-preflight-summary.sql` — **13/13 ok** (29/31/30, `writes_enabled=false`, RPC קיימים).
+- **שער שרת:** CLI **לא** יכול לעדכן (25006 read-only transaction) — הבעלים מריץ `stage4-persist-enable-server-gate.sql` ב-SQL Editor.
+- **Vercel:** `VITE_ENABLE_AI_LEASE_PERSIST=true` Production + redeploy — ידני (`STAGE4_OWNER_STEPS_HE.md`).
+- **שער מגביל:** רק RPC עם `lease_persist_assert_actor` (ייבוא/תיקון/חוזה עתידי/ביטול + batch הפעלה). **לא** כרטסת/הוצאות/חשבוניות.
+- **חתימה:** מוכן ב-`SIGNING_ACTIVATION_ORDER_HE.md` — אין Apply עד אישור נפרד.
+
 ## 26.12.2026 — תוצאות SQL פרוד + עדיפות ייבוא חוזים
 
 - **פרודקשן (אומת):** `links_read/update=false`, `property_lookup=false`, `profile_lookup=false`, `storage_access=true`, `column_acl` null. דלי `signed-contracts` חסר; חתימה אחת ללא PDF.

@@ -1,5 +1,11 @@
 # NexEstate — Master Work Progress (Dec 2026)
 
+## 26.12.2026 — Stage 4 preflight פרוד
+
+- הרצה: `stage4-persist-preflight-summary.sql` דרך CLI `--read-only` — כל `ok=true`.
+- שער שרת: **טרם הופעל** (CLI read-only); הבעלים מדביק `stage4-persist-enable-server-gate.sql` ב-Editor.
+- Vercel persist: **טרם** — `STAGE4_OWNER_STEPS_HE.md`.
+
 ## 26.12.2026 — SQL פרוד + ייבוא חוזים לפני חתימה
 
 **פרוד:** links/property/profile lookup ל-service_role = false; storage OK.  

@@ -1,4 +1,6 @@
--- Emergency only. Revokes grants from signing-edge-service-grants-apply.sql. Stop Edge traffic first.
+-- Emergency only. Revokes ONLY the three grants from signing-edge-service-grants-apply.sql
+-- (signing_links table; properties columns id/title/address; profiles columns id/email/full_name/role).
+-- Does not REVOKE other service_role privileges. Stop Edge traffic first.
 BEGIN;
 REVOKE SELECT, UPDATE ON TABLE public.signing_links FROM service_role;
 REVOKE SELECT (id, title, address) ON TABLE public.properties FROM service_role;
