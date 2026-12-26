@@ -5,6 +5,7 @@ import { formatIndexationValueHe } from './indexationPresentation';
 import { formatIncludeVatForUser, vatChargeModeFromDisplay, vatChargeModeLabelHe } from '../vatPresentation';
 import { formatIsoDateHe, isLeaseDateKey } from './leaseImportDisplayFormat';
 import { formatVatRatePercentHe } from '../vatRates';
+import { isDocumentImplicitlyVerified } from './leaseImportDocumentVerification';
 
 export type FieldValueSource = 'document' | 'system' | 'inferred' | 'manual' | 'missing' | 'computed';
 
@@ -99,8 +100,9 @@ function systemValueForKey(
 export function buildLeaseImportReviewRows(input: {
   extraction: AiLeaseExtraction;
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
+  documentText?: string | null;
 }): LeaseImportReviewRow[] {
-  const { extraction, existingLease } = input;
+  const { extraction, existingLease, documentText } = input;
   const rows: LeaseImportReviewRow[] = [];
 
   for (const group of LEASE_IMPORT_FIELD_GROUPS) {
@@ -133,11 +135,31 @@ export function buildLeaseImportReviewRows(input: {
           ? (field.confidence ?? 1) < 0.62
           : false;
       const isCritical = critical ?? LEASE_IMPORT_CRITICAL_KEYS.includes(key);
-      const needsReview =
+      let needsReview =
         source === 'inferred' ||
         lowConfidence ||
         conflict ||
         (isCritical && !documentValue);
+
+      const draft = {
+        key,
+        labelHe,
+        documentValue: documentValue || '—',
+        systemValue,
+        proposedValue: documentValue || systemValue || '',
+        source,
+        conflict,
+        needsReview,
+        critical: isCritical,
+        alternateValues: scanConflict
+          ? (field?.alternate_values ?? [])
+              .map((v) => formatFieldValue(key, v))
+              .filter((v) => v && v !== documentValue)
+          : undefined,
+      };
+      if (isDocumentImplicitlyVerified(extraction, draft, documentText)) {
+        needsReview = false;
+      }
 
       rows.push({
         key,
@@ -155,11 +177,7 @@ export function buildLeaseImportReviewRows(input: {
         sourceClause:
           field && 'source_clause' in field ? field.source_clause : undefined,
         retainedFrom: field?.retained_from,
-        alternateValues: scanConflict
-          ? (field?.alternate_values ?? [])
-              .map((v) => formatFieldValue(key, v))
-              .filter((v) => v && v !== documentValue)
-          : undefined,
+        alternateValues: draft.alternateValues,
         correctionHistory:
           field && 'correction_history' in field && Array.isArray(field.correction_history)
             ? field.correction_history

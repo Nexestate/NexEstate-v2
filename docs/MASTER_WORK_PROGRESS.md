@@ -2,6 +2,15 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 26.12.2026 — ייבוא חוזים: אימות מסמך + בחירת יחידה בשלב 3 (PR נפרד)
+
+- **ענף:** `feat/lease-import-confidence-unit-ux` מ-`main` אחרי #245 (ללא #243 / חתימות / מיילים / SQL).
+- **שורש בעיות (פרוד):** סף ביטחון 0.62 בלבד → «הזיהוי לא ודאי» גם לתאריך מעוגן בסעיף 3.1 עם הצלבת תאריכים; חוסם `match.unit_id` הציג input טקסט במקום בחירה מקטלוג הנכס.
+- **תיקון:** `leaseImportDocumentVerification` — הצלבת תאריכים/משך/עוגן מסמך/כסף/שטח; `needsReview` ו-`approvedKeys` ב-gate כשהמסמך מאומת; `LeaseImportUnitPicker` במרכז הביקורת (`review-unit-picker-inline`) עם המלצות ואזהרת חפיפה; בונוס עוגן `leaseDateHe` לסעיף 3.1.
+- **בדיקות:** Vitest `leaseImportDocumentVerification` + `leaseImportReviewGate`; Playwright `lease-import-confidence-unit.spec` (העלאה סינתטית + טקסט סעיף 3.1 + patch טיוטה); `lease-import-draft-truth` — 16/16 מקומית.
+- **בטיחות:** ללא שינוי יחידות/חוזים/שוכרים אוטומטי; שמירת חוזה אמיתי לא בבדיקות.
+- **GO ייבוא אמיתי:** אחרי מיזוג + פרוד — ניסיון בעלים לפי `FIRST_REAL_LEASE_IMPORT_HE.md` (לא באוטומציה).
+
 ## 26.12.2026 — פרסום #245 + מיילים (מסלול נפרד)
 
 - **PR #245:** אישור מיזוג/פרוד — **ללא SQL חדש**. קומיט משלים: Playwright עזרי המתנה, `LeaseImportSelfAuditPanel` מציג תווית מנוע גם בלי ממצאים, `leaseClauseResolver` מחמיר ראיית גובר, `EMAIL_INBOUND_ROUTING_HE.md`.

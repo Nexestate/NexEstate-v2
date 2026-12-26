@@ -113,8 +113,14 @@ export function LeaseImportReviewWorkbench({
 
   const rows = useMemo(() => {
     if (!extraction) return [];
-    return buildWorkbenchRows({ extraction, existingLease, catalogSlice, operationKind: importOperationKind });
-  }, [catalogSlice, existingLease, extraction, importOperationKind]);
+    return buildWorkbenchRows({
+      extraction,
+      existingLease,
+      catalogSlice,
+      operationKind: importOperationKind,
+      documentText: item.documentText,
+    });
+  }, [catalogSlice, existingLease, extraction, importOperationKind, item.documentText]);
 
   const inferences = useMemo(
     () => (extraction ? buildLeaseInferences(extraction, catalogSlice) : []),
