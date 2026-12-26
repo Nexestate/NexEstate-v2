@@ -1,5 +1,10 @@
--- Separate owner approval. Only if both links_read and links_update are false and no column grants exist.
--- Never run on a partial grant. No INSERT, DELETE or permissions on other tables.
+-- Separate owner approval after signing-security-apply.sql.
+-- Preflight: Result 1 from signing-owner-readonly-bundle.sql — treat links_read and links_update independently.
+-- Run when links_read=false OR links_update=false (INSERT not required for Edge).
+-- STOP without this script if: any column-level grant on signing_links exists; only links_insert_unused is false;
+--   links_read=true and links_update=true; or partial/table mix needs manual DBA review.
+-- GRANT SELECT,UPDATE is idempotent: fills one missing table privilege without widening beyond those two.
+-- No INSERT, DELETE or permissions on other tables.
 BEGIN;
 SET LOCAL lock_timeout='5s';
 DO $guard$
