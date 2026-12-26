@@ -1,9 +1,11 @@
 # NexEstate — Master Development Program
 
-## 26.12.2026 — המשך Cursor אחרי עצירת Codex
+## 26.12.2026 — פרסום אתר ציבורי (#244) + הכנת חתימה (#243)
 
-- **HEAD #243** — `7b980e2` על `feat/security-search-branding-activation`. PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח, MERGEABLE, CI ירוק (לא שונה בקומיט זה).
-- **אתר ציבורי** — ענף `feat/public-site-243`, HEAD `a9fe9f4`, PR [#244](https://github.com/Nexestate/NexEstate-v2/pull/244) נפרד מול `main` @ `107784a`. Codex השאיר שינויים לא מקומיטים; Cursor ביצע commit+push. בדיקות מקומיות: build + 11 Vitest (parser ו־URL). אין מיזוג לפרודקשן.
+- **Production** — `main` @ `ef5f7f1` (מיזוג [#244](https://github.com/Nexestate/NexEstate-v2/pull/244)). פרסום אוטומטי ל-Vercel Production; אומת ב-[www.nexestate.co](https://www.nexestate.co): כותרת «כל עולם הנדל״ן», תקציר EN, חיפוש ב-URL, ללא בלוק «עסקאות אחרונות» מדומה. שוק: 0 מודעות ציבוריות בפרוד (מצב נתונים, לא רגרסיית UI).
+- **HEAD #243** — `bcb84b1` על `feat/security-search-branding-activation` (כולל merge מ-`main` אחרי #244). PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח — **ללא מיזוג**.
+- **בדיקות #244** — CI ירוק; QA מקומי (`vite preview`): HE/EN, פילטרים ב-URL, רענון, מובייל 390px; Preview Vercel חסום SSO — לא נגיש לסוכן.
+- **חתימה** — עודכן `signing-edge-access-apply.sql` ו-RELEASE: החלטת grant לפי `links_read` / `links_update` בנפרד. הרצת בעלים: `signing-owner-readonly-bundle.sql` (להלן בדוח).
 - **link_access** — ב־`signing-dependencies-readonly.sql` השדה דורש SELECT+INSERT+UPDATE יחד; לפני Edge בודקים `links_read`/`links_update` ב־`signing-edge-access-readonly.sql` או [signing-owner-readonly-bundle.sql](owner-activation-pack/sql/signing-owner-readonly-bundle.sql). מענק מינימלי רק דרך `signing-edge-access-apply.sql` באישור נפרד.
 - **מקומי** — `.local-qa-243/` ב־gitignore; לא נכנס ל־PR.
 - **הבא** — בעלים: הרצת bundle בקריאה בלבד בפרודקשן; אישור חתימה → security apply → edge access (אם נדרש) → דלי → Edge → לקוח. Codex/Cursor: המתנה לפלט או המשך Stage 4/Persist בהכנה בלבד.
