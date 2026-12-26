@@ -25,7 +25,6 @@ import { PageSection } from '../../components/ui/PageSection';
 import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTenantPortalEnabled } from '../../lib/productCapabilities';
-import { activateDueFutureLeasesOnServerIfPersistEnabled } from '../../lib/aiLease/futureLeaseServerActivation';
 import { useQuickAdd } from '../../contexts/QuickAddContext';
 import { useRentDisplay } from '../../contexts/RentDisplayContext';
 const IncomeByPropertyChart = lazy(() =>
@@ -173,10 +172,6 @@ export function BrokerHome() {
     });
   }, [isSharedOnlyRole, user?.id]);
 
-  useEffect(() => {
-    if (!user?.id || isSharedOnlyRole) return;
-    void activateDueFutureLeasesOnServerIfPersistEnabled(user.id);
-  }, [isSharedOnlyRole, user?.id]);
 
   const setPortfolioProperty = (id: string) => {
     const next = new URLSearchParams(searchParams);

@@ -46,7 +46,13 @@ import {
 } from '../../lib/aiLease/leaseImportDraftApply';
 import { buildAiLeaseSessionPersistPayload } from '../../lib/aiLease/sessionPersistPayload';
 import { fieldReviewAfterFieldEdit } from '../../lib/aiLease/leaseImportReviewInvalidation';
-import { runLeaseImportSelfAudit } from '../../lib/aiLease/leaseImportSelfAudit';
+import {
+  auditDecisionReviewKey,
+  runLeaseImportAgreementAudit,
+} from '../../lib/aiLease/leaseImportAgreementAudit';
+import { validateLeaseImportBeforePersist } from '../../lib/aiLease/leaseImportPreSaveValidation';
+import { LeaseImportBusinessSummary } from './LeaseImportBusinessSummary';
+import { LeaseImportMatchDecisionCard } from './LeaseImportMatchDecisionCard';
 import {
   extractLeaseContractTerms,
   leaseContractApprovedFields,
@@ -654,11 +660,13 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     [selected?.extraction],
   );
 
-  const selfAudit = useMemo(() => {
+  const agreementAudit = useMemo(() => {
     if (!selected?.extraction) return null;
     const catalogUnit = catalog?.units.find((row) => row.id === effectiveMatch?.unit_id) ?? null;
-    return runLeaseImportSelfAudit({
+    return runLeaseImportAgreementAudit({
       fields: selected.extraction.fields,
+      documentText: selected.documentText,
+      fieldReview: selected.fieldReview,
       catalog: {
         unitAreaSqm: catalogUnit?.area_sqm ?? null,
         previousLeaseEndYmd: occupyingCatalogLease?.end_date?.slice(0, 10) ?? null,
@@ -668,7 +676,66 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
             : null,
       },
     });
-  }, [catalog?.units, effectiveMatch?.unit_id, occupyingCatalogLease?.end_date, selected?.extraction]);
+  }, [
+    catalog?.units,
+    effectiveMatch?.unit_id,
+    occupyingCatalogLease?.end_date,
+    selected?.documentText,
+    selected?.extraction,
+    selected?.fieldReview,
+  ]);
+
+  const preSaveValidation = useMemo(() => {
+    if (!selected?.extraction) return null;
+    return validateLeaseImportBeforePersist({
+      audit: agreementAudit,
+      reviewGate,
+      propertyId: effectiveMatch?.property_id ?? null,
+      unitId: effectiveMatch?.unit_id ?? null,
+      tenantId: effectiveMatch?.tenant_id ?? null,
+      monthlyRent:
+        typeof selected.extraction.fields.monthly_rent?.value === 'number'
+          ? selected.extraction.fields.monthly_rent.value
+          : null,
+      startDate:
+        typeof selected.extraction.fields.start_date?.value === 'string'
+          ? selected.extraction.fields.start_date.value.slice(0, 10)
+          : null,
+      operationRequiresPreviousLease:
+        importOperationKind === 'tenant_replacement' || importOperationKind === 'replace_lease',
+      previousLeaseId: occupyingCatalogLease?.id ?? null,
+      agreedEndApproved: Boolean(effectiveMatch?.agreed_end_approved),
+    });
+  }, [
+    agreementAudit,
+    decisions,
+    effectiveMatch,
+    importOperationKind,
+    occupyingCatalogLease?.id,
+    reviewGate,
+    selected?.extraction,
+  ]);
+
+  const saveGateEffective = useMemo(() => {
+    if (!preSaveValidation || preSaveValidation.ok) return saveGate;
+    return {
+      ...saveGate,
+      canSaveBusiness: false,
+      blockedReasonHe: preSaveValidation.reasonHe ?? saveGate.blockedReasonHe,
+      nextActionHe: 'השלימו החלטות מהותיות או אישורי שדות לפני שמירה.',
+    };
+  }, [preSaveValidation, saveGate]);
+
+  const acknowledgeAuditDecision = useCallback(
+    (auditId: string) => {
+      setFieldReview(auditDecisionReviewKey(auditId), {
+        status: 'confirmed',
+        value: auditId,
+        decidedAt: Date.now(),
+      });
+    },
+    [setFieldReview],
+  );
 
   const atomicPreview = useMemo(() => {
     if (!selected?.extraction) return null;
@@ -701,6 +768,10 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
 
   const applyIsolated = useCallback(async () => {
     if (!userId || !selected || !applyPlan) return;
+    if (preSaveValidation && !preSaveValidation.ok) {
+      onApplyPreview?.(preSaveValidation.reasonHe ?? 'לא ניתן לשמור — יש להשלים אימות לפני שמירה.');
+      return;
+    }
     if (selected.appliedPlanSignature === applyPlan.signature) return;
     const extraction = selected.extraction;
     if (extraction) {
@@ -943,7 +1014,20 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     onApplyPreview?.(
       'הטיוטה נשמרה בדפדפן הזה בלבד. החוזים הקיימים במערכת לא השתנו, ולא נוצרו רשומות עסקיות בשרת.',
     );
-  }, [applyPlan, approvedContacts, catalog, decisions, effectiveMatch, importOperationKind, onApplyPreview, persistSession, selected, updateItem, userId]);
+  }, [
+    applyPlan,
+    approvedContacts,
+    catalog,
+    decisions,
+    effectiveMatch,
+    importOperationKind,
+    onApplyPreview,
+    persistSession,
+    preSaveValidation,
+    selected,
+    updateItem,
+    userId,
+  ]);
 
   const restoreIsolated = useCallback(() => {
     const leaseId = selected?.match?.refs.lease_id;
@@ -1828,6 +1912,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     }}
                   />
                   <LeaseImportMatchStep item={selected} systemTenantLabel={effectiveMatch?.tenant_label}>
+                    <LeaseImportMatchDecisionCard suggestion={selected.match} />
                     <MatchPanel
                       catalog={catalog}
                       match={effectiveMatch}
@@ -1873,7 +1958,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                     onRestoreField={restoreFieldOriginal}
                     fieldReview={selected.fieldReview ?? {}}
                     onRevokeFieldReview={revokeFieldReview}
-                    selfAudit={selfAudit}
+                    selfAudit={agreementAudit}
+                    onAcknowledgeAuditDecision={acknowledgeAuditDecision}
                     showOcrRescanHint={Boolean(
                       selected.suggestOcrRescanAfterReparse &&
                         !textSuggestsParserGap(measureLeaseTextSignals(selected.documentText)),
@@ -2035,6 +2121,15 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                   atomicPreviewHe={atomicPreview?.summaryHe ?? null}
                   childrenActions={
                     <>
+                      {selected.extraction ? (
+                        <LeaseImportBusinessSummary
+                          extraction={selected.extraction}
+                          match={effectiveMatch}
+                          catalog={catalog}
+                          audit={agreementAudit}
+                          tenantLabel={effectiveMatch?.tenant_label}
+                        />
+                      ) : null}
                       {(() => {
                         if (!effectiveMatch?.tenant_id || !selected.extraction || !catalog) return null;
                         const proposedContacts = compareTenantContacts(
@@ -2094,7 +2189,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                             ))}
                           </ul>
                           <p className="text-muted-foreground">לא ישתנו: {applyPlan.untouchedHe.join(' · ')}.</p>
-                          <p className="text-muted-foreground">{saveGate.productionWriteHe}</p>
+                          <p className="text-muted-foreground">{saveGateEffective.productionWriteHe}</p>
                         </div>
                       ) : null}
                       <details className="text-muted-foreground">
@@ -2113,23 +2208,23 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                         <Button
                           type="button"
                           onClick={applyIsolated}
-                          disabled={!saveGate.canSaveBusiness}
+                          disabled={!saveGateEffective.canSaveBusiness}
                           data-testid="apply-plan-save"
                         >
-                          {saveGate.businessButtonHe}
+                          {saveGateEffective.businessButtonHe}
                         </Button>
-                        {saveGate.canRetryDocument ? (
+                        {saveGateEffective.canRetryDocument ? (
                           <Button type="button" variant="outline" onClick={() => void retryStorageSave(selected.id)}>
                             שמירת המסמך המקורי שוב
                           </Button>
                         ) : null}
-                        {saveGate.blockedReasonHe ? (
+                        {saveGateEffective.blockedReasonHe ? (
                           <p className="text-sm text-destructive" data-testid="save-block-reason">
-                            {saveGate.blockedReasonHe}
-                            {saveGate.nextActionHe ? ` ${saveGate.nextActionHe}` : ''}
+                            {saveGateEffective.blockedReasonHe}
+                            {saveGateEffective.nextActionHe ? ` ${saveGateEffective.nextActionHe}` : ''}
                           </p>
                         ) : (
-                          <p className="text-sm text-muted-foreground">{saveGate.documentStatusHe}</p>
+                          <p className="text-sm text-muted-foreground">{saveGateEffective.documentStatusHe}</p>
                         )}
                         <Button
                           type="button"

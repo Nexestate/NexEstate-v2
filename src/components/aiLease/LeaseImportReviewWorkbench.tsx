@@ -35,6 +35,7 @@ const VAT_OPTION_LABELS = VAT_CHARGE_MODE_OPTIONS.map(vatChargeModeLabelHe);
 import { buildLeaseInferences } from '../../lib/aiLease/leaseInferenceEngine';
 import type { LeaseImportOperationKind } from '../../lib/aiLease/leaseImportOperationKind';
 import type { FieldReviewState } from '../../lib/aiLease/leaseImportReviewGate';
+import type { LeaseImportAgreementAudit } from '../../lib/aiLease/leaseImportAgreementAudit';
 import type { LeaseImportSelfAudit } from '../../lib/aiLease/leaseImportSelfAudit';
 import { LeaseImportSelfAuditPanel } from './LeaseImportSelfAuditPanel';
 import { LeaseImportInferencePanel } from './LeaseImportInferencePanel';
@@ -60,6 +61,7 @@ export function LeaseImportReviewWorkbench({
   fieldReview,
   onRevokeFieldReview,
   selfAudit,
+  onAcknowledgeAuditDecision,
   onReparseFromText,
   onRequestOcrRescan,
   showOcrRescanHint,
@@ -86,7 +88,8 @@ export function LeaseImportReviewWorkbench({
   onRestoreField?: (key: keyof AiLeaseExtractionFields) => void;
   fieldReview?: FieldReviewState;
   onRevokeFieldReview?: (key: string) => void;
-  selfAudit?: LeaseImportSelfAudit | null;
+  selfAudit?: LeaseImportSelfAudit | LeaseImportAgreementAudit | null;
+  onAcknowledgeAuditDecision?: (auditId: string) => void;
   onReparseFromText?: () => void;
   onRequestOcrRescan?: () => void;
   showOcrRescanHint?: boolean;
@@ -158,6 +161,8 @@ export function LeaseImportReviewWorkbench({
   };
 
   if (!extraction) return null;
+
+  const review = fieldReview ?? {};
 
   const kind = inferTenantEntityKind(extraction.tenant_hint);
   const catalogTenant = catalogTenantHintValues(catalogSlice);
@@ -480,8 +485,6 @@ export function LeaseImportReviewWorkbench({
     </div>
   );
 
-  const review = fieldReview ?? {};
-
   const fieldOriginalRestore = (key: keyof AiLeaseExtractionFields) => {
     const f = extraction.fields[key];
     if (!f || typeof f !== 'object' || !('value' in f)) return undefined;
@@ -494,7 +497,11 @@ export function LeaseImportReviewWorkbench({
 
   const dataPane = reviewCenter ? (
     <div className="space-y-4">
-      <LeaseImportSelfAuditPanel audit={selfAudit ?? null} />
+      <LeaseImportSelfAuditPanel
+        audit={selfAudit ?? null}
+        fieldReview={review}
+        onAcknowledgeDecision={onAcknowledgeAuditDecision}
+      />
       {reviewCenter}
       <details
         className="rounded-xl border border-border/80 px-4 py-3"

@@ -270,6 +270,7 @@ test.describe('Lease import draft truth — isolation and session safety', () =>
 
   test('8) inline edit after review confirm clears stale fieldReview', async ({ page }) => {
     test.setTimeout(120_000);
+    await seedDemoSession(page);
     await uploadSyntheticLease(page);
     const center = page.getByTestId('lease-review-center');
     await center.getByRole('button', { name: 'אישור הערך' }).first().click({ timeout: 5000 }).catch(() => {});

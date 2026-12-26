@@ -2,6 +2,12 @@
 
 עדכון שוטף. דוח מלא: `docs/SECTION_22_HANDOVER_DRAFT.md`.
 
+## 26.12.2026 — מיתוג גלובלי + ייבוא חוזים מורחב (PR #245)
+
+- **מיתוג (קומיט נפרד):** כותרת «כל עולם הנדל״ן. במקום אחד.»; תת-כותרת ללא «לשוק הישראלי» — `src/data/brandCopy.ts`, `index.html`, נחיתה, MASTER.
+- **ייבוא:** אינדקס מסמך, פתרון סתירות מסעיפים, `runLeaseImportAgreementAudit`, pre-save validation, סיכום עסקי, כרטיס התאמה, הסרת הפעלה אוטומטית לחוזים עתידיים מ-Home.
+- Vitest: agreement audit, clause resolver, pre-save. Playwright: `lease-import-agreement-audit.spec` (טיוטה מזרעת).
+
 ## 26.12.2026 — ייבוא חוזים: ביקורת עצמית + עריכה אחרי אישור (PR נפרד)
 
 - **ענף:** `feat/lease-import-smart-audit` מ-`main` (לא מעורב ב-#243 חתימה).
