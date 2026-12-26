@@ -1,5 +1,12 @@
 # NexEstate — Master Development Program
 
+## 26.12.2026 — תוצאות SQL פרוד + עדיפות ייבוא חוזים
+
+- **פרודקשן (אומת):** `links_read/update=false`, `property_lookup=false`, `profile_lookup=false`, `storage_access=true`, `column_acl` null. דלי `signed-contracts` חסר; חתימה אחת ללא PDF.
+- **חתימה:** חבילה חדשה `signing-edge-service-grants-*.sql` (טבלה + עמודות מינימליות). תיקון `signing-dependencies-readonly` — הרשאות נפרדות, לא `SELECT,INSERT,UPDATE` יחד. מדריך: `SIGNING_EDGE_SERVICE_ROLE_HE.md`.
+- **ייבוא חוזים (עדיפות):** לא תלוי בחתימה/Edge/Resend. חילוץ+preview GO עכשיו. שמירה דורשת שלב 4 בלבד (`LEASE_IMPORT_FAST_PATH_HE.md`, `STAGE4_PERSIST_HE.md`).
+- **HEAD #243:** `feat/security-search-branding-activation` — עדכן ב-`git rev-parse HEAD`.
+
 ## 26.12.2026 — פרסום אתר ציבורי (#244) + הכנת חתימה (#243)
 
 - **Production** — `main` @ `ef5f7f1` (מיזוג [#244](https://github.com/Nexestate/NexEstate-v2/pull/244)). פרסום אוטומטי ל-Vercel Production; אומת ב-[www.nexestate.co](https://www.nexestate.co): כותרת «כל עולם הנדל״ן», תקציר EN, חיפוש ב-URL, ללא בלוק «עסקאות אחרונות» מדומה. שוק: 0 מודעות ציבוריות בפרוד (מצב נתונים, לא רגרסיית UI).

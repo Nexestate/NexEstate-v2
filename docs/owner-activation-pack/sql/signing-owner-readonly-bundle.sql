@@ -1,7 +1,6 @@
 -- Single paste for Supabase SQL Editor (read-only). Project ynpdtbgmbunntckqmcaf.
--- Run as a whole; you get two result sets.
 
--- Result 1: Edge paths — require links_read AND links_update true (INSERT not required).
+-- Result 1: Edge service_role checks (one privilege per flag; ignore aggregate link_access in old exports).
 SELECT has_schema_privilege('service_role','public','USAGE') AS public_usage,
        EXISTS (SELECT FROM pg_extension WHERE extname='pgcrypto' AND extnamespace='extensions'::regnamespace)
          AND to_regprocedure('extensions.gen_random_bytes(integer)') IS NOT NULL AS pgcrypto_ready,
@@ -23,8 +22,7 @@ SELECT has_schema_privilege('service_role','public','USAGE') AS public_usage,
        (SELECT jsonb_agg(jsonb_build_object('column',attname,'acl',attacl))
           FROM pg_attribute WHERE attrelid='public.signing_links'::regclass AND attacl IS NOT NULL) AS column_acl;
 
--- Result 2: signing JSON. roles.link_access is true only if SELECT+INSERT+UPDATE all granted (aggregate).
--- service_role link_access=false with links_read/links_update false in Result 1 => apply signing-edge-access-apply.sql after signing-security-apply.
+-- Result 2: schema JSON (roles now expose signing_links_select/update/insert separately).
 WITH relations AS (
   SELECT oid, oid::regclass::text AS name, relrowsecurity, relforcerowsecurity
   FROM pg_class WHERE oid IN ('public.signing_links'::regclass,'storage.objects'::regclass,'storage.buckets'::regclass)
@@ -52,7 +50,9 @@ SELECT jsonb_build_object(
   'triggers', (SELECT jsonb_agg(pg_get_triggerdef(oid)) FROM pg_trigger WHERE tgrelid='public.signing_links'::regclass AND NOT tgisinternal),
   'roles', (SELECT jsonb_agg(jsonb_build_object('name',rolname,'bypass',rolbypassrls,'super',rolsuper,
     'extensions_usage',has_schema_privilege(rolname,'extensions','USAGE'),
-    'link_access',has_table_privilege(rolname,'public.signing_links','SELECT,INSERT,UPDATE')))
+    'signing_links_select',has_table_privilege(rolname,'public.signing_links','SELECT'),
+    'signing_links_update',has_table_privilege(rolname,'public.signing_links','UPDATE'),
+    'signing_links_insert',has_table_privilege(rolname,'public.signing_links','INSERT')))
     FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')),
   'routines', (SELECT jsonb_agg(q) FROM routines q),
   'policies', (SELECT jsonb_agg(p) FROM pg_policies p WHERE (schemaname,tablename) IN

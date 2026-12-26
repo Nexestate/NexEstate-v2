@@ -26,7 +26,9 @@ SELECT jsonb_build_object(
   'triggers', (SELECT jsonb_agg(pg_get_triggerdef(oid)) FROM pg_trigger WHERE tgrelid='public.signing_links'::regclass AND NOT tgisinternal),
   'roles', (SELECT jsonb_agg(jsonb_build_object('name',rolname,'bypass',rolbypassrls,'super',rolsuper,
     'extensions_usage',has_schema_privilege(rolname,'extensions','USAGE'),
-    'link_access',has_table_privilege(rolname,'public.signing_links','SELECT,INSERT,UPDATE')))
+    'signing_links_select',has_table_privilege(rolname,'public.signing_links','SELECT'),
+    'signing_links_update',has_table_privilege(rolname,'public.signing_links','UPDATE'),
+    'signing_links_insert',has_table_privilege(rolname,'public.signing_links','INSERT')))
     FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')),
   'routines', (SELECT jsonb_agg(q) FROM routines q),
   'policies', (SELECT jsonb_agg(p) FROM pg_policies p WHERE (schemaname,tablename) IN

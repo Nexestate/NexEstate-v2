@@ -1,5 +1,11 @@
 # NexEstate — Master Work Progress (Dec 2026)
 
+## 26.12.2026 — SQL פרוד + ייבוא חוזים לפני חתימה
+
+**פרוד:** links/property/profile lookup ל-service_role = false; storage OK.  
+**חתימה:** `signing-edge-service-grants-apply.sql` מוכן (לא הוחל).  
+**ייבוא:** GO לחילוץ/preview; שמירה → Stage 4 + `VITE_ENABLE_AI_LEASE_PERSIST` — [מסלול מהיר](owner-activation-pack/LEASE_IMPORT_FAST_PATH_HE.md).
+
 ## 26.12.2026 — פרסום אתר (#244) והכנת חתימה (#243)
 
 | מסלול | ענף / main | HEAD | מצב |
