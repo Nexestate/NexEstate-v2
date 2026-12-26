@@ -1,4 +1,6 @@
 import type { WorkbenchFieldRow } from './leaseImportWorkbenchModel';
+import type { AiLeaseExtraction } from './types';
+import { isDocumentImplicitlyVerified } from './leaseImportDocumentVerification';
 import { isValidIsraeliCompanyId } from './israeliCompanyId';
 import { isLeaseDateKey } from './leaseImportDisplayFormat';
 
@@ -174,6 +176,8 @@ function blockerFor(row: WorkbenchFieldRow): ReviewBlocker | null {
 export function buildReviewGate(input: {
   rows: WorkbenchFieldRow[];
   review: FieldReviewState;
+  extraction?: AiLeaseExtraction;
+  documentText?: string | null;
   existingLeasePending?: Array<{ key: string; labelHe: string }>;
   identityChecks?: IdentityCheck[];
   unitSelection?: { required: boolean; selectedUnitId: string | null; selectedUnitLabel: string | null };
@@ -184,6 +188,14 @@ export function buildReviewGate(input: {
 
   for (const row of input.rows) {
     const decision = input.review[row.key];
+    if (
+      input.extraction &&
+      isDocumentImplicitlyVerified(input.extraction, row, input.documentText) &&
+      !decision
+    ) {
+      approvedKeys.push(row.key);
+      continue;
+    }
     if (decisionIsValid(decision, row)) {
       approvedKeys.push(row.key);
       continue;

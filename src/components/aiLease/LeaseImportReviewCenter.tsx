@@ -1,5 +1,5 @@
 import { CheckCircle2, ChevronDown, FileSearch } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AiLeaseFieldDecisionState, AiLeaseFieldDiff } from '../../lib/aiLease/types';
 import {
   bulkApprovableRows,
@@ -21,6 +21,8 @@ type Props = {
   onDecideMany: (decisions: Record<string, FieldReviewDecision>) => void;
   onReconcileDecision?: (field: string, d: AiLeaseFieldDecisionState) => void;
   onShowPage: (page: number) => void;
+  /** Shown inline when catalog unit must be chosen (no free-text). */
+  unitPicker?: ReactNode;
 };
 
 const STATUS_LABEL_HE: Record<FieldReviewDecision['status'], string> = {
@@ -38,6 +40,7 @@ export function LeaseImportReviewCenter({
   onDecideMany,
   onReconcileDecision,
   onShowPage,
+  unitPicker,
 }: Props) {
   const rowByKey = new Map(rows.map((r) => [r.key as string, r]));
   const bulkRows = bulkApprovableRows(gate.recommended);
@@ -101,7 +104,8 @@ export function LeaseImportReviewCenter({
                   index={idx + 1}
                   blocker={b}
                   shownValue={rowByKey.get(b.key)?.displayValue ?? b.documentValue}
-                  defaultOpen={idx === 0}
+                  defaultOpen={idx === 0 || b.key === 'match.unit_id'}
+                  unitPicker={b.key === 'match.unit_id' ? unitPicker : undefined}
                   onConfirm={(v) => confirm(b.key, v)}
                   onChoose={(v) => chooseValue(b.key, v)}
                   onNotInContract={() => onDecide(b.key, { status: 'not_in_contract', decidedAt: Date.now() })}
@@ -257,18 +261,20 @@ function BlockerCard({
   onChoose,
   onNotInContract,
   onShowPage,
+  unitPicker,
 }: {
   index: number;
   blocker: ReviewBlocker;
   shownValue: string | null;
   defaultOpen: boolean;
+  unitPicker?: ReactNode;
   onConfirm: (value: string) => void;
   onChoose: (value: string) => void;
   onNotInContract: () => void;
   onShowPage: (page: number) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [editing, setEditing] = useState(blocker.kind === 'missing');
+  const [editing, setEditing] = useState(blocker.kind === 'missing' && blocker.key !== 'match.unit_id');
   const [draft, setDraft] = useState('');
   const candidates =
     blocker.kind === 'conflict' && blocker.alternateValues.length
@@ -357,7 +363,8 @@ function BlockerCard({
             ) : null}
           </div>
 
-          {editing ? (
+          {unitPicker ? <div className="mt-3" data-testid="review-unit-picker-inline">{unitPicker}</div> : null}
+          {editing && !unitPicker ? (
             <form
               className="mt-3 flex flex-wrap gap-2"
               onSubmit={(e) => {

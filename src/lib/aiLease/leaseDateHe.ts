@@ -59,6 +59,7 @@ export function pickLeaseStartDate(text: string): {
   const push = (raw: string, index: number, score: number) => {
     const window = text.slice(Math.max(0, index - 90), index + 90);
     let adjusted = score;
+    if (/סעיף\s*3[.:]\s*1|3[.:]\s*1\b/.test(window) && /שכירות|תחיל|החל/i.test(window)) adjusted += 0.14;
     const secondYearPattern = /מהשנה\s*השנייה|שנת\s*השכירות\s*השנייה|השנה\s*השנייה/i;
     if (secondYearPattern.test(window)) adjusted -= 0.35;
     const secondYear = secondYearPattern.test(text.slice(Math.max(0, index - 60), index + 1));

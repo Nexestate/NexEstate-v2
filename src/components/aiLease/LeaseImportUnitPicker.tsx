@@ -18,6 +18,8 @@ const FILTERS: Array<{ id: FilterId; label: string }> = [
 
 const PAGE_SIZE = 40;
 
+export type UnitPickerRecommendation = { unitId: string; reasonHe: string };
+
 type Props = {
   catalog: AiLeaseMatchCatalog | null;
   propertyId: string | null;
@@ -25,6 +27,9 @@ type Props = {
   additionalUnitIds?: string[];
   allowMultiple?: boolean;
   createLabel?: string;
+  recommended?: UnitPickerRecommendation[];
+  /** Planned lease start — used only for overlap warnings, never to auto-end leases. */
+  newLeaseStartYmd?: string | null;
   onSelect: (unitId: string | null) => void;
   onAdditionalChange?: (ids: string[]) => void;
   onCreate?: () => void;
@@ -37,6 +42,8 @@ export function LeaseImportUnitPicker({
   additionalUnitIds = [],
   allowMultiple = false,
   createLabel,
+  recommended = [],
+  newLeaseStartYmd = null,
   onSelect,
   onAdditionalChange,
   onCreate,
@@ -68,20 +75,47 @@ export function LeaseImportUnitPicker({
     });
   }, [catalog?.leases, catalog?.tenants, units]);
 
+  const recommendedMap = useMemo(
+    () => new Map(recommended.map((row, index) => [row.unitId, { ...row, rank: index }])),
+    [recommended],
+  );
+
   const filtered = useMemo(() => {
     const searched = query.trim()
       ? new Set(searchRecords(rows.map((row) => row.search), query, rows.length).map((row) => row.id))
       : null;
-    return rows.filter((row) => {
+    const list = rows.filter((row) => {
       if (searched && !searched.has(row.unit.id)) return false;
       if (filter === 'all') return true;
       if (filter === 'occupied') return row.occupancy.kind === 'occupied' || row.occupancy.kind === 'holdover';
       return row.occupancy.kind === filter;
     });
-  }, [filter, query, rows]);
+    return [...list].sort((a, b) => {
+      const ar = recommendedMap.get(a.unit.id)?.rank;
+      const br = recommendedMap.get(b.unit.id)?.rank;
+      if (ar != null && br != null) return ar - br;
+      if (ar != null) return -1;
+      if (br != null) return 1;
+      return a.unit.label.localeCompare(b.unit.label, 'he');
+    });
+  }, [filter, query, recommendedMap, rows]);
 
   const selected = rows.find((row) => row.unit.id === selectedUnitId) ?? null;
   const shown = filtered.slice(0, visible);
+
+  const overlapWarning = useMemo(() => {
+    if (!selected || !newLeaseStartYmd) return null;
+    const start = newLeaseStartYmd.slice(0, 10);
+    if (selected.occupancy.kind === 'vacant') return null;
+    const end = selected.occupancy.currentLeaseEnd;
+    if (end && start <= end) {
+      return `החוזה החדש מתחיל ב-${formatBusinessDate(start)} לפני סיום החוזה ביחידה (${formatBusinessDate(end)}). בחרו רק אם מדובר בהחלפת שוכר או חוזה עתידי שאושר — המערכת לא תסיים חוזים אוטומטית.`;
+    }
+    if (selected.occupancy.kind === 'occupied' || selected.occupancy.kind === 'holdover') {
+      return 'היחידה תפוסה כרגע. אפשר לבחור אותה לחוזה עתידי או להחלפה, אחרי אישור מפורש בשלב השמירה.';
+    }
+    return null;
+  }, [newLeaseStartYmd, selected]);
 
   return (
     <section className="rounded-xl border border-border/80 p-3" data-testid="lease-import-unit-picker">
@@ -127,6 +161,22 @@ export function LeaseImportUnitPicker({
           </button>
         ))}
       </div>
+      {recommended.length > 0 && !selectedUnitId ? (
+        <ul className="mt-2 space-y-1 rounded-lg border border-primary/30 bg-primary/5 p-2 text-xs" data-testid="lease-import-unit-recommended">
+          <li className="font-medium text-primary">התאמות מומלצות</li>
+          {recommended.map((hit) => {
+            const row = rows.find((r) => r.unit.id === hit.unitId);
+            if (!row) return null;
+            return (
+              <li key={hit.unitId}>
+                <button type="button" className="text-start underline-offset-2 hover:underline" onClick={() => onSelect(hit.unitId)}>
+                  {row.unit.label} — {hit.reasonHe}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {selected ? (
         <p className="mt-2 rounded-lg bg-muted/30 px-3 py-2 text-sm" data-testid="lease-import-selected-unit">
           נבחרה: {selected.unit.label}
@@ -136,6 +186,11 @@ export function LeaseImportUnitPicker({
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">לא נבחרה יחידה. אפשר לבחור גם יחידה תפוסה.</p>
       )}
+      {overlapWarning ? (
+        <p className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning" role="status">
+          {overlapWarning}
+        </p>
+      ) : null}
       <ul className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-border/70" data-testid="lease-import-unit-list">
         {shown.length === 0 ? (
           <li className="px-3 py-3 text-sm text-muted-foreground">אין יחידות התואמות לחיפוש.</li>
@@ -149,10 +204,16 @@ export function LeaseImportUnitPicker({
                   className={cn(
                     'flex w-full flex-col gap-0.5 border-b border-border/50 px-3 py-2 text-start text-sm last:border-b-0',
                     active ? 'bg-primary/10' : 'hover:bg-muted/40',
+                    recommendedMap.has(row.unit.id) && 'border-s-2 border-s-primary/60',
                   )}
                   onClick={() => onSelect(row.unit.id)}
                 >
-                  <span className="font-medium">{row.unit.label}</span>
+                  <span className="font-medium">
+                    {row.unit.label}
+                    {recommendedMap.get(row.unit.id) ? (
+                      <span className="ms-1 text-xs font-normal text-primary">מומלץ</span>
+                    ) : null}
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     {[
                       row.unit.unit_number,

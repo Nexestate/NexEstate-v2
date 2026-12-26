@@ -53,10 +53,12 @@ export function buildWorkbenchRows(input: {
   existingLease?: AiLeaseExistingLeaseSnapshot | null;
   catalogSlice?: CatalogPrefillSlice;
   operationKind?: LeaseImportOperationKind;
+  documentText?: string | null;
 }): WorkbenchFieldRow[] {
   const base = buildLeaseImportReviewRows({
     extraction: input.extraction,
     existingLease: input.existingLease,
+    documentText: input.documentText,
   });
   const slice = input.catalogSlice ?? {};
 

@@ -481,8 +481,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     return buildLeaseImportReviewRows({
       extraction: selected.extraction,
       existingLease: catalogExistingLease,
+      documentText: selected.documentText,
     });
-  }, [catalogExistingLease, selected?.extraction]);
+  }, [catalogExistingLease, selected?.documentText, selected?.extraction]);
 
   const reviewStats = useMemo(() => countReviewStats(reviewRows), [reviewRows]);
 
@@ -493,8 +494,9 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
       existingLease: catalogExistingLease,
       catalogSlice: buildCatalogPrefillSlice(catalog, effectiveMatch),
       operationKind: importOperationKind,
+      documentText: selected.documentText,
     });
-  }, [catalog, catalogExistingLease, effectiveMatch, importOperationKind, selected?.extraction]);
+  }, [catalog, catalogExistingLease, effectiveMatch, importOperationKind, selected?.documentText, selected?.extraction]);
 
   const workbenchStats = useMemo(
     () => (workbenchRows ? computeWorkbenchStats(workbenchRows, 'focus') : null),
@@ -531,6 +533,8 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
     return buildReviewGate({
       rows: workbenchRows,
       review: selected?.fieldReview ?? {},
+      extraction: selected?.extraction,
+      documentText: selected?.documentText,
       existingLeasePending,
       identityChecks: selected?.extraction ? tenantIdentityChecks(selected.extraction.tenant_hint) : [],
       unitSelection: {
@@ -539,7 +543,69 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
         selectedUnitLabel: effectiveMatch?.unit_label ?? null,
       },
     });
-  }, [catalogExistingLease, decisions, effectiveMatch?.create_unit, effectiveMatch?.property_id, effectiveMatch?.unit_id, effectiveMatch?.unit_label, selected?.extraction, selected?.fieldReview, workbenchRows]);
+  }, [
+    catalogExistingLease,
+    decisions,
+    effectiveMatch?.create_unit,
+    effectiveMatch?.property_id,
+    effectiveMatch?.unit_id,
+    effectiveMatch?.unit_label,
+    selected?.documentText,
+    selected?.extraction,
+    selected?.fieldReview,
+    workbenchRows,
+  ]);
+
+  const unitPickerRecommendations = useMemo(() => {
+    const candidates = selected?.match?.unitCandidates ?? [];
+    return candidates.slice(0, 5).map((hit) => ({
+      unitId: hit.id,
+      reasonHe: hit.reasonHe || 'התאמה לנתוני החוזה',
+    }));
+  }, [selected?.match?.unitCandidates]);
+
+  const reviewUnitPicker = useMemo(() => {
+    const documentUnit = selected?.extraction?.fields.unit_number?.value;
+    const propertyId = effectiveMatch?.property_id ?? null;
+    if (!catalog || !propertyId || documentUnit) return null;
+    return (
+      <LeaseImportUnitPicker
+        catalog={catalog}
+        propertyId={propertyId}
+        selectedUnitId={effectiveMatch?.unit_id ?? null}
+        recommended={unitPickerRecommendations}
+        newLeaseStartYmd={
+          typeof selected?.extraction?.fields.start_date?.value === 'string'
+            ? selected.extraction.fields.start_date.value
+            : null
+        }
+        onSelect={(unitId) => {
+          const current = selected;
+          if (!current) return;
+          const unit = catalog.units.find((row) => row.id === unitId) ?? null;
+          setMatchDraft((prev) => {
+            const next = {
+              ...prev,
+              unit_id: unitId || null,
+              unit_label: unit?.label ?? null,
+              create_unit: false,
+            };
+            updateItem(current.id, { matchOverrides: next });
+            void persistSession({ ...current, matchOverrides: next });
+            return next;
+          });
+        }}
+      />
+    );
+  }, [
+    catalog,
+    effectiveMatch?.property_id,
+    effectiveMatch?.unit_id,
+    persistSession,
+    selected,
+    unitPickerRecommendations,
+    updateItem,
+  ]);
 
   const pendingCount = reviewGate?.counts.needsDecision ?? 0;
 
@@ -2034,6 +2100,7 @@ export function AiLeaseImportWorkspace({ userId, onApplyPreview, mode = 'single'
                           gate={reviewGate}
                           rows={workbenchRows}
                           review={selected.fieldReview ?? {}}
+                          unitPicker={reviewUnitPicker}
                           reconcileItems={selected.reconcile?.items}
                           onDecide={setFieldReview}
                           onDecideMany={setFieldReviews}
