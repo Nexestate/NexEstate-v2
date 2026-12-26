@@ -11,9 +11,7 @@ import {
 } from '../../components/landing/LandingSections';
 import { setPublicPageMeta } from '../../lib/publicPageMeta';
 import { faqJsonLd, siteJsonLd } from '../../lib/publicStructuredData';
-
-const LANDING_DESCRIPTION =
-  'פלטפורמת נדל״ן לשוק הישראלי, המחברת בין מחפשי נכסים, בעלי נכסים ואנשי מקצוע — עם כלים לחיפוש, שיווק וניהול נדל״ן.';
+import { BRAND_HERO_SUBTITLE_HE, BRAND_PAGE_TITLE } from '../../data/brandCopy';
 
 export function LandingPage() {
   const { hash } = useLocation();
@@ -21,8 +19,8 @@ export function LandingPage() {
   useEffect(
     () =>
       setPublicPageMeta({
-        title: 'NexEstate — כל עולם הנדל״ן. במקום אחד.',
-        description: LANDING_DESCRIPTION,
+        title: BRAND_PAGE_TITLE,
+        description: BRAND_HERO_SUBTITLE_HE,
         canonicalPath: '/',
         jsonLd: [...siteJsonLd(window.location.origin), faqJsonLd(FAQ)],
       }),
