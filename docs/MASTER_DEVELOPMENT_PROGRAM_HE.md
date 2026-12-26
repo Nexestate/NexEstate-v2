@@ -1,5 +1,13 @@
 # NexEstate — Master Development Program
 
+## PR #243 — תיקון חתימה אחרי 7b61cb4
+
+בפרודקשן הושלמו בידוד המסמכים (6/6), הגנת ההרשמה (signup_guard_ok=true) ו־Stage 2+3+3b. אין להריץ אותם שוב. כתיבת הכרטסת כבויה. עצירת 22P02 נגרמה מהשוואה ל־cancelled. הסכמה המדווחת כוללת pending, sent, opened, signed, declined, expired, revoked. ביטול עובר ל־revoked. חתימה מותרת רק בשלושת המצבים הפעילים ובתוך תוקף הקישור.
+
+ב־PostgreSQL 17 מבודד עם גופי ה־RPC שנשמרו מהייצוא וסכמה סינתטית, לפני יצירת הדלי, עברו החלה מלאה, Verify, Rollback והחלה חוזרת. נבדקו קריאה וחתימה כ־anon, חסימת טיוטה, תפוגה וחתימה חוזרת, ביטול ומניעת פתיחה מחדש. בדיקות הלקוח ובדיקות הטיפוסים עברו.
+
+נקודת המשך ב־Codex או Cursor בענף feat/security-search-branding-activation. השוו את פלט [שאילתת התלויות](owner-activation-pack/sql/signing-dependencies-readonly.sql) לסכמה לפני אישור. לאחר אישור הריצו [חבילת החתימה](owner-activation-pack/sql/signing-security-apply.sql) בלבד. דרשו true,false,true לפני יצירת הדלי ו־true,true,true לאחר יצירתו לפי [Verify](owner-activation-pack/sql/signed-contracts-verify.sql). עצרו בכל חריגה. Rollback מחזיר הרשאות רחבות ודורש אישור נפרד לפני יצירת הדלי. בהמשך פרסום Edge ואז הלקוח באישור, שחזור PDF באישור נפרד, Stage 4, Persist, הוצאות וחשבוניות וייבוא ראשון בידי הבעלים.
+
 ## אחרי 6d1e94b — PR #243
 
 בידוד מסמכים 6/6 והגנת הרשמה signup_guard_ok=true הושלמו בפרודקשן לפי הבעלים. אין להריץ שוב. חבילת החתימה נעצרה בהשוואת גוף ה-RPC המלא. תוקן נרמול שני הצדדים. נדרש אישור לחתימה בלבד. Stage 2+3+3b הושלם וכתיבת הכרטסת כבויה.

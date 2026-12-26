@@ -50,13 +50,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND (broker_id=auth.uid() OR public.is_admin()))
+    AND signed_at IS NULL AND status IN ('pending','sent','opened') AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
@@ -75,6 +75,8 @@ SELECT (SELECT count(*)=6 FROM pg_policies WHERE permissive='RESTRICTIVE' AND
     OR (schemaname='public' AND tablename='signing_links' AND policyname IN
     ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AND (SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
    AND prosrc LIKE '%draft-%' AND prosecdef
+   AND (proname='create_broker_signing_link' OR prosrc LIKE '%opened%')
+   AND prosrc NOT LIKE '%cancelled%'
    AND has_function_privilege('authenticated',oid,'EXECUTE')
    AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END))) AS guards_ok,
     EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts' AND public IS FALSE

@@ -45,6 +45,9 @@ export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
 export const SIGNING_STATUS_LABELS: Record<SigningStatus, string> = {
   pending: 'ממתין',
   sent: 'נשלח',
+  opened: 'נפתח',
+  declined: 'נדחה',
+  revoked: 'בוטל',
   signed: 'נחתם',
   expired: 'פג תוקף',
 };

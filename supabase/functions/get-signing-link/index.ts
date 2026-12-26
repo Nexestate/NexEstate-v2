@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Link expired' }, 410);
     }
 
-    if ((link.status as string) === 'expired' || (link.status as string) === 'cancelled') {
+    if (!['pending', 'sent', 'opened', 'signed'].includes(link.status)) {
       return jsonResponse({ error: 'Link not found' }, 404);
     }
 

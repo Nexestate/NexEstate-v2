@@ -292,7 +292,7 @@ export function BrokerHome() {
   const kpiPropertyScope = portfolioPropertyId || undefined;
 
   const upcomingTasks = tasks.filter((t) => t.status !== 'done').slice(0, 3);
-  const pendingAgreements = links.filter((l) => l.status === 'pending' || l.status === 'sent');
+  const pendingAgreements = links.filter((l) => ['pending', 'sent', 'opened'].includes(l.status));
 
   const attention = useMemo<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];

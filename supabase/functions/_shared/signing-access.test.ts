@@ -40,7 +40,7 @@ Deno.test('only a canonical signed PDF is eligible for a new URL', async () => {
   assert.equal(await issueSignedPdfUrl(client, link, 300), 'issued');
   assert.equal(await issueSignedPdfUrl(client, { ...link, id: '../wrong' }, 300), null);
   assert.equal(await issueSignedPdfUrl(client, { ...link, signed_at: null }, 300), null);
-  assert.equal(await issueSignedPdfUrl(client, { ...link, status: 'cancelled' }, 300), null);
+  assert.equal(await issueSignedPdfUrl(client, { ...link, status: 'revoked' }, 300), null);
 });
 
 Deno.test('failed URL issuance does not return a cached pointer', async () => {

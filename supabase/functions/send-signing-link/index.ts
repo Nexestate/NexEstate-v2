@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (link.status === 'expired' || link.status === 'cancelled') {
+    if (typeof link.status !== 'string' || !['pending', 'sent', 'opened'].includes(link.status)) {
       return jsonResponse(
         { success: false, error: 'קישור החתימה אינו פעיל', code: 'INACTIVE' },
         409,
@@ -239,7 +239,9 @@ Deno.serve(async (req: Request) => {
         sent_at: new Date().toISOString(),
         status: link.status === 'pending' ? 'sent' : link.status,
       })
-      .eq('id', link.id);
+      .eq('id', link.id)
+      .eq('status', link.status)
+      .is('signed_at', null);
 
     return jsonResponse({ success: true, emailId: result.id, signingLinkId: link.id });
   } catch (err) {

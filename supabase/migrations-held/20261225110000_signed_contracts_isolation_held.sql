@@ -50,13 +50,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND (broker_id=auth.uid() OR public.is_admin()))
+    AND signed_at IS NULL AND status IN ('pending','sent','opened') AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()

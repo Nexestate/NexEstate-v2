@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'This agreement has already been signed' }, 400);
     }
 
-    if (!['pending', 'sent'].includes(link.status) || (link.expires_at && new Date(link.expires_at) <= new Date())) {
+    if (!['pending', 'sent', 'opened'].includes(link.status) || (link.expires_at && new Date(link.expires_at) <= new Date())) {
       return jsonResponse({ error: 'Link expired' }, 410);
     }
 
@@ -103,7 +103,8 @@ Deno.serve(async (req: Request) => {
       .eq('id', link.id)
       .eq('token', token)
       .is('signed_at', null)
-      .in('status', ['pending', 'sent'])
+      .or(`expires_at.is.null,expires_at.gt.${signedAt}`)
+      .in('status', ['pending', 'sent', 'opened'])
       .select()
       .maybeSingle();
 

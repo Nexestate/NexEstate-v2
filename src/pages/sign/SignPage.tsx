@@ -44,7 +44,7 @@ export function SignPage() {
         setLink(data);
         setSigned(true);
         if (data.pdf_url) setPdfUrl(data.pdf_url);
-      } else if (data.status === 'expired') {
+      } else if (!['pending', 'sent', 'opened'].includes(data.status)) {
         setError('קישור זה פג תוקף');
       } else {
         setLink(data);

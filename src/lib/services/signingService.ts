@@ -55,7 +55,8 @@ export async function fetchSigningLink(token: string): Promise<SigningLink | nul
   if (!row) return null;
 
   const rowRec = row as Record<string, unknown>;
-  if (rowRec.status === 'cancelled' || token.startsWith('draft-')) return null;
+  if (!['pending', 'sent', 'opened', 'signed'].includes(String(rowRec.status)) || token.startsWith('draft-')) return null;
+  if (rowRec.status !== 'signed' && rowRec.expires_at && Date.parse(String(rowRec.expires_at)) <= Date.now()) return null;
   if (rowRec.property_id) {
     const { data: prop } = await client
       .from('properties')

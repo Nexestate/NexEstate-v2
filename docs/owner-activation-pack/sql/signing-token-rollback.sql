@@ -26,8 +26,8 @@ DECLARE
     sl.signed_at
   FROM public.signing_links sl
   WHERE sl.token = p_token
-    AND (sl.expires_at IS NULL OR sl.expires_at > NOW())
-    AND sl.status NOT IN ('expired','cancelled')
+    AND (sl.status = 'signed' OR sl.expires_at IS NULL OR sl.expires_at > NOW())
+    AND sl.status IN ('pending','sent','opened','signed')
     AND sl.token NOT LIKE 'draft-%';$body0$,
     $body1$DECLARE v_updated INT;
 BEGIN
@@ -38,7 +38,7 @@ BEGIN
     signer_id_number = COALESCE(p_signer_id_number, signer_id_number),
     signer_company_name = COALESCE(p_signer_company_name, signer_company_name),
     signer_address = COALESCE(p_signer_address, signer_address)
-  WHERE token = p_token AND status IN ('pending', 'sent')
+  WHERE token = p_token AND status IN ('pending', 'sent', 'opened')
     AND token NOT LIKE 'draft-%' AND signed_at IS NULL
     AND (expires_at IS NULL OR expires_at > NOW());
   GET DIAGNOSTICS v_updated = ROW_COUNT;

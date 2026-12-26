@@ -44,7 +44,7 @@ export function filterTasksByStatus(
 }
 
 export function filterSigningLinksPending(links: SigningLink[]): SigningLink[] {
-  return links.filter((l) => l.status === 'pending' || l.status === 'sent');
+  return links.filter((l) => ['pending', 'sent', 'opened'].includes(l.status));
 }
 
 export function isActiveLead(lead: Lead): boolean {

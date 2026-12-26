@@ -266,7 +266,7 @@ export function useSigningLinks() {
   };
 
   const cancelLink = async (id: string): Promise<boolean> => {
-    return updateLink(id, { status: 'expired' });
+    return updateLink(id, { status: 'revoked' });
   };
 
   const markAsSent = async (id: string): Promise<boolean> => {

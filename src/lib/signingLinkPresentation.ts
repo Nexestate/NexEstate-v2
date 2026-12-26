@@ -32,14 +32,14 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   }
 
   const now = Date.now();
-  const expired = link.expires_at ? new Date(link.expires_at).getTime() < now : false;
+  const expired = link.expires_at ? new Date(link.expires_at).getTime() <= now : false;
   const signed = link.status === 'signed' || Boolean(link.signed_at);
   const emailedAt = link.sent_at ? new Date(String(link.sent_at)).getTime() : 0;
 
   let lifecycleLabel = 'מוכן לשליחה';
   let lifecycleVariant: SigningChipVariant = 'outline';
-  if ((link.status as string) === 'cancelled') {
-    lifecycleLabel = 'בוטל';
+  if (link.status === 'revoked' || link.status === 'declined') {
+    lifecycleLabel = link.status === 'revoked' ? 'בוטל' : 'נדחה';
     lifecycleVariant = 'destructive';
   } else if (signed) {
     lifecycleLabel = 'נחתם';
@@ -47,6 +47,9 @@ export function presentSigningLink(link: SigningLink & { sent_at?: string | null
   } else if (expired || link.status === 'expired') {
     lifecycleLabel = 'פג תוקף';
     lifecycleVariant = 'warning';
+  } else if (link.status === 'opened') {
+    lifecycleLabel = 'נפתח — ממתין לחתימה';
+    lifecycleVariant = 'primary';
   } else if (emailedAt > 0) {
     lifecycleLabel = 'ממתין לחתימה';
     lifecycleVariant = 'primary';

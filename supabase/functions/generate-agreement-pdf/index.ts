@@ -55,7 +55,8 @@ Deno.serve(async (req: Request) => {
 
     const isSigned = link.status === 'signed' && Boolean(link.signed_at);
     if (isSigned) mode = 'signed';
-    else if (mode === 'signed' || !['pending', 'sent'].includes(link.status) || link.signed_at) {
+    else if (mode === 'signed' || !['pending', 'sent', 'opened'].includes(link.status) || link.signed_at ||
+      (link.expires_at && new Date(link.expires_at) <= new Date())) {
       return jsonResponse({ error: 'ההסכם אינו זמין להפקה', code: 'NOT_SIGNED' }, 400);
     }
 

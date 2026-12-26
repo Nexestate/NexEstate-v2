@@ -3,6 +3,27 @@ BEGIN;
 
 DO $guard$
 BEGIN
+  IF to_regprocedure('public.require_active_user()') IS NULL OR to_regprocedure('auth.uid()') IS NULL
+     OR to_regprocedure('auth.jwt()') IS NULL THEN
+    RAISE EXCEPTION 'Missing require_active_user(), auth.uid() or auth.jwt()';
+  END IF;
+  IF EXISTS (
+    SELECT FROM (VALUES ('status','public.signing_status'),('token','text'),('broker_id','uuid'),
+      ('signed_at','timestamptz'),('expires_at','timestamptz'),('signature_data','jsonb'),
+      ('pdf_url','text'),('id','uuid')) AS expected(col,typ)
+    WHERE NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.signing_links'::regclass
+      AND attname=expected.col AND atttypid=expected.typ::regtype AND NOT attisdropped)
+  ) THEN RAISE EXCEPTION 'Unexpected signing_links column or type. Check signing-dependencies-readonly.sql'; END IF;
+  IF enum_range(NULL::public.signing_status)::text[] IS DISTINCT FROM
+     ARRAY['pending','sent','opened','signed','declined','expired','revoked'] THEN
+    RAISE EXCEPTION 'public.signing_status differs from reviewed production';
+  END IF;
+  IF to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL THEN
+    RAISE EXCEPTION 'Missing extensions.gen_random_bytes(integer)';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='service_role' AND rolbypassrls) THEN
+    RAISE EXCEPTION 'service_role requires BYPASSRLS';
+  END IF;
   IF to_regprocedure('public.get_signing_link_by_token(text)') IS NULL THEN RAISE EXCEPTION 'Missing full lookup signature'; END IF;
   IF to_regprocedure('public.get_signing_link_public_by_token(text)') IS NULL THEN RAISE EXCEPTION 'Missing minimal lookup signature'; END IF;
   IF NOT has_function_privilege('anon','public.get_signing_link_by_token(text)','EXECUTE') THEN RAISE EXCEPTION 'public.get_signing_link_by_token(text) missing anon EXECUTE'; END IF;
@@ -163,8 +184,8 @@ END;$body2$];
     sl.signed_at
   FROM public.signing_links sl
   WHERE sl.token = p_token
-    AND (sl.expires_at IS NULL OR sl.expires_at > NOW())
-    AND sl.status NOT IN ('expired','cancelled')
+    AND (sl.status = 'signed' OR sl.expires_at IS NULL OR sl.expires_at > NOW())
+    AND sl.status IN ('pending','sent','opened','signed')
     AND sl.token NOT LIKE 'draft-%';$body0$,
     $body1$DECLARE v_updated INT;
 BEGIN
@@ -175,7 +196,7 @@ BEGIN
     signer_id_number = COALESCE(p_signer_id_number, signer_id_number),
     signer_company_name = COALESCE(p_signer_company_name, signer_company_name),
     signer_address = COALESCE(p_signer_address, signer_address)
-  WHERE token = p_token AND status IN ('pending', 'sent')
+  WHERE token = p_token AND status IN ('pending', 'sent', 'opened')
     AND token NOT LIKE 'draft-%' AND signed_at IS NULL
     AND (expires_at IS NULL OR expires_at > NOW());
   GET DIAGNOSTICS v_updated = ROW_COUNT;
@@ -331,13 +352,13 @@ CREATE POLICY nex_signed_read ON public.signing_links AS RESTRICTIVE FOR SELECT 
     AND public.auth_uid_not_banned() AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_insert ON public.signing_links AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_update ON public.signing_links AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND (broker_id=auth.uid() OR public.is_admin()))
+    AND signed_at IS NULL AND status IN ('pending','sent','opened') AND (broker_id=auth.uid() OR public.is_admin()))
   WITH CHECK (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
-    AND signed_at IS NULL AND status <> 'signed' AND pdf_url IS NULL AND signature_data IS NULL
+    AND signed_at IS NULL AND status IN ('pending','sent','opened','declined','expired','revoked') AND pdf_url IS NULL AND signature_data IS NULL
     AND (broker_id=auth.uid() OR public.is_admin()));
 CREATE POLICY nex_signed_delete ON public.signing_links AS RESTRICTIVE FOR DELETE TO authenticated
   USING (auth.uid() IS NOT NULL AND auth.jwt()->>'is_anonymous' IS DISTINCT FROM 'true' AND public.auth_uid_not_banned()
@@ -354,8 +375,18 @@ COMMIT;
 SELECT (SELECT count(*)=6 FROM pg_policies WHERE permissive='RESTRICTIVE' AND
     ((schemaname='storage' AND tablename='objects' AND policyname='nex_signed_storage_only')
     OR (schemaname='public' AND tablename='signing_links' AND policyname IN
-    ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AND (SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
+    ('nex_signed_no_anon','nex_signed_read','nex_signed_insert','nex_signed_update','nex_signed_delete')))) AND EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='signing_links'
+     AND policyname='nex_signed_update' AND qual LIKE '%opened%' AND qual NOT LIKE '%revoked%'
+     AND with_check LIKE '%revoked%' AND with_check LIKE '%declined%')
+   AND (SELECT (SELECT count(*)=3 FROM pg_proc WHERE oid IN ('public.get_signing_link_public_by_token(text)'::regprocedure,'public.complete_signing_by_token(text,text,text,text,jsonb,text,text,text)'::regprocedure,'public.create_broker_signing_link(jsonb)'::regprocedure)
    AND prosrc LIKE '%draft-%' AND prosecdef
+   AND (proname='create_broker_signing_link' OR prosrc LIKE '%opened%')
+   AND (proname <> 'get_signing_link_public_by_token' OR
+        position('sl.status IN (''pending'',''sent'',''opened'',''signed'')' in prosrc)>0)
+   AND (proname <> 'complete_signing_by_token' OR
+        position('status IN (''pending'', ''sent'', ''opened'')' in prosrc)>0
+        AND prosrc LIKE '%signed_at IS NULL%' AND prosrc LIKE '%expires_at > NOW()%')
+   AND prosrc NOT LIKE '%cancelled%'
    AND has_function_privilege('authenticated',oid,'EXECUTE')
    AND (CASE WHEN proname='create_broker_signing_link' THEN prosrc LIKE '%extensions.gen_random_bytes(16)%' ELSE has_function_privilege('anon',oid,'EXECUTE') END))) AS guards_ok,
     EXISTS (SELECT 1 FROM storage.buckets WHERE id='signed-contracts' AND public IS FALSE
