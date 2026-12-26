@@ -3,7 +3,7 @@
 ## 26.12.2026 — פרסום אתר ציבורי (#244) + הכנת חתימה (#243)
 
 - **Production** — `main` @ `ef5f7f1` (מיזוג [#244](https://github.com/Nexestate/NexEstate-v2/pull/244)). פרסום אוטומטי ל-Vercel Production; אומת ב-[www.nexestate.co](https://www.nexestate.co): כותרת «כל עולם הנדל״ן», תקציר EN, חיפוש ב-URL, ללא בלוק «עסקאות אחרונות» מדומה. שוק: 0 מודעות ציבוריות בפרוד (מצב נתונים, לא רגרסיית UI).
-- **HEAD #243** — `bcb84b1` על `feat/security-search-branding-activation` (כולל merge מ-`main` אחרי #244). PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח — **ללא מיזוג**.
+- **HEAD #243** — `32ceacb` על `feat/security-search-branding-activation` (כולל merge מ-`main` אחרי #244). PR [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח — **ללא מיזוג**.
 - **בדיקות #244** — CI ירוק; QA מקומי (`vite preview`): HE/EN, פילטרים ב-URL, רענון, מובייל 390px; Preview Vercel חסום SSO — לא נגיש לסוכן.
 - **חתימה** — עודכן `signing-edge-access-apply.sql` ו-RELEASE: החלטת grant לפי `links_read` / `links_update` בנפרד. הרצת בעלים: `signing-owner-readonly-bundle.sql` (להלן בדוח).
 - **link_access** — ב־`signing-dependencies-readonly.sql` השדה דורש SELECT+INSERT+UPDATE יחד; לפני Edge בודקים `links_read`/`links_update` ב־`signing-edge-access-readonly.sql` או [signing-owner-readonly-bundle.sql](owner-activation-pack/sql/signing-owner-readonly-bundle.sql). מענק מינימלי רק דרך `signing-edge-access-apply.sql` באישור נפרד.

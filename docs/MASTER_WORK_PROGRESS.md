@@ -5,7 +5,7 @@
 | מסלול | ענף / main | HEAD | מצב |
 |--------|------------|------|-----|
 | Production | `main` | `ef5f7f1` | [#244](https://github.com/Nexestate/NexEstate-v2/pull/244) **מוזג ופורסם** |
-| אבטחה/חתימה | feat/security-search-branding-activation | `bcb84b1` | [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח |
+| אבטחה/חתימה | feat/security-search-branding-activation | `32ceacb` | [#243](https://github.com/Nexestate/NexEstate-v2/pull/243) פתוח |
 
 **אומת חי:** [דף הבית](https://www.nexestate.co/), [שוק](https://www.nexestate.co/market), [מכירה](https://www.nexestate.co/market?type=sale) — UX חדש; 0 מודעות ציבוריות בנתוני פרוד.
 
