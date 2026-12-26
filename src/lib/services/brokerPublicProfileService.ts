@@ -164,6 +164,18 @@ export async function upsertMyBrokerPublicProfile(
   return mapRow(data as Record<string, unknown>);
 }
 
+export async function fetchPublicBrokerProfileByUserId(userId: string): Promise<PublicBrokerProfile | null> {
+  if (isDemoMode() || !userId) return null;
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('public_broker_profiles')
+    .select('slug')
+    .eq('broker_user_id', userId)
+    .maybeSingle();
+  if (error || !data?.slug) return null;
+  return fetchPublicBrokerProfileBySlug(String(data.slug));
+}
+
 export async function fetchPublicBrokerProfileBySlug(slug: string): Promise<PublicBrokerProfile | null> {
   if (isDemoMode()) return null;
   const client = requireSupabase();

@@ -1,5 +1,5 @@
 import type { MarketingSearchFilters as SearchFilters } from '../../lib/marketingListingSearch';
-import { MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype } from '../../lib/marketingListingAttributes';
+import { AMENITY_LABELS, CONDITION_LABELS, MARKETING_SUBTYPE_LABELS, type MarketingPropertySubtype, type PropertyCondition } from '../../lib/marketingListingAttributes';
 import { Input } from '../ui/Input';
 import { MoneyInput } from '../ui/MoneyInput';
 
@@ -34,6 +34,13 @@ export function MarketingAdvancedFilters({ filters, onChange }: Props) {
       />
       <Input label="עיר" value={filters.city ?? ''} onChange={(e) => set({ city: e.target.value || undefined })} />
       <Input label="אזור" value={filters.region ?? ''} onChange={(e) => set({ region: e.target.value || undefined })} />
+      <Input label="שכונה" value={filters.neighborhood ?? ''} onChange={(e) => set({ neighborhood: e.target.value || undefined })} />
+      <FilterSelect
+        label="מצב הנכס"
+        value={filters.condition ?? ''}
+        onChange={(v) => set({ condition: v ? v as PropertyCondition : undefined })}
+        options={[['', 'הכל'], ...Object.entries(CONDITION_LABELS)]}
+      />
       <MoneyInput
         label="מחיר מ-"
         value={filters.minPrice != null ? String(filters.minPrice) : ''}
@@ -57,6 +64,21 @@ export function MarketingAdvancedFilters({ filters, onChange }: Props) {
         value={filters.minAreaSqm ?? ''}
         onChange={(e) => set({ minAreaSqm: e.target.value ? Number(e.target.value) : undefined })}
       />
+      <details className="sm:col-span-2 lg:col-span-4">
+        <summary className="cursor-pointer py-2 text-sm font-medium">מאפיינים ({filters.requiredAmenities?.length ?? 0})</summary>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {Object.entries(AMENITY_LABELS).map(([key, label]) => (
+            <label key={key} className="flex min-h-10 items-center gap-2 text-sm">
+              <input type="checkbox" checked={filters.requiredAmenities?.includes(key) ?? false}
+                onChange={(event) => {
+                  const current = filters.requiredAmenities ?? [];
+                  set({ requiredAmenities: event.target.checked ? [...current, key] : current.filter((item) => item !== key) });
+                }} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
@@ -75,7 +97,7 @@ function FilterSelect({
   return (
     <div className="space-y-1.5">
       <label className="text-sm font-medium">{label}</label>
-      <select className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([k, l]) => (
           <option key={k} value={k}>
             {l}
